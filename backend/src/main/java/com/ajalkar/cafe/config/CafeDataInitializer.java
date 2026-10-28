@@ -1,0 +1,776 @@
+package com.ajalkar.cafe.config;
+
+import com.ajalkar.cafe.entity.*;
+import com.ajalkar.cafe.entity.enums.*;
+import com.ajalkar.cafe.repository.*;
+import com.ajalkar.cafe.service.CafeSettingService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class CafeDataInitializer implements CommandLineRunner {
+
+    private final CafeMenuItemRepository menuItemRepository;
+    private final CafeTableRepository tableRepository;
+    private final CafeSettingService settingService;
+    private final CafeOrderRepository orderRepository;
+    private final CafeBillRepository billRepository;
+    private final CafePaymentRepository paymentRepository;
+    private final AppProperties appProperties;
+
+    @Override
+    public void run(String... args) {
+        seedSettings();
+        seedTables();
+        seedMenuItems();
+        if (appProperties.isSeedDemoData()) {
+            seedOrdersAndPayments();
+        } else {
+            log.info("Production mode: automatic dummy Cafe orders and payments seeding is disabled (app.seed-demo-data=false).");
+        }
+    }
+
+    private void seedSettings() {
+        settingService.getSettings(1L);
+    }
+
+    private void seedTables() {
+        if (tableRepository.count() > 0) return;
+
+        log.info("Seeding initial Cafe Floor Tables (T1 - T12)...");
+        List<CafeTable> tables = List.of(
+                CafeTable.builder().businessId(1L).tableNumber("T1").seatingCapacity(2).status(TableStatus.AVAILABLE).section("Main Hall").build(),
+                CafeTable.builder().businessId(1L).tableNumber("T2").seatingCapacity(2).status(TableStatus.AVAILABLE).section("Main Hall").build(),
+                CafeTable.builder().businessId(1L).tableNumber("T3").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Main Hall").build(),
+                CafeTable.builder().businessId(1L).tableNumber("T4").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Main Hall").build(),
+                CafeTable.builder().businessId(1L).tableNumber("T5").seatingCapacity(6).status(TableStatus.AVAILABLE).section("Main Hall").build(),
+                CafeTable.builder().businessId(1L).tableNumber("T6").seatingCapacity(2).status(TableStatus.AVAILABLE).section("Main Hall").build(),
+                CafeTable.builder().businessId(1L).tableNumber("T7").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Terrace").build(),
+                CafeTable.builder().businessId(1L).tableNumber("T8").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Terrace").build(),
+                CafeTable.builder().businessId(1L).tableNumber("T9").seatingCapacity(2).status(TableStatus.AVAILABLE).section("Terrace").build(),
+                CafeTable.builder().businessId(1L).tableNumber("T10").seatingCapacity(8).status(TableStatus.AVAILABLE).section("Private Dining").build(),
+                CafeTable.builder().businessId(1L).tableNumber("T11").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Private Dining").build(),
+                CafeTable.builder().businessId(1L).tableNumber("T12").seatingCapacity(6).status(TableStatus.AVAILABLE).section("Private Dining").build()
+        );
+
+        tableRepository.saveAll(tables);
+    }
+
+    private void seedMenuItems() {
+        if (menuItemRepository.count() > 0) {
+            // Fix image URL if outdated
+            menuItemRepository.findAll().forEach(item -> {
+                boolean changed = false;
+                if (item.getImage() != null && item.getImage().contains("photo-1576107232684-1279f3908594")) {
+                    item.setImage("https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=700&q=85");
+                    changed = true;
+                }
+                if (changed) {
+                    menuItemRepository.save(item);
+                }
+            });
+            return;
+        }
+
+        log.info("Seeding initial Cafe Menu Items...");
+        CafeMenuItem cappuccino = CafeMenuItem.builder().businessId(1L).categoryName("Hot Coffee").itemName("Artisan Cappuccino")
+                .description("Double shot espresso with silky microfoam and latte art")
+                .price(new BigDecimal("160.00")).vegetarian(true).preparationTimeMins(4).available(true)
+                .image("https://images.unsplash.com/photo-1577968897966-3d4325b36b61?w=700&q=85").build();
+
+        CafeMenuItem fries = CafeMenuItem.builder().businessId(1L).categoryName("Sides").itemName("Peri Peri French Fries")
+                .description("Crispy salted potato fries tossed in spicy peri-peri dust")
+                .price(new BigDecimal("130.00")).vegetarian(true).preparationTimeMins(6).available(true)
+                .image("https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=700&q=85").build();
+
+        List<CafeMenuItem> items = List.of(
+                cappuccino,
+                CafeMenuItem.builder().businessId(1L).categoryName("Cold Coffee").itemName("Hazelnut Cold Coffee")
+                        .description("Rich espresso blended with hazelnut and creamy milk")
+                        .price(new BigDecimal("180.00")).vegetarian(true).preparationTimeMins(5).available(true)
+                        .image("https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=700&q=85").build(),
+
+                fries,
+
+                CafeMenuItem.builder().businessId(1L).categoryName("Sides").itemName("French Fries")
+                        .description("Golden crunchy salted French fries with tomato ketchup")
+                        .price(new BigDecimal("110.00")).vegetarian(true).preparationTimeMins(5).available(true)
+                        .image("https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=700&q=85").build(),
+
+                CafeMenuItem.builder().businessId(1L).categoryName("Sandwich").itemName("Paneer Tikka Sandwich")
+                        .description("Charcoal grilled cottage cheese in artisan sourdough")
+                        .price(new BigDecimal("190.00")).vegetarian(true).preparationTimeMins(8).available(true)
+                        .image("https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=700&q=85").build(),
+
+                CafeMenuItem.builder().businessId(1L).categoryName("Bakery").itemName("Butter Croissant")
+                        .description("Flaky golden French butter pastry baked fresh daily")
+                        .price(new BigDecimal("120.00")).vegetarian(true).preparationTimeMins(2).available(true)
+                        .image("https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=700&q=85").build(),
+
+                CafeMenuItem.builder().businessId(1L).categoryName("Cold Coffee").itemName("Cold Brew")
+                        .description("Slow steeped 18-hour single origin cold black coffee")
+                        .price(new BigDecimal("170.00")).vegetarian(true).preparationTimeMins(2).available(true)
+                        .image("https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=700&q=85").build(),
+
+                CafeMenuItem.builder().businessId(1L).categoryName("Desserts").itemName("Chocolate Brownie")
+                        .description("Warm fudge chocolate brownie with Belgian chocolate ganache")
+                        .price(new BigDecimal("160.00")).vegetarian(true).preparationTimeMins(3).available(true)
+                        .image("https://images.unsplash.com/photo-1564355808539-22fda35bed7e?w=700&q=85").build(),
+
+                CafeMenuItem.builder().businessId(1L).categoryName("Pizza").itemName("Farmhouse Pizza")
+                        .description("Hand tossed crust with mozzarella, bell peppers, olives & corn")
+                        .price(new BigDecimal("280.00")).vegetarian(true).preparationTimeMins(14).available(true)
+                        .image("https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=700&q=85").build(),
+
+                CafeMenuItem.builder().businessId(1L).categoryName("Main Course").itemName("Creamy Alfredo Pasta")
+                        .description("Penne in rich parmesan herb cream sauce with garlic toast")
+                        .price(new BigDecimal("240.00")).vegetarian(true).preparationTimeMins(12).available(true)
+                        .image("https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=700&q=85").build(),
+
+                CafeMenuItem.builder().businessId(1L).categoryName("Cold Coffee").itemName("Iced Caramel Macchiato")
+                        .description("Layered espresso, vanilla syrup, cold milk and caramel drizzle")
+                        .price(new BigDecimal("195.00")).vegetarian(true).preparationTimeMins(4).available(true)
+                        .image("https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=700&q=85").build(),
+
+                CafeMenuItem.builder().businessId(1L).categoryName("Tea").itemName("Masala Chai")
+                        .description("Authentic Indian spiced milk tea brewed with cardamom & ginger")
+                        .price(new BigDecimal("60.00")).vegetarian(true).preparationTimeMins(4).available(true)
+                        .image("https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=700&q=85").build()
+        );
+
+        menuItemRepository.saveAll(items);
+    }
+
+    private void seedOrdersAndPayments() {
+        if (orderRepository.count() > 0) return;
+
+        log.info("Seeding realistic dummy data for Cafe Reports (Orders, Items, Bills, Payments)...");
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime yesterday = now.minusDays(1);
+        LocalDateTime day2Ago = now.minusDays(2);
+        LocalDateTime day3Ago = now.minusDays(3);
+        LocalDateTime day4Ago = now.minusDays(4);
+        LocalDateTime day5Ago = now.minusDays(5);
+
+        // Order 1 (Today): Dine In - T3 (Rohan Sharma)
+        CafeOrder o1 = CafeOrder.builder()
+                .businessId(1L)
+                .tableId(3L)
+                .tableNumber("T3")
+                .orderNumber("ORD-1001")
+                .orderType(OrderType.DINE_IN)
+                .status(OrderStatus.COMPLETED)
+                .subtotal(new BigDecimal("600.00"))
+                .taxableAmount(new BigDecimal("600.00"))
+                .taxAmount(new BigDecimal("30.00"))
+                .cgstAmount(new BigDecimal("15.00"))
+                .sgstAmount(new BigDecimal("15.00"))
+                .igstAmount(BigDecimal.ZERO)
+                .discountAmount(BigDecimal.ZERO)
+                .serviceChargeAmount(BigDecimal.ZERO)
+                .roundOffAmount(BigDecimal.ZERO)
+                .totalAmount(new BigDecimal("630.00"))
+                .customerName("Rohan Sharma")
+                .customerPhone("9822012345")
+                .billId("BILL-1001")
+                .paymentMethod(PaymentMethod.UPI)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+        o1.addItem(CafeOrderItem.builder().menuItemId(1L).itemName("Artisan Cappuccino").quantity(2).unitPrice(new BigDecimal("160.00")).totalPrice(new BigDecimal("320.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("320.00")).cgstAmount(new BigDecimal("8.00")).sgstAmount(new BigDecimal("8.00")).igstAmount(BigDecimal.ZERO).build());
+        o1.addItem(CafeOrderItem.builder().menuItemId(9L).itemName("Farmhouse Pizza").quantity(1).unitPrice(new BigDecimal("280.00")).totalPrice(new BigDecimal("280.00")).variant("Standard").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("280.00")).cgstAmount(new BigDecimal("7.00")).sgstAmount(new BigDecimal("7.00")).igstAmount(BigDecimal.ZERO).build());
+        o1 = orderRepository.save(o1);
+
+        CafeBill b1 = CafeBill.builder()
+                .id("BILL-1001")
+                .billNumber("INV-1001")
+                .orderId(o1.getId())
+                .orderNumber(o1.getOrderNumber())
+                .tableId(3L)
+                .tableNumber("T3")
+                .customerName("Rohan Sharma")
+                .customerPhone("9822012345")
+                .subtotal(new BigDecimal("600.00"))
+                .taxableAmount(new BigDecimal("600.00"))
+                .gstRate(new BigDecimal("5.00"))
+                .gstAmount(new BigDecimal("30.00"))
+                .cgstRate(new BigDecimal("2.50"))
+                .cgstAmount(new BigDecimal("15.00"))
+                .sgstRate(new BigDecimal("2.50"))
+                .sgstAmount(new BigDecimal("15.00"))
+                .igstRate(BigDecimal.ZERO)
+                .igstAmount(BigDecimal.ZERO)
+                .serviceChargeRate(BigDecimal.ZERO)
+                .serviceChargeAmount(BigDecimal.ZERO)
+                .discountAmount(BigDecimal.ZERO)
+                .roundOff(BigDecimal.ZERO)
+                .grandTotal(new BigDecimal("630.00"))
+                .status(BillStatus.PAID)
+                .orderType("DINE_IN")
+                .paymentId("PAY-1001")
+                .paymentMethod(PaymentMethod.UPI)
+                .createdAt(now)
+                .paidAt(now)
+                .build();
+        billRepository.save(b1);
+
+        paymentRepository.save(CafePayment.builder()
+                .id("PAY-1001")
+                .paymentId("PAY-1001")
+                .billId("BILL-1001")
+                .billNumber("INV-1001")
+                .orderId(o1.getId())
+                .orderNumber(o1.getOrderNumber())
+                .tableId(3L)
+                .tableNumber("T3")
+                .customerName("Rohan Sharma")
+                .amount(new BigDecimal("630.00"))
+                .paymentMethod(PaymentMethod.UPI)
+                .transactionRef("UPI/2026/894101")
+                .status("SUCCESS")
+                .notes("Payment verified via QR")
+                .tenderedAmount(new BigDecimal("630.00"))
+                .changeAmount(BigDecimal.ZERO)
+                .createdAt(now)
+                .completedAt(now)
+                .build());
+
+        // Order 2 (Today): Takeaway (Pooja Kulkarni)
+        CafeOrder o2 = CafeOrder.builder()
+                .businessId(1L)
+                .tableId(null)
+                .tableNumber("Takeaway")
+                .orderNumber("ORD-1002")
+                .orderType(OrderType.TAKEAWAY)
+                .status(OrderStatus.COMPLETED)
+                .subtotal(new BigDecimal("430.00"))
+                .taxableAmount(new BigDecimal("430.00"))
+                .taxAmount(new BigDecimal("21.50"))
+                .cgstAmount(new BigDecimal("10.75"))
+                .sgstAmount(new BigDecimal("10.75"))
+                .igstAmount(BigDecimal.ZERO)
+                .discountAmount(BigDecimal.ZERO)
+                .serviceChargeAmount(BigDecimal.ZERO)
+                .roundOffAmount(new BigDecimal("-0.50"))
+                .totalAmount(new BigDecimal("451.00"))
+                .customerName("Pooja Kulkarni")
+                .customerPhone("9811234567")
+                .billId("BILL-1002")
+                .paymentMethod(PaymentMethod.CASH)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+        o2.addItem(CafeOrderItem.builder().menuItemId(2L).itemName("Hazelnut Cold Coffee").quantity(1).unitPrice(new BigDecimal("180.00")).totalPrice(new BigDecimal("180.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("180.00")).cgstAmount(new BigDecimal("4.50")).sgstAmount(new BigDecimal("4.50")).igstAmount(BigDecimal.ZERO).build());
+        o2.addItem(CafeOrderItem.builder().menuItemId(3L).itemName("Peri Peri French Fries").quantity(1).unitPrice(new BigDecimal("130.00")).totalPrice(new BigDecimal("130.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("130.00")).cgstAmount(new BigDecimal("3.25")).sgstAmount(new BigDecimal("3.25")).igstAmount(BigDecimal.ZERO).build());
+        o2.addItem(CafeOrderItem.builder().menuItemId(6L).itemName("Butter Croissant").quantity(1).unitPrice(new BigDecimal("120.00")).totalPrice(new BigDecimal("120.00")).variant("Fresh Bake").status(OrderItemStatus.SERVED).hsnCode("1905").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("120.00")).cgstAmount(new BigDecimal("3.00")).sgstAmount(new BigDecimal("3.00")).igstAmount(BigDecimal.ZERO).build());
+        o2 = orderRepository.save(o2);
+
+        CafeBill b2 = CafeBill.builder()
+                .id("BILL-1002")
+                .billNumber("INV-1002")
+                .orderId(o2.getId())
+                .orderNumber(o2.getOrderNumber())
+                .customerName("Pooja Kulkarni")
+                .customerPhone("9811234567")
+                .subtotal(new BigDecimal("430.00"))
+                .taxableAmount(new BigDecimal("430.00"))
+                .gstRate(new BigDecimal("5.00"))
+                .gstAmount(new BigDecimal("21.50"))
+                .cgstRate(new BigDecimal("2.50"))
+                .cgstAmount(new BigDecimal("10.75"))
+                .sgstRate(new BigDecimal("2.50"))
+                .sgstAmount(new BigDecimal("10.75"))
+                .igstRate(BigDecimal.ZERO)
+                .igstAmount(BigDecimal.ZERO)
+                .roundOff(new BigDecimal("-0.50"))
+                .grandTotal(new BigDecimal("451.00"))
+                .status(BillStatus.PAID)
+                .orderType("TAKEAWAY")
+                .paymentId("PAY-1002")
+                .paymentMethod(PaymentMethod.CASH)
+                .createdAt(now)
+                .paidAt(now)
+                .build();
+        billRepository.save(b2);
+
+        paymentRepository.save(CafePayment.builder()
+                .id("PAY-1002")
+                .paymentId("PAY-1002")
+                .billId("BILL-1002")
+                .billNumber("INV-1002")
+                .orderId(o2.getId())
+                .orderNumber(o2.getOrderNumber())
+                .customerName("Pooja Kulkarni")
+                .amount(new BigDecimal("451.00"))
+                .paymentMethod(PaymentMethod.CASH)
+                .transactionRef("CSH-1002")
+                .status("SUCCESS")
+                .notes("Cash received at register")
+                .tenderedAmount(new BigDecimal("500.00"))
+                .changeAmount(new BigDecimal("49.00"))
+                .createdAt(now)
+                .completedAt(now)
+                .build());
+
+        // Order 3 (Today): Dine In - T7 (Aditya Patil)
+        CafeOrder o3 = CafeOrder.builder()
+                .businessId(1L)
+                .tableId(7L)
+                .tableNumber("T7")
+                .orderNumber("ORD-1003")
+                .orderType(OrderType.DINE_IN)
+                .status(OrderStatus.COMPLETED)
+                .subtotal(new BigDecimal("670.00"))
+                .taxableAmount(new BigDecimal("670.00"))
+                .taxAmount(new BigDecimal("33.50"))
+                .cgstAmount(new BigDecimal("16.75"))
+                .sgstAmount(new BigDecimal("16.75"))
+                .igstAmount(BigDecimal.ZERO)
+                .roundOffAmount(new BigDecimal("0.50"))
+                .totalAmount(new BigDecimal("704.00"))
+                .customerName("Aditya Patil")
+                .customerPhone("9765432109")
+                .billId("BILL-1003")
+                .paymentMethod(PaymentMethod.CARD)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+        o3.addItem(CafeOrderItem.builder().menuItemId(10L).itemName("Creamy Alfredo Pasta").quantity(1).unitPrice(new BigDecimal("240.00")).totalPrice(new BigDecimal("240.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("240.00")).cgstAmount(new BigDecimal("6.00")).sgstAmount(new BigDecimal("6.00")).igstAmount(BigDecimal.ZERO).build());
+        o3.addItem(CafeOrderItem.builder().menuItemId(11L).itemName("Iced Caramel Macchiato").quantity(2).unitPrice(new BigDecimal("195.00")).totalPrice(new BigDecimal("390.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("390.00")).cgstAmount(new BigDecimal("9.75")).sgstAmount(new BigDecimal("9.75")).igstAmount(BigDecimal.ZERO).build());
+        o3.addItem(CafeOrderItem.builder().menuItemId(12L).itemName("Masala Chai").quantity(1).unitPrice(new BigDecimal("60.00")).totalPrice(new BigDecimal("60.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("60.00")).cgstAmount(new BigDecimal("1.50")).sgstAmount(new BigDecimal("1.50")).igstAmount(BigDecimal.ZERO).build());
+        o3 = orderRepository.save(o3);
+
+        CafeBill b3 = CafeBill.builder()
+                .id("BILL-1003")
+                .billNumber("INV-1003")
+                .orderId(o3.getId())
+                .orderNumber(o3.getOrderNumber())
+                .tableId(7L)
+                .tableNumber("T7")
+                .customerName("Aditya Patil")
+                .customerPhone("9765432109")
+                .subtotal(new BigDecimal("670.00"))
+                .taxableAmount(new BigDecimal("670.00"))
+                .gstRate(new BigDecimal("5.00"))
+                .gstAmount(new BigDecimal("33.50"))
+                .cgstRate(new BigDecimal("2.50"))
+                .cgstAmount(new BigDecimal("16.75"))
+                .sgstRate(new BigDecimal("2.50"))
+                .sgstAmount(new BigDecimal("16.75"))
+                .roundOff(new BigDecimal("0.50"))
+                .grandTotal(new BigDecimal("704.00"))
+                .status(BillStatus.PAID)
+                .orderType("DINE_IN")
+                .paymentId("PAY-1003")
+                .paymentMethod(PaymentMethod.CARD)
+                .createdAt(now)
+                .paidAt(now)
+                .build();
+        billRepository.save(b3);
+
+        paymentRepository.save(CafePayment.builder()
+                .id("PAY-1003")
+                .paymentId("PAY-1003")
+                .billId("BILL-1003")
+                .billNumber("INV-1003")
+                .orderId(o3.getId())
+                .orderNumber(o3.getOrderNumber())
+                .tableId(7L)
+                .tableNumber("T7")
+                .customerName("Aditya Patil")
+                .amount(new BigDecimal("704.00"))
+                .paymentMethod(PaymentMethod.CARD)
+                .transactionRef("POS-HDFC-99321")
+                .status("SUCCESS")
+                .notes("POS card swipe")
+                .tenderedAmount(new BigDecimal("704.00"))
+                .changeAmount(BigDecimal.ZERO)
+                .createdAt(now)
+                .completedAt(now)
+                .build());
+
+        // Order 4 (Yesterday): Dine In - T5 (Sameer Joshi)
+        CafeOrder o4 = CafeOrder.builder()
+                .businessId(1L)
+                .tableId(5L)
+                .tableNumber("T5")
+                .orderNumber("ORD-1004")
+                .orderType(OrderType.DINE_IN)
+                .status(OrderStatus.COMPLETED)
+                .subtotal(new BigDecimal("710.00"))
+                .taxableAmount(new BigDecimal("710.00"))
+                .taxAmount(new BigDecimal("35.50"))
+                .cgstAmount(new BigDecimal("17.75"))
+                .sgstAmount(new BigDecimal("17.75"))
+                .roundOffAmount(new BigDecimal("0.50"))
+                .totalAmount(new BigDecimal("746.00"))
+                .customerName("Sameer Joshi")
+                .customerPhone("9422033445")
+                .billId("BILL-1004")
+                .paymentMethod(PaymentMethod.UPI)
+                .createdAt(yesterday)
+                .updatedAt(yesterday)
+                .build();
+        o4.addItem(CafeOrderItem.builder().menuItemId(5L).itemName("Paneer Tikka Sandwich").quantity(2).unitPrice(new BigDecimal("190.00")).totalPrice(new BigDecimal("380.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("380.00")).cgstAmount(new BigDecimal("9.50")).sgstAmount(new BigDecimal("9.50")).igstAmount(BigDecimal.ZERO).build());
+        o4.addItem(CafeOrderItem.builder().menuItemId(8L).itemName("Chocolate Brownie").quantity(1).unitPrice(new BigDecimal("160.00")).totalPrice(new BigDecimal("160.00")).variant("Standard").status(OrderItemStatus.SERVED).hsnCode("1905").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("160.00")).cgstAmount(new BigDecimal("4.00")).sgstAmount(new BigDecimal("4.00")).igstAmount(BigDecimal.ZERO).build());
+        o4.addItem(CafeOrderItem.builder().menuItemId(7L).itemName("Cold Brew").quantity(1).unitPrice(new BigDecimal("170.00")).totalPrice(new BigDecimal("170.00")).variant("Standard").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("170.00")).cgstAmount(new BigDecimal("4.25")).sgstAmount(new BigDecimal("4.25")).igstAmount(BigDecimal.ZERO).build());
+        o4 = orderRepository.save(o4);
+
+        CafeBill b4 = CafeBill.builder()
+                .id("BILL-1004")
+                .billNumber("INV-1004")
+                .orderId(o4.getId())
+                .orderNumber(o4.getOrderNumber())
+                .tableId(5L)
+                .tableNumber("T5")
+                .customerName("Sameer Joshi")
+                .customerPhone("9422033445")
+                .subtotal(new BigDecimal("710.00"))
+                .taxableAmount(new BigDecimal("710.00"))
+                .gstRate(new BigDecimal("5.00"))
+                .gstAmount(new BigDecimal("35.50"))
+                .cgstRate(new BigDecimal("2.50"))
+                .cgstAmount(new BigDecimal("17.75"))
+                .sgstRate(new BigDecimal("2.50"))
+                .sgstAmount(new BigDecimal("17.75"))
+                .roundOff(new BigDecimal("0.50"))
+                .grandTotal(new BigDecimal("746.00"))
+                .status(BillStatus.PAID)
+                .orderType("DINE_IN")
+                .paymentId("PAY-1004")
+                .paymentMethod(PaymentMethod.UPI)
+                .createdAt(yesterday)
+                .paidAt(yesterday)
+                .build();
+        billRepository.save(b4);
+
+        paymentRepository.save(CafePayment.builder()
+                .id("PAY-1004")
+                .paymentId("PAY-1004")
+                .billId("BILL-1004")
+                .billNumber("INV-1004")
+                .orderId(o4.getId())
+                .orderNumber(o4.getOrderNumber())
+                .tableId(5L)
+                .tableNumber("T5")
+                .customerName("Sameer Joshi")
+                .amount(new BigDecimal("746.00"))
+                .paymentMethod(PaymentMethod.UPI)
+                .transactionRef("UPI/2026/778812")
+                .status("SUCCESS")
+                .notes("GPay QR settlement")
+                .tenderedAmount(new BigDecimal("746.00"))
+                .changeAmount(BigDecimal.ZERO)
+                .createdAt(yesterday)
+                .completedAt(yesterday)
+                .build());
+
+        // Order 5 (Yesterday): Delivery (Ananya Sen)
+        CafeOrder o5 = CafeOrder.builder()
+                .businessId(1L)
+                .tableId(null)
+                .tableNumber("Delivery")
+                .orderNumber("ORD-1005")
+                .orderType(OrderType.DELIVERY)
+                .status(OrderStatus.COMPLETED)
+                .subtotal(new BigDecimal("520.00"))
+                .taxableAmount(new BigDecimal("520.00"))
+                .taxAmount(new BigDecimal("26.00"))
+                .cgstAmount(new BigDecimal("13.00"))
+                .sgstAmount(new BigDecimal("13.00"))
+                .totalAmount(new BigDecimal("546.00"))
+                .customerName("Ananya Sen")
+                .customerPhone("9833411223")
+                .deliveryAddress("Flat 402, Green Glen Heights, Koregaon Park, Pune")
+                .billId("BILL-1005")
+                .paymentMethod(PaymentMethod.WALLET)
+                .createdAt(yesterday)
+                .updatedAt(yesterday)
+                .build();
+        o5.addItem(CafeOrderItem.builder().menuItemId(9L).itemName("Farmhouse Pizza").quantity(1).unitPrice(new BigDecimal("280.00")).totalPrice(new BigDecimal("280.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("280.00")).cgstAmount(new BigDecimal("7.00")).sgstAmount(new BigDecimal("7.00")).igstAmount(BigDecimal.ZERO).build());
+        o5.addItem(CafeOrderItem.builder().menuItemId(10L).itemName("Creamy Alfredo Pasta").quantity(1).unitPrice(new BigDecimal("240.00")).totalPrice(new BigDecimal("240.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("240.00")).cgstAmount(new BigDecimal("6.00")).sgstAmount(new BigDecimal("6.00")).igstAmount(BigDecimal.ZERO).build());
+        o5 = orderRepository.save(o5);
+
+        CafeBill b5 = CafeBill.builder()
+                .id("BILL-1005")
+                .billNumber("INV-1005")
+                .orderId(o5.getId())
+                .orderNumber(o5.getOrderNumber())
+                .customerName("Ananya Sen")
+                .customerPhone("9833411223")
+                .deliveryAddress("Flat 402, Green Glen Heights, Koregaon Park, Pune")
+                .subtotal(new BigDecimal("520.00"))
+                .taxableAmount(new BigDecimal("520.00"))
+                .gstRate(new BigDecimal("5.00"))
+                .gstAmount(new BigDecimal("26.00"))
+                .cgstRate(new BigDecimal("2.50"))
+                .cgstAmount(new BigDecimal("13.00"))
+                .sgstRate(new BigDecimal("2.50"))
+                .sgstAmount(new BigDecimal("13.00"))
+                .grandTotal(new BigDecimal("546.00"))
+                .status(BillStatus.PAID)
+                .orderType("DELIVERY")
+                .paymentId("PAY-1005")
+                .paymentMethod(PaymentMethod.WALLET)
+                .createdAt(yesterday)
+                .paidAt(yesterday)
+                .build();
+        billRepository.save(b5);
+
+        paymentRepository.save(CafePayment.builder()
+                .id("PAY-1005")
+                .paymentId("PAY-1005")
+                .billId("BILL-1005")
+                .billNumber("INV-1005")
+                .orderId(o5.getId())
+                .orderNumber(o5.getOrderNumber())
+                .customerName("Ananya Sen")
+                .amount(new BigDecimal("546.00"))
+                .paymentMethod(PaymentMethod.WALLET)
+                .transactionRef("PAYTM-WLT-55410")
+                .status("SUCCESS")
+                .notes("Paytm wallet checkout")
+                .tenderedAmount(new BigDecimal("546.00"))
+                .changeAmount(BigDecimal.ZERO)
+                .createdAt(yesterday)
+                .completedAt(yesterday)
+                .build());
+
+        // Order 6 (3 Days Ago): Dine In - T1 (Kunal Roy)
+        CafeOrder o6 = CafeOrder.builder()
+                .businessId(1L)
+                .tableId(1L)
+                .tableNumber("T1")
+                .orderNumber("ORD-1006")
+                .orderType(OrderType.DINE_IN)
+                .status(OrderStatus.COMPLETED)
+                .subtotal(new BigDecimal("450.00"))
+                .taxableAmount(new BigDecimal("450.00"))
+                .taxAmount(new BigDecimal("22.50"))
+                .cgstAmount(new BigDecimal("11.25"))
+                .sgstAmount(new BigDecimal("11.25"))
+                .roundOffAmount(new BigDecimal("-0.50"))
+                .totalAmount(new BigDecimal("472.00"))
+                .customerName("Kunal Roy")
+                .customerPhone("9890123456")
+                .billId("BILL-1006")
+                .paymentMethod(PaymentMethod.CASH)
+                .createdAt(day3Ago)
+                .updatedAt(day3Ago)
+                .build();
+        o6.addItem(CafeOrderItem.builder().menuItemId(1L).itemName("Artisan Cappuccino").quantity(1).unitPrice(new BigDecimal("160.00")).totalPrice(new BigDecimal("160.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("160.00")).cgstAmount(new BigDecimal("4.00")).sgstAmount(new BigDecimal("4.00")).igstAmount(BigDecimal.ZERO).build());
+        o6.addItem(CafeOrderItem.builder().menuItemId(5L).itemName("Paneer Tikka Sandwich").quantity(1).unitPrice(new BigDecimal("190.00")).totalPrice(new BigDecimal("190.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("190.00")).cgstAmount(new BigDecimal("4.75")).sgstAmount(new BigDecimal("4.75")).igstAmount(BigDecimal.ZERO).build());
+        o6.addItem(CafeOrderItem.builder().menuItemId(4L).itemName("French Fries").quantity(1).unitPrice(new BigDecimal("110.00")).totalPrice(new BigDecimal("110.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("110.00")).cgstAmount(new BigDecimal("2.75")).sgstAmount(new BigDecimal("2.75")).igstAmount(BigDecimal.ZERO).build());
+        o6 = orderRepository.save(o6);
+
+        CafeBill b6 = CafeBill.builder()
+                .id("BILL-1006")
+                .billNumber("INV-1006")
+                .orderId(o6.getId())
+                .orderNumber(o6.getOrderNumber())
+                .tableId(1L)
+                .tableNumber("T1")
+                .customerName("Kunal Roy")
+                .customerPhone("9890123456")
+                .subtotal(new BigDecimal("450.00"))
+                .taxableAmount(new BigDecimal("450.00"))
+                .gstRate(new BigDecimal("5.00"))
+                .gstAmount(new BigDecimal("22.50"))
+                .cgstRate(new BigDecimal("2.50"))
+                .cgstAmount(new BigDecimal("11.25"))
+                .sgstRate(new BigDecimal("2.50"))
+                .sgstAmount(new BigDecimal("11.25"))
+                .roundOff(new BigDecimal("-0.50"))
+                .grandTotal(new BigDecimal("472.00"))
+                .status(BillStatus.PAID)
+                .orderType("DINE_IN")
+                .paymentId("PAY-1006")
+                .paymentMethod(PaymentMethod.CASH)
+                .createdAt(day3Ago)
+                .paidAt(day3Ago)
+                .build();
+        billRepository.save(b6);
+
+        paymentRepository.save(CafePayment.builder()
+                .id("PAY-1006")
+                .paymentId("PAY-1006")
+                .billId("BILL-1006")
+                .billNumber("INV-1006")
+                .orderId(o6.getId())
+                .orderNumber(o6.getOrderNumber())
+                .tableId(1L)
+                .tableNumber("T1")
+                .customerName("Kunal Roy")
+                .amount(new BigDecimal("472.00"))
+                .paymentMethod(PaymentMethod.CASH)
+                .transactionRef("CSH-1006")
+                .status("SUCCESS")
+                .notes("Cash received at counter")
+                .tenderedAmount(new BigDecimal("500.00"))
+                .changeAmount(new BigDecimal("28.00"))
+                .createdAt(day3Ago)
+                .completedAt(day3Ago)
+                .build());
+
+        // Order 7 (4 Days Ago): Dine In - T10 (Vikram Mehta - Corporate Nexus IT)
+        CafeOrder o7 = CafeOrder.builder()
+                .businessId(1L)
+                .tableId(10L)
+                .tableNumber("T10")
+                .orderNumber("ORD-1007")
+                .orderType(OrderType.DINE_IN)
+                .status(OrderStatus.COMPLETED)
+                .subtotal(new BigDecimal("1320.00"))
+                .taxableAmount(new BigDecimal("1320.00"))
+                .taxAmount(new BigDecimal("66.00"))
+                .cgstAmount(new BigDecimal("33.00"))
+                .sgstAmount(new BigDecimal("33.00"))
+                .totalAmount(new BigDecimal("1386.00"))
+                .customerName("Vikram Mehta (Nexus IT)")
+                .customerPhone("9820098765")
+                .customerGstin("27AABCN1234F1Z8")
+                .billId("BILL-1007")
+                .paymentMethod(PaymentMethod.CARD)
+                .createdAt(day4Ago)
+                .updatedAt(day4Ago)
+                .build();
+        o7.addItem(CafeOrderItem.builder().menuItemId(9L).itemName("Farmhouse Pizza").quantity(2).unitPrice(new BigDecimal("280.00")).totalPrice(new BigDecimal("560.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("560.00")).cgstAmount(new BigDecimal("14.00")).sgstAmount(new BigDecimal("14.00")).igstAmount(BigDecimal.ZERO).build());
+        o7.addItem(CafeOrderItem.builder().menuItemId(10L).itemName("Creamy Alfredo Pasta").quantity(2).unitPrice(new BigDecimal("240.00")).totalPrice(new BigDecimal("480.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("480.00")).cgstAmount(new BigDecimal("12.00")).sgstAmount(new BigDecimal("12.00")).igstAmount(BigDecimal.ZERO).build());
+        o7.addItem(CafeOrderItem.builder().menuItemId(3L).itemName("Peri Peri French Fries").quantity(2).unitPrice(new BigDecimal("130.00")).totalPrice(new BigDecimal("260.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("260.00")).cgstAmount(new BigDecimal("6.50")).sgstAmount(new BigDecimal("6.50")).igstAmount(BigDecimal.ZERO).build());
+        o7 = orderRepository.save(o7);
+
+        CafeBill b7 = CafeBill.builder()
+                .id("BILL-1007")
+                .billNumber("INV-1007")
+                .orderId(o7.getId())
+                .orderNumber(o7.getOrderNumber())
+                .tableId(10L)
+                .tableNumber("T10")
+                .customerName("Vikram Mehta (Nexus IT)")
+                .customerPhone("9820098765")
+                .customerGstin("27AABCN1234F1Z8")
+                .subtotal(new BigDecimal("1320.00"))
+                .taxableAmount(new BigDecimal("1320.00"))
+                .gstRate(new BigDecimal("5.00"))
+                .gstAmount(new BigDecimal("66.00"))
+                .cgstRate(new BigDecimal("2.50"))
+                .cgstAmount(new BigDecimal("33.00"))
+                .sgstRate(new BigDecimal("2.50"))
+                .sgstAmount(new BigDecimal("33.00"))
+                .grandTotal(new BigDecimal("1386.00"))
+                .status(BillStatus.PAID)
+                .orderType("DINE_IN")
+                .paymentId("PAY-1007")
+                .paymentMethod(PaymentMethod.CARD)
+                .createdAt(day4Ago)
+                .paidAt(day4Ago)
+                .build();
+        billRepository.save(b7);
+
+        paymentRepository.save(CafePayment.builder()
+                .id("PAY-1007")
+                .paymentId("PAY-1007")
+                .billId("BILL-1007")
+                .billNumber("INV-1007")
+                .orderId(o7.getId())
+                .orderNumber(o7.getOrderNumber())
+                .tableId(10L)
+                .tableNumber("T10")
+                .customerName("Vikram Mehta (Nexus IT)")
+                .amount(new BigDecimal("1386.00"))
+                .paymentMethod(PaymentMethod.CARD)
+                .transactionRef("POS-CORP-4401")
+                .status("SUCCESS")
+                .notes("Corporate Card Payment")
+                .tenderedAmount(new BigDecimal("1386.00"))
+                .changeAmount(BigDecimal.ZERO)
+                .createdAt(day4Ago)
+                .completedAt(day4Ago)
+                .build());
+
+        // Order 8 (5 Days Ago): Dine In - T4 (Neha Gupta)
+        CafeOrder o8 = CafeOrder.builder()
+                .businessId(1L)
+                .tableId(4L)
+                .tableNumber("T4")
+                .orderNumber("ORD-1008")
+                .orderType(OrderType.DINE_IN)
+                .status(OrderStatus.COMPLETED)
+                .subtotal(new BigDecimal("540.00"))
+                .taxableAmount(new BigDecimal("540.00"))
+                .taxAmount(new BigDecimal("27.00"))
+                .cgstAmount(new BigDecimal("13.50"))
+                .sgstAmount(new BigDecimal("13.50"))
+                .totalAmount(new BigDecimal("567.00"))
+                .customerName("Neha Gupta")
+                .customerPhone("9819088776")
+                .billId("BILL-1008")
+                .paymentMethod(PaymentMethod.UPI)
+                .createdAt(day5Ago)
+                .updatedAt(day5Ago)
+                .build();
+        o8.addItem(CafeOrderItem.builder().menuItemId(2L).itemName("Hazelnut Cold Coffee").quantity(1).unitPrice(new BigDecimal("180.00")).totalPrice(new BigDecimal("180.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("180.00")).cgstAmount(new BigDecimal("4.50")).sgstAmount(new BigDecimal("4.50")).igstAmount(BigDecimal.ZERO).build());
+        o8.addItem(CafeOrderItem.builder().menuItemId(1L).itemName("Artisan Cappuccino").quantity(1).unitPrice(new BigDecimal("160.00")).totalPrice(new BigDecimal("160.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("996331").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("160.00")).cgstAmount(new BigDecimal("4.00")).sgstAmount(new BigDecimal("4.00")).igstAmount(BigDecimal.ZERO).build());
+        o8.addItem(CafeOrderItem.builder().menuItemId(8L).itemName("Chocolate Brownie").quantity(1).unitPrice(new BigDecimal("160.00")).totalPrice(new BigDecimal("160.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("1905").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("160.00")).cgstAmount(new BigDecimal("4.00")).sgstAmount(new BigDecimal("4.00")).igstAmount(BigDecimal.ZERO).build());
+        o8.addItem(CafeOrderItem.builder().menuItemId(6L).itemName("Butter Croissant").quantity(1).unitPrice(new BigDecimal("120.00")).totalPrice(new BigDecimal("120.00")).variant("Regular").status(OrderItemStatus.SERVED).hsnCode("1905").taxRate(new BigDecimal("5.00")).taxableAmount(new BigDecimal("120.00")).cgstAmount(new BigDecimal("3.00")).sgstAmount(new BigDecimal("3.00")).igstAmount(BigDecimal.ZERO).build());
+        o8 = orderRepository.save(o8);
+
+        CafeBill b8 = CafeBill.builder()
+                .id("BILL-1008")
+                .billNumber("INV-1008")
+                .orderId(o8.getId())
+                .orderNumber(o8.getOrderNumber())
+                .tableId(4L)
+                .tableNumber("T4")
+                .customerName("Neha Gupta")
+                .customerPhone("9819088776")
+                .subtotal(new BigDecimal("540.00"))
+                .taxableAmount(new BigDecimal("540.00"))
+                .gstRate(new BigDecimal("5.00"))
+                .gstAmount(new BigDecimal("27.00"))
+                .cgstRate(new BigDecimal("2.50"))
+                .cgstAmount(new BigDecimal("13.50"))
+                .sgstRate(new BigDecimal("2.50"))
+                .sgstAmount(new BigDecimal("13.50"))
+                .grandTotal(new BigDecimal("567.00"))
+                .status(BillStatus.PAID)
+                .orderType("DINE_IN")
+                .paymentId("PAY-1008")
+                .paymentMethod(PaymentMethod.UPI)
+                .createdAt(day5Ago)
+                .paidAt(day5Ago)
+                .build();
+        billRepository.save(b8);
+
+        paymentRepository.save(CafePayment.builder()
+                .id("PAY-1008")
+                .paymentId("PAY-1008")
+                .billId("BILL-1008")
+                .billNumber("INV-1008")
+                .orderId(o8.getId())
+                .orderNumber(o8.getOrderNumber())
+                .tableId(4L)
+                .tableNumber("T4")
+                .customerName("Neha Gupta")
+                .amount(new BigDecimal("567.00"))
+                .paymentMethod(PaymentMethod.UPI)
+                .transactionRef("UPI/2026/119933")
+                .status("SUCCESS")
+                .notes("UPI PhonePe QR payment")
+                .tenderedAmount(new BigDecimal("567.00"))
+                .changeAmount(BigDecimal.ZERO)
+                .createdAt(day5Ago)
+                .completedAt(day5Ago)
+                .build());
+
+        log.info("Cafe dummy report data successfully seeded with 8 completed orders, bills, and payments!");
+    }
+}

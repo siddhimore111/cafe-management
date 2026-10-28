@@ -1,0 +1,74 @@
+@import './cafeUI.css';
+
+/**
+ * ============================================================================
+ * ITEM CUSTOMIZATION MODAL STYLESHEET (ItemCustomizationModal.css)
+ * Notion Minimalist • Recipe Modifiers, Variant Selection & Add-ons
+ * ============================================================================
+ */
+
+.customization-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 16px);
+  width: 100%;
+  box-sizing: border-box;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: var(--apple-text-primary, #37352F);
+  font-variant-numeric: tabular-nums;
+}
+
+.customization-group-card {
+  background: var(--apple-surface, #FFFFFF);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  border-radius: var(--radius-lg, 8px);
+  padding: 16px;
+  box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
+}
+
+.customization-group-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.customization-group-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--apple-text-primary, #37352F);
+  margin: 0;
+}
+
+.customization-options-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.customization-option-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 12px;
+  border-radius: var(--radius-md, 6px);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  background: var(--apple-surface, #FFFFFF);
+  color: var(--apple-text-primary, #37352F);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+
+.customization-option-pill:hover {
+  background: rgba(55, 53, 47, 0.05);
+  border-color: #D3D3D0;
+}
+
+.customization-option-pill.active {
+  background: var(--primary-subtle, #EBF1FA);
+  border-color: var(--primary, #3366CC);
+  color: var(--primary, #3366CC);
+  font-weight: 600;
+}

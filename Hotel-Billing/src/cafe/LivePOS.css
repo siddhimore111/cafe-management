@@ -1,0 +1,765 @@
+@import './cafeUI.css';
+
+/**
+ * ============================================================================
+ * LIVE POS STYLESHEET (LivePOS.css)
+ * Notion Minimalist • High-Velocity Counter & Dine-in Billing
+ * ============================================================================
+ */
+
+.livepos-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 16px);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: var(--apple-text-primary, #37352F);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 1. Header & Quick Controls */
+.livepos-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  background: var(--apple-surface, #FFFFFF);
+  padding: 16px 20px;
+  border-radius: var(--radius-xl, 10px);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
+}
+
+.livepos-header-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--apple-text-primary, #37352F);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.livepos-badge-status {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill, 9999px);
+  background: var(--apple-status-avail-bg, #EDF3EC);
+  color: var(--apple-status-avail-text, #2A6836);
+  border: 1px solid var(--apple-status-avail-border, #D3E5D2);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* 2. Responsive 2-Column POS Layout Grid */
+.livepos-layout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(360px, 1fr);
+  gap: 20px;
+  align-items: start;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1024px) {
+  .livepos-layout-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 3. Catalog Section & Filters */
+.livepos-catalog-panel {
+  background: var(--apple-surface, #FFFFFF);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  border-radius: var(--radius-xl, 10px);
+  padding: 20px;
+  box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
+  box-sizing: border-box;
+}
+
+.livepos-category-scroller {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 16px;
+  scrollbar-width: thin;
+}
+
+.livepos-category-scroller::-webkit-scrollbar {
+  height: 4px;
+}
+
+.livepos-category-scroller::-webkit-scrollbar-thumb {
+  background: #E3E2E0;
+  border-radius: 4px;
+}
+
+.livepos-category-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-md, 6px);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  background: var(--apple-surface, #FFFFFF);
+  color: var(--apple-text-secondary, #787774);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.livepos-category-btn:hover {
+  background: rgba(55, 53, 47, 0.05);
+  color: var(--apple-text-primary, #37352F);
+  border-color: #D3D3D0;
+}
+
+.livepos-category-btn.active {
+  background: var(--primary, #3366CC);
+  color: #FFFFFF;
+  border-color: var(--primary, #3366CC);
+  font-weight: 600;
+}
+
+/* 4. Menu Item Card Grid */
+.livepos-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 14px;
+}
+
+.livepos-item-card {
+  background: var(--apple-surface, #FFFFFF);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  border-radius: var(--radius-lg, 8px);
+  padding: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+}
+
+.livepos-item-card:hover {
+  border-color: #D3D3D0;
+  box-shadow: 0 3px 8px rgba(15, 15, 15, 0.06);
+  transform: translateY(-1px);
+}
+
+.livepos-item-card:active {
+  transform: translateY(0);
+}
+
+.livepos-item-image {
+  width: 100%;
+  height: 110px;
+  border-radius: var(--radius-md, 6px);
+  object-fit: cover;
+  background: var(--apple-surface-inset, #F1F1EF);
+  margin-bottom: 10px;
+}
+
+.livepos-item-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--apple-text-primary, #37352F);
+  margin: 0 0 4px;
+  line-height: 1.25;
+}
+
+.livepos-item-price {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--apple-text-primary, #37352F);
+  margin-top: 6px;
+}
+
+/* 5. Cart / Order Ledger Sheet */
+.livepos-cart-panel {
+  background: var(--apple-surface, #FFFFFF);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  border-radius: var(--radius-xl, 10px);
+  padding: 20px;
+  box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
+  box-sizing: border-box;
+  position: sticky;
+  top: 16px;
+}
+
+.livepos-cart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--apple-border, #E9E9E7);
+  margin-bottom: 14px;
+}
+
+.livepos-cart-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(55, 53, 47, 0.06);
+}
+
+.livepos-qty-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--apple-surface-inset, #F1F1EF);
+  padding: 3px 8px;
+  border-radius: var(--radius-md, 6px);
+  border: 1px solid var(--apple-border, #E9E9E7);
+}
+
+.livepos-btn-action {
+  background: var(--primary, #3366CC);
+  color: #FFFFFF;
+  border: 1px solid var(--primary, #3366CC);
+  border-radius: var(--radius-md, 6px);
+  padding: 10px 18px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  width: 100%;
+}
+
+.livepos-btn-action:hover:not(:disabled) {
+  background: var(--primary-hover, #2952A3);
+  border-color: var(--primary-hover, #2952A3);
+  box-shadow: 0 2px 4px rgba(15, 15, 15, 0.08);
+}
+
+
+/* Live POS Micro-Animations */
+.livepos-cart-row {
+  animation: cartItemSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.livepos-qty-pill button {
+  transition: transform 0.12s ease;
+}
+
+.livepos-qty-pill button:active {
+  transform: scale(0.85);
+}
+
+.livepos-item-card {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.livepos-item-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(15, 15, 15, 0.08);
+}
+
+
+/* Modern Notion POS Item Card */
+.cafe-pos-item-card,
+.livepos-item-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: #FFFFFF;
+  border: 1px solid var(--apple-border, #E9E9E7);
+  border-radius: 10px;
+  padding: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease, border-color 0.15s ease;
+  position: relative;
+  box-shadow: 0 1px 2px rgba(15, 15, 15, 0.03);
+  width: 100%;
+  box-sizing: border-box;
+  outline: none;
+  font-family: inherit;
+}
+
+.cafe-pos-item-card:hover:not(:disabled),
+.livepos-item-card:hover:not(:disabled) {
+  border-color: #3366CC;
+  box-shadow: 0 4px 12px rgba(51, 102, 204, 0.1);
+  transform: translateY(-2px);
+}
+
+.cafe-pos-item-card:active:not(:disabled),
+.livepos-item-card:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.cafe-pos-item-card:disabled,
+.livepos-item-card:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background-color: #FAFAFA;
+}
+
+/* ============================================================================
+   TACTILE MICRO-INTERACTIONS & SPRING ANIMATIONS
+   ============================================================================ */
+
+/* 1. Spring Cart Bump Animation */
+@keyframes cartBumpSpring {
+  0% { transform: scale(1); }
+  25% { transform: scale(1.24) translateY(-2px); }
+  50% { transform: scale(0.94); }
+  75% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+.livepos-cart-bump {
+  animation: cartBumpSpring 0.38s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  color: var(--primary, #3366CC) !important;
+}
+
+/* 2. Badge Pop Animation */
+@keyframes badgePop {
+  0% { transform: scale(0.8); }
+  45% { transform: scale(1.35); }
+  75% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+
+.livepos-badge-pop {
+  animation: badgePop 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+/* 3. New Cart Row Entry & Highlight Pulse */
+@keyframes cartRowHighlight {
+  0% { background-color: rgba(51, 102, 204, 0.14); }
+  100% { background-color: transparent; }
+}
+
+.livepos-row-new {
+  animation: cartRowHighlight 0.7s ease-out forwards;
+}
+
+/* 4. Stepper Buttons Tactile Physics */
+.cafe-pos-stepper-btn {
+  transition: transform 0.12s ease, background-color 0.12s ease !important;
+}
+
+.cafe-pos-stepper-btn:active {
+  transform: scale(0.86);
+}
+
+/* 5. Item Card Just-Added Flash Badge */
+.livepos-item-just-added {
+  border-color: #16A34A !important;
+  box-shadow: 0 0 0 1px #16A34A, 0 4px 12px rgba(22, 163, 74, 0.15) !important;
+}
+
+/* ============================================================================
+   SMOOTH SLIDING DRAWER SYSTEM (SLIDE-OVER SHEET)
+   ============================================================================ */
+
+@keyframes drawerFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes drawerSlideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawerSlideInUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.livepos-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 15, 15, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  justify-content: flex-end;
+  animation: drawerFadeIn 0.22s ease-out forwards;
+}
+
+.livepos-drawer-sheet {
+  width: 440px;
+  max-width: 90vw;
+  height: 100%;
+  background: #FFFFFF;
+  box-shadow: -8px 0 32px rgba(15, 15, 15, 0.16);
+  display: flex;
+  flex-direction: column;
+  z-index: 1001;
+  box-sizing: border-box;
+  animation: drawerSlideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (max-width: 640px) {
+  .livepos-drawer-backdrop {
+    align-items: flex-end;
+  }
+  .livepos-drawer-sheet {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 88vh;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 32px rgba(15, 15, 15, 0.2);
+    animation: drawerSlideInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+}
+
+.livepos-drawer-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--apple-border, #E9E9E7);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.livepos-drawer-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  -webkit-overflow-scrolling: touch;
+}
+
+.livepos-drawer-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid var(--apple-border, #E9E9E7);
+  background: var(--bg-secondary, #F7F7F5);
+  color: var(--apple-text-primary, #37352F);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.livepos-drawer-close-btn:hover {
+  background: #EBEBE9;
+  color: #000000;
+}
+
+/* Quick Floating Bar Micro-interaction */
+.livepos-floating-bar {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+}
+
+.livepos-floating-bar:active {
+  transform: scale(0.98);
+}
+
+/* ==========================================================================
+   Product-Grade Commercial POS Enhancements: Quick-Picks, Hotkey HUD & Food Badges
+   ========================================================================== */
+
+/* 1. Quick-Picks Bestseller Bar */
+.cafe-pos-quickpicks-container {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, #FAF6F0 0%, #F5EFEB 100%);
+  border: 1px solid #E6D8C6;
+  border-radius: 10px;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cafe-pos-quickpicks-container::-webkit-scrollbar {
+  display: none;
+}
+
+.cafe-pos-quickpicks-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 750;
+  color: #8B6A55;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cafe-pos-quickpick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  background: #FFFFFF;
+  border: 1px solid #DFD5C8;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: #2B1B14;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(43, 27, 20, 0.05);
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cafe-pos-quickpick-chip:hover {
+  background: #2B1B14;
+  color: #FFFFFF;
+  border-color: #2B1B14;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(43, 27, 20, 0.18);
+}
+
+.cafe-pos-quickpick-chip:active {
+  transform: scale(0.96);
+}
+
+.cafe-pos-quickpick-chip .price-tag {
+  color: #C9A36A;
+  font-weight: 750;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cafe-pos-quickpick-chip:hover .price-tag {
+  color: #F3E7D6;
+}
+
+/* 2. Hotkey Heads-Up Display (HUD) */
+.cafe-pos-hotkeys-hud {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 8px 16px;
+  background: #FFFFFF;
+  border: 1px solid #E6D8C6;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  color: #78685B;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  margin-top: 14px;
+}
+
+.cafe-pos-hotkeys-hud kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  font-size: 0.7rem;
+  font-family: inherit;
+  font-weight: 700;
+  color: #2B1B14;
+  background: #F3E7D6;
+  border: 1px solid #D6C5B1;
+  border-radius: 4px;
+  box-shadow: 0 1px 0 #BBA791;
+  margin-right: 4px;
+}
+
+/* 3. Table Overdue Pulse Animation */
+@keyframes overdueTablePulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(217, 119, 6, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(217, 119, 6, 0);
+  }
+}
+
+.cafe-table-overdue-pulse {
+  animation: overdueTablePulse 2s infinite cubic-bezier(0.66, 0, 0, 1);
+  border-color: #D97706 !important;
+}
+
+/* ============================================================================
+   PREMIUM CUSTOM TABLE SELECTOR DROPDOWN (LivePOS)
+   ============================================================================ */
+
+.livepos-table-select-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.livepos-table-select-trigger {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 14px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  box-sizing: border-box;
+  text-align: left;
+  outline: none;
+  font-family: inherit;
+}
+
+.livepos-table-select-trigger:hover {
+  border-color: #CBD5E1;
+  background-color: #FBFBFA;
+}
+
+.livepos-table-select-trigger.active {
+  border-color: var(--primary, #3366CC);
+  box-shadow: 0 0 0 2px rgba(51, 102, 204, 0.15);
+  background-color: #FFFFFF;
+}
+
+.livepos-table-pill-seats {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #F1F5F9;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.livepos-table-pill-section {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #64748B;
+  white-space: nowrap;
+}
+
+.livepos-table-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.livepos-table-status-badge.available {
+  background: #ECFDF5;
+  color: #065F46;
+  border: 1px solid #A7F3D0;
+}
+
+.livepos-table-status-badge.occupied {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+}
+
+.livepos-table-status-badge.billing {
+  background: #EFF6FF;
+  color: #1E40AF;
+  border: 1px solid #BFDBFE;
+}
+
+.livepos-table-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.livepos-table-status-badge.available .livepos-table-status-dot {
+  background: #10B981;
+}
+
+.livepos-table-status-badge.occupied .livepos-table-status-dot {
+  background: #F59E0B;
+}
+
+.livepos-table-status-badge.billing .livepos-table-status-dot {
+  background: #3B82F6;
+}
+
+.livepos-table-dropdown-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  box-shadow: 0 10px 25px -4px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: tableDropdownFadeIn 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes tableDropdownFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.livepos-table-items-scroll {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 6px;
+  scrollbar-width: thin;
+}
+
+.livepos-table-item-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+  text-align: left;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.livepos-table-item-btn:hover {
+  background-color: #F8FAFC;
+}
+
+.livepos-table-item-btn.selected {
+  background-color: #EFF6FF;
+}
+
+.livepos-table-item-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

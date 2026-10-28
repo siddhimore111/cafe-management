@@ -1,0 +1,84 @@
+@import './cafeUI.css';
+
+/**
+ * ============================================================================
+ * CAFE REPORTS & GST ANALYTICS STYLESHEET (CafeReports.css)
+ * Notion Minimalist • Sales Intelligence, Velocity & Tax Audits
+ * ============================================================================
+ */
+
+.reports-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 16px);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: var(--apple-text-primary, #37352F);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 1. Header & Date Range Controls */
+.reports-header-panel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  background: var(--apple-surface, #FFFFFF);
+  padding: 16px 20px;
+  border-radius: var(--radius-xl, 10px);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
+}
+
+.reports-header-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--apple-text-primary, #37352F);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+/* 2. KPI Summary Grid */
+.reports-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+.reports-kpi-card {
+  background: var(--apple-surface, #FFFFFF);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  border-radius: var(--radius-lg, 8px);
+  padding: 18px;
+  box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.reports-kpi-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--apple-text-primary, #37352F);
+  margin-top: 4px;
+}
+
+/* 3. Section Chart & Breakdown Cards */
+.reports-card-section {
+  background: var(--apple-surface, #FFFFFF);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  border-radius: var(--radius-xl, 10px);
+  padding: 20px;
+  box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
+}
+
+.reports-card-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--apple-text-primary, #37352F);
+  margin: 0 0 16px;
+}

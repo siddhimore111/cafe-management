@@ -1,0 +1,634 @@
+@import './cafeUI.css';
+
+/**
+ * ============================================================================
+ * TABLE LAYOUT STYLESHEET (TableLayout.css)
+ * Notion Minimalist • Floor Plan & Table Management Grid
+ * ============================================================================
+ */
+
+.cafe-floor-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 16px);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: var(--apple-text-primary, #37352F);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 1. Header Bar */
+.table-header-panel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  background: var(--apple-surface, #FFFFFF);
+  padding: 16px 20px;
+  border-radius: var(--radius-xl, 10px);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
+}
+
+.table-header-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--apple-text-primary, #37352F);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+/* 2. Stats & Filter Strip */
+.table-stats-strip {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.table-stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--radius-md, 6px);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border: 1px solid var(--apple-border, #E9E9E7);
+  background: var(--apple-surface, #FFFFFF);
+  color: var(--apple-text-secondary, #787774);
+}
+
+.table-stat-count {
+  font-weight: 700;
+  color: var(--apple-text-primary, #37352F);
+}
+
+/* 3. Section Filter Buttons */
+.table-section-nav {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.table-section-pill {
+  padding: 6px 14px;
+  border-radius: var(--radius-md, 6px);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  background: var(--apple-surface, #FFFFFF);
+  color: var(--apple-text-secondary, #787774);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.table-section-pill:hover {
+  background: rgba(55, 53, 47, 0.05);
+  color: var(--apple-text-primary, #37352F);
+}
+
+.table-section-pill.active {
+  background: var(--primary, #3366CC);
+  color: #FFFFFF;
+  border-color: var(--primary, #3366CC);
+  font-weight: 600;
+}
+
+/* 4. Floor Map Table Grid */
+.table-grid-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+.table-tile-card {
+  background: var(--apple-surface, #FFFFFF);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  border-radius: var(--radius-lg, 8px);
+  padding: 16px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 140px;
+  box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.table-tile-card:hover {
+  border-color: #D3D3D0;
+  box-shadow: 0 4px 12px rgba(15, 15, 15, 0.06);
+  transform: translateY(-2px);
+}
+
+.table-tile-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.table-tile-number {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--apple-text-primary, #37352F);
+}
+
+.table-tile-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm, 4px);
+  letter-spacing: 0.02em;
+}
+
+/* 5. Modals */
+.table-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 15, 15, 0.4);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 16px;
+}
+
+.table-modal-box {
+  background: #FFFFFF;
+  border-radius: var(--radius-xl, 10px);
+  width: 100%;
+  max-width: 460px;
+  padding: 24px;
+  box-shadow: 0 16px 40px rgba(15, 15, 15, 0.12), 0 0 0 1px rgba(15, 15, 15, 0.06);
+  border: 1px solid var(--apple-border, #E9E9E7);
+}
+
+
+/* Table Layout Micro-Animations */
+.table-tile-card {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
+}
+
+.table-tile-card:hover {
+  transform: translateY(-3px);
+  border-color: #CBD5E1;
+  box-shadow: 0 8px 18px rgba(15, 15, 15, 0.08);
+}
+
+.table-modal-overlay {
+  animation: modalBackdropIn 0.2s ease-out forwards;
+}
+
+.table-modal-box {
+  animation: modalScaleUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+
+/* Modern Notion Table Floor Card - Clean SaaS Surface without heavy AI borders */
+.cafe-floor-card-item {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  border-radius: 10px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 162px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  box-sizing: border-box;
+  position: relative;
+  outline: none;
+  font-family: inherit;
+}
+
+.cafe-floor-card-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.07), 0 1px 3px rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.12);
+}
+
+.cafe-floor-card-item:focus-visible {
+  outline: 2px solid #3366CC;
+  outline-offset: 2px;
+}
+
+
+/* Modern Clean Table Time Tag */
+.cafe-table-time-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background-color: #F1F5F9;
+  color: #475569;
+  border: 1px solid #E2E8F0;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.cafe-table-time-tag.overdue {
+  background-color: #FEF3C7;
+  color: #B45309;
+  border-color: #FCD34D;
+  font-weight: 700;
+}
+
+/* ============================================================================
+   3. CONTROLS TOOLBAR (Search on Left, Status Section Tags on Right)
+   ============================================================================ */
+
+.cafe-floor-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  background: #FFFFFF;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-default, #E9E9E7);
+  box-shadow: 0 1px 3px rgba(15, 15, 15, 0.04);
+  box-sizing: border-box;
+}
+
+.cafe-floor-search-area {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.cafe-floor-status-area {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.cafe-floor-section-select-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.cafe-floor-status-tags-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #F8FAFC;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.cafe-floor-status-tags-group::-webkit-scrollbar {
+  height: 4px;
+}
+
+.cafe-floor-status-tags-group::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
+}
+
+.cafe-floor-status-tag-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  outline: none;
+}
+
+.cafe-floor-status-tag-btn:hover {
+  background: #FFFFFF;
+  color: #0F172A;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.cafe-floor-status-tag-btn.active {
+  background: #FFFFFF;
+  color: var(--primary, #3366CC);
+  border-color: rgba(51, 102, 204, 0.28);
+  font-weight: 750;
+  box-shadow: 0 2px 6px rgba(51, 102, 204, 0.12), 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.cafe-floor-status-pill-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: rgba(100, 116, 139, 0.12);
+  color: #64748B;
+  line-height: 1.2;
+}
+
+.cafe-floor-status-tag-btn.active .cafe-floor-status-pill-count {
+  background: rgba(51, 102, 204, 0.12);
+  color: var(--primary, #3366CC);
+}
+
+/* ============================================================================
+   Custom Clean Dropdowns (Section & Status)
+   ============================================================================ */
+
+.cafe-custom-dropdown {
+  position: relative;
+  display: inline-block;
+  user-select: none;
+}
+
+.cafe-custom-dropdown-trigger {
+  height: 38px;
+  min-width: 150px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: 9px;
+  border: 1.5px solid #E2E8F0;
+  background-color: #FFFFFF;
+  color: #1E293B;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.16s ease;
+  box-shadow: 0 1px 2px rgba(15, 15, 15, 0.04);
+}
+
+.cafe-custom-dropdown-trigger:hover {
+  border-color: #CBD5E1;
+  background-color: #F8FAFC;
+}
+
+.cafe-custom-dropdown-trigger.open {
+  border-color: var(--primary, #3366CC);
+  background-color: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(51, 102, 204, 0.14);
+}
+
+.cafe-custom-dropdown-trigger-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.cafe-custom-dropdown-icon {
+  color: #64748B;
+  flex-shrink: 0;
+}
+
+.cafe-custom-dropdown-title {
+  white-space: nowrap;
+}
+
+.cafe-custom-dropdown-arrow {
+  color: #64748B;
+  transition: transform 0.18s ease;
+  flex-shrink: 0;
+}
+
+.cafe-custom-dropdown-arrow.rotated {
+  transform: rotate(180deg);
+  color: var(--primary, #3366CC);
+}
+
+.cafe-custom-dropdown-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.cafe-custom-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 200px;
+  background: #FFFFFF;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 10px 25px -4px rgba(15, 23, 42, 0.12), 0 4px 8px -2px rgba(15, 23, 42, 0.06);
+  padding: 5px;
+  z-index: 1000;
+  animation: dropdownFadeIn 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@keyframes dropdownFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cafe-custom-dropdown-item {
+  width: 100%;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: #334155;
+  font-size: 0.82rem;
+  font-weight: 550;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.12s ease;
+  box-sizing: border-box;
+}
+
+.cafe-custom-dropdown-item:hover {
+  background-color: #F1F5F9;
+  color: #0F172A;
+}
+
+.cafe-custom-dropdown-item.selected {
+  background-color: #EFF6FF;
+  color: var(--primary, #3366CC);
+  font-weight: 650;
+}
+
+.cafe-custom-dropdown-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cafe-custom-dropdown-item-text {
+  white-space: nowrap;
+}
+
+.cafe-custom-dropdown-item-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cafe-custom-dropdown-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: #E2E8F0;
+  color: #475569;
+  line-height: 1.2;
+}
+
+.cafe-custom-dropdown-item.selected .cafe-custom-dropdown-badge {
+  background: rgba(51, 102, 204, 0.15);
+  color: var(--primary, #3366CC);
+}
+
+.cafe-custom-dropdown-check {
+  color: var(--primary, #3366CC);
+  stroke-width: 2.5;
+}
+
+.cafe-floor-search-box {
+  position: relative;
+  width: 240px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.cafe-floor-search-icon {
+  position: absolute;
+  left: 12px;
+  color: #94A3B8;
+  pointer-events: none;
+}
+
+.cafe-floor-search-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 32px 0 34px;
+  border-radius: 8px;
+  border: 1.5px solid #E2E8F0;
+  background-color: #F8FAFC;
+  font-size: 0.82rem;
+  color: #0F172A;
+  outline: none;
+  box-sizing: border-box;
+  transition: all 0.15s ease;
+}
+
+.cafe-floor-search-input:hover {
+  border-color: #CBD5E1;
+  background-color: #FFFFFF;
+}
+
+.cafe-floor-search-input:focus {
+  border-color: var(--primary, #3366CC);
+  background-color: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(51, 102, 204, 0.12);
+}
+
+.cafe-floor-search-clear {
+  position: absolute;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  background: #E2E8F0;
+  color: #64748B;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  padding: 0;
+}
+
+.cafe-floor-search-clear:hover {
+  background: #CBD5E1;
+  color: #0F172A;
+}
+
+/* Responsive adjustments */
+@media (max-width: 990px) {
+  .cafe-floor-controls-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .cafe-floor-search-area {
+    width: 100%;
+  }
+
+  .cafe-floor-search-area > * {
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  .cafe-floor-status-area {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .cafe-floor-status-tags-group {
+    width: 100%;
+  }
+}
+
+@media (max-width: 540px) {
+  .cafe-floor-filters-group {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Overdue Table Pulse Animation */
+@keyframes overdueTablePulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(217, 119, 6, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(217, 119, 6, 0);
+  }
+}
+
+.cafe-table-overdue-pulse {
+  animation: overdueTablePulse 2s infinite cubic-bezier(0.66, 0, 0, 1);
+  border-color: #F59E0B !important;
+}

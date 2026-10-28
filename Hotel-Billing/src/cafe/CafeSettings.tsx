@@ -1,0 +1,593 @@
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { cafeService, DEFAULT_CAFE_SETTINGS } from '../services/cafeService';
+import { CafeSettingsConfig, CafeTable } from '../types';
+import { cafeSettingsI18n, CafeLanguage, localizedCafeDefaults } from './cafeSettingsI18n';
+import { setStoredCafeLanguage } from './useCafeLanguage';
+import { useToast } from '../context/ToastContext';
+import { useTenant } from '../hooks/useTenant';
+import './CafeSettings.css';
+
+// Modular Settings Subcomponents
+import { SettingsTab, getCategorizedTabItems } from './settings/constants';
+import { BusinessTab } from './settings/BusinessTab';
+import { TaxTab } from './settings/TaxTab';
+import { PaymentsTab } from './settings/PaymentsTab';
+import { ReceiptTab } from './settings/ReceiptTab';
+import { PrinterTab } from './settings/PrinterTab';
+import { TablesTab } from './settings/TablesTab';
+import { PosTab } from './settings/PosTab';
+import { OrdersKitchenTab } from './settings/OrdersKitchenTab';
+import { LanguageTab } from './settings/LanguageTab';
+import { SecurityTab } from './settings/SecurityTab';
+import { PasswordModal } from './settings/PasswordModal';
+import { ResetModal } from './settings/ResetModal';
+import { PrinterTestModal } from './settings/PrinterTestModal';
+
+import { Save, RotateCcw, RefreshCw, Check, AlertCircle, ChevronDown, Menu } from 'lucide-react';
+
+export const CafeSettings: React.FC = () => {
+  const businessId = useTenant();
+  const { showToast } = useToast();
+
+  const [activeTab, setActiveTab] = useState<SettingsTab>('business');
+  const [form, setForm] = useState<CafeSettingsConfig>(DEFAULT_CAFE_SETTINGS);
+  const [savedForm, setSavedForm] = useState<CafeSettingsConfig>(DEFAULT_CAFE_SETTINGS);
+  const [tables, setTables] = useState<CafeTable[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [showNavDropdown, setShowNavDropdown] = useState<boolean>(false);
+  const navDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Modals
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [isPrinterTestModalOpen, setIsPrinterTestModalOpen] = useState(false);
+
+  // Active Language State (English, Hindi, Marathi)
+  const [currentLang, setCurrentLang] = useState<CafeLanguage>(() => {
+    try {
+      const saved = localStorage.getItem('ajalkar_cafe_language');
+      if (saved === 'Hindi' || saved === 'Marathi' || saved === 'English') {
+        return saved as CafeLanguage;
+      }
+    } catch {}
+    return (DEFAULT_CAFE_SETTINGS.language as CafeLanguage) || 'English';
+  });
+
+  const t = cafeSettingsI18n[currentLang] || cafeSettingsI18n.English;
+  const categorizedTabs = useMemo(() => getCategorizedTabItems(t), [t]);
+
+  // Click outside to close nav popup menu
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (navDropdownRef.current && !navDropdownRef.current.contains(event.target as Node)) {
+        setShowNavDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const activeTabMeta = useMemo(() => {
+    for (const group of categorizedTabs) {
+      const found = group.items.find((item) => item.id === activeTab);
+      if (found) return { ...found, groupName: group.groupName };
+    }
+    return { id: activeTab, label: 'Settings', icon: null, groupName: '' };
+  }, [categorizedTabs, activeTab]);
+
+  // Load Initial Settings & Tables
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [fetchedSettings, fetchedTables] = await Promise.all([
+        cafeService.getSettings(),
+        cafeService.getTables(businessId),
+      ]);
+
+      const initialSettings = { ...DEFAULT_CAFE_SETTINGS, ...(fetchedSettings || {}) };
+      setForm(initialSettings);
+      setSavedForm(initialSettings);
+      setTables(Array.isArray(fetchedTables) ? fetchedTables : []);
+    } catch (err: any) {
+      console.warn('Backend load warning in CafeSettings, using cached data:', err);
+      showToast('error', 'Could not sync settings from backend, using cached state.');
+    } finally {
+      setLoading(false);
+    }
+  }, [businessId, showToast]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Is Form Dirty Check
+  const isDirty = useMemo(() => {
+    return JSON.stringify(form) !== JSON.stringify(savedForm);
+  }, [form, savedForm]);
+
+  // Form Field Update Helper
+  const handleFormChange = (updates: Partial<CafeSettingsConfig>) => {
+    setForm((prev) => ({ ...prev, ...updates }));
+  };
+
+  // Language Switch Handler
+  const handleLanguageSelect = (lang: CafeLanguage) => {
+    setCurrentLang(lang);
+    setStoredCafeLanguage(lang);
+    const locDefaults = localizedCafeDefaults[lang];
+
+    const updatedForm = {
+      ...form,
+      language: lang,
+      receiptHeader: form.receiptHeader || locDefaults.receiptHeader,
+      receiptFooter: form.receiptFooter || locDefaults.receiptFooter,
+    };
+
+    setForm(updatedForm);
+
+    // Save and notify all Cafe sections immediately
+    cafeService.saveSettings(updatedForm).then((saved) => {
+      setSavedForm(saved);
+      window.dispatchEvent(new CustomEvent('cafe_settings_updated', { detail: saved }));
+    }).catch((err) => {
+      console.warn('Auto-save language preference failed:', err);
+    });
+
+    showToast('success', `${cafeSettingsI18n[lang].langChangedToast || 'Language updated to'} ${lang}`);
+  };
+
+  // Form Validation
+  const validateForm = (): boolean => {
+    const errors: Record<string, string> = {};
+    if (!form.restaurantName?.trim()) {
+      errors.restaurantName = 'Cafe Name is required';
+    }
+    if (!form.phone?.trim()) {
+      errors.phone = 'Contact Phone is required';
+    }
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  // Save Settings
+  const handleSave = async (overrideForm?: CafeSettingsConfig) => {
+    const payload = overrideForm || form;
+    if (!overrideForm && !validateForm()) {
+      showToast('error', 'Please fill in required fields before saving.');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const updated = await cafeService.saveSettings(payload);
+      setForm(updated);
+      setSavedForm(updated);
+      setFieldErrors({});
+
+      // Notify other components (LivePOS, Dashboard, Reports)
+      window.dispatchEvent(new CustomEvent('cafe_settings_updated', { detail: updated }));
+      window.dispatchEvent(new CustomEvent('cafe_gst_reports_refresh'));
+
+      showToast('success', (t as any).saveSuccessToast || 'Cafe settings saved and synchronized successfully!');
+    } catch (err: any) {
+      console.error('Save settings error:', err);
+      showToast('error', err?.message || 'Failed to save cafe settings.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Discard Unsaved Changes
+  const handleDiscard = () => {
+    setForm(savedForm);
+    setFieldErrors({});
+    showToast('info', 'Reverted unsaved changes to last saved state.');
+  };
+
+  // Global Keyboard Shortcut: Ctrl+S / Cmd+S to Save
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        if (isDirty && !isSaving) {
+          handleSave();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDirty, isSaving, form]);
+
+  // Tables Handlers
+  const handleAddTable = async (number: string, capacity: number, section: string) => {
+    try {
+      const created = await cafeService.createTable({
+        businessId: Number(businessId) || 1,
+        tableNumber: number,
+        seatingCapacity: capacity,
+        section,
+        status: 'AVAILABLE',
+      });
+      const updatedTables = [...tables, created];
+      setTables(updatedTables);
+      setForm((prev) => ({ ...prev, totalTables: updatedTables.length }));
+      showToast('success', `Table ${number} created successfully!`);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to add table');
+    }
+  };
+
+  const handleDeleteTable = async (id: number, number: string) => {
+    try {
+      await cafeService.deleteTable(id);
+      const remaining = tables.filter((t) => t.id !== id);
+      setTables(remaining);
+      setForm((prev) => ({ ...prev, totalTables: remaining.length }));
+      showToast('success', `Table ${number} deleted.`);
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to delete table');
+    }
+  };
+
+  const handleSyncTablesCount = () => {
+    setForm((prev) => ({ ...prev, totalTables: tables.length }));
+    showToast('info', `Floor table count synced to ${tables.length}`);
+  };
+
+  // Password / PIN Change Handler
+  const handlePasswordSubmit = async (currentPass: string, newPass: string) => {
+    try {
+      // In a real backend, call api.post('/cafe/settings/password', { currentPass, newPass })
+      localStorage.setItem('cafe_terminal_pin', newPass);
+      showToast('success', 'Terminal security password updated successfully!');
+    } catch (err: any) {
+      throw new Error(err?.message || 'Failed to update password');
+    }
+  };
+
+  // Factory Reset Handler
+  const handleResetData = async () => {
+    try {
+      await cafeService.resetAllData();
+      showToast('success', 'Cafe system reset to factory defaults.');
+      await loadData();
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to reset system data');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="settings-container" style={{ padding: '40px', alignItems: 'center', justifyContent: 'center' }}>
+        <RefreshCw size={28} className="animate-spin" color="var(--apple-text-secondary, #787774)" />
+        <span style={{ marginTop: '12px', fontSize: '0.9rem', color: 'var(--apple-text-secondary, #787774)' }}>
+          Loading Cafe Configuration...
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="settings-container">
+      {/* 1. Header Panel with Dirty Status & Save Actions */}
+      <div className="settings-header-panel">
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <h1 className="settings-header-title">{t.pageTitle || 'Cafe Settings & Preferences'}</h1>
+            {isDirty ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  padding: '3px 10px',
+                  borderRadius: '999px',
+                  background: '#FEF3C7',
+                  color: '#B45309',
+                  border: '1px solid #FDE68A',
+                }}
+              >
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#F59E0B' }} />
+                Unsaved Changes
+              </span>
+            ) : (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  padding: '3px 10px',
+                  borderRadius: '999px',
+                  background: '#ECFDF5',
+                  color: '#047857',
+                  border: '1px solid #A7F3D0',
+                }}
+              >
+                <Check size={13} strokeWidth={2.5} />
+                Synced & Saved
+              </span>
+            )}
+          </div>
+          <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--apple-text-secondary, #787774)' }}>
+            Configure POS billing parameters, tax schemes, thermal printing, floor layout, and system preferences.
+          </p>
+        </div>
+
+        {/* Global Save / Discard Actions & Navigation Popup Trigger */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {/* Navigation Popup Menu Button */}
+          <div style={{ position: 'relative' }} ref={navDropdownRef}>
+            <button
+              type="button"
+              onClick={() => setShowNavDropdown((prev) => !prev)}
+              className="btn btn-secondary btn-sm"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '8px 14px',
+                background: '#FFFFFF',
+                border: '1px solid var(--apple-border, #E9E9E7)',
+                boxShadow: '0 1px 2px rgba(15,15,15,0.04)',
+                fontWeight: 650,
+              }}
+              title="Switch Settings Section"
+            >
+              <Menu size={15} color="#475569" />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontSize: '0.84rem', color: '#1E293B' }}>{activeTabMeta.label}</span>
+              </div>
+              <ChevronDown
+                size={14}
+                style={{
+                  transform: showNavDropdown ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.15s ease',
+                  color: '#94A3B8',
+                }}
+              />
+            </button>
+
+            {/* Popup Navigation Menu Dropdown */}
+            {showNavDropdown && (
+              <div className="settings-nav-popup-menu">
+                {categorizedTabs.map((group, gIdx) => (
+                  <div key={group.groupName} className="settings-nav-popup-group">
+                    <div className="settings-nav-popup-group-title">{group.groupName}</div>
+                    {group.items.map((tab) => {
+                      const active = activeTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab(tab.id);
+                            setShowNavDropdown(false);
+                          }}
+                          className={`settings-nav-popup-item ${active ? 'active' : ''}`}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+                            <span className="settings-nav-popup-icon">{tab.icon}</span>
+                            <span style={{ fontWeight: active ? 700 : 500 }}>{tab.label}</span>
+                          </div>
+                          {tab.badge && <span className="settings-nav-pill-badge">{tab.badge}</span>}
+                          {active && <Check size={14} color="#2563EB" strokeWidth={2.5} />}
+                        </button>
+                      );
+                    })}
+                    {gIdx < categorizedTabs.length - 1 && (
+                      <div style={{ height: '1px', background: '#F1F5F9', margin: '4px 6px' }} />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {isDirty && (
+            <button
+              type="button"
+              onClick={handleDiscard}
+              className="btn btn-secondary btn-sm"
+              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+            >
+              <RotateCcw size={14} />
+              <span>Discard</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => handleSave()}
+            disabled={isSaving}
+            className="btn btn-cafe btn-sm"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontWeight: 700,
+              padding: '8px 18px',
+            }}
+          >
+            {isSaving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
+            <span>{isSaving ? 'Saving...' : 'Save Settings'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Content Area (Full Width, Navigation controlled by Header Popup Menu) */}
+      <div className="settings-content-card">
+          {activeTab === 'business' && (
+            <BusinessTab
+              form={form}
+              onChange={handleFormChange}
+              t={t}
+              fieldErrors={fieldErrors}
+            />
+          )}
+
+          {activeTab === 'tax' && (
+            <TaxTab
+              form={form}
+              onChange={handleFormChange}
+              t={t}
+            />
+          )}
+
+          {activeTab === 'payments' && (
+            <PaymentsTab
+              form={form}
+              onChange={handleFormChange}
+              t={t}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'receipt' && (
+            <ReceiptTab
+              form={form}
+              onChange={handleFormChange}
+              t={t}
+              onOpenTestModal={() => setIsPrinterTestModalOpen(true)}
+            />
+          )}
+
+          {activeTab === 'printer' && (
+            <PrinterTab
+              form={form}
+              onChange={handleFormChange}
+              t={t}
+              onOpenTestModal={() => setIsPrinterTestModalOpen(true)}
+            />
+          )}
+
+          {activeTab === 'tables' && (
+            <TablesTab
+              form={form}
+              tables={tables}
+              onChange={handleFormChange}
+              onAddTable={handleAddTable}
+              onDeleteTable={handleDeleteTable}
+              onSyncCount={handleSyncTablesCount}
+              t={t}
+            />
+          )}
+
+          {activeTab === 'pos' && (
+            <PosTab
+              form={form}
+              onChange={handleFormChange}
+              t={t}
+            />
+          )}
+
+          {activeTab === 'orders' && (
+            <OrdersKitchenTab
+              form={form}
+              onChange={handleFormChange}
+              t={t}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'language' && (
+            <LanguageTab
+              currentLang={currentLang}
+              onSelectLanguage={handleLanguageSelect}
+              t={t}
+              showToast={showToast}
+            />
+          )}
+
+          {activeTab === 'account' && (
+            <SecurityTab
+              form={form}
+              t={t}
+              onOpenPasswordModal={() => setIsPasswordModalOpen(true)}
+              onOpenResetModal={() => setIsResetModalOpen(true)}
+              showToast={showToast}
+            />
+          )}
+        </div>
+
+      {/* 3. Floating Bottom Unsaved Changes Bar */}
+      {isDirty && (
+        <div className="settings-floating-save-bar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#F59E0B' }} />
+            <span style={{ fontSize: '0.86rem', fontWeight: 600 }}>You have unsaved changes in settings</span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <button
+              type="button"
+              onClick={handleDiscard}
+              className="btn btn-secondary btn-sm"
+              style={{
+                background: '#334155',
+                color: '#F8FAFC',
+                border: '1px solid #475569',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '6px 12px',
+                fontSize: '0.8rem',
+              }}
+            >
+              <RotateCcw size={13} />
+              <span>Discard</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSave()}
+              disabled={isSaving}
+              className="btn btn-cafe btn-sm"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontWeight: 700,
+                padding: '7px 16px',
+                fontSize: '0.8rem',
+                background: '#22C55E',
+                color: '#052E16',
+                border: 'none',
+              }}
+            >
+              {isSaving ? <RefreshCw size={13} className="animate-spin" /> : <Save size={13} />}
+              <span>{isSaving ? 'Saving...' : 'Save Settings'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Global Modals */}
+      <PasswordModal
+        isOpen={isPasswordModalOpen}
+        onClose={() => setIsPasswordModalOpen(false)}
+        onSubmit={handlePasswordSubmit}
+      />
+
+      <ResetModal
+        isOpen={isResetModalOpen}
+        onClose={() => setIsResetModalOpen(false)}
+        onConfirmReset={handleResetData}
+      />
+
+      <PrinterTestModal
+        isOpen={isPrinterTestModalOpen}
+        onClose={() => setIsPrinterTestModalOpen(false)}
+        form={form}
+        t={t}
+      />
+    </div>
+  );
+};
+
+export default CafeSettings;

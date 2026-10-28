@@ -1,0 +1,87 @@
+spring:
+  application:
+    name: hotel-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  # ============================================================
+  # DATABASE - MICROSOFT SQL SERVER 2022
+  # ============================================================
+  datasource:
+    url: ${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=cafe_management;encrypt=true;trustServerCertificate=true}
+    username: ${DB_USERNAME:cafe_user}
+    password: ${DB_PASSWORD:CafeApp@2026!}
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+
+  # ============================================================
+  # JPA / HIBERNATE
+  # ============================================================
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Kolkata
+
+  # ============================================================
+  # FLYWAY DATABASE MIGRATION
+  # ============================================================
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    validate-on-migrate: false
+
+  # ============================================================
+  # JACKSON
+  # ============================================================
+  jackson:
+    default-property-inclusion: non_null
+    deserialization:
+      fail-on-unknown-properties: false
+
+# ============================================================
+# SERVER
+# ============================================================
+server:
+  port: 8080
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
+
+# ============================================================
+# JWT SECURITY
+# ============================================================
+security:
+  jwt:
+    secret: ${JWT_SECRET:ajalkar_cafe_super_secret_jwt_token_key_for_hmac_sha256_32bytes_min}
+    expiration-ms: ${JWT_EXPIRATION:86400000}
+    refresh-expiration-ms: ${REFRESH_EXPIRATION:2592000000}
+
+# ============================================================
+# APPLICATION
+# ============================================================
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  integration-secret: ${INTEGRATION_SECRET:cafe_integration_secret_12345}
+  seed-demo-data: ${SEED_DEMO_DATA:false}
+
+# ============================================================
+# SWAGGER / OPENAPI
+# ============================================================
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+# ============================================================
+# ACTUATOR
+# ============================================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+

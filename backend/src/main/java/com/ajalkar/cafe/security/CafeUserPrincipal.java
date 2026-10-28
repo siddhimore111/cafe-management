@@ -1,0 +1,80 @@
+package com.ajalkar.cafe.security;
+
+import com.ajalkar.cafe.entity.CafeUser;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
+
+import java.util.Collection;
+import java.util.Collections;
+
+@Getter
+@AllArgsConstructor
+@Builder
+public class CafeUserPrincipal implements UserDetails {
+
+    private final Long id;
+    private final Long businessId;
+    private final String username;
+    private final String password;
+    private final String role;
+    private final String fullName;
+    private final String email;
+    private final boolean active;
+
+    public static CafeUserPrincipal create(CafeUser user) {
+        String roleStr = user.getRole() != null ? user.getRole().trim() : "ADMIN";
+        if (!roleStr.startsWith("ROLE_")) {
+            roleStr = "ROLE_" + roleStr;
+        }
+
+        return CafeUserPrincipal.builder()
+                .id(user.getId())
+                .businessId(user.getBusinessId() != null ? user.getBusinessId() : 1L)
+                .username(user.getUsername())
+                .password(user.getPassword())
+                .role(roleStr)
+                .fullName(user.getFullName())
+                .email(user.getEmail())
+                .active(Boolean.TRUE.equals(user.getActive()))
+                .build();
+    }
+
+    @Override
+    public Collection<? extends GrantedAuthority> getAuthorities() {
+        return Collections.singletonList(new SimpleGrantedAuthority(this.role));
+    }
+
+    @Override
+    public String getPassword() {
+        return password;
+    }
+
+    @Override
+    public String getUsername() {
+        return username;
+    }
+
+    @Override
+    public boolean isAccountNonExpired() {
+        return true;
+    }
+
+    @Override
+    public boolean isAccountNonLocked() {
+        return true;
+    }
+
+    @Override
+    public boolean isCredentialsNonExpired() {
+        return true;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return active;
+    }
+}

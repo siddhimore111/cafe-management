@@ -1,0 +1,7 @@
+com\ajalkar\cafe\billing\CafePaymentSettlementIntegrationTest.class
+com\ajalkar\cafe\security\CafeMultiBusinessIsolationIntegrationTest.class
+com\ajalkar\cafe\CafeFullWorkflowIntegrationTest.class
+com\ajalkar\cafe\CafeMenuItemControllerTest.class
+com\ajalkar\cafe\billing\CafeBillingIntegrationTest.class
+com\ajalkar\cafe\security\CafeSecurityIntegrationTest.class
+com\ajalkar\cafe\billing\CafeBillingCalculationServiceTest.class

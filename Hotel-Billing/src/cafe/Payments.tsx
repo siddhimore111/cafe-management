@@ -1,0 +1,2230 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { cafeService } from '../services/cafeService';
+import { CafePayment, CafeBill, CafeSettingsConfig } from '../types';
+import { useToast } from '../context/ToastContext';
+import { Modal } from '../common/Modal';
+import {
+  CreditCard,
+  QrCode,
+  Banknote,
+  Wallet,
+  CheckCircle,
+  Clock,
+  Printer,
+  Search,
+  ArrowRight,
+  TrendingUp,
+  Receipt,
+  AlertCircle,
+  FileText,
+  Building2,
+  Calendar,
+  Sparkles,
+  Check,
+  Tag,
+  RefreshCw,
+  Download,
+  ChevronDown,
+  X,
+  Filter,
+  FileSpreadsheet,
+} from 'lucide-react';
+import { useCafeLanguage } from './useCafeLanguage';
+import { Pagination } from '../common/Pagination';
+import {
+  CafeTable,
+  CafePageHeader,
+  CafeStatCard,
+  CafeStatGrid,
+  CafeBadge,
+  CafeSearchBar,
+  getPaymentMethodBadgeConfig,
+} from './components';
+import './Payments.css';
+
+type PaymentTab = 'ALL' | 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+type DateFilterOption = 'TODAY' | 'YESTERDAY' | 'THIS_WEEK' | 'THIS_MONTH' | 'ALL';
+
+const renderPaymentMethodTag = (method: string) => {
+  const cfg = getPaymentMethodBadgeConfig(method);
+  return (
+    <CafeBadge
+      variant={cfg.variant}
+      icon={cfg.icon}
+      label={cfg.label}
+    />
+  );
+};
+
+export const Payments: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const { showToast } = useToast();
+  const { language, t: dict } = useCafeLanguage();
+
+  const [payments, setPayments] = useState<CafePayment[]>([]);
+  const [bills, setBills] = useState<CafeBill[]>([]);
+  const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const isRefreshingRef = React.useRef(false);
+  const [backendConnected, setBackendConnected] = useState(true);
+  const [backendError, setBackendError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedPaymentMethods, setSelectedPaymentMethods] = useState<string[]>(['ALL']);
+  const [discountFilter, setDiscountFilter] = useState<'ALL' | 'WITH_DISCOUNT' | 'NO_DISCOUNT'>('ALL');
+  const [showMethodDropdown, setShowMethodDropdown] = useState(false);
+  const [showDiscountDropdown, setShowDiscountDropdown] = useState(false);
+  const [dateFilter, setDateFilter] = useState<DateFilterOption>('TODAY');
+  const [showDateDropdown, setShowDateDropdown] = useState(false);
+  const methodDropdownRef = useRef<HTMLDivElement>(null);
+  const discountDropdownRef = useRef<HTMLDivElement>(null);
+  const dateDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Collect Payment Modal
+  const [isCollectModalOpen, setIsCollectModalOpen] = useState(false);
+  const [selectedBillToPay, setSelectedBillToPay] = useState<CafeBill | null>(null);
+  const [selectedMethod, setSelectedMethod] = useState<string>('CASH');
+  const [transactionRef, setTransactionRef] = useState('');
+  const [paymentNotes, setPaymentNotes] = useState('');
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [paymentFormErrors, setPaymentFormErrors] = useState<Record<string, string>>({});
+
+  // View Receipt Modal
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
+  const [activeReceiptBill, setActiveReceiptBill] = useState<CafeBill | null>(null);
+  const [activeReceiptPayment, setActiveReceiptPayment] = useState<CafePayment | null>(null);
+
+  // Discount States for Settlement
+  const [discountType, setDiscountType] = useState<'PERCENT' | 'FLAT'>('PERCENT');
+  const [discountValue, setDiscountValue] = useState<number | ''>('');
+  const [discountReason, setDiscountReason] = useState<string>('');
+
+  // Export Dropdown State
+  const [showExportMenu, setShowExportMenu] = useState(false);
+  const exportDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (exportDropdownRef.current && !exportDropdownRef.current.contains(target)) {
+        setShowExportMenu(false);
+      }
+      if (methodDropdownRef.current && !methodDropdownRef.current.contains(target)) {
+        setShowMethodDropdown(false);
+      }
+      if (discountDropdownRef.current && !discountDropdownRef.current.contains(target)) {
+        setShowDiscountDropdown(false);
+      }
+      if (dateDropdownRef.current && !dateDropdownRef.current.contains(target)) {
+        setShowDateDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const loadData = async (): Promise<boolean> => {
+    try {
+      const [payList, billList, sett] = await Promise.all([
+        cafeService.getPayments(),
+        cafeService.getBills(),
+        cafeService.getSettings(),
+      ]);
+      setPayments(Array.isArray(payList) ? payList : []);
+      setBills(Array.isArray(billList) ? billList : []);
+      setSettings(sett);
+      setBackendConnected(true);
+      setBackendError(null);
+
+      // Auto-open if query params specify billId or table
+      const targetBillId = searchParams.get('billId');
+      const targetTable = searchParams.get('table');
+
+      if (targetBillId && Array.isArray(billList)) {
+        const found = billList.find((b) => b.id === targetBillId || b.billNumber === targetBillId);
+        if (found && (found.status === 'BILL_REQUESTED' || (found.status as string) === 'PENDING')) {
+          openCollectModal(found, sett);
+        }
+      } else if (targetTable && Array.isArray(billList)) {
+        const found = billList.find(
+          (b) =>
+            b.tableNumber?.toUpperCase() === targetTable.toUpperCase() &&
+            (b.status === 'BILL_REQUESTED' || (b.status as string) === 'PENDING')
+        );
+        if (found) {
+          openCollectModal(found, sett);
+        }
+      }
+      return true;
+    } catch (err: any) {
+      console.error('Failed to load cafe payments data from backend:', err);
+      const msg = err?.message || 'Backend server is not reachable on http://localhost:8080/api. Please ensure backend is running.';
+      setBackendConnected(false);
+      setBackendError(msg);
+      showToast('error', 'Failed to load cafe payments data');
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRefresh = async () => {
+    if (isRefreshing || isRefreshingRef.current) return;
+    isRefreshingRef.current = true;
+    setIsRefreshing(true);
+    try {
+      const ok = await loadData();
+      if (ok) {
+        showToast('success', 'Payments & bills data refreshed');
+      }
+    } catch (err: any) {
+      console.error('Failed to refresh payments', err);
+      showToast('error', err?.message || 'Failed to refresh payments');
+    } finally {
+      setIsRefreshing(false);
+      isRefreshingRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+
+    const handleUpdate = () => {
+      loadData();
+    };
+
+    window.addEventListener('cafe_data_updated', handleUpdate);
+    window.addEventListener('cafe_settings_updated', handleUpdate);
+    return () => {
+      window.removeEventListener('cafe_data_updated', handleUpdate);
+      window.removeEventListener('cafe_settings_updated', handleUpdate);
+    };
+  }, []);
+
+  // Filter available payment method tags strictly based on Cafe Settings
+  const availablePaymentMethods = useMemo(() => {
+    // Check if settings has paymentMethods array
+    const tagList = Array.isArray(settings?.paymentMethods) && settings?.paymentMethods.length > 0
+      ? settings.paymentMethods
+      : Array.isArray(settings?.onlinePaymentMethods) && settings?.onlinePaymentMethods.length > 0
+      ? settings.onlinePaymentMethods
+      : [];
+
+    if (tagList.length > 0) {
+      return tagList.map((tag) => {
+        const t = tag.toUpperCase();
+        let icon: React.ReactNode = <Tag size={17} />;
+        let id = tag;
+
+        if (t.includes('CASH')) {
+          icon = <Banknote size={17} />;
+          id = 'CASH';
+        } else if (t.includes('UPI') || t.includes('QR')) {
+          icon = <QrCode size={17} />;
+          id = 'UPI';
+        } else if (t.includes('CARD') || t.includes('POS')) {
+          icon = <CreditCard size={17} />;
+          id = 'CARD';
+        } else if (t.includes('WALLET')) {
+          icon = <Wallet size={17} />;
+          id = 'WALLET';
+        } else if (t.includes('BANK')) {
+          icon = <Building2 size={17} />;
+          id = 'NET_BANKING';
+        } else if (t.includes('DUE') || t.includes('CREDIT')) {
+          icon = <FileText size={17} />;
+          id = 'DUE';
+        } else if (t.includes('CHEQUE')) {
+          icon = <Receipt size={17} />;
+          id = 'CHEQUE';
+        }
+
+        return { id, label: tag, icon };
+      });
+    }
+
+    // Fallback to legacy boolean flags
+    const list: { id: string; label: string; icon: React.ReactNode }[] = [];
+    if (settings?.cashEnabled ?? true) {
+      list.push({ id: 'CASH', label: 'Cash', icon: <Banknote size={17} /> });
+    }
+    if (settings?.upiEnabled ?? true) {
+      list.push({ id: 'UPI', label: 'UPI / QR', icon: <QrCode size={17} /> });
+    }
+    if (settings?.cardEnabled ?? true) {
+      list.push({ id: 'CARD', label: 'Card / POS', icon: <CreditCard size={17} /> });
+    }
+    if (settings?.walletEnabled ?? true) {
+      list.push({ id: 'WALLET', label: 'Digital Wallet', icon: <Wallet size={17} /> });
+    }
+    return list;
+  }, [settings]);
+
+  // Live calculation of bill totals factoring in discount
+  const computedModalBill = useMemo(() => {
+    if (!selectedBillToPay) return null;
+    const subtotal = selectedBillToPay.subtotal || 0;
+    let discAmount = 0;
+    const val = Number(discountValue) || 0;
+    if (val > 0) {
+      if (discountType === 'PERCENT') {
+        discAmount = Number(((subtotal * Math.min(100, val)) / 100).toFixed(2));
+      } else {
+        discAmount = Math.min(subtotal, val);
+      }
+    }
+
+    const taxable = Math.max(0, subtotal - discAmount);
+    const gstRate = Number(selectedBillToPay.gstRate || 0);
+    const gstAmount = Number(((taxable * gstRate) / 100).toFixed(2));
+    const scRate = Number(selectedBillToPay.serviceChargeRate || 0);
+    const scAmount = Number(((taxable * scRate) / 100).toFixed(2));
+
+    const preRound = taxable + gstAmount + scAmount;
+    const roundOff = settings?.roundOff ?? true;
+    const gTotal = roundOff ? Math.round(preRound) : Number(preRound.toFixed(2));
+    const rOff = Number((gTotal - preRound).toFixed(2));
+
+    return {
+      subtotal,
+      discountAmount: discAmount,
+      discountPercentage: discountType === 'PERCENT' ? (Number(discountValue) || 0) : undefined,
+      taxable,
+      gstRate,
+      gstAmount,
+      serviceChargeRate: scRate,
+      serviceChargeAmount: scAmount,
+      roundOff: rOff,
+      grandTotal: gTotal,
+    };
+  }, [selectedBillToPay, discountType, discountValue, settings]);
+
+  const openCollectModal = (bill: CafeBill, currentSettings?: CafeSettingsConfig | null) => {
+    setSelectedBillToPay(bill);
+    setDiscountType(bill.discountPercentage ? 'PERCENT' : 'FLAT');
+    setDiscountValue(bill.discountPercentage || bill.discountAmount || '');
+    setDiscountReason(bill.discountReason || '');
+    setTransactionRef('');
+    setPaymentNotes('');
+    setPaymentFormErrors({});
+
+    const firstMethod = availablePaymentMethods[0]?.id || 'CASH';
+    setSelectedMethod(firstMethod);
+    setIsCollectModalOpen(true);
+  };
+
+  const handleProcessPayment = async () => {
+    if (!selectedBillToPay || !computedModalBill) return;
+
+    const errs: Record<string, string> = {};
+
+    if (!selectedMethod) {
+      errs.method = 'Please select a payment method.';
+    }
+
+    if (discountValue !== '' && Number(discountValue) > 0) {
+      const dNum = Number(discountValue);
+      if (discountType === 'PERCENT' && (dNum < 0 || dNum > 100)) {
+        errs.discount = 'Discount percentage must be between 0% and 100%.';
+      } else if (discountType === 'FLAT' && (dNum < 0 || dNum > computedModalBill.subtotal)) {
+        errs.discount = `Flat discount cannot exceed subtotal (₹${computedModalBill.subtotal.toFixed(2)}).`;
+      }
+    }
+
+    if (Object.keys(errs).length > 0) {
+      setPaymentFormErrors(errs);
+      showToast('error', Object.values(errs)[0]);
+      return;
+    }
+
+    setPaymentFormErrors({});
+
+    try {
+      setIsProcessing(true);
+      const res = await cafeService.processPayment({
+        billId: selectedBillToPay.id,
+        amount: computedModalBill.grandTotal,
+        paymentMethod: selectedMethod,
+        transactionRef: transactionRef.trim() || undefined,
+        customerName: selectedBillToPay.customerName,
+        notes: paymentNotes,
+        discountAmount: computedModalBill.discountAmount,
+        discountPercentage: computedModalBill.discountPercentage,
+        discountReason: discountReason.trim() || undefined,
+      });
+
+      if (res.table?.id || selectedBillToPay.tableId || selectedBillToPay.tableNumber) {
+        const tableTarget = res.table?.id || selectedBillToPay.tableId || selectedBillToPay.tableNumber;
+        try {
+          await cafeService.updateTableStatus(tableTarget!, 'AVAILABLE');
+        } catch {
+          // Table updated
+        }
+      }
+
+      showToast(
+        'success',
+        `Payment ${res.payment.paymentId} confirmed via ${selectedMethod}! ${
+          res.table || selectedBillToPay.tableNumber
+            ? `Table ${res.table?.tableNumber || selectedBillToPay.tableNumber} is now available.`
+            : 'Order completed.'
+        }`
+      );
+
+      setIsCollectModalOpen(false);
+      setSelectedBillToPay(null);
+
+      // Open receipt for printing / viewing
+      setActiveReceiptBill(res.bill);
+      setActiveReceiptPayment(res.payment);
+      setIsReceiptModalOpen(true);
+
+      // Dispatch global event so LivePOS and Kitchen KOT immediately clear this settled order
+      window.dispatchEvent(new Event('cafe_data_updated'));
+
+      await loadData();
+    } catch (err: any) {
+      showToast('error', err?.message || 'Payment processing failed');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const viewReceiptForPayment = (payment: CafePayment) => {
+    const linkedBill = bills.find((b) => b.id === payment.billId || b.billNumber === payment.billNumber);
+    setActiveReceiptPayment(payment);
+    setActiveReceiptBill(linkedBill || null);
+    setIsReceiptModalOpen(true);
+  };
+
+  const viewReceiptForBill = (bill: CafeBill) => {
+    const linkedPayment = payments.find((p) => p.billId === bill.id || p.billNumber === bill.billNumber);
+    setActiveReceiptBill(bill);
+    setActiveReceiptPayment(linkedPayment || null);
+    setIsReceiptModalOpen(true);
+  };
+
+  const handlePrintReceipt = () => {
+    const clearPrintState = () => document.body.classList.remove('printing-receipt');
+    document.body.classList.add('printing-receipt');
+    window.addEventListener('afterprint', clearPrintState, { once: true });
+    window.print();
+  };
+
+  // Export All Over Payment Reports - CSV
+  const handleExportCSV = () => {
+    try {
+      if (!payments || payments.length === 0) {
+        showToast('error', 'No payments data available to export');
+        return;
+      }
+
+      const cashPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CASH') && p.status === 'SUCCESS');
+      const upiPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('UPI') && p.status === 'SUCCESS');
+      const cardPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CARD') && p.status === 'SUCCESS');
+      const walletPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('WALLET') && p.status === 'SUCCESS');
+
+      const cashTotal = cashPayments.reduce((s, p) => s + (p.amount || 0), 0);
+      const upiTotal = upiPayments.reduce((s, p) => s + (p.amount || 0), 0);
+      const cardTotal = cardPayments.reduce((s, p) => s + (p.amount || 0), 0);
+      const walletTotal = walletPayments.reduce((s, p) => s + (p.amount || 0), 0);
+
+      const rows: (string | number)[][] = [
+        ['ALL OVER PAYMENTS & RECONCILIATION REPORT'],
+        ['Establishment', settings?.restaurantName || 'AJALKAR CAFE & BISTRO'],
+        ['Address', settings?.address || 'Premises'],
+        ['GSTIN', settings?.gst || settings?.gstNumber || 'N/A'],
+        ['Generated At', new Date().toLocaleString('en-IN')],
+        [],
+        ['1. EXECUTIVE PAYMENTS SUMMARY'],
+        ['Metric', 'Value'],
+        ['Total Payments Logged', payments.length],
+        ['Successful / Settled Payments', todaySuccessfulPayments.length],
+        ['Total Settled Revenue (INR)', totalCollected.toFixed(2)],
+        ['Pending Unsettled Bills Amount (INR)', pendingAmount.toFixed(2)],
+        [],
+        ['2. TENDER METHOD BREAKDOWN'],
+        ['Payment Method', 'Transactions Count', 'Total Amount (INR)'],
+        ['Cash', cashPayments.length, cashTotal.toFixed(2)],
+        ['UPI / QR Code', upiPayments.length, upiTotal.toFixed(2)],
+        ['Card / POS', cardPayments.length, cardTotal.toFixed(2)],
+        ['Digital Wallet', walletPayments.length, walletTotal.toFixed(2)],
+        [],
+        ['3. DETAILED PAYMENT TRANSACTIONS LEDGER'],
+        [
+          'Receipt / Payment ID',
+          'Order Number',
+          'Bill Number',
+          'Date & Time',
+          'Customer / Table',
+          'Tender Method',
+          'Amount (INR)',
+          'Tendered (INR)',
+          'Change (INR)',
+          'Status',
+          'Transaction Ref',
+          'Notes',
+        ],
+        ...payments.map((p) => [
+          p.paymentId || p.id || '-',
+          p.orderNumber || '-',
+          p.billNumber || '-',
+          p.createdAt ? new Date(p.createdAt).toLocaleString('en-IN') : '-',
+          p.tableNumber ? `Table ${p.tableNumber}` : p.customerName || 'Counter',
+          p.paymentMethod || '-',
+          (p.amount || 0).toFixed(2),
+          p.tenderedAmount != null ? p.tenderedAmount.toFixed(2) : '-',
+          p.changeAmount != null ? p.changeAmount.toFixed(2) : '-',
+          p.status || '-',
+          p.transactionRef || '-',
+          p.notes || '-',
+        ]),
+      ];
+
+      const csvContent =
+        '\uFEFF' +
+        rows
+          .map((row) =>
+            row
+              .map((val) => `"${String(val ?? '').replace(/"/g, '""')}"`)
+              .join(',')
+          )
+          .join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute(
+        'download',
+        `Payments_Report_${new Date().toISOString().split('T')[0]}_${Date.now()}.csv`
+      );
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('success', 'All Over Payment Reports CSV exported successfully');
+    } catch (err: any) {
+      console.error('Failed to export CSV:', err);
+      showToast('error', 'Failed to export CSV: ' + (err?.message || 'Error'));
+    }
+  };
+
+  // Export All Over Payment Reports - PDF
+  const handleExportPDF = () => {
+    try {
+      if (!payments || payments.length === 0) {
+        showToast('error', 'No payments data available to export');
+        return;
+      }
+
+      const cashPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CASH') && p.status === 'SUCCESS');
+      const upiPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('UPI') && p.status === 'SUCCESS');
+      const cardPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CARD') && p.status === 'SUCCESS');
+      const walletPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('WALLET') && p.status === 'SUCCESS');
+
+      const cashTotal = cashPayments.reduce((s, p) => s + (p.amount || 0), 0);
+      const upiTotal = upiPayments.reduce((s, p) => s + (p.amount || 0), 0);
+      const cardTotal = cardPayments.reduce((s, p) => s + (p.amount || 0), 0);
+      const walletTotal = walletPayments.reduce((s, p) => s + (p.amount || 0), 0);
+
+      const htmlContent = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Payment Reports - ${settings?.restaurantName || 'AJALKAR CAFE & BISTRO'}</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 12mm 10mm;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    html, body {
+      width: 100% !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      overflow: visible !important;
+      overflow-y: visible !important;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #000000;
+      background: #FFFFFF;
+      margin: 0;
+      padding: 0;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+    .header {
+      border-bottom: 2px solid #0F172A;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .restaurant-name {
+      font-size: 18px;
+      font-weight: 800;
+      color: #0F172A;
+      margin: 0 0 2px 0;
+      text-transform: uppercase;
+      letter-spacing: -0.01em;
+    }
+    .restaurant-sub {
+      color: #1E293B; font-weight: 600;
+      font-size: 10px;
+      margin: 1px 0;
+    }
+    .report-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0F172A;
+      text-align: right;
+      margin: 0 0 2px 0;
+      text-transform: uppercase;
+    }
+    .report-meta {
+      font-size: 10px;
+      color: #1E293B; font-weight: 600;
+      text-align: right;
+    }
+    .kpi-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi-card {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: #F8FAFC;
+      border: 1.5px solid #334155;
+    }
+    .kpi-label {
+      font-size: 9px;
+      font-weight: 700;
+      color: #1E293B; font-weight: 600;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .kpi-value {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0F172A;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0F172A;
+      text-transform: uppercase;
+      margin: 12px 0 6px 0;
+      letter-spacing: 0.04em;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 12px;
+      font-size: 10px;
+    }
+    th {
+      background: #E2E8F0; color: #000000; font-weight: 800;
+      color: #334155;
+      font-weight: 700;
+      text-align: left;
+      padding: 6px 8px;
+      border: 1.5px solid #334155;
+      font-size: 9.5px;
+      text-transform: uppercase;
+    }
+    td {
+      padding: 5px 8px;
+      border: 1.5px solid #334155;
+      color: #000000;
+    }
+    tr:nth-child(even) td {
+      background: #F8FAFC;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 8.5px;
+      font-weight: 700;
+    }
+    .status-SUCCESS {
+      background: #DCFCE7;
+      color: #15803D;
+    }
+    .status-FAILED {
+      background: #FEE2E2;
+      color: #B91C1C;
+    }
+    .status-CANCELLED {
+      background: #E2E8F0; color: #000000; font-weight: 800;
+      color: #1E293B; font-weight: 600;
+    }
+    .text-right {
+      text-align: right;
+    }
+    .text-center {
+      text-align: center;
+    }
+    .footer {
+      margin-top: 16px;
+      border-top: 1px dashed #CBD5E1;
+      padding-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: #94A3B8;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="restaurant-name">${settings?.restaurantName || 'AJALKAR CAFE & BISTRO'}</div>
+      <div class="restaurant-sub">${settings?.address || 'Cafe Premises'}</div>
+      ${settings?.phone ? `<div class="restaurant-sub">Phone: ${settings.phone}</div>` : ''}
+      ${(settings?.gst || settings?.gstNumber) ? `<div class="restaurant-sub"><strong>GSTIN:</strong> ${settings?.gst || settings?.gstNumber}</div>` : ''}
+    </div>
+    <div>
+      <div class="report-title">All Over Payments Report</div>
+      <div class="report-meta">Generated: ${new Date().toLocaleString('en-IN')}</div>
+      <div class="report-meta">Total Transactions: ${payments.length}</div>
+    </div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Collections</div>
+      <div class="kpi-value">₹${totalCollected.toFixed(2)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Successful Transactions</div>
+      <div class="kpi-value">${todaySuccessfulPayments.length} / ${payments.length}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Pending Dues Amount</div>
+      <div class="kpi-value">₹${pendingAmount.toFixed(2)}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Unsettled Bills</div>
+      <div class="kpi-value">${pendingBills.length} Bills</div>
+    </div>
+  </div>
+
+  <div class="section-title">Payment Tenders Summary</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Payment Mode</th>
+        <th class="text-center">Transactions</th>
+        <th class="text-right">Total Amount (₹)</th>
+        <th class="text-right">Share %</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Cash</strong></td>
+        <td class="text-center">${cashPayments.length}</td>
+        <td class="text-right">₹${cashTotal.toFixed(2)}</td>
+        <td class="text-right">${totalCollected > 0 ? ((cashTotal / totalCollected) * 100).toFixed(1) : '0'}%</td>
+      </tr>
+      <tr>
+        <td><strong>UPI / QR Code</strong></td>
+        <td class="text-center">${upiPayments.length}</td>
+        <td class="text-right">₹${upiTotal.toFixed(2)}</td>
+        <td class="text-right">${totalCollected > 0 ? ((upiTotal / totalCollected) * 100).toFixed(1) : '0'}%</td>
+      </tr>
+      <tr>
+        <td><strong>Credit / Debit Card</strong></td>
+        <td class="text-center">${cardPayments.length}</td>
+        <td class="text-right">₹${cardTotal.toFixed(2)}</td>
+        <td class="text-right">${totalCollected > 0 ? ((cardTotal / totalCollected) * 100).toFixed(1) : '0'}%</td>
+      </tr>
+      <tr>
+        <td><strong>Digital Wallet</strong></td>
+        <td class="text-center">${walletPayments.length}</td>
+        <td class="text-right">₹${walletTotal.toFixed(2)}</td>
+        <td class="text-right">${totalCollected > 0 ? ((walletTotal / totalCollected) * 100).toFixed(1) : '0'}%</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="section-title">Transactions Ledger</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Receipt / ID</th>
+        <th>Date & Time</th>
+        <th>Order #</th>
+        <th>Table / Customer</th>
+        <th>Mode</th>
+        <th class="text-right">Amount (₹)</th>
+        <th class="text-center">Status</th>
+        <th>Ref / Notes</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${payments
+        .map(
+          (p) => `
+        <tr>
+          <td><strong>${p.paymentId || p.id || '-'}</strong></td>
+          <td>${p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'}</td>
+          <td>#${p.orderNumber || '-'}</td>
+          <td>${p.tableNumber ? `Table ${p.tableNumber}` : p.customerName || 'Counter'}</td>
+          <td>${p.paymentMethod || '-'}</td>
+          <td class="text-right"><strong>₹${(p.amount || 0).toFixed(2)}</strong></td>
+          <td class="text-center"><span class="status-badge status-${p.status || 'CANCELLED'}">${p.status || '-'}</span></td>
+          <td>${p.transactionRef || p.notes || '-'}</td>
+        </tr>
+      `
+        )
+        .join('')}
+    </tbody>
+  </table>
+
+  <div class="footer">
+    <div>Generated by Ajalkar POS Cafe Billing System</div>
+    <div>Confidential • For Internal & Accounting Audit Only</div>
+  </div>
+</body>
+</html>
+      `;
+
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.top = '0';
+      iframe.style.left = '0';
+      iframe.style.width = '100vw';
+      iframe.style.height = '100vh';
+      iframe.style.border = 'none';
+      iframe.style.opacity = '0';
+      iframe.style.pointerEvents = 'none';
+      iframe.style.zIndex = '-9999';
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentWindow?.document;
+      if (doc) {
+        doc.open();
+        doc.write(htmlContent);
+        doc.close();
+        iframe.contentWindow?.focus();
+        setTimeout(() => {
+          iframe.contentWindow?.print();
+          setTimeout(() => {
+            if (document.body.contains(iframe)) {
+              document.body.removeChild(iframe);
+            }
+          }, 1500);
+        }, 300);
+      }
+      showToast('success', 'PDF report prepared for printing/saving');
+    } catch (err: any) {
+      console.error('Failed to export PDF:', err);
+      showToast('error', 'Failed to generate PDF: ' + (err?.message || 'Error'));
+    }
+  };
+
+  // Helper: check if date falls in selected filter
+  const isDateInFilter = (dateString?: string): boolean => {
+    if (!dateString) return false;
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return false;
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    if (dateFilter === 'ALL') return true;
+
+    if (dateFilter === 'TODAY') {
+      return date >= startOfToday && date <= endOfToday;
+    }
+
+    if (dateFilter === 'YESTERDAY') {
+      const startOfYesterday = new Date(startOfToday);
+      startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+      const endOfYesterday = new Date(endOfToday);
+      endOfYesterday.setDate(endOfYesterday.getDate() - 1);
+      return date >= startOfYesterday && date <= endOfYesterday;
+    }
+
+    if (dateFilter === 'THIS_WEEK') {
+      // Week starting Monday
+      const day = startOfToday.getDay();
+      const diffToMonday = (day + 6) % 7;
+      const startOfWeek = new Date(startOfToday);
+      startOfWeek.setDate(startOfWeek.getDate() - diffToMonday);
+      return date >= startOfWeek && date <= endOfToday;
+    }
+
+    if (dateFilter === 'THIS_MONTH') {
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      return date >= startOfMonth && date <= endOfToday;
+    }
+
+    return true;
+  };
+
+  const dateFilterLabel = useMemo(() => {
+    switch (dateFilter) {
+      case 'TODAY':
+        return 'Today';
+      case 'YESTERDAY':
+        return 'Yesterday';
+      case 'THIS_WEEK':
+        return 'This Week';
+      case 'THIS_MONTH':
+        return 'This Month';
+      case 'ALL':
+        return 'All Time';
+      default:
+        return 'Date Range';
+    }
+  }, [dateFilter]);
+
+  // Payments filtered by Date Filter
+  const dateFilteredPayments = useMemo(() => {
+    return payments.filter((p) => isDateInFilter(p.createdAt));
+  }, [payments, dateFilter]);
+
+  // KPIs
+  const todaySuccessfulPayments = useMemo(() => {
+    return dateFilteredPayments.filter((p) => p.status === 'SUCCESS');
+  }, [dateFilteredPayments]);
+
+  const totalCollected = useMemo(() => {
+    return todaySuccessfulPayments.reduce((sum, p) => sum + p.amount, 0);
+  }, [todaySuccessfulPayments]);
+
+  const pendingBills = useMemo(() => {
+    return bills.filter((b) => {
+      const isPending = b.status === 'BILL_REQUESTED' || (b.status as string) === 'PENDING';
+      if (!isPending) return false;
+      return isDateInFilter(b.createdAt);
+    });
+  }, [bills, dateFilter]);
+
+  const pendingAmount = useMemo(() => {
+    return pendingBills.reduce((sum, b) => sum + b.grandTotal, 0);
+  }, [pendingBills]);
+
+  const billMap = useMemo(() => {
+    const map = new Map<string, CafeBill>();
+    bills.forEach((b) => {
+      if (b.id) map.set(b.id, b);
+      if (b.billNumber) map.set(b.billNumber, b);
+    });
+    return map;
+  }, [bills]);
+
+  const isMethodFilterActive = !selectedPaymentMethods.includes('ALL') && selectedPaymentMethods.length > 0;
+
+  const handleToggleMethod = (id: string) => {
+    if (id === 'ALL') {
+      setSelectedPaymentMethods(['ALL']);
+      return;
+    }
+    let updated = selectedPaymentMethods.filter((m) => m !== 'ALL');
+    if (updated.includes(id)) {
+      updated = updated.filter((m) => m !== id);
+      if (updated.length === 0) {
+        updated = ['ALL'];
+      }
+    } else {
+      updated.push(id);
+      if (['UPI', 'CASH', 'CARD', 'WALLET'].every((m) => updated.includes(m))) {
+        updated = ['ALL'];
+      }
+    }
+    setSelectedPaymentMethods(updated);
+  };
+
+  const paymentMethodLabel = useMemo(() => {
+    if (!isMethodFilterActive) return 'All Payment Methods';
+    if (selectedPaymentMethods.length === 1) {
+      const m = selectedPaymentMethods[0];
+      if (m === 'UPI') return 'UPI / QR';
+      if (m === 'CASH') return 'Cash';
+      if (m === 'CARD') return 'Card / POS';
+      if (m === 'WALLET') return 'Wallet';
+      return m;
+    }
+    return selectedPaymentMethods.map((m) => (m === 'UPI' ? 'UPI' : m === 'CASH' ? 'Cash' : m === 'CARD' ? 'Card' : m)).join(', ');
+  }, [selectedPaymentMethods, isMethodFilterActive]);
+
+  const discountLabel = useMemo(() => {
+    if (discountFilter === 'WITH_DISCOUNT') return 'With Discount';
+    if (discountFilter === 'NO_DISCOUNT') return 'Without Discount';
+    return 'All Discounts';
+  }, [discountFilter]);
+
+  // Payment Filtering (Date Filter + Search + Payment Method Multi-Select + Discount)
+  const filteredPayments = useMemo(() => {
+    let list = dateFilteredPayments;
+    // Multi-Select Filter by Payment Method (UPI, Cash, Card, Wallet)
+    if (isMethodFilterActive) {
+      list = list.filter((p) => {
+        const method = (p.paymentMethod || '').toUpperCase();
+        return selectedPaymentMethods.some((sm) => {
+          if (sm === 'UPI') return method.includes('UPI') || method.includes('QR');
+          if (sm === 'CASH') return method.includes('CASH');
+          if (sm === 'CARD') return method.includes('CARD') || method.includes('POS');
+          if (sm === 'WALLET') return method.includes('WALLET');
+          return method.includes(sm);
+        });
+      });
+    }
+
+    // Filter by Discount (With Discount vs Without Discount)
+    if (discountFilter !== 'ALL') {
+      list = list.filter((p) => {
+        const b = billMap.get(p.billId) || billMap.get(p.billNumber);
+        const hasDiscount = Boolean((b && (b.discountAmount || 0) > 0) || (p.notes && /discount/i.test(p.notes)));
+        return discountFilter === 'WITH_DISCOUNT' ? hasDiscount : !hasDiscount;
+      });
+    }
+
+    // Filter by Search Query
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(
+        (p) =>
+          (p.paymentId && p.paymentId.toLowerCase().includes(q)) ||
+          (p.billNumber && p.billNumber.toLowerCase().includes(q)) ||
+          (p.orderNumber && p.orderNumber.toLowerCase().includes(q)) ||
+          (p.tableNumber && p.tableNumber.toLowerCase().includes(q)) ||
+          (p.customerName && p.customerName.toLowerCase().includes(q)) ||
+          (p.transactionRef && p.transactionRef.toLowerCase().includes(q)) ||
+          (p.notes && p.notes.toLowerCase().includes(q))
+      );
+    }
+    return list;
+  }, [dateFilteredPayments, isMethodFilterActive, selectedPaymentMethods, discountFilter, searchQuery, billMap]);
+
+  // Pagination for Payments Table (Limit 30 per page)
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 30;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedPaymentMethods, discountFilter, searchQuery, payments]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredPayments.length / pageSize));
+  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+  const paginatedPayments = useMemo(() => {
+    const start = (safeCurrentPage - 1) * pageSize;
+    return filteredPayments.slice(start, start + pageSize);
+  }, [filteredPayments, safeCurrentPage]);
+
+  return (
+    <div className="payments-container">
+      {/* 1. Executive Header */}
+      <CafePageHeader
+        title={dict.payments.title}
+        subtitle={dict.payments.subtitle}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="cafe-btn cafe-btn--outline"
+            >
+              <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
+              <span>{isRefreshing ? (dict.common.loading || 'Refreshing...') : dict.common.refresh}</span>
+            </button>
+
+            {/* Calendar / Date Filter Dropdown */}
+            <div style={{ position: 'relative' }} ref={dateDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setShowDateDropdown((prev) => !prev)}
+                className="cafe-btn cafe-btn--outline"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontWeight: 600,
+                  fontSize: '0.84rem',
+                  padding: '7px 12px',
+                  background: '#FFFFFF',
+                  borderColor: showDateDropdown ? '#2563EB' : undefined,
+                }}
+                title="Filter payments by date range"
+              >
+                <Calendar size={15} style={{ color: 'var(--apple-text-secondary)' }} />
+                <span>{dateFilterLabel}</span>
+                <ChevronDown
+                  size={14}
+                  style={{
+                    transform: showDateDropdown ? 'rotate(180deg)' : 'none',
+                    transition: 'transform 0.15s ease',
+                    color: 'var(--apple-text-tertiary)',
+                  }}
+                />
+              </button>
+
+              {showDateDropdown && (
+                <div
+                  className="payments-dropdown-menu"
+                  style={{
+                    width: '160px',
+                    position: 'absolute',
+                    top: 'calc(100% + 4px)',
+                    right: 0,
+                    zIndex: 100,
+                    background: '#FFFFFF',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
+                    border: '1px solid #E2E8F0',
+                    padding: '4px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                  }}
+                >
+                  {(
+                    [
+                      { id: 'TODAY', label: 'Today' },
+                      { id: 'YESTERDAY', label: 'Yesterday' },
+                      { id: 'THIS_WEEK', label: 'This Week' },
+                      { id: 'THIS_MONTH', label: 'This Month' },
+                      { id: 'ALL', label: 'All Time' },
+                    ] as const
+                  ).map((opt) => {
+                    const isSelected = dateFilter === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setDateFilter(opt.id);
+                          setShowDateDropdown(false);
+                          setCurrentPage(1);
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          width: '100%',
+                          padding: '7px 10px',
+                          border: 'none',
+                          borderRadius: '6px',
+                          background: isSelected ? '#EFF6FF' : 'transparent',
+                          color: isSelected ? '#2563EB' : '#1E293B',
+                          fontSize: '0.82rem',
+                          fontWeight: isSelected ? 600 : 500,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <span>{opt.label}</span>
+                        {isSelected && <Check size={14} color="#2563EB" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div style={{ position: 'relative' }} ref={exportDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setShowExportMenu((prev) => !prev)}
+                className="cafe-btn cafe-btn--primary"
+                title="Export All Over Payment Reports"
+              >
+                <Download size={15} />
+                <span>Export</span>
+                <ChevronDown size={14} style={{ transform: showExportMenu ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }} />
+              </button>
+
+              {showExportMenu && (
+                <div className="payments-dropdown-menu" style={{ width: '220px' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowExportMenu(false);
+                      handleExportCSV();
+                    }}
+                    className="payments-dropdown-item"
+                  >
+                    <FileSpreadsheet size={16} color="#16A34A" />
+                    <div>
+                      <div style={{ fontWeight: 600 }}>Export CSV</div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--apple-text-tertiary)' }}>All Over Payments (.csv)</div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowExportMenu(false);
+                      handleExportPDF();
+                    }}
+                    className="payments-dropdown-item"
+                  >
+                    <FileText size={16} color="#DC2626" />
+                    <div>
+                      <div style={{ fontWeight: 600 }}>Export PDF</div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--apple-text-tertiary)' }}>All Over Payments (.pdf)</div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
+        }
+      />
+
+      {/* 2. KPI Metrics Cards */}
+      <CafeStatGrid minWidth="280px">
+        <CafeStatCard
+          label={dict.payments.totalCollections}
+          value={`₹${totalCollected.toFixed(2)}`}
+          variant="green"
+          icon={<TrendingUp size={16} />}
+          subtext={
+            <>
+              <CheckCircle size={13} color="#218653" />
+              <span style={{ color: '#218653', fontWeight: 600 }}>
+                {todaySuccessfulPayments.length} {dict.dashboard.settledTxns}
+              </span>
+            </>
+          }
+        />
+
+        <CafeStatCard
+          label={dict.payments.dueCreditLedger}
+          value={`₹${pendingAmount.toFixed(2)}`}
+          variant="amber"
+          icon={<Clock size={16} />}
+          subtext={
+            <span style={{ color: '#9B620C', fontWeight: 600 }}>
+              {pendingBills.length} unpaid bills awaiting settlement
+            </span>
+          }
+        />
+
+        <CafeStatCard
+          label="Active Payment Methods"
+          value={`${availablePaymentMethods.length} Methods`}
+          variant="blue"
+          icon={<CreditCard size={16} />}
+          subtext={
+            <span>{availablePaymentMethods.map((m) => m.label).join(' · ')}</span>
+          }
+        />
+      </CafeStatGrid>
+
+      {/* 3. Unpaid Bills Queue if any */}
+      {pendingBills.length > 0 && (
+        <div className="payments-queue-card">
+          <div className="payments-queue-header">
+            <h3 className="payments-queue-title">
+              <span>Unpaid Bills Queue ({pendingBills.length})</span>
+            </h3>
+            <span style={{ fontSize: '0.80rem', color: 'var(--apple-text-secondary)' }}>
+              Click Collect to finalize payment and generate invoice
+            </span>
+          </div>
+
+          <div className="payments-queue-grid">
+            {pendingBills.map((b) => (
+              <div key={b.id} className="payments-bill-tile">
+                <div>
+                  <div className="payments-bill-tile__top">
+                    <span className="payments-bill-tile__number">{b.billNumber}</span>
+                    <span className="payments-bill-tile__badge">
+                      {b.tableNumber ? `Table ${b.tableNumber}` : b.orderType || 'Counter'}
+                    </span>
+                  </div>
+                  <div className="payments-bill-tile__meta">
+                    Order #{b.orderNumber} • {b.items.length} items
+                  </div>
+                  <div className="payments-bill-tile__amount">
+                    ₹{b.grandTotal.toFixed(2)}
+                  </div>
+                </div>
+
+                <div className="payments-bill-tile__actions">
+                  <button
+                    onClick={() => openCollectModal(b)}
+                    className="cafe-btn cafe-btn--pos cafe-btn--sm"
+                    style={{ flex: 1 }}
+                  >
+                    Collect Payment
+                  </button>
+                  <button
+                    onClick={() => viewReceiptForBill(b)}
+                    className="cafe-btn cafe-btn--outline cafe-btn--sm"
+                    title="Preview Invoice"
+                  >
+                    <FileText size={14} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 4. Main Payment History Table */}
+      <div className="payments-table-card">
+        {/* Controls Bar: Search Bar on Left, Filters on Right */}
+        <div className="payments-toolbar">
+          {/* Left Side: Search Bar */}
+          <CafeSearchBar
+            placeholder={dict.payments.searchPlaceholder}
+            value={searchQuery}
+            onChange={setSearchQuery}
+            maxWidth="320px"
+          />
+
+          {/* Right Side: Filter Dropdowns (Payment Methods & Discount) */}
+          <div className="payments-filter-group">
+            {/* 1. Payment Method Multi-Select Dropdown */}
+            <div ref={methodDropdownRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMethodDropdown((prev) => !prev);
+                  setShowDiscountDropdown(false);
+                }}
+                className={`payments-filter-btn ${isMethodFilterActive ? 'payments-filter-btn--active' : ''}`}
+                title="Filter by payment method(s)"
+              >
+                <span>{paymentMethodLabel}</span>
+                {isMethodFilterActive && (
+                  <span className="payments-filter-count-badge">
+                    {selectedPaymentMethods.length}
+                  </span>
+                )}
+                <ChevronDown
+                  size={14}
+                  style={{
+                    color: 'var(--apple-text-tertiary)',
+                    transform: showMethodDropdown ? 'rotate(180deg)' : 'none',
+                    transition: 'transform 0.15s ease',
+                  }}
+                />
+              </button>
+
+              {showMethodDropdown && (
+                <div className="payments-dropdown-menu">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleMethod('ALL')}
+                    className={`payments-dropdown-item ${!isMethodFilterActive ? 'payments-dropdown-item--selected' : ''}`}
+                  >
+                    <span>All Payment Methods</span>
+                    {!isMethodFilterActive && <Check size={14} color="var(--cafe-primary)" strokeWidth={2.5} />}
+                  </button>
+
+                  <div style={{ height: '1px', background: 'var(--apple-border)', margin: '2px 0' }} />
+
+                  {[
+                    { id: 'UPI', label: 'UPI / QR' },
+                    { id: 'CASH', label: 'Cash' },
+                    { id: 'CARD', label: 'Card' },
+                    { id: 'WALLET', label: 'Digital Wallet' },
+                  ].map((item) => {
+                    const isSelected = selectedPaymentMethods.includes(item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleToggleMethod(item.id)}
+                        className={`payments-dropdown-item ${isSelected ? 'payments-dropdown-item--selected' : ''}`}
+                      >
+                        <span>{item.label}</span>
+                        {isSelected && <Check size={14} color="var(--cafe-primary)" strokeWidth={2.5} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* 2. Discount Multi-Select Dropdown */}
+            <div ref={discountDropdownRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDiscountDropdown((prev) => !prev);
+                  setShowMethodDropdown(false);
+                }}
+                className={`payments-filter-btn ${discountFilter !== 'ALL' ? 'payments-filter-btn--active' : ''}`}
+                title="Filter by discount"
+              >
+                <span>{discountLabel}</span>
+                <ChevronDown
+                  size={14}
+                  style={{
+                    color: 'var(--apple-text-tertiary)',
+                    transform: showDiscountDropdown ? 'rotate(180deg)' : 'none',
+                    transition: 'transform 0.15s ease',
+                  }}
+                />
+              </button>
+
+              {showDiscountDropdown && (
+                <div className="payments-dropdown-menu" style={{ minWidth: '170px' }}>
+                  {[
+                    { id: 'ALL', label: 'All Discounts' },
+                    { id: 'WITH_DISCOUNT', label: 'With Discount' },
+                    { id: 'NO_DISCOUNT', label: 'Without Discount' },
+                  ].map((item) => {
+                    const isSelected = discountFilter === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setDiscountFilter(item.id as any);
+                          setShowDiscountDropdown(false);
+                        }}
+                        className={`payments-dropdown-item ${isSelected ? 'payments-dropdown-item--selected' : ''}`}
+                      >
+                        <span>{item.label}</span>
+                        {isSelected && <Check size={14} color="var(--cafe-primary)" strokeWidth={2.5} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Clear All Filters Button if active */}
+            {(isMethodFilterActive || discountFilter !== 'ALL' || searchQuery.trim()) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPaymentMethods(['ALL']);
+                  setDiscountFilter('ALL');
+                  setSearchQuery('');
+                }}
+                className="cafe-btn cafe-btn--outline cafe-btn--sm"
+              >
+                <X size={12} />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Payments Table */}
+        <CafeTable<CafePayment>
+          data={filteredPayments}
+          minWidth="980px"
+          emptyState={{
+            icon: <Receipt size={24} />,
+            title: 'No payments recorded yet',
+            description: 'Settled orders and customer payments will appear in this ledger immediately.',
+          }}
+          pagination={{
+            pageSize: pageSize,
+            currentPage: safeCurrentPage,
+            totalItems: filteredPayments.length,
+            onPageChange: setCurrentPage,
+            showSummary: true,
+          }}
+          columns={[
+            {
+              id: 'receiptNo',
+              header: dict.payments.receiptNo,
+              width: '150px',
+              sortable: true,
+              sortKey: 'paymentId',
+              render: (p) => (
+                <div>
+                  <span className="cafe-table-ref-code">{p.paymentId}</span>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary)', fontWeight: 500, marginTop: '2px' }}>
+                    {new Date(p.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </div>
+                </div>
+              ),
+            },
+            {
+              id: 'orderRef',
+              header: dict.payments.orderRef,
+              width: '140px',
+              sortable: true,
+              sortKey: 'billNumber',
+              render: (p) => (
+                <div>
+                  <div style={{ fontWeight: 700, color: 'var(--apple-text-primary)', fontSize: '0.90rem' }}>{p.billNumber}</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary)', fontWeight: 500 }}>
+                    Order #{p.orderNumber}
+                  </div>
+                </div>
+              ),
+            },
+            {
+              id: 'customerTable',
+              header: dict.payments.customerTable,
+              width: '180px',
+              render: (p) => (
+                <div>
+                  <span style={{ fontWeight: 700, color: 'var(--apple-text-primary)', fontSize: '0.90rem' }}>
+                    {p.tableNumber ? `Table ${p.tableNumber}` : 'Counter / Delivery'}
+                  </span>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary)' }}>
+                    {p.customerName || 'Walk-in'}
+                  </div>
+                </div>
+              ),
+            },
+            {
+              id: 'tenderMethod',
+              header: dict.payments.tenderMethod,
+              width: '150px',
+              render: (p) => renderPaymentMethodTag(p.paymentMethod),
+            },
+            {
+              id: 'paidAmount',
+              header: dict.payments.paidAmount,
+              width: '140px',
+              align: 'right',
+              sortable: true,
+              sortKey: 'amount',
+              render: (p) => (
+                <span style={{ color: 'var(--apple-text-primary)', fontWeight: 750, fontSize: '0.92rem' }}>
+                  ₹{p.amount?.toFixed(2)}
+                </span>
+              ),
+            },
+            {
+              id: 'status',
+              header: dict.payments.paymentStatus,
+              width: '130px',
+              align: 'center',
+              render: (p) => {
+                const isSuccess = p.status === 'SUCCESS';
+                return (
+                  <span
+                    className={`cafe-badge-pill ${isSuccess ? 'cafe-badge-pill--success' : 'cafe-badge-pill--danger'}`}
+                  >
+                    {p.status}
+                  </span>
+                );
+              },
+            },
+            {
+              id: 'reference',
+              header: 'Reference / Notes',
+              width: '160px',
+              render: (p) => (
+                <span style={{ fontSize: '0.80rem', color: 'var(--apple-text-secondary)', fontFamily: 'var(--font-mono)' }}>
+                  {p.transactionRef || '—'}
+                </span>
+              ),
+            },
+            {
+              id: 'actions',
+              header: dict.common.actions,
+              width: '110px',
+              align: 'right',
+              render: (p) => (
+                <button
+                  onClick={() => viewReceiptForPayment(p)}
+                  className="cafe-btn cafe-btn--outline cafe-btn--sm"
+                  title="Print / View Official Tax Invoice"
+                >
+                  <Printer size={13} />
+                  <span>Receipt</span>
+                </button>
+              ),
+            },
+          ]}
+        />
+      </div>
+
+      {/* COLLECT PAYMENT MODAL */}
+      <Modal
+        isOpen={isCollectModalOpen}
+        onClose={() => setIsCollectModalOpen(false)}
+        maxWidth="640px"
+        className="collect-payment-modal"
+        title={selectedBillToPay ? `Settle Bill · ${selectedBillToPay.tableNumber ? `Table ${selectedBillToPay.tableNumber}` : selectedBillToPay.orderType || 'Order'}` : 'Collect Payment'}
+      >
+        {selectedBillToPay && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+            {/* Bill Summary Banner */}
+            <div className="payments-summary-banner">
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <span style={{ fontWeight: 700, color: 'var(--apple-text-primary)' }}>
+                  Invoice {selectedBillToPay.billNumber}
+                </span>
+                <span style={{ fontSize: '0.82rem', color: 'var(--apple-text-secondary)' }}>
+                  Order #{selectedBillToPay.orderNumber}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '0.85rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--apple-text-secondary)' }}>
+                  <span>Subtotal ({selectedBillToPay.items.length} items):</span>
+                  <span>₹{selectedBillToPay.subtotal?.toFixed(2)}</span>
+                </div>
+
+                {computedModalBill && computedModalBill.discountAmount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#C43827', fontWeight: 700 }}>
+                    <span>
+                      Discount {computedModalBill.discountPercentage ? `(${computedModalBill.discountPercentage}%)` : ''}
+                      {discountReason ? ` · ${discountReason}` : ''}:
+                    </span>
+                    <span>- ₹{computedModalBill.discountAmount.toFixed(2)}</span>
+                  </div>
+                )}
+
+                {computedModalBill && computedModalBill.discountAmount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--apple-text-secondary)', fontSize: '0.8rem' }}>
+                    <span>Net Taxable Base:</span>
+                    <span>₹{computedModalBill.taxable.toFixed(2)}</span>
+                  </div>
+                )}
+
+                {computedModalBill && computedModalBill.gstRate > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--apple-text-secondary)' }}>
+                    <span>GST ({computedModalBill.gstRate}%):</span>
+                    <span>₹{computedModalBill.gstAmount.toFixed(2)}</span>
+                  </div>
+                )}
+
+                {computedModalBill && computedModalBill.serviceChargeAmount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--apple-text-secondary)' }}>
+                    <span>Service Charge ({computedModalBill.serviceChargeRate}%):</span>
+                    <span>₹{computedModalBill.serviceChargeAmount.toFixed(2)}</span>
+                  </div>
+                )}
+
+                {computedModalBill && computedModalBill.roundOff !== 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--apple-text-secondary)' }}>
+                    <span>Round-Off:</span>
+                    <span>₹{computedModalBill.roundOff.toFixed(2)}</span>
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontWeight: 800,
+                    fontSize: '1.25rem',
+                    color: 'var(--apple-text-primary)',
+                    borderTop: '1px dashed var(--apple-border)',
+                    paddingTop: '8px',
+                    marginTop: '4px',
+                  }}
+                >
+                  <span>Grand Total Due:</span>
+                  <span>₹{computedModalBill?.grandTotal?.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Special Discount Manager (Admin / Cashier) */}
+            <div className="payments-discount-box">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Tag size={16} color="#9B620C" />
+                  <span style={{ fontWeight: 700, fontSize: '0.88rem', color: '#9B620C' }}>
+                    Special Discount / Concession
+                  </span>
+                </div>
+                {computedModalBill && computedModalBill.discountAmount > 0 && (
+                  <span
+                    style={{
+                      background: '#FEF3C7',
+                      color: '#92400E',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '20px',
+                      border: '1px solid #FCD34D',
+                    }}
+                  >
+                    - ₹{computedModalBill.discountAmount.toFixed(2)} Saved
+                  </span>
+                )}
+              </div>
+
+              {/* Mode Switcher + Value Input */}
+              <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: '10px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    background: '#FEF3C7',
+                    padding: '3px',
+                    borderRadius: '8px',
+                    border: '1px solid #FDE68A',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setDiscountType('PERCENT')}
+                    style={{
+                      flex: 1,
+                      border: 'none',
+                      padding: '6px',
+                      borderRadius: '6px',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      background: discountType === 'PERCENT' ? '#FFFFFF' : 'transparent',
+                      color: discountType === 'PERCENT' ? '#92400E' : '#78350F',
+                      boxShadow: discountType === 'PERCENT' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
+                    }}
+                  >
+                    % Percent
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDiscountType('FLAT')}
+                    style={{
+                      flex: 1,
+                      border: 'none',
+                      padding: '6px',
+                      borderRadius: '6px',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      background: discountType === 'FLAT' ? '#FFFFFF' : 'transparent',
+                      color: discountType === 'FLAT' ? '#92400E' : '#78350F',
+                      boxShadow: discountType === 'FLAT' ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
+                    }}
+                  >
+                    ₹ Flat Amount
+                  </button>
+                </div>
+
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <span
+                    style={{
+                      position: 'absolute',
+                      left: '10px',
+                      fontWeight: 800,
+                      fontSize: '0.85rem',
+                      color: '#92400E',
+                    }}
+                  >
+                    {discountType === 'PERCENT' ? '%' : '₹'}
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    max={discountType === 'PERCENT' ? 100 : selectedBillToPay.subtotal}
+                    value={discountValue}
+                    onChange={(e) => {
+                      const v = e.target.value === '' ? '' : Math.max(0, Number(e.target.value));
+                      setDiscountValue(v);
+                      if (paymentFormErrors.discount) {
+                        setPaymentFormErrors((prev) => {
+                          const c = { ...prev };
+                          delete c.discount;
+                          return c;
+                        });
+                      }
+                    }}
+                    placeholder={discountType === 'PERCENT' ? 'e.g. 10 (for 10%)' : 'e.g. 50 (for ₹50 off)'}
+                    className="input"
+                    aria-invalid={!!paymentFormErrors.discount}
+                    style={{
+                      paddingLeft: '28px',
+                      fontWeight: 700,
+                      background: '#FFFFFF',
+                      borderColor: paymentFormErrors.discount ? '#DC2626' : '#FCD34D',
+                    }}
+                  />
+                </div>
+                {paymentFormErrors.discount && (
+                  <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <AlertCircle size={12} /> {paymentFormErrors.discount}
+                  </span>
+                )}
+              </div>
+
+              {/* Quick Preset Buttons */}
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#B45309' }}>Quick:</span>
+                {discountType === 'PERCENT'
+                  ? [5, 10, 15, 20].map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setDiscountValue(p)}
+                        className="cafe-btn cafe-btn--sm"
+                        style={{
+                          fontSize: '0.72rem',
+                          height: '24px',
+                          padding: '0 8px',
+                          borderRadius: '6px',
+                          background: discountValue === p ? '#92400E' : '#FFFFFF',
+                          color: discountValue === p ? '#FFFFFF' : '#92400E',
+                          border: '1px solid #FCD34D',
+                          fontWeight: 700,
+                        }}
+                      >
+                        {p}%
+                      </button>
+                    ))
+                  : [25, 50, 100, 200].map((a) => (
+                      <button
+                        key={a}
+                        type="button"
+                        onClick={() => setDiscountValue(a)}
+                        className="cafe-btn cafe-btn--sm"
+                        style={{
+                          fontSize: '0.72rem',
+                          height: '24px',
+                          padding: '0 8px',
+                          borderRadius: '6px',
+                          background: discountValue === a ? '#92400E' : '#FFFFFF',
+                          color: discountValue === a ? '#FFFFFF' : '#92400E',
+                          border: '1px solid #FCD34D',
+                          fontWeight: 700,
+                        }}
+                      >
+                        ₹{a}
+                      </button>
+                    ))}
+                {discountValue !== '' && Number(discountValue) > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDiscountValue('');
+                      setDiscountReason('');
+                    }}
+                    className="cafe-btn cafe-btn--sm"
+                    style={{
+                      fontSize: '0.72rem',
+                      height: '24px',
+                      padding: '0 8px',
+                      borderRadius: '6px',
+                      background: '#FEF2F2',
+                      color: '#DC2626',
+                      border: '1px solid #FECACA',
+                      fontWeight: 700,
+                    }}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              {/* Discount Reason / Remarks */}
+              <input
+                type="text"
+                value={discountReason}
+                onChange={(e) => setDiscountReason(e.target.value)}
+                placeholder="Reason (optional, e.g. Staff Courtesy, Loyal Customer, Festival Offer)"
+                className="input"
+                style={{
+                  fontSize: '0.80rem',
+                  padding: '6px 10px',
+                  background: '#FFFFFF',
+                  borderColor: '#FDE68A',
+                }}
+              />
+            </div>
+
+            {/* Payment Method Selector — Rendered as Interactive Tags */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <label className="form-label" style={{ fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--apple-text-primary)' }}>
+                  <Tag size={16} color="var(--cafe-primary)" />
+                  Select Payment Method Tag *
+                </label>
+                <span style={{ fontSize: '0.75rem', color: 'var(--apple-text-secondary)' }}>
+                  Active tags from Cafe Settings
+                </span>
+              </div>
+
+              {availablePaymentMethods.length === 0 ? (
+                <div style={{ color: '#C43827', fontSize: '0.85rem', padding: '12px', background: '#FFEAE7', borderRadius: '8px', border: '1px solid #FFD2CC' }}>
+                  No payment method tags are active in Cafe Settings. Please enable at least one tag in Settings.
+                </div>
+              ) : (
+                <div
+                  className="payments-tag-selector"
+                  role="radiogroup"
+                  aria-label="Payment Method Selection"
+                >
+                  {availablePaymentMethods.map((m) => {
+                    const isSelected = selectedMethod === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        onClick={() => setSelectedMethod(m.id)}
+                        className={`payments-method-pill ${isSelected ? 'payments-method-pill--selected' : ''}`}
+                      >
+                        {m.icon}
+                        <span>{m.label}</span>
+                        {isSelected && <Check size={14} strokeWidth={2.5} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {paymentFormErrors.method && (
+                <span style={{ color: '#C43827', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <AlertCircle size={12} /> {paymentFormErrors.method}
+                </span>
+              )}
+            </div>
+
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label" style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary)' }}>Settlement Notes (Optional)</label>
+              <input
+                type="text"
+                className="input"
+                placeholder="e.g. Split with table guest, tips, etc."
+                value={paymentNotes}
+                onChange={(e) => setPaymentNotes(e.target.value)}
+              />
+            </div>
+
+            <div className="modal-footer collect-payment-footer" style={{ margin: '8px -20px -20px -20px', padding: '16px 20px', borderTop: '1px solid var(--apple-border)' }}>
+              <button
+                type="button"
+                onClick={() => setIsCollectModalOpen(false)}
+                className="cafe-btn cafe-btn--outline"
+                disabled={isProcessing}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleProcessPayment}
+                className="cafe-btn cafe-btn--pos"
+                disabled={isProcessing || availablePaymentMethods.length === 0}
+                style={{ minWidth: '180px' }}
+              >
+                {isProcessing ? 'Processing...' : `Confirm & Settle (₹${selectedBillToPay.grandTotal})`}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* PRINT RECEIPT / TAX INVOICE MODAL */}
+      <Modal
+        isOpen={isReceiptModalOpen}
+        onClose={() => setIsReceiptModalOpen(false)}
+        className="receipt-modal"
+        overlayClassName="receipt-print-overlay"
+        title="Official Cafe Tax Invoice & Receipt"
+      >
+        {activeReceiptBill && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', color: '#1E293B' }}>
+            {Array.from({ length: Math.max(1, parseInt(settings?.receiptCopies || '1', 10) || 1) }).map((_, copyIdx, arr) => (
+              <div
+                key={copyIdx}
+                id={copyIdx === 0 ? "printable-receipt" : undefined}
+                className="printable-content receipt-copy-instance"
+                style={{
+                  border: '1px solid #CBD5E1',
+                  borderRadius: '8px',
+                  padding: '20px',
+                  background: '#FFFFFF',
+                  boxShadow: 'inset 0 0 10px rgba(0,0,0,0.02)',
+                  marginBottom: arr.length > 1 && copyIdx < arr.length - 1 ? '16px' : 0,
+                  pageBreakAfter: arr.length > 1 && copyIdx < arr.length - 1 ? 'always' : 'auto',
+                }}
+              >
+                {arr.length > 1 && (
+                  <div
+                    style={{
+                      textAlign: 'center',
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      color: copyIdx === 0 ? '#4F46E5' : '#D97706',
+                      background: copyIdx === 0 ? '#EEF2FF' : '#FEF3C7',
+                      padding: '3px 8px',
+                      borderRadius: '4px',
+                      marginBottom: '10px',
+                      letterSpacing: '0.05em',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {copyIdx === 0 ? '--- ORIGINAL (CUSTOMER COPY) ---' : '--- DUPLICATE (STORE / ACCOUNTS COPY) ---'}
+                  </div>
+                )}
+              {/* Cafe Branding */}
+              <div style={{ textAlign: 'center', borderBottom: '1px dashed #94A3B8', paddingBottom: '12px' }}>
+                {settings?.logo && (
+                  <img
+                    src={settings.logo}
+                    alt={settings?.restaurantName || 'Cafe Logo'}
+                    style={{ maxHeight: '48px', maxWidth: '140px', objectFit: 'contain', margin: '0 auto 8px auto', display: 'block' }}
+                  />
+                )}
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 900, margin: '0 0 4px 0', letterSpacing: '-0.01em', textTransform: 'uppercase' }}>
+                  {settings?.restaurantName || 'AJALKAR CAFE & BISTRO'}
+                </h2>
+                {settings?.receiptHeader && (
+                  <div style={{ fontSize: '0.8rem', color: '#64748B', fontWeight: 600, marginTop: '2px', marginBottom: '4px' }}>
+                    {settings.receiptHeader}
+                  </div>
+                )}
+                {settings?.showAddressContact !== false && (
+                  <>
+                    <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                      {settings?.address || 'Main High Street, Pune'}{settings?.pin ? ` - ${settings.pin}` : ''}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
+                      Ph: {settings?.phone || '9876543210'}{settings?.email ? ` • Email: ${settings.email}` : ''}
+                    </div>
+                  </>
+                )}
+                {settings?.showGstin !== false && (settings?.gst || settings?.gstNumber) && (
+                  <div style={{ fontSize: '0.78rem', color: '#334155', fontWeight: 700, marginTop: '2px' }}>
+                    GSTIN: {settings?.gst || settings?.gstNumber}
+                  </div>
+                )}
+              </div>
+
+              {/* Bill Details */}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  padding: '10px 0',
+                  fontSize: '0.8rem',
+                  borderBottom: '1px dashed #94A3B8',
+                }}
+              >
+                <div>
+                  <div><strong>Invoice:</strong> {activeReceiptBill.billNumber}</div>
+                  <div><strong>Order:</strong> #{activeReceiptBill.orderNumber}</div>
+                  <div><strong>Order Type:</strong> {activeReceiptBill.orderType || (activeReceiptBill.tableNumber ? 'DINE-IN' : 'TAKEAWAY')}</div>
+                  {activeReceiptBill.tableNumber && (
+                    <div><strong>Table:</strong> Table {activeReceiptBill.tableNumber}</div>
+                  )}
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div><strong>Date:</strong> {new Date(activeReceiptBill.createdAt).toLocaleDateString()}</div>
+                  <div><strong>Time:</strong> {new Date(activeReceiptBill.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                  <div><strong>Customer:</strong> {activeReceiptBill.customerName || 'Guest'}</div>
+                  {activeReceiptBill.customerPhone && (
+                    <div><strong>Phone:</strong> {activeReceiptBill.customerPhone}</div>
+                  )}
+                </div>
+              </div>
+
+              {/* Delivery info if delivery */}
+              {activeReceiptBill.deliveryAddress && (
+                <div style={{ padding: '6px 0', fontSize: '0.75rem', color: '#475569', borderBottom: '1px dashed #94A3B8' }}>
+                  <strong>Delivery Address:</strong> {activeReceiptBill.deliveryAddress}
+                </div>
+              )}
+
+              {/* Items List */}
+              <div style={{ padding: '12px 0', borderBottom: '1px dashed #94A3B8' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '0.82rem', marginBottom: '8px' }}>
+                  <span>ITEM</span>
+                  <span>QTY × PRICE</span>
+                  <span style={{ textAlign: 'right' }}>TOTAL</span>
+                </div>
+                {activeReceiptBill.items?.map((item, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: '0.8rem',
+                      marginBottom: '6px',
+                    }}
+                  >
+                    <span style={{ flex: 1.5 }}>{item.itemName}</span>
+                    <span style={{ flex: 1, textAlign: 'center', color: '#64748B' }}>
+                      {item.quantity} × ₹{item.unitPrice}
+                    </span>
+                    <span style={{ fontWeight: 600, textAlign: 'right', minWidth: '60px' }}>
+                      ₹{item.totalPrice?.toFixed(2)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Total Calculation */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.82rem', padding: '10px 0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Subtotal:</span>
+                  <span>₹{activeReceiptBill.subtotal?.toFixed(2)}</span>
+                </div>
+
+                {activeReceiptBill.discountAmount > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      color: '#B91C1C',
+                      fontWeight: 700,
+                      backgroundColor: '#FEF2F2',
+                      padding: '2px 6px',
+                      borderRadius: '4px',
+                      margin: '2px 0',
+                    }}
+                  >
+                    <span>
+                      Discount {activeReceiptBill.discountPercentage ? `(${activeReceiptBill.discountPercentage}%)` : ''}
+                      {activeReceiptBill.discountReason ? ` - ${activeReceiptBill.discountReason}` : ''}:
+                    </span>
+                    <span>- ₹{activeReceiptBill.discountAmount?.toFixed(2)}</span>
+                  </div>
+                )}
+
+                {activeReceiptBill.discountAmount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontSize: '0.78rem' }}>
+                    <span>Net Taxable Amount:</span>
+                    <span>₹{Math.max(0, activeReceiptBill.subtotal - activeReceiptBill.discountAmount).toFixed(2)}</span>
+                  </div>
+                )}
+
+                {settings?.showTaxBreakdown !== false && (activeReceiptBill.gstRate > 0 || (activeReceiptBill.gstAmount && activeReceiptBill.gstAmount > 0)) && (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B' }}>
+                      <span>CGST ({(activeReceiptBill.gstRate ? activeReceiptBill.gstRate / 2 : 2.5)}%):</span>
+                      <span>₹{(activeReceiptBill.gstAmount ? (activeReceiptBill.gstAmount / 2).toFixed(2) : '0.00')}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B' }}>
+                      <span>SGST ({(activeReceiptBill.gstRate ? activeReceiptBill.gstRate / 2 : 2.5)}%):</span>
+                      <span>₹{(activeReceiptBill.gstAmount ? (activeReceiptBill.gstAmount / 2).toFixed(2) : '0.00')}</span>
+                    </div>
+                  </>
+                )}
+
+                {activeReceiptBill.serviceChargeAmount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B' }}>
+                    <span>Service Charge ({activeReceiptBill.serviceChargeRate}%):</span>
+                    <span>₹{activeReceiptBill.serviceChargeAmount?.toFixed(2)}</span>
+                  </div>
+                )}
+
+                {activeReceiptBill.roundOff !== 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B' }}>
+                    <span>Round-Off:</span>
+                    <span>{(activeReceiptBill.roundOff || 0) >= 0 ? '+' : ''}₹{activeReceiptBill.roundOff?.toFixed(2)}</span>
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontWeight: 900,
+                    fontSize: '1.15rem',
+                    color: '#0F172A',
+                    borderTop: '1px dashed #94A3B8',
+                    paddingTop: '8px',
+                    marginTop: '4px',
+                  }}
+                >
+                  <span>GRAND TOTAL PAID:</span>
+                  <span>₹{activeReceiptBill.grandTotal?.toFixed(2)}</span>
+                </div>
+              </div>
+
+              {/* Payment Details if available */}
+              {(activeReceiptPayment || activeReceiptBill.paymentMethod) && (
+                <div
+                  style={{
+                    borderTop: '1px solid #E2E8F0',
+                    paddingTop: '8px',
+                    fontSize: '0.78rem',
+                    color: '#475569',
+                    background: '#F8FAFC',
+                    padding: '10px',
+                    borderRadius: '6px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span><strong>Payment Method:</strong> {activeReceiptPayment?.paymentMethod || activeReceiptBill.paymentMethod}</span>
+                    <span style={{ color: '#059669', fontWeight: 800 }}>SUCCESS</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span><strong>Amount Paid:</strong></span>
+                    <span style={{ fontWeight: 700 }}>₹{(activeReceiptPayment?.amount ?? activeReceiptBill.grandTotal)?.toFixed(2)}</span>
+                  </div>
+                  {activeReceiptPayment?.paymentMethod === 'CASH' && activeReceiptPayment?.tenderedAmount !== undefined && (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Cash Tendered:</span>
+                        <span>₹{activeReceiptPayment.tenderedAmount?.toFixed(2)}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', color: '#059669', fontWeight: 700 }}>
+                        <span>Change Returned:</span>
+                        <span>₹{(activeReceiptPayment.changeAmount ?? Math.max(0, activeReceiptPayment.tenderedAmount - activeReceiptPayment.amount))?.toFixed(2)}</span>
+                      </div>
+                    </>
+                  )}
+                  {activeReceiptPayment?.transactionRef && (
+                    <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '2px' }}>
+                      <strong>Txn Ref:</strong> {activeReceiptPayment.transactionRef}
+                    </div>
+                  )}
+                  {activeReceiptPayment?.paymentId && (
+                    <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                      <strong>Payment ID:</strong> {activeReceiptPayment.paymentId}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Footer text from Cafe Settings */}
+              <div style={{ textAlign: 'center', marginTop: '14px', fontSize: '0.78rem', color: '#64748B', fontStyle: 'italic', padding: '4px 0' }}>
+                "{settings?.receiptFooter || 'Thank you for dining with us! Please visit again.'}"
+              </div>
+
+              {settings?.website && (
+                <div style={{ textAlign: 'center', fontSize: '0.72rem', color: '#94A3B8' }}>
+                  {settings.website}
+                </div>
+              )}
+            </div>
+            ))}
+
+            <div className="modal-footer" style={{ position: 'sticky', bottom: '-20px', margin: '16px -20px -20px -20px', padding: '14px 20px', backgroundColor: 'var(--apple-surface-secondary)', borderTop: '1px solid var(--apple-border)', zIndex: 10, display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={handlePrintReceipt}
+                className="cafe-btn cafe-btn--outline"
+              >
+                <Printer size={15} />
+                <span>
+                  Print Official Receipt {settings?.receiptCopies === '2' ? '(2 Copies)' : ''}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsReceiptModalOpen(false)}
+                className="cafe-btn cafe-btn--primary"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+};
+
+export default Payments;
