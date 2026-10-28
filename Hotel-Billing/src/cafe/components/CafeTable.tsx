@@ -100,7 +100,7 @@ export function CafeTable<T extends Record<string, any>>({
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   // Internal client pagination state
-  const isPaginationEnabled = Boolean(pagination);
+  const isPaginationEnabled = pagination !== false && (Boolean(pagination) || (pagination === undefined && data.length > 0));
   const paginationObj: CafeTablePaginationConfig =
     typeof pagination === 'object' && pagination !== null ? pagination : {};
 

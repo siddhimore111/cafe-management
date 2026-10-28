@@ -237,10 +237,15 @@ function SupplierManagementView({ suppliers, setSuppliers, setActiveTab }) {
   const [formData, setFormData] = useState({ name: '', contact: '', phone: '', status: 'Active' });
   const [errors, setErrors] = useState({});
 
+  const supplierPageSize = 15;
   const filteredSuppliers = suppliers.filter(s =>
     s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     s.contact.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const totalSupplierPages = Math.max(1, Math.ceil(filteredSuppliers.length / supplierPageSize));
+  const safeCurrentPage = Math.min(currentPage, totalSupplierPages);
+  const paginatedSuppliers = filteredSuppliers.slice((safeCurrentPage - 1) * supplierPageSize, safeCurrentPage * supplierPageSize);
 
   const handleOpenAdd = () => {
     setFormData({ name: '', contact: '', phone: '', status: 'Active' });
@@ -350,7 +355,7 @@ function SupplierManagementView({ suppliers, setSuppliers, setActiveTab }) {
           </tr>
         </thead>
         <tbody style={{ fontSize: 13, color: '#4a3d35' }}>
-          {filteredSuppliers.map(sup => (
+          {paginatedSuppliers.map(sup => (
             <tr key={sup.id} style={{ borderBottom: '1px solid #f4eee7' }}>
               <td style={{ padding: '12px 16px', fontWeight: 500 }}>{sup.name}</td>
               <td style={{ padding: '12px 16px' }}>{sup.contact}</td>
@@ -1447,7 +1452,7 @@ function PaymentManagementView({ suppliers = [], setActiveTab }) {
           <label style={{ fontSize: 13, fontWeight: 600, color: '#594c43' }}>Select Supplier Page:</label>
           <select
             value={selectedSupplier}
-            onChange={(e) => setSelectedSupplier(e.target.value)}
+            onChange={(e) => { setSelectedSupplier(e.target.value); setPaymentPage(1); }}
             style={{ ...inputStyle(), width: 220, fontWeight: 600, color: '#b45309' }}
           >
             <option value="All Suppliers">All Suppliers</option>
@@ -1470,7 +1475,7 @@ function PaymentManagementView({ suppliers = [], setActiveTab }) {
           </tr>
         </thead>
         <tbody style={{ fontSize: 13, color: '#4a3d35' }}>
-          {currentPayments.map((row) => {
+          {paginatedPayments.map((row) => {
             const badge = getStatusBadge(row.status);
             return (
               <tr key={row.id} style={{ borderBottom: '1px solid #f4eee7' }}>

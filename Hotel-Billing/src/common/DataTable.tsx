@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, Inbox } from 'lucide-react';
+import { Pagination } from './Pagination';
 
 interface Column<T> {
   header: string;
@@ -15,6 +16,8 @@ interface DataTableProps<T> {
   searchPlaceholder?: string;
   actionButton?: React.ReactNode;
   emptyMessage?: string;
+  pageSize?: number;
+  pagination?: boolean;
 }
 
 export function DataTable<T extends { id?: number | string }>({
@@ -24,8 +27,11 @@ export function DataTable<T extends { id?: number | string }>({
   searchPlaceholder = 'Search records...',
   actionButton,
   emptyMessage = 'No records found',
+  pageSize = 15,
+  pagination = true,
 }: DataTableProps<T>) {
   const [searchTerm, setSearchTerm] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
 
   const filteredData = data.filter((item) => {
     if (!searchTerm || !searchKey) return true;
@@ -33,6 +39,17 @@ export function DataTable<T extends { id?: number | string }>({
     if (val === undefined || val === null) return false;
     return String(val).toLowerCase().includes(searchTerm.toLowerCase());
   });
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, data.length]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / pageSize));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const displayData = pagination
+    ? filteredData.slice((validPage - 1) * pageSize, validPage * pageSize)
+    : filteredData;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -56,7 +73,7 @@ export function DataTable<T extends { id?: number | string }>({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #787774)', fontWeight: 500 }}>
-              Showing {filteredData.length} of {data.length} records
+              Showing {filteredData.length === 0 ? 0 : (validPage - 1) * pageSize + 1}–{Math.min(validPage * pageSize, filteredData.length)} of {data.length} records
             </span>
             {actionButton && <div>{actionButton}</div>}
           </div>
@@ -86,7 +103,7 @@ export function DataTable<T extends { id?: number | string }>({
             </tr>
           </thead>
           <tbody>
-            {filteredData.length === 0 ? (
+            {displayData.length === 0 ? (
               <tr>
                 <td colSpan={columns.length} style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--text-secondary, #787774)' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
@@ -96,7 +113,7 @@ export function DataTable<T extends { id?: number | string }>({
                 </td>
               </tr>
             ) : (
-              filteredData.map((row, rowIdx) => (
+              displayData.map((row, rowIdx) => (
                 <tr key={row.id || rowIdx}>
                   {columns.map((col, colIdx) => (
                     <td key={colIdx} style={{ padding: '10px 14px', fontSize: '0.88rem', color: 'var(--text-primary, #37352F)' }}>
@@ -108,6 +125,15 @@ export function DataTable<T extends { id?: number | string }>({
             )}
           </tbody>
         </table>
+        {pagination && filteredData.length > 0 && (
+          <Pagination
+            currentPage={validPage}
+            totalItems={filteredData.length}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            alwaysShow={true}
+          />
+        )}
       </div>
     </div>
   );

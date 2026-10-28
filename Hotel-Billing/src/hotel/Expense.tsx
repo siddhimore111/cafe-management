@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
+import { Pagination } from "../common/Pagination";
 import "./Expense.css";
 
 type Expense = {
@@ -119,6 +120,12 @@ const Expense: React.FC = () => {
   const [categoryFilter, setCategoryFilter] = useState("All Categories");
   const [departmentFilter, setDepartmentFilter] = useState("All Departments");
   const [paymentFilter, setPaymentFilter] = useState("All Payments");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 15;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, categoryFilter, departmentFilter, paymentFilter, expenses.length]);
 
   const [graphPeriod, setGraphPeriod] = useState("This Month");
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
@@ -162,6 +169,13 @@ const Expense: React.FC = () => {
       );
     });
   }, [expenses, search, categoryFilter, departmentFilter, paymentFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredExpenses.length / pageSize));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const paginatedExpenses = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredExpenses.slice(start, start + pageSize);
+  }, [filteredExpenses, safePage, pageSize]);
 
   const totalExpenses = 1875200;
   const thisMonth = 248500;
@@ -717,7 +731,7 @@ const Expense: React.FC = () => {
 
               <tbody>
 
-                {filteredExpenses.map((item) => (
+                {paginatedExpenses.map((item) => (
                   <tr key={item.id}>
 
                     <td>{item.date}</td>

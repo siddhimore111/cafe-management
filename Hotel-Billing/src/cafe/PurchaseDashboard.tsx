@@ -326,22 +326,22 @@ export function PurchaseDashboard() {
     );
   }, [returns, returnSearch]);
 
-  const historyPageSize = 10;
+  const historyPageSize = 15;
   const totalHistoryPages = Math.max(1, Math.ceil(historyRows.length / historyPageSize));
   const safeHistoryPage = Math.min(historyPage, totalHistoryPages);
   const paginatedHistoryRows = historyRows.slice((safeHistoryPage - 1) * historyPageSize, safeHistoryPage * historyPageSize);
 
-  const grnPageSize = 10;
+  const grnPageSize = 15;
   const totalGrnPages = Math.max(1, Math.ceil(filteredReceipts.length / grnPageSize));
   const safeGrnPage = Math.min(grnPage, totalGrnPages);
   const paginatedReceipts = filteredReceipts.slice((safeGrnPage - 1) * grnPageSize, safeGrnPage * grnPageSize);
 
-  const invoicePageSize = 10;
+  const invoicePageSize = 15;
   const totalInvoicePages = Math.max(1, Math.ceil(filteredInvoices.length / invoicePageSize));
   const safeInvoicePage = Math.min(invoicePage, totalInvoicePages);
   const paginatedInvoices = filteredInvoices.slice((safeInvoicePage - 1) * invoicePageSize, safeInvoicePage * invoicePageSize);
 
-  const returnPageSize = 10;
+  const returnPageSize = 15;
   const totalReturnPages = Math.max(1, Math.ceil(filteredReturns.length / returnPageSize));
   const safeReturnPage = Math.min(returnPage, totalReturnPages);
   const paginatedReturns = filteredReturns.slice((safeReturnPage - 1) * returnPageSize, safeReturnPage * returnPageSize);
@@ -2523,7 +2523,7 @@ function OrderTable({
   onPrint: (order: CafePurchaseOrder) => void;
 }) {
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 8;
+  const pageSize = 15;
   const totalPages = Math.max(1, Math.ceil(orders.length / pageSize));
   const safeCurrentPage = Math.min(currentPage, totalPages);
   const paginatedOrders = orders.slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize);
