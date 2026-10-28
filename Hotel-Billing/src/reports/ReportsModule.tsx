@@ -9,6 +9,7 @@ import {
   CafeReport,
 } from '../types';
 import { MetricCard } from '../common/MetricCard';
+import { Pagination } from '../common/Pagination';
 import { useToast } from '../context/ToastContext';
 import {
   TrendingUp,
@@ -34,6 +35,10 @@ export const ReportsModule: React.FC = () => {
   const { business } = useAuth();
   const [reportData, setReportData] = useState<IndustryReportWrapper | null>(null);
   const [loading, setLoading] = useState(true);
+  const [messPage, setMessPage] = useState(1);
+  const [hotelPage, setHotelPage] = useState(1);
+  const [cafePage, setCafePage] = useState(1);
+  const reportsPageSize = 15;
   const { showToast } = useToast();
 
   const effectiveIndustry = (activeIndustryCode || business?.industryType || 'MESS').toUpperCase();
