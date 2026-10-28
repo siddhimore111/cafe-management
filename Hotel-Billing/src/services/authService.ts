@@ -33,12 +33,26 @@ const MOCK_BUSINESS: Business = {
 export const authService = {
   login: async (username: string, password: string): Promise<AuthResponse> => {
     try {
-      const res = await api.post('/auth/login', { username, password });
+      const res = await api.post(
+        '/auth/login',
+        { username, password },
+        { headers: { Authorization: '' } }
+      );
       if (res.data && res.data.token && res.data.user) {
         return res.data as AuthResponse;
       }
       throw new Error('Invalid response from server');
     } catch (err: any) {
+      if (err?.response?.status === 403) {
+        // Clear any stale local credentials
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.removeItem('ajalkar_token');
+          }
+        } catch {}
+        const serverMsg = err?.response?.data?.message;
+        throw new Error(serverMsg || 'Access Denied (403): Invalid credentials or unauthorized account.');
+      }
       if (err?.response?.data?.message) {
         throw new Error(err.response.data.message);
       }
@@ -51,12 +65,25 @@ export const authService = {
 
   register: async (payload: RegisterPayload): Promise<AuthResponse> => {
     try {
-      const res = await api.post('/auth/register', payload);
+      const res = await api.post(
+        '/auth/register',
+        payload,
+        { headers: { Authorization: '' } }
+      );
       if (res.data && res.data.token && res.data.user) {
         return res.data as AuthResponse;
       }
       throw new Error('Invalid registration response from server');
     } catch (err: any) {
+      if (err?.response?.status === 403) {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.removeItem('ajalkar_token');
+          }
+        } catch {}
+        const serverMsg = err?.response?.data?.message;
+        throw new Error(serverMsg || 'Registration Forbidden (403): Access denied.');
+      }
       if (err?.response?.data?.message) {
         throw new Error(err.response.data.message);
       }
@@ -69,11 +96,15 @@ export const authService = {
 
   getUsers: async (businessId?: number): Promise<User[]> => {
     try {
-      const res = await api.get('/auth/users', { params: { businessId: businessId || 1 } });
+      // Do not force businessId: 1 as fallback to prevent businessId mismatch 403 in multi-tenant contexts
+      const params = businessId ? { businessId } : undefined;
+      const res = await api.get('/auth/users', { params });
       if (Array.isArray(res.data) && res.data.length > 0) {
         return res.data as User[];
       }
-    } catch {}
+    } catch (err: any) {
+      console.warn('Could not fetch users list from backend:', err?.response?.status || err?.message);
+    }
     return [MOCK_USER];
   },
 };

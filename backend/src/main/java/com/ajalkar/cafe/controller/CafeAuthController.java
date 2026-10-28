@@ -30,7 +30,7 @@ public class CafeAuthController {
         return ResponseEntity.ok(authService.register(request));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'CAFE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'CASHIER')")
     @GetMapping("/users")
     public ResponseEntity<List<UserDto>> getUsers(@RequestParam(required = false) Long businessId) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);

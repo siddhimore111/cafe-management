@@ -24,6 +24,7 @@ import {
   Tag,
   Check,
   Printer,
+  Zap,
   X,
   Percent,
   Building2,
@@ -37,6 +38,7 @@ import { ItemCustomizationModal } from './ItemCustomizationModal';
 import { getItemCustomizations, SelectedCustomization } from './customizationConfig';
 import { useCafeLanguage } from './useCafeLanguage';
 import { translateDbText } from './dbTranslate';
+import { printBillHardware } from '../services/hardwarePrintService';
 import './LivePOS.css';
 
 interface CartItem {
@@ -922,6 +924,23 @@ export const LivePOS: React.FC = () => {
       setSettledPayment(res.payment);
       setIsReceiptModalOpen(true);
 
+      // Auto-print receipt directly to physical thermal printer if configured
+      if (settings?.printReceiptOnPayment && res.bill?.id) {
+        printBillHardware(res.bill.id, {
+          printerName: settings?.receiptPrinter,
+          paperWidth: settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm',
+          copies: settings?.receiptCopies === '2' ? 2 : 1,
+          cutPaper: settings?.cutPaper ?? true,
+          openCashDrawer: settings?.openCashDrawer ?? false,
+        })
+          .then((printRes) => {
+            if (printRes?.success) {
+              showToast('success', `Receipt auto-printed on ${printRes.printerUsed || 'thermal printer'}`);
+            }
+          })
+          .catch((err) => console.warn('Auto-print error:', err));
+      }
+
       // Clear active cart & refresh
       setCart([]);
       setActiveOrderId(null);
@@ -935,11 +954,47 @@ export const LivePOS: React.FC = () => {
     }
   };
 
-  const handlePrintReceipt = () => {
+  const [isPrintingDirect, setIsPrintingDirect] = useState<boolean>(false);
+
+  const handleBrowserPrint = () => {
     const clearPrintState = () => document.body.classList.remove('printing-receipt');
     document.body.classList.add('printing-receipt');
     window.addEventListener('afterprint', clearPrintState, { once: true });
     window.print();
+  };
+
+  const handleDirectHardwarePrint = async () => {
+    if (!settledBill) return;
+    setIsPrintingDirect(true);
+    try {
+      const res = await printBillHardware(settledBill.id, {
+        printerName: settings?.receiptPrinter,
+        paperWidth: settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm',
+        copies: settings?.receiptCopies === '2' ? 2 : 1,
+        cutPaper: settings?.cutPaper ?? true,
+        openCashDrawer: settings?.openCashDrawer ?? false,
+      });
+
+      if (res?.success) {
+        showToast('success', `Receipt printed on ${res.printerUsed || 'thermal printer'}!`);
+      } else {
+        showToast('error', res?.message || 'Printer failed to respond. Opening browser print dialog.');
+        handleBrowserPrint();
+      }
+    } catch (err: any) {
+      showToast('error', 'Hardware print error. Falling back to browser print.');
+      handleBrowserPrint();
+    } finally {
+      setIsPrintingDirect(false);
+    }
+  };
+
+  const handlePrintReceipt = () => {
+    if (settings?.directPrintEnabled !== false) {
+      handleDirectHardwarePrint();
+    } else {
+      handleBrowserPrint();
+    }
   };
 
   // Order types filtered by Cafe Settings
@@ -3247,7 +3302,7 @@ export const LivePOS: React.FC = () => {
             </div>
 
             {/* Receipt Modal Actions */}
-            <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
+            <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', flexWrap: 'wrap', gap: '8px' }}>
               <button
                 type="button"
                 onClick={() => setIsReceiptModalOpen(false)}
@@ -3257,21 +3312,45 @@ export const LivePOS: React.FC = () => {
                 Close & Take Next Order
               </button>
 
-              <button
-                type="button"
-                onClick={handlePrintReceipt}
-                className="btn btn-cafe"
-                style={{
-                  fontSize: '0.84rem',
-                  fontWeight: 750,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
-                <Printer size={16} />
-                <span>Print Receipt</span>
-              </button>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={handleBrowserPrint}
+                  className="btn btn-secondary"
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                  title="Open standard browser print dialog"
+                >
+                  <Printer size={15} />
+                  <span>Browser Dialog</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDirectHardwarePrint}
+                  disabled={isPrintingDirect}
+                  className="btn btn-cafe"
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 750,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    background: '#16A34A',
+                    borderColor: '#16A34A',
+                    color: '#FFFFFF',
+                  }}
+                  title="Direct 1-Click print to physical thermal printer"
+                >
+                  <Zap size={15} />
+                  <span>{isPrintingDirect ? 'Printing...' : 'Direct Thermal Print'}</span>
+                </button>
+              </div>
             </div>
           </div>
         )}

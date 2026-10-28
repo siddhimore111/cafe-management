@@ -12,6 +12,7 @@ import {
   CheckCircle,
   Clock,
   Printer,
+  Zap,
   Search,
   ArrowRight,
   TrendingUp,
@@ -31,6 +32,7 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import { useCafeLanguage } from './useCafeLanguage';
+import { printBillHardware } from '../services/hardwarePrintService';
 import { Pagination } from '../common/Pagination';
 import {
   CafeTable,
@@ -405,11 +407,47 @@ export const Payments: React.FC = () => {
     setIsReceiptModalOpen(true);
   };
 
-  const handlePrintReceipt = () => {
+  const [isPrintingDirect, setIsPrintingDirect] = useState<boolean>(false);
+
+  const handleBrowserPrint = () => {
     const clearPrintState = () => document.body.classList.remove('printing-receipt');
     document.body.classList.add('printing-receipt');
     window.addEventListener('afterprint', clearPrintState, { once: true });
     window.print();
+  };
+
+  const handleDirectHardwarePrint = async () => {
+    if (!activeReceiptBill) return;
+    setIsPrintingDirect(true);
+    try {
+      const res = await printBillHardware(activeReceiptBill.id, {
+        printerName: settings?.receiptPrinter,
+        paperWidth: settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm',
+        copies: settings?.receiptCopies === '2' ? 2 : 1,
+        cutPaper: settings?.cutPaper ?? true,
+        openCashDrawer: settings?.openCashDrawer ?? false,
+      });
+
+      if (res?.success) {
+        showToast('success', `Receipt printed on ${res.printerUsed || 'thermal printer'}!`);
+      } else {
+        showToast('error', res?.message || 'Printer failed to print. Opening browser dialog.');
+        handleBrowserPrint();
+      }
+    } catch (err: any) {
+      showToast('error', 'Hardware print error. Falling back to browser print.');
+      handleBrowserPrint();
+    } finally {
+      setIsPrintingDirect(false);
+    }
+  };
+
+  const handlePrintReceipt = () => {
+    if (settings?.directPrintEnabled !== false) {
+      handleDirectHardwarePrint();
+    } else {
+      handleBrowserPrint();
+    }
   };
 
   // Export All Over Payment Reports - CSV
@@ -2201,24 +2239,47 @@ export const Payments: React.FC = () => {
             </div>
             ))}
 
-            <div className="modal-footer" style={{ position: 'sticky', bottom: '-20px', margin: '16px -20px -20px -20px', padding: '14px 20px', backgroundColor: 'var(--apple-surface-secondary)', borderTop: '1px solid var(--apple-border)', zIndex: 10, display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button
-                type="button"
-                onClick={handlePrintReceipt}
-                className="cafe-btn cafe-btn--outline"
-              >
-                <Printer size={15} />
-                <span>
-                  Print Official Receipt {settings?.receiptCopies === '2' ? '(2 Copies)' : ''}
-                </span>
-              </button>
+            <div className="modal-footer" style={{ position: 'sticky', bottom: '-20px', margin: '16px -20px -20px -20px', padding: '14px 20px', backgroundColor: 'var(--apple-surface-secondary)', borderTop: '1px solid var(--apple-border)', zIndex: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
               <button
                 type="button"
                 onClick={() => setIsReceiptModalOpen(false)}
-                className="cafe-btn cafe-btn--primary"
+                className="cafe-btn cafe-btn--outline"
               >
-                Done
+                Close
               </button>
+
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={handleBrowserPrint}
+                  className="cafe-btn cafe-btn--outline"
+                  title="Open standard browser print dialog"
+                >
+                  <Printer size={15} />
+                  <span>Browser Dialog</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDirectHardwarePrint}
+                  disabled={isPrintingDirect}
+                  className="cafe-btn cafe-btn--primary"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    background: '#16A34A',
+                    borderColor: '#16A34A',
+                    color: '#FFFFFF',
+                  }}
+                  title="Direct 1-Click print to physical thermal printer"
+                >
+                  <Zap size={15} />
+                  <span>
+                    {isPrintingDirect ? 'Printing...' : `Direct Thermal Print ${settings?.receiptCopies === '2' ? '(2 Copies)' : ''}`}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         )}
