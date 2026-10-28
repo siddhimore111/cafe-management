@@ -216,7 +216,7 @@ export function CafeTable<T extends Record<string, any>>({
 
   return (
     <div
-      className={`cafe-table-card ${className}`}
+      className={`cafe-data-table ${className}`}
       style={{
         width: '100%',
         maxWidth: '100%',
@@ -229,6 +229,8 @@ export function CafeTable<T extends Record<string, any>>({
         overflow: 'hidden',
         boxSizing: 'border-box',
         fontFamily: "-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif",
+        cursor: 'default',
+        transform: 'none',
         ...style,
       }}
     >

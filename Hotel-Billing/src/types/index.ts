@@ -461,6 +461,15 @@ export interface CafeReceiptPreview {
   poweredByText?: string;
 }
 
+export interface CafePaymentMethodConfig {
+  id: string;
+  name: string;
+  type?: 'CASH' | 'UPI' | 'CARD' | 'WALLET' | 'BANK' | 'CREDIT' | 'AGGREGATOR' | 'OTHER' | string;
+  enabled: boolean;
+  description?: string;
+  isCustom?: boolean;
+}
+
 export interface CafeSettingsConfig {
   restaurantName: string;
   legalName?: string;
@@ -520,7 +529,7 @@ export interface CafeSettingsConfig {
   receiptCopies?: string;
   kotCopies?: string;
 
-  // Payment Methods (Configured as Tags)
+  // Payment Methods (Configured as Tags & Structured Items)
   cashEnabled?: boolean;
   upiEnabled?: boolean;
   upiId?: string;
@@ -528,6 +537,7 @@ export interface CafeSettingsConfig {
   walletEnabled?: boolean;
   paymentMethods?: string[];
   onlinePaymentMethods?: string[];
+  paymentMethodItems?: CafePaymentMethodConfig[];
 
   // Floor & Tables
   tablePrefix?: string;

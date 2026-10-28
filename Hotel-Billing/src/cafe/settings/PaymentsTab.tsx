@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { CafeSettingsConfig } from '../../types';
-import { CreditCard, QrCode, Plus, Trash2, Check, AlertCircle } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { CafeSettingsConfig, CafePaymentMethodConfig } from '../../types';
+import { Plus, Trash2 } from 'lucide-react';
 
 interface PaymentsTabProps {
   form: CafeSettingsConfig;
@@ -9,181 +9,217 @@ interface PaymentsTabProps {
   showToast: (type: 'success' | 'error' | 'info', msg: string) => void;
 }
 
+const DEFAULT_METHODS: CafePaymentMethodConfig[] = [
+  { id: 'cash', name: 'Cash', enabled: true, isCustom: false },
+  { id: 'upi', name: 'UPI', enabled: true, isCustom: false },
+  { id: 'card', name: 'Card', enabled: true, isCustom: false },
+  { id: 'wallet', name: 'Digital Wallet', enabled: false, isCustom: false },
+  { id: 'due', name: 'Khata / Due', enabled: false, isCustom: false },
+];
+
 export const PaymentsTab: React.FC<PaymentsTabProps> = ({
   form,
   onChange,
   t,
   showToast,
 }) => {
-  const [customTagInput, setCustomTagInput] = useState('');
+  const [newMethodName, setNewMethodName] = useState('');
 
-  // Active payment tags list
-  const currentTags: string[] = (() => {
-    if (Array.isArray(form.paymentMethods) && form.paymentMethods.length > 0) {
-      return form.paymentMethods;
+  // Structured list of payment methods
+  const methodsList: CafePaymentMethodConfig[] = useMemo(() => {
+    if (Array.isArray(form.paymentMethodItems) && form.paymentMethodItems.length > 0) {
+      return form.paymentMethodItems;
     }
-    if (Array.isArray(form.onlinePaymentMethods) && form.onlinePaymentMethods.length > 0) {
-      return form.onlinePaymentMethods;
-    }
-    const def: string[] = [];
-    if (form.cashEnabled ?? true) def.push('Cash');
-    if (form.upiEnabled ?? true) def.push('UPI / QR');
-    if (form.cardEnabled ?? true) def.push('Card / POS');
-    if (form.walletEnabled ?? true) def.push('Digital Wallet');
-    return def;
-  })();
 
-  const toggleTag = (tagName: string, booleanKey?: 'cashEnabled' | 'upiEnabled' | 'cardEnabled' | 'walletEnabled') => {
-    const isActive = currentTags.includes(tagName);
-    let nextTags: string[];
-    if (isActive) {
-      if (currentTags.length <= 1) {
-        showToast('error', 'At least one payment method tag must remain active.');
+    const activeTags: string[] = (() => {
+      if (Array.isArray(form.paymentMethods) && form.paymentMethods.length > 0) {
+        return form.paymentMethods;
+      }
+      if (Array.isArray(form.onlinePaymentMethods) && form.onlinePaymentMethods.length > 0) {
+        return form.onlinePaymentMethods;
+      }
+      const def: string[] = [];
+      if (form.cashEnabled ?? true) def.push('Cash');
+      if (form.upiEnabled ?? true) def.push('UPI');
+      if (form.cardEnabled ?? true) def.push('Card');
+      if (form.walletEnabled ?? false) def.push('Digital Wallet');
+      return def;
+    })();
+
+    const list: CafePaymentMethodConfig[] = DEFAULT_METHODS.map((m) => {
+      let isEnabled = false;
+      if (m.id === 'cash') {
+        isEnabled = form.cashEnabled ?? activeTags.some((t) => t.toLowerCase().includes('cash'));
+      } else if (m.id === 'upi') {
+        isEnabled = form.upiEnabled ?? activeTags.some((t) => t.toUpperCase().includes('UPI'));
+      } else if (m.id === 'card') {
+        isEnabled = form.cardEnabled ?? activeTags.some((t) => t.toUpperCase().includes('CARD'));
+      } else if (m.id === 'wallet') {
+        isEnabled = form.walletEnabled ?? activeTags.some((t) => t.toUpperCase().includes('WALLET'));
+      } else {
+        isEnabled = activeTags.some((t) => t.toLowerCase() === m.name.toLowerCase());
+      }
+      return { ...m, enabled: isEnabled };
+    });
+
+    // Keep any existing custom tags
+    for (const tag of activeTags) {
+      const exists = list.some((item) => item.name.toLowerCase() === tag.toLowerCase());
+      if (!exists) {
+        list.push({
+          id: `custom_${tag.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+          name: tag,
+          enabled: true,
+          isCustom: true,
+        });
+      }
+    }
+
+    return list;
+  }, [
+    form.paymentMethodItems,
+    form.paymentMethods,
+    form.onlinePaymentMethods,
+    form.cashEnabled,
+    form.upiEnabled,
+    form.cardEnabled,
+    form.walletEnabled,
+  ]);
+
+  // Helper to commit changes and sync with CafeSettingsConfig
+  const commitMethods = (updated: CafePaymentMethodConfig[], toastMsg?: string) => {
+    const activeNames = updated.filter((m) => m.enabled).map((m) => m.name);
+
+    const hasCash = updated.some(
+      (m) => m.enabled && m.name.toLowerCase().includes('cash')
+    );
+    const hasUpi = updated.some(
+      (m) => m.enabled && (m.name.toUpperCase().includes('UPI') || m.name.toUpperCase().includes('QR'))
+    );
+    const hasCard = updated.some(
+      (m) => m.enabled && (m.name.toUpperCase().includes('CARD') || m.name.toUpperCase().includes('POS'))
+    );
+    const hasWallet = updated.some(
+      (m) => m.enabled && m.name.toUpperCase().includes('WALLET')
+    );
+
+    onChange({
+      paymentMethodItems: updated,
+      paymentMethods: activeNames,
+      onlinePaymentMethods: activeNames,
+      cashEnabled: hasCash,
+      upiEnabled: hasUpi,
+      cardEnabled: hasCard,
+      walletEnabled: hasWallet,
+    });
+
+    if (toastMsg) {
+      showToast('success', toastMsg);
+    }
+  };
+
+  // Toggle method enabled/disabled
+  const handleToggle = (id: string) => {
+    const target = methodsList.find((m) => m.id === id);
+    if (!target) return;
+
+    if (target.enabled) {
+      const remaining = methodsList.filter((m) => m.enabled && m.id !== id);
+      if (remaining.length === 0) {
+        showToast('error', 'At least one payment method must remain active.');
         return;
       }
-      nextTags = currentTags.filter((t) => t !== tagName);
-    } else {
-      nextTags = [...currentTags, tagName];
     }
 
-    const updates: Partial<CafeSettingsConfig> = {
-      paymentMethods: nextTags,
-      onlinePaymentMethods: nextTags,
+    const nextState = !target.enabled;
+    const nextList = methodsList.map((m) =>
+      m.id === id ? { ...m, enabled: nextState } : m
+    );
+
+    commitMethods(nextList);
+  };
+
+  // Add new payment method
+  const handleAddMethod = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newMethodName.trim();
+    if (!trimmed) return;
+
+    if (methodsList.some((m) => m.name.toLowerCase() === trimmed.toLowerCase())) {
+      showToast('error', `Payment method "${trimmed}" already exists.`);
+      return;
+    }
+
+    const newId = `method_${Date.now()}`;
+    const newEntry: CafePaymentMethodConfig = {
+      id: newId,
+      name: trimmed,
+      enabled: true,
+      isCustom: true,
     };
 
-    if (booleanKey) {
-      updates[booleanKey] = !isActive;
-    } else if (tagName === 'Cash') {
-      updates.cashEnabled = !isActive;
-    } else if (tagName.includes('UPI') || tagName.includes('QR')) {
-      updates.upiEnabled = !isActive;
-    } else if (tagName.includes('Card') || tagName.includes('POS')) {
-      updates.cardEnabled = !isActive;
-    } else if (tagName.includes('Wallet')) {
-      updates.walletEnabled = !isActive;
-    }
-
-    onChange(updates);
+    const nextList = [...methodsList, newEntry];
+    commitMethods(nextList, `Added "${trimmed}" to payment methods.`);
+    setNewMethodName('');
   };
 
-  const handleAddCustom = (e: React.FormEvent) => {
-    e.preventDefault();
-    const tag = customTagInput.trim();
-    if (!tag) return;
-    if (currentTags.some((t) => t.toLowerCase() === tag.toLowerCase())) {
-      showToast('error', `Payment tag "${tag}" is already added.`);
-      return;
+  // Remove custom payment method
+  const handleDelete = (id: string, name: string) => {
+    const target = methodsList.find((m) => m.id === id);
+    if (!target) return;
+
+    if (target.enabled) {
+      const remaining = methodsList.filter((m) => m.enabled && m.id !== id);
+      if (remaining.length === 0) {
+        showToast('error', 'Cannot remove the last active payment method.');
+        return;
+      }
     }
-    const nextTags = [...currentTags, tag];
-    onChange({
-      paymentMethods: nextTags,
-      onlinePaymentMethods: nextTags,
-    });
-    setCustomTagInput('');
-    showToast('success', `Added "${tag}" payment mode!`);
+
+    const nextList = methodsList.filter((m) => m.id !== id);
+    commitMethods(nextList, `Removed "${name}".`);
   };
 
-  const handleRemoveCustom = (tag: string) => {
-    if (currentTags.length <= 1) {
-      showToast('error', 'At least one payment mode tag must remain active.');
-      return;
-    }
-    const nextTags = currentTags.filter((t) => t !== tag);
-    onChange({
-      paymentMethods: nextTags,
-      onlinePaymentMethods: nextTags,
-    });
-    showToast('info', `Removed "${tag}" payment mode.`);
-  };
+  const activeCount = methodsList.filter((m) => m.enabled).length;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
       <div>
-        <h3 className="settings-panel-title">{t.tabPayments || 'Payment Modes & UPI QR'}</h3>
+        <h3 className="settings-panel-title">{t.tabPayments || 'Payment Methods'}</h3>
         <p className="settings-panel-subtitle">
-          {t.paymentSubtitle || 'Manage tender options, counter UPI dynamic QR code, and custom settlement tags.'}
+          Enable or disable payment methods accepted at billing, or add custom payment options.
         </p>
       </div>
 
-      {/* Counter Dynamic UPI Configuration Card */}
+      {/* Add Payment Method Card */}
       <div
         style={{
-          padding: '20px',
+          padding: '18px 20px',
           borderRadius: '12px',
           border: '1px solid var(--apple-border, #E9E9E7)',
           background: '#FFFFFF',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
-          <div
-            style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '10px',
-              background: '#EFF6FF',
-              color: '#2563EB',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <QrCode size={20} />
-          </div>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#1E293B' }}>
-              Counter UPI QR Code Setup
-            </div>
-            <div style={{ fontSize: '0.76rem', color: '#64748B' }}>
-              Used by Live POS to render instant, bill-amount-encoded UPI QR codes on the cashier screen.
-            </div>
-          </div>
+        <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#1E293B', marginBottom: '12px' }}>
+          Add Payment Method
         </div>
-
-        <div className="grid-2">
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label" style={{ fontWeight: 600 }}>
-              Business UPI VPA / ID
-            </label>
-            <input
-              type="text"
-              className="input"
-              value={form.upiId || ''}
-              onChange={(e) => onChange({ upiId: e.target.value.trim() })}
-              placeholder="e.g. ajalkarcafe@okhdfcbank or 9876543210@paytm"
-            />
-            <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '4px' }}>
-              Customers can scan and pay directly via GPay, PhonePe, Paytm, or BHIM.
-            </div>
-          </div>
-
-          <div
-            style={{
-              padding: '12px 14px',
-              borderRadius: '8px',
-              background: '#F8FAFC',
-              border: '1px solid #E2E8F0',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-            }}
-          >
-            <div style={{ flex: 1, fontSize: '0.78rem', color: '#475569' }}>
-              <strong>Status:</strong>{' '}
-              {form.upiId ? (
-                <span style={{ color: '#15803D', fontWeight: 700 }}>
-                  Active (QR will auto-generate in POS)
-                </span>
-              ) : (
-                <span style={{ color: '#DC2626', fontWeight: 600 }}>
-                  Not Configured (Enter UPI ID to enable QR)
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
+        <form onSubmit={handleAddMethod} style={{ display: 'flex', gap: '10px', alignItems: 'center', maxWidth: '480px' }}>
+          <input
+            type="text"
+            className="input"
+            value={newMethodName}
+            onChange={(e) => setNewMethodName(e.target.value)}
+            placeholder="e.g. Sodexo, Cheque, Delivery..."
+            style={{ flex: 1 }}
+          />
+          <button type="submit" className="btn btn-cafe btn-sm" style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+            <Plus size={15} />
+            <span>Add Method</span>
+          </button>
+        </form>
       </div>
 
-      {/* Standard Payment Modes Checklist */}
+      {/* Payment Methods List Card */}
       <div
         style={{
           padding: '20px',
@@ -192,136 +228,122 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
           background: '#FFFFFF',
         }}
       >
-        <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#1E293B', marginBottom: '14px' }}>
-          Standard Tender Methods
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#1E293B' }}>
+              Payment Methods
+            </div>
+            <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '2px' }}>
+              Checked methods will be available in POS billing.
+            </div>
+          </div>
+          <span
+            style={{
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              padding: '3px 10px',
+              borderRadius: '999px',
+              background: '#F1F5F9',
+              color: '#475569',
+            }}
+          >
+            {activeCount} Active
+          </span>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-          {[
-            { tag: 'Cash', key: 'cashEnabled', desc: 'Physical currency with quick cash tender' },
-            { tag: 'UPI / QR', key: 'upiEnabled', desc: 'Instant UPI dynamic & counter QR' },
-            { tag: 'Card / POS', key: 'cardEnabled', desc: 'Debit / Credit card swipe machines' },
-            { tag: 'Digital Wallet', key: 'walletEnabled', desc: 'Paytm, AmazonPay, PhonePe wallet' },
-          ].map((item) => {
-            const active = currentTags.includes(item.tag);
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {methodsList.map((method) => {
+            const isDefault = !method.isCustom;
             return (
               <div
-                key={item.tag}
-                onClick={() => toggleTag(item.tag, item.key as any)}
+                key={method.id}
                 style={{
-                  padding: '14px',
-                  borderRadius: '10px',
-                  border: active ? '1.5px solid var(--apple-text-primary, #37352F)' : '1px solid #CBD5E1',
-                  background: active ? '#FBFBFA' : '#FFFFFF',
-                  cursor: 'pointer',
                   display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '10px',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '12px 16px',
+                  borderRadius: '8px',
+                  border: method.enabled ? '1px solid #CBD5E1' : '1px solid #E2E8F0',
+                  background: method.enabled ? '#FFFFFF' : '#F8FAFC',
                   transition: 'all 0.15s ease',
                 }}
               >
-                <div
-                  style={{
-                    width: '18px',
-                    height: '18px',
-                    borderRadius: '4px',
-                    border: active ? 'none' : '1.5px solid #94A3B8',
-                    background: active ? 'var(--apple-text-primary, #37352F)' : '#FFFFFF',
-                    color: '#FFFFFF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginTop: '2px',
-                    flexShrink: 0,
-                  }}
-                >
-                  {active && <Check size={12} strokeWidth={3} />}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <input
+                    type="checkbox"
+                    checked={method.enabled}
+                    onChange={() => handleToggle(method.id)}
+                    style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                    id={`method-${method.id}`}
+                  />
+                  <label
+                    htmlFor={`method-${method.id}`}
+                    style={{
+                      cursor: 'pointer',
+                      fontWeight: 600,
+                      fontSize: '0.9rem',
+                      color: method.enabled ? '#1E293B' : '#64748B',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      userSelect: 'none',
+                    }}
+                  >
+                    <span>{method.name}</span>
+                    {isDefault && (
+                      <span
+                        style={{
+                          fontSize: '0.7rem',
+                          padding: '1px 7px',
+                          borderRadius: '4px',
+                          background: '#F1F5F9',
+                          color: '#64748B',
+                          fontWeight: 500,
+                        }}
+                      >
+                        Default
+                      </span>
+                    )}
+                  </label>
                 </div>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.86rem', color: '#1E293B' }}>{item.tag}</div>
-                  <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '2px' }}>{item.desc}</div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span
+                    style={{
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      background: method.enabled ? '#DCFCE7' : '#F1F5F9',
+                      color: method.enabled ? '#15803D' : '#94A3B8',
+                    }}
+                  >
+                    {method.enabled ? 'Enabled' : 'Disabled'}
+                  </span>
+
+                  {method.isCustom && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(method.id, method.name)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#94A3B8',
+                        cursor: 'pointer',
+                        padding: '4px',
+                        display: 'flex',
+                        alignItems: 'center',
+                      }}
+                      title={`Remove ${method.name}`}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
-      </div>
-
-      {/* Custom Payment Tags Management */}
-      <div
-        style={{
-          padding: '20px',
-          borderRadius: '12px',
-          border: '1px solid var(--apple-border, #E9E9E7)',
-          background: '#FFFFFF',
-        }}
-      >
-        <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#1E293B' }}>
-          Custom Payment Mode Tags
-        </div>
-        <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '4px 0 16px' }}>
-          Add aggregator, voucher, or credit channels (e.g. Zomato Pay, Swiggy Dineout, Sodexo, Khata/Credit, Cheque).
-        </p>
-
-        {/* Existing Custom Tags */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
-          {currentTags.map((tag) => {
-            const isStandard = ['Cash', 'UPI / QR', 'Card / POS', 'Digital Wallet'].includes(tag);
-            return (
-              <span
-                key={tag}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '5px 12px',
-                  borderRadius: '999px',
-                  background: isStandard ? '#F1F5F9' : '#FEF3C7',
-                  color: isStandard ? '#334155' : '#92400E',
-                  border: isStandard ? '1px solid #E2E8F0' : '1px solid #FDE68A',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                }}
-              >
-                <span>{tag}</span>
-                {!isStandard && (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveCustom(tag)}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      color: '#B45309',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      padding: 0,
-                    }}
-                    title={`Remove ${tag}`}
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                )}
-              </span>
-            );
-          })}
-        </div>
-
-        {/* Add Tag Form */}
-        <form onSubmit={handleAddCustom} style={{ display: 'flex', gap: '10px', maxWidth: '420px' }}>
-          <input
-            type="text"
-            className="input"
-            value={customTagInput}
-            onChange={(e) => setCustomTagInput(e.target.value)}
-            placeholder="e.g. Swiggy Dineout, Sodexo..."
-            style={{ flex: 1 }}
-          />
-          <button type="submit" className="btn btn-cafe btn-sm" style={{ fontWeight: 700, padding: '0 16px' }}>
-            <Plus size={14} />
-            <span>Add Tag</span>
-          </button>
-        </form>
       </div>
     </div>
   );

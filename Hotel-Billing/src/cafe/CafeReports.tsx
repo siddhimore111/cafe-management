@@ -26,6 +26,8 @@ import {
   FileText,
   FileCheck,
   Check,
+  Menu,
+  ChevronDown,
 } from 'lucide-react';
 import { cafeService } from '../services/cafeService';
 import { CafeOrder, CafePayment, CafeMenuItem, CafeSettingsConfig } from '../types';
@@ -97,6 +99,77 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
 
   // Primary Navigation Tabs
   const [activeTab, setActiveTab] = useState<MainTab>('Overview');
+  const [showNavDropdown, setShowNavDropdown] = useState<boolean>(false);
+  const navDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close nav dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (navDropdownRef.current && !navDropdownRef.current.contains(event.target as Node)) {
+        setShowNavDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Categorized Report Navigation Tabs
+  const reportTabs = useMemo(() => [
+    {
+      groupName: 'Sales & Revenue',
+      items: [
+        {
+          id: 'Overview' as MainTab,
+          label: dict.reports.tabOverview || 'Overview',
+          icon: <BarChart3 size={15} />,
+          desc: 'Sales volume trend, KPI summary & top selling items',
+        },
+        {
+          id: 'Sales' as MainTab,
+          label: dict.reports.tabChannels || 'Order Channels',
+          icon: <TrendingUp size={15} />,
+          desc: 'Channel distribution: Dine-In, Takeaway, and Delivery orders',
+        },
+        {
+          id: 'Payments' as MainTab,
+          label: dict.reports.tabTenders || 'Payment Tenders',
+          icon: <CreditCard size={15} />,
+          desc: 'Tender mode breakdown: Cash, UPI, Cards, and Wallets',
+        },
+      ],
+    },
+    {
+      groupName: 'Menu & Tax Compliance',
+      items: [
+        {
+          id: 'Items' as MainTab,
+          label: dict.reports.tabMenu || 'Menu Performance',
+          icon: <Coffee size={15} />,
+          desc: 'Dishes velocity, volume sold, and category revenue ranking',
+        },
+        {
+          id: 'GST Reports' as MainTab,
+          label: 'GST Reports',
+          icon: <FileCheck size={15} />,
+          desc: 'B2B/B2C invoices, GSTR-1, GSTR-3B, and HSN summary suite',
+          badge: 'Tax Suite',
+        },
+      ],
+    },
+  ], [dict]);
+
+  const activeTabMeta = useMemo(() => {
+    for (const group of reportTabs) {
+      const found = group.items.find((item) => item.id === activeTab);
+      if (found) return found;
+    }
+    return {
+      id: activeTab,
+      label: activeTab,
+      icon: <BarChart3 size={15} />,
+      desc: 'Analytics & Insights',
+    };
+  }, [reportTabs, activeTab]);
 
   // Date Filter State
   const [dateFilter, setDateFilter] = useState<DateFilter>('Today');
@@ -792,34 +865,102 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
         />
       </CafeStatGrid>
 
-      {/* Navigation Tabs */}
-      <div style={styles.tabsContainer} className="no-print">
-        {(['Overview', 'Sales', 'Payments', 'Items', 'GST Reports'] as MainTab[]).map((tab) => {
-          const isActive = activeTab === tab;
-          const tabLabel =
-            tab === 'Overview' ? dict.reports.tabOverview :
-            tab === 'Sales' ? dict.reports.tabChannels :
-            tab === 'Payments' ? dict.reports.tabTenders :
-            tab === 'Items' ? dict.reports.tabMenu :
-            'GST Reports';
-          return (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
+      {/* Navigation Section Bar with Popup Menu (Transforms multiple tags into popup menu) */}
+      <div className="reports-nav-bar no-print">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div
+            style={{
+              width: '38px',
+              height: '38px',
+              borderRadius: '10px',
+              background: '#EFF6FF',
+              color: '#2563EB',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            {activeTabMeta.icon}
+          </div>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#1E293B' }}>
+              {activeTabMeta.label}
+            </div>
+            <div style={{ fontSize: '0.76rem', color: '#64748B' }}>
+              {activeTabMeta.desc}
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation Popup Menu Trigger */}
+        <div style={{ position: 'relative' }} ref={navDropdownRef}>
+          <button
+            type="button"
+            onClick={() => setShowNavDropdown((prev) => !prev)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '8px 14px',
+              background: '#FFFFFF',
+              border: '1px solid var(--apple-border, #E9E9E7)',
+              borderRadius: '8px',
+              boxShadow: '0 1px 2px rgba(15, 15, 15, 0.04)',
+              fontWeight: 650,
+              cursor: 'pointer',
+              color: '#1E293B',
+              fontSize: '0.84rem',
+            }}
+            title="Switch Report View"
+          >
+            <Menu size={15} color="#475569" />
+            <span>{activeTabMeta.label}</span>
+            <ChevronDown
+              size={14}
               style={{
-                ...styles.tabButton,
-                ...(isActive ? styles.activeTabButton : styles.inactiveTabButton),
+                transform: showNavDropdown ? 'rotate(180deg)' : 'none',
+                transition: 'transform 0.15s ease',
+                color: '#94A3B8',
               }}
-            >
-              {tab === 'Overview' && <BarChart3 size={16} />}
-              {tab === 'Sales' && <TrendingUp size={16} />}
-              {tab === 'Payments' && <CreditCard size={16} />}
-              {tab === 'Items' && <Coffee size={16} />}
-              {tab === 'GST Reports' && <FileCheck size={16} />}
-              <span>{tabLabel}</span>
-            </button>
-          );
-        })}
+            />
+          </button>
+
+          {/* Popup Dropdown Menu */}
+          {showNavDropdown && (
+            <div className="reports-nav-popup-menu">
+              {reportTabs.map((group, gIdx) => (
+                <div key={group.groupName} className="reports-nav-popup-group">
+                  <div className="reports-nav-popup-group-title">{group.groupName}</div>
+                  {group.items.map((tab) => {
+                    const active = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveTab(tab.id);
+                          setShowNavDropdown(false);
+                        }}
+                        className={`reports-nav-popup-item ${active ? 'active' : ''}`}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+                          <span className="reports-nav-popup-icon">{tab.icon}</span>
+                          <span style={{ fontWeight: active ? 700 : 500 }}>{tab.label}</span>
+                        </div>
+                        {tab.badge && <span className="reports-nav-pill-badge">{tab.badge}</span>}
+                        {active && <Check size={14} color="#2563EB" strokeWidth={2.5} />}
+                      </button>
+                    );
+                  })}
+                  {gIdx < reportTabs.length - 1 && (
+                    <div style={{ height: '1px', background: '#F1F5F9', margin: '4px 6px' }} />
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* TAB 1: OVERVIEW */}

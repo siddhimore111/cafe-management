@@ -7,7 +7,6 @@ import { CafeTable, CafeMenuItem, CafeOrder, CafeBill } from '../types';
 import {
   LogOut,
   Search,
-  Calendar,
   Bell,
   ChevronDown,
   Settings,
@@ -20,9 +19,7 @@ import {
   Building2,
   UtensilsCrossed,
   Menu,
-  Languages,
 } from 'lucide-react';
-import { useCafeLanguage, CafeLanguage } from '../cafe/useCafeLanguage';
 
 interface NotificationItem {
   id: string;
@@ -38,15 +35,9 @@ export const Navbar: React.FC = () => {
   const { activeIndustryCode } = useIndustry();
   const navigate = useNavigate();
 
-  const { language: cafeLang, changeLanguage } = useCafeLanguage();
-  const [isLangOpen, setIsLangOpen] = useState(false);
-  const langRef = useRef<HTMLDivElement>(null);
-
   // Active Dropdown States
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
@@ -58,7 +49,6 @@ export const Navbar: React.FC = () => {
 
   // Refs for click outside
   const searchContainerRef = useRef<HTMLDivElement>(null);
-  const datePickerRef = useRef<HTMLDivElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
 
@@ -69,17 +59,11 @@ export const Navbar: React.FC = () => {
       if (searchContainerRef.current && !searchContainerRef.current.contains(target)) {
         setIsSearchOpen(false);
       }
-      if (datePickerRef.current && !datePickerRef.current.contains(target)) {
-        setIsDatePickerOpen(false);
-      }
       if (notificationRef.current && !notificationRef.current.contains(target)) {
         setIsNotificationsOpen(false);
       }
       if (profileRef.current && !profileRef.current.contains(target)) {
         setIsProfileOpen(false);
-      }
-      if (langRef.current && !langRef.current.contains(target)) {
-        setIsLangOpen(false);
       }
     };
 
@@ -149,25 +133,7 @@ export const Navbar: React.FC = () => {
   const roleTitle = formatRole(user?.roles?.[0]);
   const avatarLetter = (displayName || (isCafe ? 'M' : isMess ? 'M' : 'H')).trim().charAt(0).toUpperCase();
 
-  // Format selected date
-  const formattedDate = useMemo(() => {
-    try {
-      const d = new Date(selectedDate);
-      return new Intl.DateTimeFormat('en-GB', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }).format(d);
-    } catch {
-      return new Intl.DateTimeFormat('en-GB', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      }).format(new Date());
-    }
-  }, [selectedDate]);
+
 
   // Generate real notifications based on active application state
   const notifications: NotificationItem[] = useMemo(() => {
@@ -334,13 +300,6 @@ export const Navbar: React.FC = () => {
     setIsSearchOpen(false);
     setSearchQuery('');
     navigate(route);
-  };
-
-  const handleDateChange = (newDate: string) => {
-    setSelectedDate(newDate);
-    setIsDatePickerOpen(false);
-    // Notify application views if they listen to date changes
-    window.dispatchEvent(new CustomEvent('app_date_changed', { detail: newDate }));
   };
 
   const getNavbarTheme = () => {
@@ -580,177 +539,8 @@ export const Navbar: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. RIGHT SIDE: Language Switcher, Date chip, Bell with badge, Profile box, Logout */}
+      {/* 2. RIGHT SIDE: Bell with badge, Profile box, Logout */}
       <div className="navbar-right" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        {/* Global Cafe Language Switcher Pill */}
-        {activeIndustryCode === 'CAFE' && (
-          <div ref={langRef} style={{ position: 'relative' }}>
-            <button
-              type="button"
-              onClick={() => setIsLangOpen(!isLangOpen)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 12px',
-                borderRadius: '10px',
-                background: navTheme.chipBg,
-                border: `1.5px solid ${navTheme.chipBorder}`,
-                fontSize: '0.82rem',
-                fontWeight: 700,
-                color: navTheme.chipText,
-                boxShadow: '0 1px 3px rgba(0, 0, 0, 0.03)',
-                cursor: 'pointer',
-              }}
-              title="Change Display & Database Language"
-            >
-              <Languages size={15} color={navTheme.chipText} />
-              <span>{cafeLang === 'Hindi' ? 'हिन्दी' : cafeLang === 'Marathi' ? 'मराठी' : 'English'}</span>
-              <ChevronDown size={12} color={navTheme.chipText} />
-            </button>
-
-            {isLangOpen && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 6px)',
-                  right: 0,
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: '12px',
-                  border: '1px solid #E2E8F0',
-                  boxShadow: '0 10px 25px rgba(0, 0, 0, 0.12)',
-                  padding: '6px',
-                  width: '150px',
-                  zIndex: 100,
-                }}
-              >
-                {[
-                  { code: 'English', label: 'English', sub: 'Standard' },
-                  { code: 'Hindi', label: 'हिन्दी', sub: 'Hindi' },
-                  { code: 'Marathi', label: 'मराठी', sub: 'Marathi' },
-                ].map((item) => (
-                  <button
-                    key={item.code}
-                    type="button"
-                    onClick={() => {
-                      changeLanguage(item.code as CafeLanguage);
-                      setIsLangOpen(false);
-                    }}
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '8px 10px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      backgroundColor: cafeLang === item.code ? (isCafe ? '#EBF7EE' : isMess ? '#DCFCE7' : '#FFF7ED') : 'transparent',
-                      color: cafeLang === item.code ? 'var(--primary, #3366CC)' : 'var(--text-primary, #37352F)',
-                      fontSize: '0.82rem',
-                      fontWeight: cafeLang === item.code ? 750 : 500,
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
-                    onMouseEnter={(e) => {
-                      if (cafeLang !== item.code) e.currentTarget.style.backgroundColor = '#F8FAFC';
-                    }}
-                    onMouseLeave={(e) => {
-                      if (cafeLang !== item.code) e.currentTarget.style.backgroundColor = 'transparent';
-                    }}
-                  >
-                    <span>{item.label}</span>
-                    <span style={{ fontSize: '0.68rem', color: '#64748B' }}>{item.sub}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Date Chip & Popover */}
-        <div ref={datePickerRef} style={{ position: 'relative' }}>
-          <button
-            type="button"
-            onClick={() => setIsDatePickerOpen(!isDatePickerOpen)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '7px 14px',
-              borderRadius: '10px',
-              background: navTheme.chipBg,
-              border: `1.5px solid ${navTheme.chipBorder}`,
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              color: navTheme.chipText,
-              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.03)',
-              cursor: 'pointer',
-              outline: 'none',
-            }}
-          >
-            <Calendar size={16} color={navTheme.chipText} />
-            <span className="navbar-date-text">{formattedDate}</span>
-            <ChevronDown size={13} color={navTheme.chipText} className="navbar-date-text" />
-          </button>
-
-          {isDatePickerOpen && (
-            <div
-              style={{
-                position: 'absolute',
-                top: 'calc(100% + 8px)',
-                right: 0,
-                backgroundColor: '#FFFFFF',
-                borderRadius: '12px',
-                border: '1px solid #E2E8F0',
-                boxShadow: '0 10px 25px rgba(0, 0, 0, 0.12)',
-                padding: '16px',
-                width: '260px',
-                zIndex: 100,
-              }}
-            >
-              <div style={{ fontSize: '0.85rem', fontWeight: 800, color: '#1E293B', marginBottom: '10px' }}>
-                Select Active Date
-              </div>
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => handleDateChange(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '8px 10px',
-                  borderRadius: '8px',
-                  border: '1px solid #CBD5E1',
-                  fontSize: '0.85rem',
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                }}
-              />
-              <div style={{ display: 'flex', gap: '6px', marginTop: '12px' }}>
-                <button
-                  type="button"
-                  onClick={() => handleDateChange(new Date().toISOString().split('T')[0])}
-                  className="btn btn-sm btn-outline"
-                  style={{ flex: 1, padding: '5px 8px', fontSize: '0.76rem' }}
-                >
-                  Today
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const y = new Date();
-                    y.setDate(y.getDate() - 1);
-                    handleDateChange(y.toISOString().split('T')[0]);
-                  }}
-                  className="btn btn-sm btn-outline"
-                  style={{ flex: 1, padding: '5px 8px', fontSize: '0.76rem' }}
-                >
-                  Yesterday
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
         {/* Notifications Icon with count & panel */}
         <div ref={notificationRef} style={{ position: 'relative' }}>
           <div

@@ -80,12 +80,39 @@
 }
 
 /* 3. Catalog Data Table */
-.menu-table-container {
+.menu-table-container,
+.menu-management-container .cafe-data-table,
+.menu-management-container .cafe-table-card {
   background: var(--apple-surface, #FFFFFF);
   border: 1px solid var(--apple-border, #E9E9E7);
   border-radius: var(--radius-xl, 10px);
   overflow: hidden;
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
+  transform: none !important;
+  cursor: default !important;
+  outline: none !important;
+  transition: none !important;
+}
+
+.menu-table-container:hover,
+.menu-table-container:active,
+.menu-table-container:focus,
+.menu-table-container:focus-visible,
+.menu-table-container:focus-within,
+.menu-management-container .cafe-data-table:hover,
+.menu-management-container .cafe-data-table:active,
+.menu-management-container .cafe-data-table:focus,
+.menu-management-container .cafe-data-table:focus-visible,
+.menu-management-container .cafe-data-table:focus-within,
+.menu-management-container .cafe-table-card:hover,
+.menu-management-container .cafe-table-card:active,
+.menu-management-container .cafe-table-card:focus,
+.menu-management-container .cafe-table-card:focus-visible,
+.menu-management-container .cafe-table-card:focus-within {
+  transform: none !important;
+  box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04)) !important;
+  border-color: var(--apple-border, #E9E9E7) !important;
+  outline: none !important;
 }
 
 .menu-row-veg-indicator {

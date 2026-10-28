@@ -800,7 +800,7 @@ export const CafeMenuManagement: React.FC = () => {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="menu-management-container" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {/* Backend Disconnected / Error Banner */}
       {!backendConnected && (
         <CafeAlertBanner
@@ -845,6 +845,7 @@ export const CafeMenuManagement: React.FC = () => {
 
       {/* Catalog Table */}
       <CafeTable<CafeMenuItem>
+        className="menu-table-container"
         columns={columns}
         data={filteredMenuItems}
         minWidth="920px"

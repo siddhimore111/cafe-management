@@ -9,6 +9,7 @@ import {
   CafeBill,
   CafePayment,
   CafeSettingsConfig,
+  CafePaymentMethodConfig,
   CafeReceiptItem,
   CafeReceiptPreview,
   CafeSupplier,
@@ -28,6 +29,58 @@ import {
 } from '../types';
 
 const STORAGE_KEY = 'AJALKAR_CAFE_SYSTEM_V4';
+
+export const DEFAULT_CAFE_PAYMENT_METHODS: CafePaymentMethodConfig[] = [
+  {
+    id: 'cash',
+    name: 'Cash',
+    type: 'CASH',
+    enabled: true,
+    description: 'Direct physical currency tender at billing counter',
+  },
+  {
+    id: 'upi',
+    name: 'UPI / QR',
+    type: 'UPI',
+    enabled: true,
+    description: 'Instant UPI dynamic or counter QR (GPay, PhonePe, Paytm, BHIM)',
+  },
+  {
+    id: 'card',
+    name: 'Card / POS',
+    type: 'CARD',
+    enabled: true,
+    description: 'Debit & Credit card payments via POS terminal',
+  },
+  {
+    id: 'wallet',
+    name: 'Digital Wallet',
+    type: 'WALLET',
+    enabled: false,
+    description: 'Prepaid digital wallets (Paytm Wallet, Amazon Pay)',
+  },
+  {
+    id: 'due',
+    name: 'Khata / Due (Credit)',
+    type: 'CREDIT',
+    enabled: false,
+    description: 'Regular customer credit ledger tab or staff account',
+  },
+  {
+    id: 'aggregator',
+    name: 'Food Aggregator / Partner',
+    type: 'AGGREGATOR',
+    enabled: false,
+    description: 'Orders settled through Zomato, Swiggy, or Dineout',
+  },
+  {
+    id: 'net_banking',
+    name: 'Net Banking / Transfer',
+    type: 'BANK',
+    enabled: false,
+    description: 'Direct bank account transfer (NEFT, IMPS, RTGS)',
+  },
+];
 
 export const DEFAULT_CAFE_SETTINGS: CafeSettingsConfig = {
   restaurantName: 'AJALKAR Cafe & Bistro',
@@ -88,13 +141,14 @@ export const DEFAULT_CAFE_SETTINGS: CafeSettingsConfig = {
   receiptCopies: '1',
   kotCopies: '1',
 
-  // Payment Methods (Configured as Tags)
+  // Payment Methods
   cashEnabled: true,
   upiEnabled: true,
   cardEnabled: true,
-  walletEnabled: true,
-  paymentMethods: ['Cash', 'UPI / QR', 'Card / POS', 'Digital Wallet'],
-  onlinePaymentMethods: ['Cash', 'UPI / QR', 'Card / POS', 'Digital Wallet'],
+  walletEnabled: false,
+  paymentMethods: ['Cash', 'UPI / QR', 'Card / POS'],
+  onlinePaymentMethods: ['Cash', 'UPI / QR', 'Card / POS'],
+  paymentMethodItems: DEFAULT_CAFE_PAYMENT_METHODS,
 
   // Floor & Tables
   tablePrefix: 'T',
