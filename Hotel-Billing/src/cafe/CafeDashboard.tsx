@@ -13,6 +13,7 @@ import {
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { useCafeLanguage } from './useCafeLanguage';
+import { translateDbText } from './dbTranslate';
 import { Modal } from '../common/Modal';
 import {
   Coffee,
@@ -34,7 +35,7 @@ import {
   Calendar,
   CheckCircle2,
 } from 'lucide-react';
-import { CafePageHeader, CafeStatCard, CafeStatGrid } from './components';
+import { CafePageHeader, CafeStatCard, CafeStatGrid, CafeLanguageSelector } from './components';
 import './CafeDashboard.css';
 
 /**
@@ -659,6 +660,8 @@ export const CafeDashboard: React.FC = () => {
         title={`${greeting}, ${displayName}`}
         actions={
           <>
+            <CafeLanguageSelector variant="segmented" />
+
             <button
               type="button"
               onClick={handleRefresh}
@@ -708,7 +711,7 @@ export const CafeDashboard: React.FC = () => {
       <CafeStatGrid minWidth="240px">
         {/* KPI 1: Today's Sales */}
         <CafeStatCard
-          label="Today's Sales"
+          label={dict.dashboard.todaysSales || "Today's Sales"}
           value={`₹${animatedTodaySales.toLocaleString()}`}
           variant="blue"
           icon={<TrendingUp size={20} />}
@@ -728,7 +731,7 @@ export const CafeDashboard: React.FC = () => {
 
         {/* KPI 2: Today's Orders */}
         <CafeStatCard
-          label="Today's Orders"
+          label={dict.dashboard.todaysOrders || "Today's Orders"}
           value={animatedTodayOrders.toLocaleString()}
           variant="green"
           icon={<ShoppingBag size={20} />}
@@ -739,7 +742,7 @@ export const CafeDashboard: React.FC = () => {
             <>
               <span>{todayCompletedOrdersCount} Completed • {todayActiveOrdersCount} Active</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#059669', fontWeight: 650 }}>
-                <span>Open POS</span>
+                <span>{dict.dashboard.openLivePosBtn || 'Open POS'}</span>
                 <ArrowRight size={12} />
               </span>
             </>
@@ -748,7 +751,7 @@ export const CafeDashboard: React.FC = () => {
 
         {/* KPI 3: Average Bill Value */}
         <CafeStatCard
-          label="Average Bill Value"
+          label={dict.dashboard.averageOrderValue || "Average Bill Value"}
           value={`₹${animatedAvgBill.toLocaleString()}`}
           variant="purple"
           icon={<Receipt size={20} />}
@@ -762,7 +765,7 @@ export const CafeDashboard: React.FC = () => {
 
         {/* KPI 4: Pending KOTs */}
         <CafeStatCard
-          label="Pending KOTs"
+          label={dict.dashboard.pendingKots || "Pending KOTs"}
           value={animatedPendingKOTs.toLocaleString()}
           variant="amber"
           icon={<Flame size={20} />}
@@ -779,7 +782,7 @@ export const CafeDashboard: React.FC = () => {
             <>
               <span>{activeKOTCount} Active Kitchen Ticket{activeKOTCount === 1 ? '' : 's'}</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#D97706', fontWeight: 650 }}>
-                <span>Kitchen Queue</span>
+                <span>{dict.dashboard.viewAllKotsLink || 'Kitchen Queue'}</span>
                 <ArrowRight size={12} />
               </span>
             </>
@@ -796,7 +799,7 @@ export const CafeDashboard: React.FC = () => {
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
               <Calendar size={18} color="#3366CC" />
-              <h3 className="cafe-analytics-panel__title">7-Day Sales Trend</h3>
+              <h3 className="cafe-analytics-panel__title">{dict.dashboard.salesTrend7Days || '7-Day Sales Trend'}</h3>
             </div>
             <span className="cafe-analytics-panel__tag">
               7-Day Total: ₹{sevenDayTotalRevenue.toLocaleString()}
@@ -962,7 +965,7 @@ export const CafeDashboard: React.FC = () => {
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
               <CreditCard size={18} color="#3366CC" />
-              <h3 className="cafe-analytics-panel__title">Payment Breakdown</h3>
+              <h3 className="cafe-analytics-panel__title">{dict.dashboard.paymentTenderSplit || 'Payment Breakdown'}</h3>
             </div>
             <span className="cafe-analytics-panel__tag">
               Total: ₹{paymentBreakdown.total.toLocaleString()}
@@ -1089,7 +1092,7 @@ export const CafeDashboard: React.FC = () => {
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
               <Coffee size={18} color="#3366CC" />
-              <h3 className="cafe-analytics-panel__title">Top-Selling Items</h3>
+              <h3 className="cafe-analytics-panel__title">{dict.dashboard.topSellingItems || 'Top-Selling Items'}</h3>
             </div>
             <span className="cafe-analytics-panel__tag">
               By Units Sold
@@ -1113,8 +1116,8 @@ export const CafeDashboard: React.FC = () => {
 
                     <div className="cafe-topitem-main">
                       <div className="cafe-topitem-meta">
-                        <span className="cafe-topitem-name">{item.name}</span>
-                        <span className="cafe-topitem-category">{item.category}</span>
+                        <span className="cafe-topitem-name">{translateDbText(item.name, language)}</span>
+                        <span className="cafe-topitem-category">{translateDbText(item.category, language)}</span>
                       </div>
                       <div className="cafe-topitem-track">
                         <div
@@ -1140,7 +1143,7 @@ export const CafeDashboard: React.FC = () => {
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
               <Grid size={18} color="#3366CC" />
-              <h3 className="cafe-analytics-panel__title">Current Table Occupancy</h3>
+              <h3 className="cafe-analytics-panel__title">{dict.dashboard.tableOccupancyRate || 'Current Table Occupancy'}</h3>
             </div>
             <span
               className="cafe-analytics-panel__tag"
@@ -1185,7 +1188,7 @@ export const CafeDashboard: React.FC = () => {
               <div className="cafe-occupancy-pill">
                 <div className="cafe-occupancy-pill__label">
                   <span className="cafe-occupancy-pill__dot" style={{ backgroundColor: '#D97706' }} />
-                  <span>Occupied Tables</span>
+                  <span>{dict.dashboard.tableOccupied || 'Occupied Tables'}</span>
                 </div>
                 <div className="cafe-occupancy-pill__val" style={{ color: '#D97706' }}>
                   {occupiedTables}
@@ -1195,7 +1198,7 @@ export const CafeDashboard: React.FC = () => {
               <div className="cafe-occupancy-pill">
                 <div className="cafe-occupancy-pill__label">
                   <span className="cafe-occupancy-pill__dot" style={{ backgroundColor: '#10B981' }} />
-                  <span>Available Tables</span>
+                  <span>{dict.dashboard.tableAvailable || 'Available Tables'}</span>
                 </div>
                 <div className="cafe-occupancy-pill__val" style={{ color: '#047857' }}>
                   {availableTables}
@@ -1205,7 +1208,7 @@ export const CafeDashboard: React.FC = () => {
               <div className="cafe-occupancy-pill">
                 <div className="cafe-occupancy-pill__label">
                   <span className="cafe-occupancy-pill__dot" style={{ backgroundColor: '#3366CC' }} />
-                  <span>Total Tables</span>
+                  <span>{dict.dashboard.tableTotal || 'Total Tables'}</span>
                 </div>
                 <div className="cafe-occupancy-pill__val">
                   {totalTables}

@@ -28,6 +28,7 @@ export type { CafeLanguage };
 
 export function useCafeLanguage() {
   const [language, setLanguageState] = useState<CafeLanguage>(getStoredCafeLanguage);
+  const [, setTick] = useState(0);
 
   useEffect(() => {
     const handleCustomChange = (e: Event) => {
@@ -48,7 +49,7 @@ export function useCafeLanguage() {
 
     const handleGoogleUpdate = () => {
       // Re-render when background Google Translate resolves
-      setLanguageState((curr) => curr);
+      setTick((t) => t + 1);
     };
 
     window.addEventListener(CAFE_LANGUAGE_EVENT, handleCustomChange);

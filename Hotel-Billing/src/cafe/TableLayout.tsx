@@ -29,7 +29,7 @@ import {
 import { useCafeLanguage } from './useCafeLanguage';
 import { translateDbText } from './dbTranslate';
 import { useTenant } from '../hooks/useTenant';
-import { CafePageHeader, CafeAlertBanner, CafeStatCard, CafeStatGrid, CafeSearchBar } from './components';
+import { CafePageHeader, CafeAlertBanner, CafeStatCard, CafeStatGrid, CafeSearchBar, CafeLanguageSelector } from './components';
 import './TableLayout.css';
 
 /**
@@ -495,6 +495,8 @@ export const TableLayout: React.FC = () => {
         subtitle={dict.tables.subtitle}
         actions={
           <>
+            <CafeLanguageSelector variant="segmented" />
+
             <button
               type="button"
               onClick={handleRefresh}
@@ -549,7 +551,7 @@ export const TableLayout: React.FC = () => {
           { label: dict.tables.occupied, count: animatedOccupied, variant: 'amber' as const },
           { label: dict.tables.billed, count: animatedBilled, variant: 'blue' as const },
           { label: dict.tables.reserved, count: animatedReserved, variant: 'purple' as const },
-          { label: 'Out of Service', count: animatedOutOfService, variant: 'neutral' as const },
+          { label: dict.tables.outOfService || (language === 'Hindi' ? 'सेवा से बाहर' : language === 'Marathi' ? 'सेवेबाहेर' : 'Out of Service'), count: animatedOutOfService, variant: 'neutral' as const },
         ].map((stat) => (
           <CafeStatCard
             key={stat.label}

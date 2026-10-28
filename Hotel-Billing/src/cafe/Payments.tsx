@@ -41,6 +41,7 @@ import {
   CafeStatGrid,
   CafeBadge,
   CafeSearchBar,
+  CafeLanguageSelector,
   getPaymentMethodBadgeConfig,
 } from './components';
 import './Payments.css';
@@ -1072,6 +1073,8 @@ export const Payments: React.FC = () => {
         subtitle={dict.payments.subtitle}
         actions={
           <>
+            <CafeLanguageSelector variant="segmented" />
+
             <button
               type="button"
               onClick={handleRefresh}
