@@ -1,9 +1,0 @@
--- V15__seed_cafe_dummy_reports_data.sql
--- NOTE: Dummy seed data for Cafe Reports is handled programmatically
--- by CafeDataInitializer.java (Spring @Component) which runs on startup
--- and checks for existing data before seeding. This migration is intentionally
--- a no-op to maintain version compatibility across all database profiles
--- (H2 dev, Microsoft SQL Server production).
--- 
--- Data seeded: cafe_menu_items, cafe_orders, cafe_order_items, cafe_bills, cafe_payments
--- Seeding logic: CafeDataInitializer.java → initializeCafeData()
