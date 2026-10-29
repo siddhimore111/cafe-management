@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { Modal } from '../../common/Modal';
 import { CafeSettingsConfig } from '../../types';
 import { ReceiptPreview } from './ReceiptPreview';
-import { Printer, Receipt, Zap, CheckCircle2, AlertCircle } from 'lucide-react';
-import { triggerHardwareTestPrint } from '../../services/hardwarePrintService';
+import { Printer, Receipt, Zap, CheckCircle2, AlertCircle, Flame } from 'lucide-react';
+import { triggerHardwareTestPrint, kickCashDrawerHardware } from '../../services/hardwarePrintService';
+import { CreditCard } from 'lucide-react';
 
 interface PrinterTestModalProps {
   isOpen: boolean;
@@ -18,7 +19,7 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
   form,
   t,
 }) => {
-  const [testMode, setTestMode] = useState<'receipt' | 'diagnostic'>('receipt');
+  const [testMode, setTestMode] = useState<'receipt' | 'kot' | 'diagnostic' | 'drawer'>('receipt');
   const [paperSize, setPaperSize] = useState<'80mm' | '58mm'>(
     form.receiptPrinter?.includes('58mm') ? '58mm' : '80mm'
   );
@@ -30,12 +31,39 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
     window.print();
   };
 
+    const handleKickDrawerTest = async () => {
+    setIsSendingHardware(true);
+    setStatusMsg(null);
+    try {
+      const res = await kickCashDrawerHardware({ printerName: form.receiptPrinter });
+      if (res.success) {
+        setStatusMsg({
+          type: 'success',
+          text: `Cash drawer kick pulse sent successfully to: ${res.printerUsed || form.receiptPrinter || 'Default'}`,
+        });
+      } else {
+        setStatusMsg({
+          type: 'error',
+          text: res.message || 'Cash drawer kick failed. Check RJ11 cable connection to receipt printer.',
+        });
+      }
+    } catch (err: any) {
+      setStatusMsg({
+        type: 'error',
+        text: err?.response?.data?.message || err?.message || 'Failed to dispatch drawer kick.',
+      });
+    } finally {
+      setIsSendingHardware(false);
+    }
+  };
+
   const handleHardwareDirectPrint = async () => {
     setIsSendingHardware(true);
     setStatusMsg(null);
     try {
+      const targetDevice = testMode === 'kot' ? (form.kotPrinterDevice || form.receiptPrinter) : form.receiptPrinter;
       const res = await triggerHardwareTestPrint({
-        printerName: form.receiptPrinter,
+        printerName: targetDevice,
         paperWidth: paperSize,
         cutPaper: form.cutPaper ?? true,
       });
@@ -43,7 +71,7 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
       if (res.success) {
         setStatusMsg({
           type: 'success',
-          text: `Slip printed successfully on hardware device: ${res.printerUsed || form.receiptPrinter || 'Default'}`,
+          text: `Slip printed successfully on hardware device: ${res.printerUsed || targetDevice || 'Default'}`,
         });
       } else {
         setStatusMsg({
@@ -62,7 +90,7 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Thermal Hardware Print Test" maxWidth="540px">
+    <Modal isOpen={isOpen} onClose={onClose} title="Thermal Hardware Print Test" maxWidth="560px">
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {/* Mode Switcher */}
         <div
@@ -98,8 +126,35 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
             }}
           >
             <Receipt size={14} />
-            <span>Customer Sample Bill</span>
+            <span>Sample Bill</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setTestMode('kot');
+              setStatusMsg(null);
+            }}
+            style={{
+              flex: 1,
+              padding: '8px',
+              borderRadius: '6px',
+              border: 'none',
+              background: testMode === 'kot' ? '#C18553' : 'transparent',
+              color: testMode === 'kot' ? '#FFFFFF' : '#475569',
+              fontWeight: 700,
+              fontSize: '0.80rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+            }}
+          >
+            <Flame size={14} />
+            <span>Kitchen KOT</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -122,20 +177,19 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
               gap: '6px',
             }}
           >
-            <Printer size={14} />
-            <span>Hardware Diagnostic Slip</span>
+            <Zap size={14} />
+            <span>Alignment Slip</span>
           </button>
         </div>
 
         {/* Status notification */}
         {statusMsg && (
           <div
-            className="no-print"
             style={{
               padding: '10px 14px',
-              borderRadius: '6px',
-              border: `1px solid ${statusMsg.type === 'success' ? '#86EFAC' : '#FCA5A5'}`,
+              borderRadius: '8px',
               background: statusMsg.type === 'success' ? '#F0FDF4' : '#FEF2F2',
+              border: `1px solid ${statusMsg.type === 'success' ? '#86EFAC' : '#FCA5A5'}`,
               color: statusMsg.type === 'success' ? '#166534' : '#991B1B',
               fontSize: '0.82rem',
               fontWeight: 600,
@@ -149,86 +203,97 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
           </div>
         )}
 
-        {/* Printable Area */}
-        {testMode === 'receipt' ? (
+        {/* Target Info */}
+        <div
+          style={{
+            padding: '10px 14px',
+            borderRadius: '8px',
+            background: '#F8FAFC',
+            border: '1px solid #E2E8F0',
+            fontSize: '0.80rem',
+            color: '#475569',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <div>
+            <strong>Target Device:</strong>{' '}
+            <span style={{ color: '#0F172A', fontWeight: 700 }}>
+              {testMode === 'kot' ? (form.kotPrinterDevice || form.receiptPrinter || 'Default Thermal') : (form.receiptPrinter || 'Default Thermal')}
+            </span>
+          </div>
+          <div>
+            <strong>Roll:</strong> {paperSize}
+          </div>
+        </div>
+
+        {/* Slip Preview */}
+        {testMode === 'diagnostic' ? (
+          <div
+            id="diagnostic-slip"
+            style={{
+              background: '#FFFFFF',
+              border: '1px dashed #CBD5E1',
+              borderRadius: '8px',
+              padding: '20px',
+              textAlign: 'center',
+              fontFamily: "'Courier New', Courier, monospace",
+              fontSize: '0.78rem',
+              lineHeight: '1.4',
+              color: '#1E293B',
+              maxWidth: paperSize === '80mm' ? '360px' : '280px',
+              margin: '0 auto',
+            }}
+          >
+            <div style={{ fontWeight: 900, fontSize: '0.96rem' }}>*** ESC/POS HARDWARE TEST ***</div>
+            <div style={{ margin: '6px 0', borderTop: '1px dashed #94A3B8' }} />
+            <div>AJALKAR CAFE ENGINE</div>
+            <div>STATUS: ONLINE / SPOOLER READY</div>
+            <div style={{ margin: '6px 0', borderTop: '1px dashed #94A3B8' }} />
+            <div>PAPER ROLL: {paperSize}</div>
+            <div>MARGIN CHECK: |--------------------|</div>
+            <div>AUTO-CUT: {form.cutPaper ? 'ENABLED' : 'DISABLED'}</div>
+            <div style={{ margin: '6px 0', borderTop: '1px dashed #94A3B8' }} />
+            <div style={{ fontSize: '0.70rem', color: '#64748B' }}>TIMESTAMP: {new Date().toLocaleString()}</div>
+            <div style={{ marginTop: '8px', fontWeight: 800 }}>*** TEST PASS ***</div>
+          </div>
+        ) : (
           <ReceiptPreview
             form={form}
             paperSize={paperSize}
             orderMode={orderMode}
             onPaperSizeChange={setPaperSize}
             onOrderModeChange={setOrderMode}
+            activeDocType={testMode === 'kot' ? 'KOT' : 'RECEIPT'}
             t={t}
           />
-        ) : (
-          <div
-            id="printable-receipt-slip"
-            style={{
-              border: '1px solid #CBD5E1',
-              borderRadius: '8px',
-              padding: '20px',
-              background: '#FFFFFF',
-              fontFamily: 'monospace',
-              maxWidth: '320px',
-              margin: '0 auto',
-              color: '#000000',
-              fontSize: '11px',
-              lineHeight: 1.5,
-            }}
-          >
-            <div style={{ textAlign: 'center', borderBottom: '2px dashed #000', paddingBottom: '8px', marginBottom: '8px' }}>
-              <div style={{ fontWeight: 900, fontSize: '13px' }}>*** PRINTER TEST SLIP ***</div>
-              <div style={{ fontWeight: 700 }}>{form.restaurantName || 'CAFE & BISTRO'}</div>
-              <div style={{ color: '#555' }}>{new Date().toLocaleString('en-IN')}</div>
-            </div>
-
-            <div style={{ borderBottom: '1px solid #000', paddingBottom: '6px', marginBottom: '6px' }}>
-              <div><strong>Target Printer:</strong> {form.receiptPrinter || 'Default System Printer'}</div>
-              <div><strong>Paper Profile:</strong> {paperSize}</div>
-              <div><strong>KOT Enabled:</strong> {form.kotPrinter ? 'YES' : 'NO'}</div>
-              <div><strong>Direct Spooling:</strong> {form.directPrintEnabled ? 'ENABLED' : 'MANUAL'}</div>
-              <div><strong>Status:</strong> ESC/POS READY</div>
-            </div>
-
-            <div style={{ textAlign: 'center', borderBottom: '1px dashed #000', paddingBottom: '6px', marginBottom: '6px' }}>
-              <div>- - - - FONT & ALIGNMENT TEST - - - -</div>
-              <div>NORMAL / <b>BOLD</b> / <i>ITALIC</i></div>
-              <div>================================</div>
-              <div style={{ letterSpacing: '4px', fontWeight: 900, marginTop: '4px' }}>||||| | |||| |||||</div>
-              <div style={{ fontSize: '10px' }}>* HARDWARE-OK *</div>
-            </div>
-
-            <div style={{ textAlign: 'center', fontSize: '10px', fontWeight: 600 }}>
-              Hardware diagnostic passed. Ready for live POS billing & KOT printouts.
-            </div>
-          </div>
         )}
 
-        {/* Modal Footer with Direct Print & Browser Print Buttons */}
+        {/* Actions Footer */}
         <div
-          className="modal-footer no-print"
+          className="no-print"
           style={{
-            margin: '8px -24px -24px -24px',
-            padding: '16px 24px',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '8px',
+            marginTop: '8px',
+            borderTop: '1px solid #E2E8F0',
+            paddingTop: '14px',
           }}
         >
-          <button type="button" onClick={onClose} className="btn btn-secondary no-print">
+          <button type="button" onClick={onClose} className="btn btn-secondary btn-sm">
             Close
           </button>
 
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '8px' }}>
             <button
               type="button"
               onClick={handleBrowserPrint}
-              className="btn btn-secondary no-print"
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem' }}
-              title="Open standard browser print dialog"
+              className="btn btn-secondary btn-sm"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
-              <Printer size={14} />
+              <Printer size={13} />
               <span>Browser Dialog</span>
             </button>
 
@@ -236,20 +301,11 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
               type="button"
               onClick={handleHardwareDirectPrint}
               disabled={isSendingHardware}
-              className="btn btn-primary no-print"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '0.82rem',
-                background: '#16A34A',
-                borderColor: '#16A34A',
-                color: '#FFFFFF',
-              }}
-              title="Print directly to physical thermal printer (No popup dialog)"
+              className="btn btn-primary btn-sm"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
-              <Zap size={14} />
-              <span>{isSendingHardware ? 'Printing to Hardware...' : 'Direct Print to Hardware'}</span>
+              <Zap size={13} />
+              <span>{isSendingHardware ? 'Printing...' : 'Direct Thermal Test'}</span>
             </button>
           </div>
         </div>
