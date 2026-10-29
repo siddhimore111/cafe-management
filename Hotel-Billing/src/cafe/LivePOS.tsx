@@ -11,7 +11,7 @@ import {
   Minus,
   Trash2,
   Send,
-  Receipt,
+  ReceiptIndianRupee,
   ShoppingBag,
   Sparkles,
   SlidersHorizontal,
@@ -32,7 +32,9 @@ import {
   ArrowLeft,
   ChevronDown,
   UtensilsCrossed,
+  Share2,
 } from 'lucide-react';
+import { shareBillReceiptPdf } from './sharePdf';
 import { ItemCustomizationModal } from './ItemCustomizationModal';
 import { getItemCustomizations, SelectedCustomization } from './customizationConfig';
 import { useCafeLanguage } from './useCafeLanguage';
@@ -757,7 +759,7 @@ export const LivePOS: React.FC = () => {
           icon = <FileText size={17} />;
           id = 'DUE';
         } else if (t.includes('CHEQUE')) {
-          icon = <Receipt size={17} />;
+          icon = <ReceiptIndianRupee size={17} />;
           id = 'CHEQUE';
         }
         return { id, label: tag, icon };
@@ -940,6 +942,25 @@ export const LivePOS: React.FC = () => {
     document.body.classList.add('printing-receipt');
     window.addEventListener('afterprint', clearPrintState, { once: true });
     window.print();
+  };
+
+  const handleShareReceiptPdf = async () => {
+    if (!settledBill) return;
+    try {
+      showToast('info', 'Generating Tax Invoice & Receipt PDF...');
+      const res = await shareBillReceiptPdf(settledBill, settledPayment, settings);
+      if (res.success) {
+        if (res.method === 'web-share') {
+          showToast('success', 'Receipt PDF shared successfully!');
+        } else if (res.method === 'download-and-whatsapp') {
+          showToast('success', 'Receipt PDF downloaded & WhatsApp opened!');
+        } else {
+          showToast('success', 'Receipt PDF downloaded!');
+        }
+      }
+    } catch (err: any) {
+      showToast('error', `Failed to share receipt: ${err?.message || 'Error'}`);
+    }
   };
 
   // Order types filtered by Cafe Settings
@@ -1302,7 +1323,7 @@ export const LivePOS: React.FC = () => {
               background: runningOrder ? '#F0FDF4' : undefined,
             }}
           >
-            <Receipt size={15} /> {dict.pos.settleBillBtn}
+            <ReceiptIndianRupee size={15} /> {dict.pos.settleBillBtn}
           </button>
         </div>
 
@@ -1354,12 +1375,12 @@ export const LivePOS: React.FC = () => {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-main)', margin: 0, letterSpacing: '-0.02em' }}>
-              Live Cafe POS
+              {dict.pos.liveCafePos || 'Live Cafe POS'}
             </h1>
            
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.84rem', marginTop: '4px', margin: 0, fontWeight: 400 }}>
-            One running order can receive multiple KOTs and one shared bill.
+            {dict.pos.livePosSubtitle || 'One running order can receive multiple KOTs and one shared bill.'}
           </p>
         </div>
 
@@ -1773,8 +1794,8 @@ export const LivePOS: React.FC = () => {
               <span
                 style={{
                   fontSize: 11,
-                  background: '#F2E0CD',
-                  color: '#1e40af',
+                  background: '#FAF0E4', border: '1px solid #E8CFB8',
+                  color: '#8C5B3D',
                   padding: '2px 8px',
                   borderRadius: 999,
                   fontWeight: 700,
@@ -2189,7 +2210,7 @@ export const LivePOS: React.FC = () => {
             bottom: '12px',
             left: 0,
             right: 0,
-            backgroundColor: '#1E293B',
+            backgroundColor: '#332218',
             color: '#FFFFFF',
             borderRadius: '14px',
             padding: '12px 18px',
@@ -2215,10 +2236,10 @@ export const LivePOS: React.FC = () => {
                 justifyContent: 'center',
               }}
             >
-              <ShoppingBag size={18} color="#93C5FD" className={isCartBumping ? 'livepos-cart-bump' : ''} />
+              <ShoppingBag size={18} color="#C18553" className={isCartBumping ? 'livepos-cart-bump' : ''} />
             </div>
             <div>
-              <div style={{ fontSize: '0.76rem', color: '#94A3B8', fontWeight: 600 }}>Active Order</div>
+              <div style={{ fontSize: '0.76rem', color: '#DEC3AA', fontWeight: 600 }}>Active Order</div>
               <div style={{ fontSize: '1.02rem', fontWeight: 800 }}>
                 {currentItems.length} {currentItems.length === 1 ? 'item' : 'items'} · {money(total)}
               </div>
@@ -2896,7 +2917,7 @@ export const LivePOS: React.FC = () => {
                   textAlign: 'center',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#0369A1', fontWeight: 750, fontSize: '0.88rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#8C5B3D', fontWeight: 750, fontSize: '0.88rem' }}>
                   <QrCode size={18} />
                   <span>Scan Counter QR Standee</span>
                 </div>
@@ -2906,8 +2927,8 @@ export const LivePOS: React.FC = () => {
                     background: '#FFFFFF',
                     padding: '8px',
                     borderRadius: '8px',
-                    border: '1px solid #E0F2FE',
-                    boxShadow: '0 2px 6px rgba(3, 105, 161, 0.08)',
+                    border: '1px solid #DEC3AA',
+                    boxShadow: '0 2px 6px rgba(51, 34, 24, 0.08)',
                   }}
                 >
                   <img
@@ -2921,8 +2942,8 @@ export const LivePOS: React.FC = () => {
                   />
                 </div>
 
-                <div style={{ fontSize: '0.82rem', color: '#0C4A6E' }}>
-                  <div>Pay Amount: <strong style={{ fontSize: '1rem', color: '#0284C7' }}>₹{computedSettleBill.grandTotal.toFixed(2)}</strong></div>
+                <div style={{ fontSize: '0.82rem', color: '#332218' }}>
+                  <div>Pay Amount: <strong style={{ fontSize: '1rem', color: '#C18553' }}>₹{computedSettleBill.grandTotal.toFixed(2)}</strong></div>
                   <div style={{ color: '#64748B', fontSize: '0.74rem', marginTop: '2px' }}>UPI ID: {settings?.upiId || 'cafe@okaxis'}</div>
                 </div>
 
@@ -3247,7 +3268,7 @@ export const LivePOS: React.FC = () => {
             </div>
 
             {/* Receipt Modal Actions */}
-            <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
+            <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', gap: '8px', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={() => setIsReceiptModalOpen(false)}
@@ -3257,21 +3278,40 @@ export const LivePOS: React.FC = () => {
                 Close & Take Next Order
               </button>
 
-              <button
-                type="button"
-                onClick={handlePrintReceipt}
-                className="btn btn-cafe"
-                style={{
-                  fontSize: '0.84rem',
-                  fontWeight: 750,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
-                <Printer size={16} />
-                <span>Print Receipt</span>
-              </button>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={handleShareReceiptPdf}
+                  className="btn btn-secondary"
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 650,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                  title="Share Receipt as PDF via WhatsApp / System Share"
+                >
+                  <Share2 size={16} />
+                  <span>Share PDF</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePrintReceipt}
+                  className="btn btn-cafe"
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 750,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <Printer size={16} />
+                  <span>Print Receipt</span>
+                </button>
+              </div>
             </div>
           </div>
         )}

@@ -100,7 +100,7 @@ const emptyItem: ItemFormData = {
 };
 
 export const CafeMenuManagement: React.FC = () => {
-  const { language } = useCafeLanguage();
+  const { language, t: dict } = useCafeLanguage();
   const businessId = useTenant();
   const [menuItems, setMenuItems] = useState<CafeMenuItem[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -815,8 +815,8 @@ export const CafeMenuManagement: React.FC = () => {
 
       {/* Page Header */}
       <CafePageHeader
-        title="Cafe Menu & Catalog Management"
-        subtitle="Configure menu recipes, categories, selling prices, and live POS item variants & customizations."
+        title={dict.menu?.title || 'Cafe Menu & Catalog Management'}
+        subtitle={dict.menu?.subtitle || 'Configure menu recipes, categories, selling prices, and live POS item variants & customizations.'}
         actions={
           <>
             <button
@@ -828,7 +828,7 @@ export const CafeMenuManagement: React.FC = () => {
               style={{ height: '36px' }}
             >
               <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
-              <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+              <span>{isRefreshing ? (dict.menu?.refreshing || 'Refreshing...') : (dict.menu?.refresh || 'Refresh')}</span>
             </button>
             <button
               onClick={openCreate}
@@ -837,7 +837,7 @@ export const CafeMenuManagement: React.FC = () => {
               style={{ height: '36px' }}
             >
               <Plus size={16} />
-              <span>Add Menu Item</span>
+              <span>{dict.menu?.addMenuItem || 'Add Menu Item'}</span>
             </button>
           </>
         }

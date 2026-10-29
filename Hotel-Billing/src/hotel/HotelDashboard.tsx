@@ -14,7 +14,7 @@ import {
   LogOut,
   Wallet,
   Sparkles,
-  Receipt,
+  ReceiptIndianRupee,
   CheckCircle,
   AlertCircle,
   Clock,
@@ -297,7 +297,7 @@ export const HotelDashboard: React.FC = () => {
         <div style={{ background: '#FFFFFF', padding: '16px 18px', borderRadius: '8px', border: '1px solid var(--border-default, #E9E9E7)', display: 'flex', flexDirection: 'column', gap: '10px', boxShadow: '0 2px 6px rgba(0, 0, 0, 0.03)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: '#FEF2F2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Receipt size={18} color="#DC2626" />
+              <ReceiptIndianRupee size={18} color="#DC2626" />
             </div>
             <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary, #787774)', fontWeight: 600 }}>Folio Balance</span>
           </div>

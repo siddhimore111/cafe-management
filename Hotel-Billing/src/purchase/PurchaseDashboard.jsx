@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   Users, ShoppingCart, PackageCheck, FileText,
-  RotateCcw, CreditCard, Receipt, BarChart3,
+  RotateCcw, CreditCard, ReceiptIndianRupee, BarChart3,
   Edit2, Eye, Trash2, Search, ArrowLeft, X, Settings, HelpCircle,
   Printer
 } from 'lucide-react';
@@ -126,7 +126,7 @@ function DashboardView({ setActiveTab }) {
     { id: 'invoice', label: '4. Purchase Invoice', icon: FileText, color: '#15803d', bg: '#eff9f1', border: '#d8eddc' },
     { id: 'return', label: '5. Purchase Return', icon: RotateCcw, color: '#c2410c', bg: '#fff5e8', border: '#f6dfc5' },
     { id: 'payment', label: '6. Payment Management', icon: CreditCard, color: '#b45309', bg: '#fff9e8', border: '#f7e9bf' },
-    { id: 'record-payment', label: '7. Record Payment', icon: Receipt, color: '#a16207', bg: '#fff3f6', border: '#f5d9e1' },
+    { id: 'record-payment', label: '7. Record Payment', icon: ReceiptIndianRupee, color: '#a16207', bg: '#fff3f6', border: '#f5d9e1' },
     { id: 'reports', label: '8. Purchase Reports', icon: BarChart3, color: '#b45309', bg: '#fff7ed', border: '#f1dfcc' },
   ];
 

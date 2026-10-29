@@ -3,7 +3,7 @@ import {
   Building2,
   Percent,
   CreditCard,
-  Receipt,
+  ReceiptIndianRupee,
   Printer,
   Grid,
   ShoppingBag,
@@ -90,7 +90,7 @@ export const getCategorizedTabItems = (t: any): SettingsNavGroup[] => [
     items: [
       { id: 'tax', label: t.tabTax || 'Tax & GST Schemes', icon: React.createElement(Percent, { size: 15 }) },
       { id: 'payments', label: t.tabPayments || 'Payment Gateways & Modes', icon: React.createElement(CreditCard, { size: 15 }) },
-      { id: 'receipt', label: t.tabReceipt || 'Receipt & Bill Design', icon: React.createElement(Receipt, { size: 15 }), badge: 'Live' },
+      { id: 'receipt', label: t.tabReceipt || 'Receipt & Bill Design', icon: React.createElement(ReceiptIndianRupee, { size: 15 }), badge: 'Live' },
     ],
   },
   {

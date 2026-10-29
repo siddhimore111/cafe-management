@@ -38,7 +38,7 @@ import { useToast } from '../context/ToastContext';
 import { useCafeLanguage } from './useCafeLanguage';
 import { CafeGstReportsSection } from './CafeGstReportsSection';
 import { useTenant } from '../hooks/useTenant';
-import { CafeStatCard, CafeStatGrid, CafeSearchBar, CafeTable, CafeBadge } from './components';
+import { CafeStatCard, CafeStatGrid, CafeSearchBar, CafeTable, CafeBadge, CafePageHeader } from './components';
 import './CafeDashboard.css';
 import './CafeReports.css';
 
@@ -774,7 +774,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
   };
 
   return (
-    <div style={styles.pageContainer}>
+    <div className="reports-container" style={styles.pageContainer}>
       <style>{`
         @media print {
           /* Hide app chrome, background and modal navigation */
@@ -854,74 +854,76 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
 
       <div className="reports-screen-dashboard">
         {/* Top Header Bar */}
-        <div style={styles.headerRow} className="no-print">
-        <div>
-          <div style={styles.headerTitleFlex}>
-            <h1 style={styles.mainTitle}>{dict.reports.title}</h1>
-            <span style={styles.liveIndicator} className="reports-live-indicator">
-              <span style={styles.liveDot} className="reports-live-dot" />
-              {dict.common.realTime}
-            </span>
-          </div>
-          <p style={styles.subTitle}>
-            {dict.reports.subtitle}
-          </p>
+        <div className="no-print" style={{ width: '100%' }}>
+          <CafePageHeader
+            title={dict.reports.title}
+            subtitle={dict.reports.subtitle}
+            badge={
+              <span style={styles.liveIndicator} className="reports-live-indicator">
+                <span style={styles.liveDot} className="reports-live-dot" />
+                {dict.common.realTime}
+              </span>
+            }
+            actions={
+              <>
+                <div style={styles.dateFilterWrapper}>
+                  <Calendar size={15} color="#6B7280" />
+                  <select
+                    value={dateFilter}
+                    onChange={(e) => setDateFilter(e.target.value as DateFilter)}
+                    style={styles.dateSelect}
+                  >
+                    <option value="Today">{dict.purchase.filterToday}</option>
+                    <option value="Yesterday">{dict.purchase.filterYesterday}</option>
+                    <option value="Last 7 Days">{dict.purchase.filterLast7Days}</option>
+                    <option value="This Month">{dict.purchase.filterThisMonth}</option>
+                    <option value="Custom">{dict.purchase.filterCustom}</option>
+                  </select>
+                </div>
+
+                {dateFilter === 'Custom' && (
+                  <div style={styles.customDateBox}>
+                    <input
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      style={styles.dateInput}
+                    />
+                    <span style={{ color: '#9CA3AF' }}>to</span>
+                    <input
+                      type="date"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      style={styles.dateInput}
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleManualRefresh}
+                  disabled={isRefreshing || loading}
+                  className="cafe-btn cafe-btn--outline"
+                  style={{ height: '36px', padding: '0 12px' }}
+                  title={isRefreshing ? 'Refreshing report data...' : `Last refreshed at ${lastRefreshedAt.toLocaleTimeString()}`}
+                >
+                  <RefreshCw size={14} className={(isRefreshing || loading) ? 'animate-spin' : ''} />
+                  <span>{isRefreshing ? dict.common.loading : dict.common.refresh}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenReportModal}
+                  className="cafe-btn cafe-btn--primary"
+                  style={{ height: '36px', padding: '0 14px' }}
+                >
+                  <Download size={15} />
+                  <span>{dict.reports.exportPdfBtn}</span>
+                </button>
+              </>
+            }
+          />
         </div>
-
-        {/* Date Filter & Actions */}
-        <div style={styles.headerActions}>
-          <div style={styles.dateFilterWrapper}>
-            <Calendar size={16} color="#6B7280" />
-            <select
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value as DateFilter)}
-              style={styles.dateSelect}
-            >
-              <option value="Today">{dict.purchase.filterToday}</option>
-              <option value="Yesterday">{dict.purchase.filterYesterday}</option>
-              <option value="Last 7 Days">{dict.purchase.filterLast7Days}</option>
-              <option value="This Month">{dict.purchase.filterThisMonth}</option>
-              <option value="Custom">{dict.purchase.filterCustom}</option>
-            </select>
-          </div>
-
-          {dateFilter === 'Custom' && (
-            <div style={styles.customDateBox}>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                style={styles.dateInput}
-              />
-              <span style={{ color: '#9CA3AF' }}>to</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                style={styles.dateInput}
-              />
-            </div>
-          )}
-
-          <button
-            onClick={handleManualRefresh}
-            disabled={isRefreshing || loading}
-            style={{
-              ...styles.iconBtn,
-              opacity: (isRefreshing || loading) ? 0.6 : 1,
-              cursor: (isRefreshing || loading) ? 'not-allowed' : 'pointer',
-            }}
-            title={isRefreshing ? 'Refreshing report data...' : `Last refreshed at ${lastRefreshedAt.toLocaleTimeString()}`}
-          >
-            <RefreshCw size={16} className={(isRefreshing || loading) ? 'animate-spin' : ''} color="#4B5563" />
-          </button>
-
-          <button onClick={handleOpenReportModal} style={styles.exportBtn}>
-            <Download size={16} />
-            <span>{dict.reports.exportPdfBtn}</span>
-          </button>
-        </div>
-      </div>
 
       {/* Top KPI Cards (Summary) */}
       <CafeStatGrid minWidth="200px" style={{ marginBottom: '20px' }} key={`kpis-${dateFilter}`}>
@@ -1072,7 +1074,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
 
       {/* TAB 1: OVERVIEW */}
       {activeTab === 'Overview' && (
-        <div key={`overview-${dateFilter}`} style={styles.tabContentStack} className="reports-overview-tab-content">
+        <div key={`overview-${dateFilter}`} style={styles.tabContentStack} className="reports-tab-pane reports-overview-tab-content animate-fade-slide-up">
           {/* Middle Grid: Sales Trend + Payment Breakdown */}
           <section className="cafe-overview-middle-grid">
             {/* Sales Trend Chart */}
@@ -1425,7 +1427,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
           {/* Order Types Cards */}
           <div style={styles.salesTypeGrid}>
             {salesByOrderType.map((st) => (
-              <div key={st.type} style={styles.salesTypeCard}>
+              <div key={st.type} style={styles.salesTypeCard} className="reports-sales-card cafe-reports-type-card animate-fade-slide-up">
                 <div style={styles.salesTypeHeader}>
                   <div style={styles.salesTypeBadge}>
                     <span style={{ ...styles.legendDot, backgroundColor: st.color }} />
@@ -1639,7 +1641,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
           {/* Method Cards */}
           <div style={styles.salesTypeGrid}>
             {paymentBreakdown.allMethods.map((m) => (
-              <div key={m.method} style={styles.salesTypeCard}>
+              <div key={m.method} style={styles.salesTypeCard} className="reports-method-card cafe-reports-type-card animate-fade-slide-up">
                 <div style={styles.salesTypeHeader}>
                   <div style={styles.salesTypeBadge}>
                     <span style={{ ...styles.legendDot, backgroundColor: m.color }} />
@@ -2765,9 +2767,11 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
 // Inline CSS Styles tailored to the warm Cafe theme
 const styles: { [key: string]: React.CSSProperties } = {
   pageContainer: {
-    backgroundColor: '#FAF9F7',
-    minHeight: '100vh',
-    padding: 'clamp(16px, 2.5vw, 28px) clamp(12px, 2.5vw, 32px)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 'var(--space-4, 16px)',
+    width: '100%',
+    maxWidth: '100%',
     boxSizing: 'border-box',
     fontFamily: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
     color: 'var(--text-primary, #332218)',

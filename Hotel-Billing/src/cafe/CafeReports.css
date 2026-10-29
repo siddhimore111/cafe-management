@@ -494,3 +494,41 @@
     transform: none !important;
   }
 }
+
+
+.reports-screen-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 16px);
+  width: 100%;
+}
+
+
+/* ANIMATIONS: REPORTS SUITE */
+.reports-tab-pane,
+.reports-overview-tab-content {
+  animation: cafeFadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.reports-kpi-card:nth-child(1) { animation-delay: 0ms; }
+.reports-kpi-card:nth-child(2) { animation-delay: 60ms; }
+.reports-kpi-card:nth-child(3) { animation-delay: 120ms; }
+.reports-kpi-card:nth-child(4) { animation-delay: 180ms; }
+
+.cafe-analytics-panel {
+  animation: cafeFadeSlideUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.reports-sales-card,
+.reports-method-card,
+.cafe-reports-type-card {
+  animation: cafeFadeSlideUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease !important;
+}
+
+.reports-sales-card:hover,
+.reports-method-card:hover,
+.cafe-reports-type-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(51, 34, 24, 0.08) !important;
+}

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Modal } from '../../common/Modal';
 import { CafeSettingsConfig } from '../../types';
 import { ReceiptPreview } from './ReceiptPreview';
-import { Printer, Receipt } from 'lucide-react';
+import { Printer, ReceiptIndianRupee } from 'lucide-react';
 
 interface PrinterTestModalProps {
   isOpen: boolean;
@@ -58,7 +58,7 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
               gap: '6px',
             }}
           >
-            <Receipt size={14} />
+            <ReceiptIndianRupee size={14} />
             <span>Customer Sample Bill</span>
           </button>
           <button
@@ -149,7 +149,7 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
             style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
           >
             <Printer size={14} />
-            <span>Print {testMode === 'receipt' ? 'Receipt' : 'Diagnostic'}</span>
+            <span>Print {testMode === 'receipt' ? 'ReceiptIndianRupee' : 'Diagnostic'}</span>
           </button>
         </div>
       </div>

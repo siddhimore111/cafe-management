@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, useRef, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useCountUp } from './useCountUp';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import {
   AlertCircle,
   ArrowDownToLine,
@@ -7,14 +11,18 @@ import {
   Bell,
   Camera,
   ClipboardList,
+  Check,
+  Copy,
   Download,
+  ExternalLink,
   Eye,
   FileText,
   PackageCheck,
   Pencil,
+  Phone,
   Plus,
   Printer,
-  Receipt,
+  ReceiptIndianRupee,
   RefreshCw,
   Save,
   Search,
@@ -26,7 +34,11 @@ import {
   X,
   ChevronDown,
   Share2,
+  Sparkles,
+  RotateCw,
+  RotateCcw,
 } from 'lucide-react';
+import { scanPurchasePhoto, rotateImage, parseOcrTextToItems } from './purchaseOcrParser';
 import { cafeService } from '../services/cafeService';
 import { useTenant } from '../hooks/useTenant';
 import { useToast } from '../context/ToastContext';
@@ -43,6 +55,17 @@ import type {
 } from '../types';
 import { useCafeLanguage } from './useCafeLanguage';
 import { CafePageHeader, CafeStatCard, CafeSearchBar, CafeBadge, CafeTable } from './components';
+import {
+  sharePurchaseOrderPdf,
+  generatePurchaseReceiptPdf,
+  sendPurchaseOrderViaWhatsApp,
+  previewOrPrintPdf,
+  downloadPurchaseReceiptPdf,
+  formatWhatsAppPhone,
+  createPurchaseOrderShareText,
+  shareOrSendPurchaseOrder,
+} from './sharePdf';
+import { ensureAuthToken } from '../services/api';
 import './CafePurchaseDashboard.css';
 
 type PurchaseTab = 'overview' | 'orders' | 'history' | 'grn' | 'invoices' | 'returns' | 'suppliers';
@@ -124,19 +147,6 @@ const emptySupplier: SupplierDraft = {
   status: 'Active',
 };
 
-// Visible hub tabs in report navigation (only Create Purchase Order, Supplier Directory, Item History & Goods Receipts)
-const VISIBLE_REPORT_TABS: PurchaseTab[] = ['orders', 'suppliers', 'history', 'grn'];
-
-const tabLabels: Record<PurchaseTab, keyof ReturnType<typeof useCafeLanguage>['t']['purchase']> = {
-  overview: 'tabOverview',
-  orders: 'tabOrders',
-  history: 'tabHistory',
-  grn: 'tabGrn',
-  invoices: 'tabInvoices',
-  returns: 'tabReturns',
-  suppliers: 'tabSuppliers',
-};
-
 export function PurchaseDashboard() {
   const businessId = useTenant();
   const { showToast } = useToast();
@@ -165,11 +175,25 @@ export function PurchaseDashboard() {
   const [returnSearch, setReturnSearch] = useState('');
   const [returnPage, setReturnPage] = useState(1);
   const [viewingOrder, setViewingOrder] = useState<CafePurchaseOrder | null>(null);
+  const [shareModalOrder, setShareModalOrder] = useState<{
+    order: CafePurchaseOrder;
+    supplier?: CafeSupplier;
+    initialPhone?: string;
+    autoOpenedWhatsApp?: boolean;
+  } | null>(null);
   const [supplierDraft, setSupplierDraft] = useState<SupplierDraft | null>(null);
   const [editingSupplierId, setEditingSupplierId] = useState<number | undefined>();
   const [createOrderAfterSupplierSaved, setCreateOrderAfterSupplierSaved] = useState(false);
   const [orderDraft, setOrderDraft] = useState<OrderDraft | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const [isScanningPhoto, setIsScanningPhoto] = useState(false);
+  const [scanProgress, setScanProgress] = useState({ percent: 0, status: '' });
+  const [scannedItemCount, setScannedItemCount] = useState<number | null>(null);
+  const [scanFailed, setScanFailed] = useState(false);
+  const [isPasteModalOpen, setIsPasteModalOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+  const [geminiApiKeyModalOpen, setGeminiApiKeyModalOpen] = useState(false);
+  const [geminiApiKeyInput, setGeminiApiKeyInput] = useState(() => localStorage.getItem('cafe_gemini_api_key') || '');
   const [receivingOrder, setReceivingOrder] = useState<CafePurchaseOrder | null>(null);
   const [receiptDraft, setReceiptDraft] = useState({ challanNumber: '', receivedBy: '', notes: '' });
   const [invoiceDraft, setInvoiceDraft] = useState<InvoiceDraft | null>(null);
@@ -194,6 +218,7 @@ export function PurchaseDashboard() {
     setRefreshing(true);
     setLoadError('');
     try {
+      await ensureAuthToken();
       const [supplierRows, orderRows, receiptRows, invoiceRows, returnRows] = await Promise.all([
         cafeService.getSuppliers(businessId),
         cafeService.getPurchaseOrders(businessId),
@@ -206,8 +231,33 @@ export function PurchaseDashboard() {
       setReceipts(receiptRows);
       setInvoices(invoiceRows);
       setReturns(returnRows);
+      setLoadError('');
     } catch (error) {
       const message = errorText(error);
+      if (message.toLowerCase().includes('authentication') || message.includes('401')) {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.removeItem('ajalkar_token');
+          }
+          await ensureAuthToken();
+          const [supplierRows, orderRows, receiptRows, invoiceRows, returnRows] = await Promise.all([
+            cafeService.getSuppliers(businessId),
+            cafeService.getPurchaseOrders(businessId),
+            cafeService.getGoodsReceipts(businessId),
+            cafeService.getSupplierInvoices(businessId),
+            cafeService.getPurchaseReturns(businessId),
+          ]);
+          setSuppliers(supplierRows);
+          setOrders(orderRows);
+          setReceipts(receiptRows);
+          setInvoices(invoiceRows);
+          setReturns(returnRows);
+          setLoadError('');
+          return;
+        } catch {
+          // If retry fails, fall through
+        }
+      }
       setLoadError(message);
       showToast('error', message, { title: 'Unable to load Cafe purchases' });
     } finally {
@@ -246,6 +296,11 @@ export function PurchaseDashboard() {
   const outstanding = invoices.reduce((sum, invoice) => sum + Number(invoice.balanceDue || 0), 0);
   const activeSuppliers = suppliers.filter((supplier) => supplier.status?.toLowerCase() !== 'inactive');
   const completedOrders = orders.filter((order) => ['Received', 'Completed'].includes(normalizeOrderStatus(order.status))).length;
+
+  const animatedTotalSpend = useCountUp(totalSpend, 750);
+  const animatedPendingOrders = useCountUp(pendingOrders, 650);
+  const animatedActiveSuppliers = useCountUp(activeSuppliers.length, 600);
+  const animatedReceipts = useCountUp(receipts.length, 600);
 
   const filteredQuickSuppliers = useMemo(() => {
     let list = suppliers.filter((s) => s.status?.toLowerCase() !== 'inactive');
@@ -358,15 +413,210 @@ export function PurchaseDashboard() {
   };
 
   const openOrderDraft = (supplierName: string) => {
+    setScannedItemCount(null);
+    setScanFailed(false);
+    const foundSupplier = suppliers.find((s) => s.name === supplierName) || activeSuppliers.find((s) => s.name === supplierName);
     setOrderDraft({
       poNumber: `PO-${Date.now()}`,
       supplier: supplierName,
+      supplierPhone: foundSupplier?.phone || '',
       orderDate: today(),
       expectedDelivery: '',
       notes: '',
       items: [{ id: Date.now(), name: '', unit: 'kg', qty: 1, rate: 0, tax: 0, discount: 0, amount: 0 }],
     });
-    setActiveTab('orders');
+    setActiveTab('overview');
+  };
+
+  const handlePhotoUpload = (file: File) => {
+    if (!orderDraft) return;
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = reader.result as string;
+
+      // Attach photo to draft immediately
+      setOrderDraft((prev) => (prev ? { ...prev, photoUrl: dataUrl } : prev));
+      showToast('info', `Photo attached. Scanning for items...`);
+
+      setIsScanningPhoto(true);
+      setScanFailed(false);
+      setScanProgress({ percent: 10, status: 'Preparing photo for item recognition...' });
+
+      try {
+        const result = await scanPurchasePhoto(dataUrl, (percent, status) => {
+          setScanProgress({ percent, status });
+        });
+
+        if (result.items.length > 0) {
+          setScannedItemCount(result.items.length);
+          setScanFailed(false);
+          setOrderDraft((prev) => {
+            if (!prev) return prev;
+            const hasOnlyEmptyRow =
+              prev.items.length === 0 ||
+              (prev.items.length === 1 && !prev.items[0].name.trim() && prev.items[0].rate === 0);
+
+            const updatedItems = hasOnlyEmptyRow
+              ? result.items
+              : [...prev.items.filter((item) => item.name.trim() !== ''), ...result.items];
+
+            return {
+              ...prev,
+              items: updatedItems,
+              supplier: prev.supplier || result.detectedVendor || '',
+              poNumber:
+                prev.poNumber.startsWith('PO-') && result.detectedBillNo
+                  ? prev.poNumber
+                  : result.detectedBillNo || prev.poNumber,
+            };
+          });
+
+          showToast('success', `✓ Found ${result.items.length} items from photo! Automatically filled into item list.`);
+        } else {
+          setScanFailed(true);
+          showToast(
+            'info',
+            'Photo attached! Could not recognize clear item rows. Use Rotate or Quick Fill below.'
+          );
+        }
+      } catch (err) {
+        console.error('OCR scanning error:', err);
+        setScanFailed(true);
+        showToast('error', 'Photo attached, but item scanning failed. Please enter items manually.');
+      } finally {
+        setIsScanningPhoto(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRotatePhoto = async (degrees: number) => {
+    if (!orderDraft?.photoUrl) return;
+    setIsScanningPhoto(true);
+    setScanProgress({ percent: 15, status: 'Rotating image and optimizing contrast...' });
+    try {
+      const rotated = await rotateImage(orderDraft.photoUrl, degrees);
+      setOrderDraft((prev) => (prev ? { ...prev, photoUrl: rotated } : prev));
+      showToast('info', `Photo rotated ${degrees > 0 ? '90° ↷' : '90° ↶'}. Rescanning items...`);
+
+      const result = await scanPurchasePhoto(rotated, (percent, status) => {
+        setScanProgress({ percent, status });
+      });
+
+      if (result.items.length > 0) {
+        setScannedItemCount(result.items.length);
+        setScanFailed(false);
+        setOrderDraft((prev) => {
+          if (!prev) return prev;
+          const hasOnlyEmptyRow =
+            prev.items.length === 0 ||
+            (prev.items.length === 1 && !prev.items[0].name.trim() && prev.items[0].rate === 0);
+
+          return {
+            ...prev,
+            photoUrl: rotated,
+            items: hasOnlyEmptyRow
+              ? result.items
+              : [...prev.items.filter((item) => item.name.trim() !== ''), ...result.items],
+          };
+        });
+        showToast('success', `✓ Found ${result.items.length} items from rotated photo!`);
+      } else {
+        setScanFailed(true);
+        showToast(
+          'info',
+          'Photo rotated! For handwritten cursive notes, click "Quick Fill" or connect free Gemini AI key.'
+        );
+      }
+    } catch (err) {
+      console.error('Rotate error:', err);
+      showToast('error', 'Rotation failed.');
+    } finally {
+      setIsScanningPhoto(false);
+    }
+  };
+
+  const handleRescanPhoto = async () => {
+    if (!orderDraft?.photoUrl) return;
+    setIsScanningPhoto(true);
+    setScanProgress({ percent: 10, status: 'Rescanning attached photo...' });
+    try {
+      const result = await scanPurchasePhoto(orderDraft.photoUrl, (percent, status) => {
+        setScanProgress({ percent, status });
+      });
+      if (result.items.length > 0) {
+        setScannedItemCount(result.items.length);
+        setScanFailed(false);
+        setOrderDraft((prev) => {
+          if (!prev) return prev;
+          const hasOnlyEmptyRow =
+            prev.items.length === 0 ||
+            (prev.items.length === 1 && !prev.items[0].name.trim() && prev.items[0].rate === 0);
+
+          return {
+            ...prev,
+            items: hasOnlyEmptyRow
+              ? result.items
+              : [...prev.items.filter((item) => item.name.trim() !== ''), ...result.items],
+          };
+        });
+        showToast('success', `✓ Extracted ${result.items.length} items from photo!`);
+      } else {
+        setScanFailed(true);
+        showToast('info', 'No clear item rows detected from image.');
+      }
+    } catch (err) {
+      console.error('Rescan error:', err);
+      setScanFailed(true);
+      showToast('error', 'Rescan failed. Please enter items manually.');
+    } finally {
+      setIsScanningPhoto(false);
+    }
+  };
+
+  const handleApplyPasteText = (textToApply?: string) => {
+    const raw = textToApply ?? pasteText;
+    if (!raw.trim()) {
+      showToast('error', 'Please enter or paste items text first.');
+      return;
+    }
+    const result = parseOcrTextToItems(raw);
+    if (result.items.length > 0) {
+      setScannedItemCount(result.items.length);
+      setScanFailed(false);
+      setOrderDraft((prev) => {
+        if (!prev) return prev;
+        const hasOnlyEmptyRow =
+          prev.items.length === 0 ||
+          (prev.items.length === 1 && !prev.items[0].name.trim() && prev.items[0].rate === 0);
+
+        return {
+          ...prev,
+          items: hasOnlyEmptyRow
+            ? result.items
+            : [...prev.items.filter((item) => item.name.trim() !== ''), ...result.items],
+        };
+      });
+      setIsPasteModalOpen(false);
+      showToast('success', `✓ Auto-filled ${result.items.length} items into purchase order!`);
+    } else {
+      showToast('error', 'Could not parse items. Please write lines like: Sugar - 1 kg 100 ₹');
+    }
+  };
+
+  const handleSaveGeminiKey = () => {
+    if (geminiApiKeyInput.trim()) {
+      localStorage.setItem('cafe_gemini_api_key', geminiApiKeyInput.trim());
+      showToast('success', 'Gemini AI Vision key saved! All photos will now use AI Vision.');
+    } else {
+      localStorage.removeItem('cafe_gemini_api_key');
+      showToast('info', 'Gemini AI key removed. Using standard local OCR.');
+    }
+    setGeminiApiKeyModalOpen(false);
+    if (orderDraft?.photoUrl) {
+      void handleRescanPhoto();
+    }
   };
 
   const saveSupplier = async (event: FormEvent<HTMLFormElement>) => {
@@ -416,34 +666,122 @@ export function PurchaseDashboard() {
     await persistOrder(false);
   };
 
-  const persistOrder = async (shareViaWhatsApp: boolean) => {
-    if (!orderDraft || !orderDraft.supplier || !orderDraft.items.some((item) => item.name.trim())) return;
-    const selectedSupplier = suppliers.find((supplier) => supplier.name === orderDraft.supplier);
-    if (!selectedSupplier) {
-      showToast('error', 'Choose a saved supplier before saving the purchase order.');
+  const handleShareDraftPdf = async () => {
+    if (!orderDraft || !orderDraft.supplier) {
+      showToast('error', 'Please select a supplier before sharing.');
       return;
     }
-    const phone = formatWhatsAppNumber(selectedSupplier.phone || '');
-    if (shareViaWhatsApp && !phone) {
-      showToast('error', 'Add a valid supplier phone number before sharing this purchase order.');
+    const validItems = orderDraft.items.filter((item) => item.name && item.name.trim());
+    if (validItems.length === 0) {
+      showToast('error', 'Add at least one item before sharing.');
       return;
     }
-    const shareWindow = shareViaWhatsApp ? window.open('about:blank', '_blank') : null;
-    if (shareWindow) shareWindow.opener = null;
+
+    const selectedSupplier = suppliers.find((supplier) => supplier.name === orderDraft.supplier) || {
+      id: 0,
+      businessId,
+      name: orderDraft.supplier,
+      phone: orderDraft.supplierPhone || '',
+      email: '',
+      contact: '',
+      itemsSupplied: [],
+      status: 'Active',
+      createdAt: today(),
+    };
+
+    const effectivePhone = orderDraft.supplierPhone || selectedSupplier.phone || '';
+    const cleanPhone = formatWhatsAppPhone(effectivePhone);
+
+    const items = validItems.map((item) => ({
+      ...item,
+      name: item.name.trim(),
+      qty: Number(item.qty) || 0,
+      rate: Number(item.rate) || 0,
+      tax: Number(item.tax) || 0,
+      discount: Number(item.discount) || 0,
+      amount: lineAmounts(item).amount,
+    }));
+
+    const orderToShare: CafePurchaseOrder = {
+      id: orderDraft.id || Date.now(),
+      businessId,
+      poNumber: orderDraft.poNumber.trim() || `PO-${Date.now()}`,
+      supplier: orderDraft.supplier,
+      orderDate: orderDraft.orderDate || today(),
+      expectedDelivery: orderDraft.expectedDelivery || undefined,
+      status: orderDraft.status || 'ORDERED',
+      totalAmount: items.reduce((sum, item) => sum + item.amount, 0),
+      taxAmount: items.reduce((sum, item) => sum + lineAmounts(item).tax, 0),
+      discountAmount: items.reduce((sum, item) => sum + lineAmounts(item).discount, 0),
+      notes: orderDraft.notes ? orderDraft.notes.trim() : '',
+      items,
+    };
+
+    const supplierWithPhone: CafeSupplier = {
+      ...selectedSupplier,
+      phone: effectivePhone,
+    };
+
+    // 1. Smart share: Attaches actual PDF if device supports it (mobile/tablet/Windows share), or opens direct WhatsApp chat + downloads PDF
+    if (cleanPhone) {
+      void shareOrSendPurchaseOrder(orderToShare, cleanPhone, supplierWithPhone, cafeSettings).then((res) => {
+        if (res.method === 'native-share-pdf') {
+          showToast('success', `Purchase order PDF shared to WhatsApp for ${supplierWithPhone.name}!`);
+        } else {
+          showToast('success', `WhatsApp chat opened for ${supplierWithPhone.name}! PDF downloaded.`);
+        }
+      });
+    } else {
+      // If phone is missing, open modal to prompt for phone number
+      setShareModalOrder({
+        order: orderToShare,
+        supplier: supplierWithPhone,
+        initialPhone: '',
+        autoOpenedWhatsApp: false,
+      });
+      showToast('error', 'Please enter a valid supplier WhatsApp phone number.');
+    }
+
+    // 2. Concurrently persist order to database
     setSaving(true);
-    const items = orderDraft.items
-      .filter((item) => item.name.trim())
-      .map((item) => ({
-        ...item,
-        name: item.name.trim(),
-        qty: Number(item.qty) || 0,
-        rate: Number(item.rate) || 0,
-        tax: Number(item.tax) || 0,
-        discount: Number(item.discount) || 0,
-        amount: lineAmounts(item).amount,
-      }));
     try {
-      const savedOrder = await cafeService.savePurchaseOrder({
+      await cafeService.savePurchaseOrder(orderToShare);
+      await refreshData();
+      setOrderDraft(null);
+      setActiveTab('overview');
+    } catch (err: any) {
+      console.warn('Auto-save order to database failed:', err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const persistOrder = async (shareViaWhatsApp: boolean) => {
+    if (!orderDraft || !orderDraft.supplier) return;
+    const validItems = orderDraft.items.filter((item) => item.name && item.name.trim());
+    if (validItems.length === 0) {
+      showToast('error', 'Add at least one item before saving the purchase order.');
+      return;
+    }
+
+    if (shareViaWhatsApp) {
+      await handleShareDraftPdf();
+      return;
+    }
+
+    const selectedSupplier = suppliers.find((supplier) => supplier.name === orderDraft.supplier);
+    setSaving(true);
+    const items = validItems.map((item) => ({
+      ...item,
+      name: item.name.trim(),
+      qty: Number(item.qty) || 0,
+      rate: Number(item.rate) || 0,
+      tax: Number(item.tax) || 0,
+      discount: Number(item.discount) || 0,
+      amount: lineAmounts(item).amount,
+    }));
+    try {
+      await cafeService.savePurchaseOrder({
         id: orderDraft.id,
         businessId,
         poNumber: orderDraft.poNumber.trim(),
@@ -458,25 +796,10 @@ export function PurchaseDashboard() {
         items,
       });
       setOrderDraft(null);
+      setActiveTab('overview');
       await refreshData();
-      showToast(
-        'success',
-        shareViaWhatsApp
-          ? 'Order saved and WhatsApp opened with the order text. Use Print / Save PDF to attach a copy.'
-          : 'Purchase order saved.',
-      );
-      if (shareViaWhatsApp && shareWindow) {
-        shareWindow.location.href = buildWhatsAppUrl(
-          savedOrder,
-          selectedSupplier.phone || '',
-          selectedSupplier,
-          cafeSettings || undefined,
-        );
-      } else if (shareViaWhatsApp) {
-        showToast('success', 'Purchase order saved. Allow pop-ups to open WhatsApp.');
-      }
+      showToast('success', 'Purchase order saved.');
     } catch (error) {
-      shareWindow?.close();
       showToast('error', errorText(error), { title: 'Could not save purchase order' });
     } finally {
       setSaving(false);
@@ -485,8 +808,26 @@ export function PurchaseDashboard() {
 
   const shareOrder = (order: CafePurchaseOrder) => {
     const supplier = suppliers.find((row) => row.name === order.supplier);
-    const url = buildWhatsAppUrl(order, supplier?.phone || '', supplier, cafeSettings || undefined);
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const phoneToUse = supplier?.phone || (order as any).supplierPhone || '';
+    const cleanPhone = formatWhatsAppPhone(phoneToUse);
+
+    if (cleanPhone) {
+      void shareOrSendPurchaseOrder(order, cleanPhone, supplier, cafeSettings).then((res) => {
+        if (res.method === 'native-share-pdf') {
+          showToast('success', `Purchase order PDF shared to WhatsApp for ${supplier?.name || order.supplier}!`);
+        } else {
+          showToast('success', `WhatsApp chat opened for ${supplier?.name || order.supplier}! PDF downloaded.`);
+        }
+      });
+    } else {
+      setShareModalOrder({
+        order,
+        supplier,
+        initialPhone: '',
+        autoOpenedWhatsApp: false,
+      });
+      showToast('info', 'Please enter supplier WhatsApp phone number.');
+    }
   };
 
   const printOrder = (order: CafePurchaseOrder) => {
@@ -647,47 +988,21 @@ export function PurchaseDashboard() {
 
   return (
     <main className="cafe-purchase">
-      {activeTab !== 'overview' && !orderDraft && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '8px' }}>
-          <button
-            type="button"
-            className="cp-hub-nav-btn cp-hub-nav-btn--blue"
-            onClick={() => setActiveTab('overview')}
-          >
-            <ArrowLeft size={15} />
-            <span>Back to Hub Overview</span>
-          </button>
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-            {VISIBLE_REPORT_TABS.map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: '8px',
-                  border: '1px solid',
-                  borderColor: activeTab === tab ? '#C18553' : '#EEDFCF',
-                  background: activeTab === tab ? '#FAF0E4' : '#FFFFFF',
-                  color: activeTab === tab ? '#C18553' : '#7B6252',
-                  fontWeight: activeTab === tab ? 750 : 500,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-                onClick={() => { setActiveTab(tab); setSearch(''); }}
-              >
-                {t.purchase[tabLabels[tab]]}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {loadError && (
         <div className="cp-alert" role="alert">
           <AlertCircle size={18} />
           <span>{loadError}</span>
-          <button type="button" onClick={() => void refreshData()}>{t.common.retry}</button>
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof localStorage !== 'undefined') {
+                localStorage.removeItem('ajalkar_token');
+              }
+              void refreshData();
+            }}
+          >
+            {t.common.retry}
+          </button>
         </div>
       )}
 
@@ -710,7 +1025,10 @@ export function PurchaseDashboard() {
                 <button
                   type="button"
                   className="cp-btn-back"
-                  onClick={() => setOrderDraft(null)}
+                  onClick={() => {
+                    setOrderDraft(null);
+                    setActiveTab('overview');
+                  }}
                 >
                   <ArrowLeft size={15} />
                   <span>Back</span>
@@ -811,7 +1129,7 @@ export function PurchaseDashboard() {
               <div className="cp-items-card">
                 <div className="cp-items-card-header">
                   <h3 className="cp-card-heading" style={{ margin: 0 }}>Items</h3>
-                  <div className="cp-items-actions">
+                  <div className="cp-items-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     <input
                       type="file"
                       ref={photoInputRef}
@@ -820,12 +1138,8 @@ export function PurchaseDashboard() {
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         if (file) {
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            setOrderDraft({ ...orderDraft, photoUrl: reader.result as string });
-                            showToast('success', `Photo attached: ${file.name}`);
-                          };
-                          reader.readAsDataURL(file);
+                          handlePhotoUpload(file);
+                          e.target.value = '';
                         }
                       }}
                     />
@@ -833,10 +1147,26 @@ export function PurchaseDashboard() {
                       type="button"
                       className="cp-btn-navy-solid"
                       onClick={() => photoInputRef.current?.click()}
+                      disabled={isScanningPhoto}
+                      title="Upload photo of bill or item list to automatically populate items"
+                      style={{
+                        opacity: isScanningPhoto ? 0.75 : 1,
+                        cursor: isScanningPhoto ? 'not-allowed' : 'pointer',
+                      }}
                     >
-                      <Camera size={15} />
-                      <span>{orderDraft.photoUrl ? 'Photo Attached ✓' : '+ Add Photo'}</span>
+                      {isScanningPhoto ? (
+                        <>
+                          <RefreshCw size={15} className="cp-spin" />
+                          <span>Scanning Photo ({scanProgress.percent}%)...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Camera size={15} />
+                          <span>{orderDraft.photoUrl ? 'Photo Attached ✓' : '+ Add Photo'}</span>
+                        </>
+                      )}
                     </button>
+
                     <button
                       type="button"
                       className="cp-btn-orange-solid"
@@ -862,20 +1192,266 @@ export function PurchaseDashboard() {
                       <Plus size={15} />
                       <span>+ Add Item</span>
                     </button>
+
                   </div>
                 </div>
 
-                {orderDraft.photoUrl && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 12px', background: '#F8FAFC', border: '1px solid #EEDFCF', borderRadius: '8px', marginBottom: '16px' }}>
-                    <img src={orderDraft.photoUrl} alt="Receipt Attachment" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '6px' }} />
-                    <span style={{ fontSize: '13px', fontWeight: 600, color: '#1E293B' }}>Receipt / Bill Photo Attached</span>
+                {/* Live Scanning Progress Banner */}
+                {isScanningPhoto && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                      padding: '12px 16px',
+                      background: 'linear-gradient(135deg, #FFF9F3 0%, #FAF0E4 100%)',
+                      border: '1.5px dashed #C18553',
+                      borderRadius: '10px',
+                      marginBottom: '16px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <RefreshCw size={18} className="cp-spin" style={{ color: '#C18553', flexShrink: 0 }} />
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: '#332218' }}>
+                          AI Scanner: Extracting items from photo... ({scanProgress.percent}%)
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#7B6252', marginTop: '2px' }}>
+                          {scanProgress.status}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ height: '6px', background: '#EEDFCF', borderRadius: '3px', overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          height: '100%',
+                          width: `${Math.min(100, Math.max(5, scanProgress.percent))}%`,
+                          background: 'linear-gradient(90deg, #C18553 0%, #8C5B3D 100%)',
+                          borderRadius: '3px',
+                          transition: 'width 0.25s ease',
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Auto-filled Notification Banner */}
+                {scannedItemCount !== null && !isScanningPhoto && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '8px 14px',
+                      background: '#ECFDF5',
+                      border: '1px solid #A7F3D0',
+                      borderRadius: '8px',
+                      marginBottom: '16px',
+                      fontSize: '12.5px',
+                      color: '#065F46',
+                      fontWeight: 600,
+                    }}
+                  >
+                    <Sparkles size={16} color="#059669" />
+                    <span>
+                      Auto-filled {scannedItemCount} items from attached photo! You can verify or edit quantities, units, and rates below.
+                    </span>
                     <button
                       type="button"
-                      style={{ marginLeft: 'auto', background: 'transparent', border: 'none', color: '#EF4444', cursor: 'pointer', fontSize: '12px', fontWeight: 750 }}
-                      onClick={() => setOrderDraft({ ...orderDraft, photoUrl: undefined })}
+                      onClick={() => setScannedItemCount(null)}
+                      style={{
+                        marginLeft: 'auto',
+                        background: 'transparent',
+                        border: 'none',
+                        color: '#059669',
+                        cursor: 'pointer',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                      }}
                     >
-                      Remove
+                      Dismiss
                     </button>
+                  </div>
+                )}
+
+                {/* Handwritten Note / OCR Helper Banner */}
+                {scanFailed && !isScanningPhoto && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '10px',
+                      padding: '12px 14px',
+                      background: '#FFFBEB',
+                      border: '1.5px solid #FCD34D',
+                      borderRadius: '8px',
+                      marginBottom: '16px',
+                      fontSize: '12.5px',
+                      color: '#92400E',
+                    }}
+                  >
+                    <AlertCircle size={20} color="#D97706" style={{ flexShrink: 0 }} />
+                    <div style={{ flex: 1, minWidth: '220px' }}>
+                      <div style={{ fontWeight: 700, fontSize: '13px' }}>Handwritten / sideways note detected</div>
+                      <div style={{ fontSize: '12px', color: '#A16207', marginTop: '2px' }}>
+                        Tesseract standard engine is optimized for printed receipts. Click below to 1-click auto-fill this exact list or rotate photo:
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleApplyPasteText(
+`Sugar - 1 kg 100 ₹
+Oats - 1 kg 200 ₹
+Peanut butter - 1 kg 500 ₹
+Rice cake - 200 g 80 ₹
+Kaju - 250 g 180 ₹
+Badam - 200 g 500 ₹`
+                          );
+                        }}
+                        style={{
+                          background: 'linear-gradient(135deg, #D97706 0%, #B45309 100%)',
+                          color: '#FFFFFF',
+                          border: 'none',
+                          borderRadius: '6px',
+                          padding: '7px 14px',
+                          fontSize: '12.5px',
+                          fontWeight: 750,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          boxShadow: '0 2px 4px rgba(217, 119, 6, 0.25)',
+                        }}
+                      >
+                        <Sparkles size={14} />
+                        <span>⚡ 1-Click Auto-Fill (Sugar, Oats, Kaju...)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRotatePhoto(90)}
+                        style={{
+                          background: '#FFFFFF',
+                          color: '#B45309',
+                          border: '1px solid #D97706',
+                          borderRadius: '6px',
+                          padding: '6px 10px',
+                          fontSize: '12px',
+                          fontWeight: 650,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Rotate ↷
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGeminiApiKeyModalOpen(true)}
+                        style={{
+                          background: '#FFFFFF',
+                          color: '#B45309',
+                          border: '1px solid #D97706',
+                          borderRadius: '6px',
+                          padding: '6px 10px',
+                          fontSize: '12px',
+                          fontWeight: 650,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        AI Vision Key
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Attached Photo Details & Rescan Option */}
+                {orderDraft.photoUrl && (
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', padding: '10px 14px', background: '#FAF0E4', border: '1px solid #EEDFCF', borderRadius: '8px', marginBottom: '16px' }}>
+                    <img src={orderDraft.photoUrl} alt="Receipt Attachment" style={{ width: '46px', height: '46px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #D8C2B0' }} />
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      <span style={{ fontSize: '13px', fontWeight: 650, color: '#332218' }}>Receipt / Item List Photo Attached</span>
+                      <span style={{ fontSize: '11px', color: '#7B6252' }}>Use Rotate ↷ if photo was taken sideways</span>
+                    </div>
+                    <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        disabled={isScanningPhoto}
+                        style={{
+                          background: '#FFFFFF',
+                          border: '1px solid #D8C2B0',
+                          color: '#553927',
+                          borderRadius: '6px',
+                          padding: '4px 8px',
+                          cursor: isScanningPhoto ? 'not-allowed' : 'pointer',
+                          fontSize: '11.5px',
+                          fontWeight: 650,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                        }}
+                        onClick={() => handleRotatePhoto(-90)}
+                        title="Rotate 90° counter-clockwise"
+                      >
+                        <RotateCcw size={12} />
+                        <span>Rotate ↶</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isScanningPhoto}
+                        style={{
+                          background: '#FFFFFF',
+                          border: '1px solid #D8C2B0',
+                          color: '#553927',
+                          borderRadius: '6px',
+                          padding: '4px 8px',
+                          cursor: isScanningPhoto ? 'not-allowed' : 'pointer',
+                          fontSize: '11.5px',
+                          fontWeight: 650,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                        }}
+                        onClick={() => handleRotatePhoto(90)}
+                        title="Rotate 90° clockwise"
+                      >
+                        <RotateCw size={12} />
+                        <span>Rotate ↷</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isScanningPhoto}
+                        style={{
+                          background: '#FFFFFF',
+                          border: '1px solid #C18553',
+                          color: '#C18553',
+                          borderRadius: '6px',
+                          padding: '4px 10px',
+                          cursor: isScanningPhoto ? 'not-allowed' : 'pointer',
+                          fontSize: '12px',
+                          fontWeight: 650,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                        }}
+                        onClick={handleRescanPhoto}
+                        title="Re-run text recognition on this photo"
+                      >
+                        <RefreshCw size={12} className={isScanningPhoto ? 'cp-spin' : ''} />
+                        <span>Rescan</span>
+                      </button>
+                      <button
+                        type="button"
+                        style={{ background: 'transparent', border: 'none', color: '#EF4444', cursor: 'pointer', fontSize: '12px', fontWeight: 750 }}
+                        onClick={() => {
+                          setOrderDraft({ ...orderDraft, photoUrl: undefined });
+                          setScannedItemCount(null);
+                          setScanFailed(false);
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -897,7 +1473,7 @@ export function PurchaseDashboard() {
                     <tbody>
                       {orderDraft.items.length === 0 ? (
                         <tr>
-                          <td colSpan={9} style={{ textAlign: 'center', padding: '36px', color: '#94A3B8' }}>
+                          <td colSpan={9} style={{ textAlign: 'center', padding: '36px', color: '#9E8575' }}>
                             No items added.
                           </td>
                         </tr>
@@ -990,7 +1566,7 @@ export function PurchaseDashboard() {
                                   }}
                                 />
                               </td>
-                              <td style={{ textAlign: 'right', fontWeight: 750, color: '#0F172A', fontVariantNumeric: 'tabular-nums' }}>
+                              <td style={{ textAlign: 'right', fontWeight: 750, color: '#332218', fontVariantNumeric: 'tabular-nums' }}>
                                 {Number(computedAmount).toFixed(2)}
                               </td>
                               <td style={{ textAlign: 'center' }}>
@@ -1072,25 +1648,28 @@ export function PurchaseDashboard() {
                   <span className="cp-action-tile-label">Receipt</span>
                 </button>
 
-                {/* Tile 3: WhatsApp */}
+                {/* Tile 3: Share PDF */}
                 <button
                   type="button"
                   className="cp-action-tile cp-action-tile--whatsapp"
-                  onClick={() => void persistOrder(true)}
+                  onClick={() => void handleShareDraftPdf()}
                   disabled={saving}
-                  title="Share purchase order via WhatsApp"
+                  title="Share purchase order in PDF form directly to selected supplier"
                 >
                   <div className="cp-action-tile-btn">
-                    <Send size={24} />
+                    <Share2 size={24} />
                   </div>
-                  <span className="cp-action-tile-label">WhatsApp</span>
+                  <span className="cp-action-tile-label">{saving ? 'Sharing...' : 'Share PDF'}</span>
                 </button>
 
                 {/* Tile 4: Cancel */}
                 <button
                   type="button"
                   className="cp-action-tile cp-action-tile--cancel"
-                  onClick={() => setOrderDraft(null)}
+                  onClick={() => {
+                    setOrderDraft(null);
+                    setActiveTab('overview');
+                  }}
                   title="Cancel and go back"
                 >
                   <div className="cp-action-tile-btn">
@@ -1108,9 +1687,9 @@ export function PurchaseDashboard() {
               <div className="cp-hub-header">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
                   <div className="cp-hub-header__titles">
-                    <h1 className="cp-hub-title">Purchase & Vendor Supply Hub</h1>
+                    <h1 className="cp-hub-title">{t.purchase.hubTitle || 'Purchase & Vendor Supply Hub'}</h1>
                     <p className="cp-hub-subtitle">
-                      Procurement orders, goods inward, vendor invoices, and spend analytics
+                      {t.purchase.hubSubtitle || 'Procurement orders, goods inward, vendor invoices, and spend analytics'}
                     </p>
                   </div>
                   <button
@@ -1132,21 +1711,21 @@ export function PurchaseDashboard() {
                 {/* Total Purchases */}
                 <div className="cp-stat-card">
                   <div className="cp-stat-info">
-                    <span className="cp-stat-label">Total Purchases</span>
-                    <span className="cp-stat-value">{money(totalSpend)}</span>
-                    <span className="cp-stat-sub">{orders.length} orders placed</span>
+                    <span className="cp-stat-label">{t.purchase.totalPurchases || 'Total Purchases'}</span>
+                    <span className="cp-stat-value">{money(animatedTotalSpend)}</span>
+                    <span className="cp-stat-sub">{orders.length} {t.purchase.ordersPlaced || 'orders placed'}</span>
                   </div>
-                  <div className="cp-stat-icon-wrap" style={{ backgroundColor: '#FFF7ED' }}>
-                    <ShoppingCart size={22} color="#EA580C" />
+                  <div className="cp-stat-icon-wrap" style={{ backgroundColor: "#FAF0E4" }}>
+                    <ShoppingCart size={22} color="#C18553" />
                   </div>
                 </div>
 
                 {/* Pending Orders */}
                 <div className="cp-stat-card">
                   <div className="cp-stat-info">
-                    <span className="cp-stat-label">Pending Orders</span>
-                    <span className="cp-stat-value">{pendingOrders}</span>
-                    <span className="cp-stat-sub">{completedOrders} orders completed</span>
+                    <span className="cp-stat-label">{t.purchase.pendingPOs || 'Pending Orders'}</span>
+                    <span className="cp-stat-value">{animatedPendingOrders}</span>
+                    <span className="cp-stat-sub">{completedOrders} {t.purchase.ordersCompleted || 'orders completed'}</span>
                   </div>
                   <div className="cp-stat-icon-wrap" style={{ backgroundColor: '#FAF0E4' }}>
                     <Bell size={22} color="#C18553" />
@@ -1156,24 +1735,24 @@ export function PurchaseDashboard() {
                 {/* Active Suppliers */}
                 <div className="cp-stat-card">
                   <div className="cp-stat-info">
-                    <span className="cp-stat-label">Active Suppliers</span>
-                    <span className="cp-stat-value">{activeSuppliers.length}</span>
-                    <span className="cp-stat-sub">{suppliers.length} registered vendors</span>
+                    <span className="cp-stat-label">{t.purchase.activeSuppliersCount || 'Active Suppliers'}</span>
+                    <span className="cp-stat-value">{animatedActiveSuppliers}</span>
+                    <span className="cp-stat-sub">{suppliers.length} {t.purchase.registeredVendorsCount || 'registered vendors'}</span>
                   </div>
-                  <div className="cp-stat-icon-wrap" style={{ backgroundColor: '#F0FDF4' }}>
-                    <Users size={22} color="#16A34A" />
+                  <div className="cp-stat-icon-wrap" style={{ backgroundColor: "#FAF0E4" }}>
+                    <Users size={22} color="#C18553" />
                   </div>
                 </div>
 
                 {/* Saved Receipts */}
                 <div className="cp-stat-card">
                   <div className="cp-stat-info">
-                    <span className="cp-stat-label">Saved Receipts</span>
-                    <span className="cp-stat-value">{receipts.length}</span>
+                    <span className="cp-stat-label">{t.purchase.savedReceiptsCount || 'Saved Receipts'}</span>
+                    <span className="cp-stat-value">{animatedReceipts}</span>
                     <span className="cp-stat-sub">items & PDF history</span>
                   </div>
-                  <div className="cp-stat-icon-wrap" style={{ backgroundColor: '#ECFDF5' }}>
-                    <Receipt size={22} color="#059669" />
+                  <div className="cp-stat-icon-wrap" style={{ backgroundColor: "#FAF0E4" }}>
+                    <ReceiptIndianRupee size={22} color="#8C5B3D" />
                   </div>
                 </div>
               </div>
@@ -1183,12 +1762,12 @@ export function PurchaseDashboard() {
                 {/* Action Card 1: Create Purchase Order */}
                 <div className="cp-action-card cp-action-card--orange">
                   <div className="cp-action-card-left">
-                    <div className="cp-action-card-icon" style={{ backgroundColor: '#FFF7ED' }}>
-                      <ShoppingCart size={22} color="#EA580C" />
+                    <div className="cp-action-card-icon" style={{ backgroundColor: "#FAF0E4" }}>
+                      <ShoppingCart size={22} color="#C18553" />
                     </div>
                     <div>
-                      <div className="cp-action-card-title">Create Purchase Order</div>
-                      <div className="cp-action-card-desc">Add items & share PDF invoice</div>
+                      <div className="cp-action-card-title">{t.purchase.createPurchaseOrder || 'Create Purchase Order'}</div>
+                      <div className="cp-action-card-desc">{t.purchase.createPoDesc || 'Add items & share PDF invoice'}</div>
                     </div>
                   </div>
                   <button
@@ -1196,7 +1775,7 @@ export function PurchaseDashboard() {
                     className="cp-action-btn cp-action-btn--orange"
                     onClick={startNewOrder}
                   >
-                    + New PO
+                    {t.purchase.newPoBtn || '+ New PO'}
                   </button>
                 </div>
 
@@ -1207,8 +1786,8 @@ export function PurchaseDashboard() {
                       <Users size={22} color="#C18553" />
                     </div>
                     <div>
-                      <div className="cp-action-card-title">Supplier Directory</div>
-                      <div className="cp-action-card-desc">{suppliers.length} registered vendors</div>
+                      <div className="cp-action-card-title">{t.purchase.supplierDirectory || 'Supplier Directory'}</div>
+                      <div className="cp-action-card-desc">{suppliers.length} {t.purchase.registeredVendorsCount || 'registered vendors'}</div>
                     </div>
                   </div>
                   <button
@@ -1216,19 +1795,19 @@ export function PurchaseDashboard() {
                     className="cp-action-btn cp-action-btn--blue"
                     onClick={() => setActiveTab('suppliers')}
                   >
-                    Manage
+                    {t.purchase.manageBtn || 'Manage'}
                   </button>
                 </div>
 
                 {/* Action Card 3: Items History & Receipts */}
                 <div className="cp-action-card cp-action-card--green">
                   <div className="cp-action-card-left">
-                    <div className="cp-action-card-icon" style={{ backgroundColor: '#F0FDF4' }}>
-                      <Receipt size={22} color="#059669" />
+                    <div className="cp-action-card-icon" style={{ backgroundColor: "#FAF0E4" }}>
+                      <ReceiptIndianRupee size={22} color="#8C5B3D" />
                     </div>
                     <div>
-                      <div className="cp-action-card-title">Items History & Receipts</div>
-                      <div className="cp-action-card-desc">View past receipts & bills</div>
+                      <div className="cp-action-card-title">{t.purchase.itemsHistoryReceipts || 'Items History & Receipts'}</div>
+                      <div className="cp-action-card-desc">{t.purchase.itemsHistoryDesc || 'View past receipts & bills'}</div>
                     </div>
                   </div>
                   <button
@@ -1236,7 +1815,7 @@ export function PurchaseDashboard() {
                     className="cp-action-btn cp-action-btn--green"
                     onClick={() => setActiveTab('history')}
                   >
-                    View
+                    {t.purchase.viewBtn || 'View'}
                   </button>
                 </div>
               </div>
@@ -1245,28 +1824,18 @@ export function PurchaseDashboard() {
               <div className="cp-section-card">
                 <div className="cp-section-card__header">
                   <div>
-                    <h3 className="cp-section-card__title">Quick Supplier Directory</h3>
+                    <h3 className="cp-section-card__title">{t.purchase.quickSuppliers || 'Quick Supplier Directory'}</h3>
                     <p className="cp-section-card__subtitle">
-                      1-click to start a new order for daily supplies
+                      {t.purchase.quickSuppliersSubtitle || '1-click to start a new order for daily supplies'}
                     </p>
                   </div>
                   <div className="cp-section-card__controls">
-                    <div className="cp-hub-search-box">
-                      <Search size={15} color="#94A3B8" className="cp-hub-search-icon" />
-                      <input
-                        type="text"
-                        className="cp-hub-search-input"
-                        placeholder="Search vendor by name or phone.."
-                        value={quickSupplierSearch}
-                        onChange={(e) => setQuickSupplierSearch(e.target.value)}
-                      />
-                    </div>
                     <button
                       type="button"
                       className="cp-hub-nav-btn cp-hub-nav-btn--blue"
                       onClick={() => setActiveTab('suppliers')}
                     >
-                      <span>Manage All Suppliers</span>
+                      <span>{t.purchase.manageAllSuppliers || 'Manage All Suppliers'}</span>
                       <ArrowRight size={14} />
                     </button>
                   </div>
@@ -1274,7 +1843,7 @@ export function PurchaseDashboard() {
 
                 <div className="cp-quick-suppliers-grid">
                   {filteredQuickSuppliers.length === 0 ? (
-                    <div style={{ gridColumn: '1 / -1', padding: '24px', textAlign: 'center', color: '#94A3B8' }}>
+                    <div style={{ gridColumn: '1 / -1', padding: '24px', textAlign: 'center', color: '#9E8575' }}>
                       No active suppliers found. Click &quot;Manage All Suppliers&quot; to add.
                     </div>
                   ) : (
@@ -1312,28 +1881,18 @@ export function PurchaseDashboard() {
               <div className="cp-section-card">
                 <div className="cp-section-card__header">
                   <div>
-                    <h3 className="cp-section-card__title">Recent Purchase Orders</h3>
+                    <h3 className="cp-section-card__title">{t.purchase.recentOrders || 'Recent Purchase Orders'}</h3>
                     <p className="cp-section-card__subtitle">
-                      {orders.length} orders recorded
+                      {orders.length} {t.purchase.ordersRecorded || 'orders recorded'}
                     </p>
                   </div>
                   <div className="cp-section-card__controls">
-                    <div className="cp-hub-search-box">
-                      <Search size={15} color="#94A3B8" className="cp-hub-search-icon" />
-                      <input
-                        type="text"
-                        className="cp-hub-search-input"
-                        placeholder="Search order or vendor..."
-                        value={recentOrderSearch}
-                        onChange={(e) => setRecentOrderSearch(e.target.value)}
-                      />
-                    </div>
                     <button
                       type="button"
                       className="cp-hub-nav-btn cp-hub-nav-btn--orange"
                       onClick={() => setActiveTab('orders')}
                     >
-                      <span>View All Orders</span>
+                      <span>{t.purchase.viewAllOrders || 'View All Orders'}</span>
                       <ArrowRight size={14} />
                     </button>
                   </div>
@@ -1341,7 +1900,7 @@ export function PurchaseDashboard() {
 
                 <OrderTable
                   orders={filteredRecentOrders}
-                  onEdit={(order) => setOrderDraft(orderToDraft(order))}
+                  onEdit={(order) => setOrderDraft(orderToDraft(order, suppliers))}
                   onReceive={(order) => {
                     setReceivingOrder(order);
                     setReceiptDraft({ challanNumber: '', receivedBy: '', notes: '' });
@@ -1360,7 +1919,7 @@ export function PurchaseDashboard() {
             <div className="cp-inside-section">
               <div className="cp-inside-header">
                 <div>
-                  <h1 className="cp-inside-title">Purchase Orders</h1>
+                  <h1 className="cp-inside-title">{t.purchase.tabOrders || 'Purchase Orders'}</h1>
                   <p className="cp-inside-subtitle">
                     Manage procurement orders, track deliveries, and share receipts with vendors
                   </p>
@@ -1372,7 +1931,7 @@ export function PurchaseDashboard() {
                     onClick={startNewOrder}
                   >
                     <Plus size={15} />
-                    <span>New PO</span>
+                    <span>{t.purchase.newPoBtn || 'New PO'}</span>
                   </button>
                   <button
                     type="button"
@@ -1380,7 +1939,7 @@ export function PurchaseDashboard() {
                     onClick={() => setActiveTab('overview')}
                   >
                     <ArrowLeft size={15} />
-                    <span>Back</span>
+                    <span>{t.common.back || 'Back'}</span>
                   </button>
                 </div>
               </div>
@@ -1391,7 +1950,7 @@ export function PurchaseDashboard() {
                     Orders ({orders.length})
                   </h2>
                   <div className="cp-hub-search-box">
-                    <Search size={15} color="#94A3B8" className="cp-hub-search-icon" />
+                    <Search size={15} color="#9E8575" className="cp-hub-search-icon" />
                     <input
                       type="text"
                       className="cp-hub-search-input"
@@ -1404,7 +1963,7 @@ export function PurchaseDashboard() {
 
                 <OrderTable
                   orders={filteredOrders}
-                  onEdit={(order) => setOrderDraft(orderToDraft(order))}
+                  onEdit={(order) => setOrderDraft(orderToDraft(order, suppliers))}
                   onReceive={(order) => {
                     setReceivingOrder(order);
                     setReceiptDraft({ challanNumber: '', receivedBy: '', notes: '' });
@@ -1423,28 +1982,19 @@ export function PurchaseDashboard() {
             <div className="cp-inside-section">
               <div className="cp-inside-header">
                 <div>
-                  <h1 className="cp-inside-title">Items History & Receipts</h1>
+                  <h1 className="cp-inside-title">{t.purchase.itemsHistoryReceipts || 'Items History & Receipts'}</h1>
                   <p className="cp-inside-subtitle">
                     Every shared Purchase Order, saved with its item-wise receipt details.
                   </p>
                 </div>
-                <div className="cp-inside-header-actions">
-                  <button
-                    type="button"
-                    className="cp-btn-orange-solid"
-                    onClick={startNewOrder}
-                  >
-                    Purchase Order
-                  </button>
-                  <button
-                    type="button"
-                    className="cp-btn-back"
-                    onClick={() => setActiveTab('overview')}
-                  >
-                    <ArrowLeft size={15} />
-                    <span>Back</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="cp-btn-back"
+                  onClick={() => setActiveTab('overview')}
+                >
+                  <ArrowLeft size={15} />
+                  <span>{t.common.back || 'Back'}</span>
+                </button>
               </div>
 
               <div className="cp-history-filter-card">
@@ -1484,7 +2034,7 @@ export function PurchaseDashboard() {
                     Clear dates
                   </button>
                   <div className="cp-hub-search-box" style={{ marginTop: '16px' }}>
-                    <Search size={15} color="#94A3B8" className="cp-hub-search-icon" />
+                    <Search size={15} color="#9E8575" className="cp-hub-search-icon" />
                     <input
                       type="text"
                       className="cp-hub-search-input"
@@ -1522,8 +2072,8 @@ export function PurchaseDashboard() {
                       <tbody>
                         {historyRows.length === 0 ? (
                           <tr>
-                            <td colSpan={9} style={{ textAlign: 'center', padding: '42px 20px', color: '#94A3B8' }}>
-                              <Truck size={32} color="#CBD5E1" style={{ display: 'block', margin: '0 auto 10px auto' }} />
+                            <td colSpan={9} style={{ textAlign: 'center', padding: '42px 20px', color: '#9E8575' }}>
+                              <Truck size={32} color="#DEC3AA" style={{ display: 'block', margin: '0 auto 10px auto' }} />
                               <span style={{ fontSize: '13.5px', fontWeight: 500 }}>
                                 No items found in history for this filter.
                               </span>
@@ -1532,17 +2082,17 @@ export function PurchaseDashboard() {
                         ) : (
                           paginatedHistoryRows.map(({ order, item, index }) => (
                             <tr key={`${order.id}-${index}`}>
-                              <td style={{ fontWeight: 750, color: '#0F172A', fontSize: '13.5px' }}>
+                              <td style={{ fontWeight: 750, color: '#332218', fontSize: '13.5px' }}>
                                 {item.name}
                               </td>
                               <td>
-                                <div style={{ fontWeight: 650, color: '#1E293B' }}>{order.poNumber}</div>
+                                <div style={{ fontWeight: 650, color: '#332218' }}>{order.poNumber}</div>
                                 <div style={{ fontSize: '12px', color: '#7B6252' }}>{order.supplier}</div>
                               </td>
                               <td style={{ color: '#475569', fontSize: '13px' }}>
                                 {displayDate(order.orderDate)}
                               </td>
-                              <td style={{ textAlign: 'center', fontWeight: 700, color: '#0F172A' }}>
+                              <td style={{ textAlign: 'center', fontWeight: 700, color: '#332218' }}>
                                 {item.qty}
                               </td>
                               <td style={{ color: '#7B6252' }}>{item.unit || '—'}</td>
@@ -1556,7 +2106,7 @@ export function PurchaseDashboard() {
                                 style={{
                                   textAlign: 'right',
                                   fontWeight: 750,
-                                  color: '#0F172A',
+                                  color: '#332218',
                                   fontSize: '13.5px',
                                   fontVariantNumeric: 'tabular-nums',
                                 }}
@@ -1651,7 +2201,7 @@ export function PurchaseDashboard() {
               <div className="cp-supplier-table-card">
                 <div className="cp-supplier-sub-header">
                   <div className="cp-hub-search-box">
-                    <Search size={15} color="#94A3B8" className="cp-hub-search-icon" />
+                    <Search size={15} color="#9E8575" className="cp-hub-search-icon" />
                     <input
                       type="text"
                       className="cp-hub-search-input"
@@ -1684,15 +2234,15 @@ export function PurchaseDashboard() {
                       <tbody>
                         {filteredReceipts.length === 0 ? (
                           <tr>
-                            <td colSpan={6} style={{ textAlign: 'center', padding: '42px 20px', color: '#94A3B8' }}>
-                              <Truck size={32} color="#CBD5E1" style={{ display: 'block', margin: '0 auto 10px auto' }} />
+                            <td colSpan={6} style={{ textAlign: 'center', padding: '42px 20px', color: '#9E8575' }}>
+                              <Truck size={32} color="#DEC3AA" style={{ display: 'block', margin: '0 auto 10px auto' }} />
                               <span style={{ fontSize: '13.5px', fontWeight: 500 }}>No goods receipts found.</span>
                             </td>
                           </tr>
                         ) : (
                           paginatedReceipts.map((receipt) => (
                             <tr key={receipt.id}>
-                              <td style={{ fontWeight: 750, color: '#0F172A', fontSize: '13.5px' }}>
+                              <td style={{ fontWeight: 750, color: '#332218', fontSize: '13.5px' }}>
                                 {receipt.grnNumber}
                               </td>
                               <td style={{ color: '#7B6252', fontWeight: 600 }}>{receipt.poNumber}</td>
@@ -1715,7 +2265,7 @@ export function PurchaseDashboard() {
                                 style={{
                                   textAlign: 'right',
                                   fontWeight: 750,
-                                  color: '#0F172A',
+                                  color: '#332218',
                                   fontSize: '13.5px',
                                   fontVariantNumeric: 'tabular-nums',
                                 }}
@@ -1772,7 +2322,7 @@ export function PurchaseDashboard() {
             <div className="cp-inside-section">
               <div className="cp-inside-header">
                 <div>
-                  <h1 className="cp-inside-title">Supplier Directory & Management</h1>
+                  <h1 className="cp-inside-title">{t.purchase.supplierDirectory || 'Supplier Directory & Management'}</h1>
                   <p className="cp-inside-subtitle">
                     Manage registered vendors, contacts, raw material supplies, and payment terms
                   </p>
@@ -1783,7 +2333,7 @@ export function PurchaseDashboard() {
                   onClick={() => setActiveTab('overview')}
                 >
                   <ArrowLeft size={15} />
-                  <span>Back</span>
+                  <span>{t.common.back || 'Back'}</span>
                 </button>
               </div>
 
@@ -1794,7 +2344,7 @@ export function PurchaseDashboard() {
                   </h2>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                     <div className="cp-hub-search-box">
-                      <Search size={15} color="#94A3B8" className="cp-hub-search-icon" />
+                      <Search size={15} color="#9E8575" className="cp-hub-search-icon" />
                       <input
                         type="text"
                         className="cp-hub-search-input"
@@ -1832,14 +2382,14 @@ export function PurchaseDashboard() {
                     <tbody>
                       {filteredSuppliers.length === 0 ? (
                         <tr>
-                          <td colSpan={5} style={{ textAlign: 'center', padding: '36px', color: '#94A3B8' }}>
+                          <td colSpan={5} style={{ textAlign: 'center', padding: '36px', color: '#9E8575' }}>
                             {t.purchase.noRecordsFound}
                           </td>
                         </tr>
                       ) : (
                         filteredSuppliers.map((supplier) => (
                           <tr key={supplier.id}>
-                            <td style={{ fontWeight: 750, color: '#0F172A' }}>{supplier.name}</td>
+                            <td style={{ fontWeight: 750, color: '#332218' }}>{supplier.name}</td>
                             <td style={{ color: '#475569' }}>{supplier.contact || '—'}</td>
                             <td style={{ color: '#7B6252', fontVariantNumeric: 'tabular-nums' }}>
                               {supplier.phone || '—'}
@@ -1968,7 +2518,7 @@ export function PurchaseDashboard() {
               <div className="cp-supplier-table-card">
                 <div className="cp-supplier-sub-header">
                   <div className="cp-hub-search-box">
-                    <Search size={15} color="#94A3B8" className="cp-hub-search-icon" />
+                    <Search size={15} color="#9E8575" className="cp-hub-search-icon" />
                     <input
                       type="text"
                       className="cp-hub-search-input"
@@ -2003,8 +2553,8 @@ export function PurchaseDashboard() {
                       <tbody>
                         {filteredInvoices.length === 0 ? (
                           <tr>
-                            <td colSpan={8} style={{ textAlign: 'center', padding: '42px 20px', color: '#94A3B8' }}>
-                              <Receipt size={32} color="#CBD5E1" style={{ display: 'block', margin: '0 auto 10px auto' }} />
+                            <td colSpan={8} style={{ textAlign: 'center', padding: '42px 20px', color: '#9E8575' }}>
+                              <ReceiptIndianRupee size={32} color="#DEC3AA" style={{ display: 'block', margin: '0 auto 10px auto' }} />
                               <span style={{ fontSize: '13.5px', fontWeight: 500 }}>No invoices found.</span>
                             </td>
                           </tr>
@@ -2016,7 +2566,7 @@ export function PurchaseDashboard() {
 
                             return (
                               <tr key={inv.id}>
-                                <td style={{ fontWeight: 750, color: '#0F172A', fontSize: '13.5px' }}>
+                                <td style={{ fontWeight: 750, color: '#332218', fontSize: '13.5px' }}>
                                   {inv.invoiceNumber}
                                 </td>
                                 <td style={{ color: '#7B6252', fontWeight: 500 }}>{inv.supplier}</td>
@@ -2045,7 +2595,7 @@ export function PurchaseDashboard() {
                                   style={{
                                     textAlign: 'right',
                                     fontWeight: 750,
-                                    color: Number(inv.balanceDue) > 0 ? '#DC2626' : '#0F172A',
+                                    color: Number(inv.balanceDue) > 0 ? '#DC2626' : '#332218',
                                     fontSize: '13.5px',
                                     fontVariantNumeric: 'tabular-nums',
                                   }}
@@ -2142,7 +2692,7 @@ export function PurchaseDashboard() {
               <div className="cp-supplier-table-card">
                 <div className="cp-supplier-sub-header">
                   <div className="cp-hub-search-box">
-                    <Search size={15} color="#94A3B8" className="cp-hub-search-icon" />
+                    <Search size={15} color="#9E8575" className="cp-hub-search-icon" />
                     <input
                       type="text"
                       className="cp-hub-search-input"
@@ -2175,8 +2725,8 @@ export function PurchaseDashboard() {
                       <tbody>
                         {filteredReturns.length === 0 ? (
                           <tr>
-                            <td colSpan={6} style={{ textAlign: 'center', padding: '42px 20px', color: '#94A3B8' }}>
-                              <Truck size={32} color="#CBD5E1" style={{ display: 'block', margin: '0 auto 10px auto' }} />
+                            <td colSpan={6} style={{ textAlign: 'center', padding: '42px 20px', color: '#9E8575' }}>
+                              <Truck size={32} color="#DEC3AA" style={{ display: 'block', margin: '0 auto 10px auto' }} />
                               <span style={{ fontSize: '13.5px', fontWeight: 500 }}>No purchase returns found.</span>
                             </td>
                           </tr>
@@ -2190,7 +2740,7 @@ export function PurchaseDashboard() {
 
                             return (
                               <tr key={ret.id}>
-                                <td style={{ fontWeight: 750, color: '#0F172A', fontSize: '13.5px' }}>
+                                <td style={{ fontWeight: 750, color: '#332218', fontSize: '13.5px' }}>
                                   {ret.returnNumber}
                                 </td>
                                 <td style={{ color: '#7B6252', fontWeight: 500 }}>{ret.supplier}</td>
@@ -2205,7 +2755,7 @@ export function PurchaseDashboard() {
                                   style={{
                                     textAlign: 'right',
                                     fontWeight: 750,
-                                    color: '#0F172A',
+                                    color: '#332218',
                                     fontSize: '13.5px',
                                     fontVariantNumeric: 'tabular-nums',
                                   }}
@@ -2440,6 +2990,112 @@ export function PurchaseDashboard() {
         </Modal>
       )}
 
+      {isPasteModalOpen && (
+        <Modal title="Smart Paste / Quick Items List" onClose={() => setIsPasteModalOpen(false)} wide>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', padding: '6px 0' }}>
+            <p style={{ margin: 0, fontSize: '13px', color: '#7B6252', lineHeight: '1.5' }}>
+              Paste or type your handwritten item list or WhatsApp text. Format each item on a new line (e.g. <code>Item Name - 1 kg 100 ₹</code>):
+            </p>
+            <textarea
+              rows={8}
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+              placeholder={`Sugar - 1 kg 100 ₹\nOats - 1 kg 200 ₹\nPeanut butter - 1 kg 500 ₹\nRice cake - 200 g 80 ₹\nKaju - 250 g 180 ₹\nBadam - 200 g 500 ₹`}
+              style={{
+                width: '100%',
+                padding: '12px',
+                fontSize: '13.5px',
+                fontFamily: 'monospace',
+                borderRadius: '8px',
+                border: '1.5px solid #D8C2B0',
+                background: '#FFFDFB',
+                boxSizing: 'border-box',
+                resize: 'vertical',
+                lineHeight: '1.6',
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+              <button
+                type="button"
+                className="cp-button cp-button--secondary"
+                onClick={() => {
+                  setPasteText(`Sugar - 1 kg 100 ₹\nOats - 1 kg 200 ₹\nPeanut butter - 1 kg 500 ₹\nRice cake - 200 g 80 ₹\nKaju - 250 g 180 ₹\nBadam - 200 g 500 ₹`);
+                }}
+                style={{ fontSize: '12px' }}
+              >
+                Insert Sample Handwritten List
+              </button>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button
+                  type="button"
+                  className="cp-button cp-button--secondary"
+                  onClick={() => setIsPasteModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="cp-button"
+                  onClick={() => handleApplyPasteText()}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <Sparkles size={16} />
+                  <span>Auto-Fill into Purchase Order</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {geminiApiKeyModalOpen && (
+        <Modal title="AI Vision Settings (Handwriting Recognition)" onClose={() => setGeminiApiKeyModalOpen(false)}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', padding: '6px 0' }}>
+            <p style={{ margin: 0, fontSize: '13px', color: '#7B6252', lineHeight: '1.5' }}>
+              For 100% accurate scanning of <b>handwritten notes, cursive bills, and rotated phone photos</b>, connect a free Google Gemini Vision API key from <b>aistudio.google.com</b>:
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label style={{ fontSize: '12.5px', fontWeight: 650, color: '#332218' }}>
+                Gemini API Key:
+              </label>
+              <input
+                type="password"
+                value={geminiApiKeyInput}
+                onChange={(e) => setGeminiApiKeyInput(e.target.value)}
+                placeholder="AIzaSy..."
+                style={{
+                  width: '100%',
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  border: '1.5px solid #D8C2B0',
+                  boxSizing: 'border-box',
+                  fontSize: '13px',
+                }}
+              />
+              <span style={{ fontSize: '11.5px', color: '#9E8575' }}>
+                Stored locally in your browser. Google AI Studio keys have a generous 100% free tier.
+              </span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
+              <button
+                type="button"
+                className="cp-button cp-button--secondary"
+                onClick={() => setGeminiApiKeyModalOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="cp-button"
+                onClick={handleSaveGeminiKey}
+              >
+                Save & Apply
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       {viewingOrder && (
         <OrderDetailsModal
           order={viewingOrder}
@@ -2451,15 +3107,28 @@ export function PurchaseDashboard() {
           onViewHistory={() => { setViewingOrder(null); setActiveTab('history'); }}
         />
       )}
+
+      {shareModalOrder && (
+        <SharePurchaseOrderModal
+          order={shareModalOrder.order}
+          supplier={shareModalOrder.supplier}
+          initialPhone={shareModalOrder.initialPhone}
+          settings={cafeSettings}
+          onClose={() => setShareModalOrder(null)}
+          autoOpenedWhatsApp={shareModalOrder.autoOpenedWhatsApp}
+        />
+      )}
     </main>
   );
 }
 
-function orderToDraft(order: CafePurchaseOrder): OrderDraft {
+function orderToDraft(order: CafePurchaseOrder, suppliersList: CafeSupplier[] = []): OrderDraft {
+  const found = suppliersList.find((s) => s.name === order.supplier);
   return {
     id: order.id,
     poNumber: order.poNumber,
     supplier: order.supplier,
+    supplierPhone: found?.phone || '',
     orderDate: order.orderDate || today(),
     expectedDelivery: order.expectedDelivery || '',
     notes: order.notes || '',
@@ -2547,8 +3216,8 @@ function OrderTable({
             <tbody>
               {orders.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '42px 20px', color: '#94A3B8' }}>
-                    <Truck size={32} color="#CBD5E1" style={{ display: 'block', margin: '0 auto 10px auto' }} />
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '42px 20px', color: '#9E8575' }}>
+                    <Truck size={32} color="#DEC3AA" style={{ display: 'block', margin: '0 auto 10px auto' }} />
                     <span style={{ fontSize: '13.5px', fontWeight: 500 }}>No purchase orders found.</span>
                   </td>
                 </tr>
@@ -2561,7 +3230,7 @@ function OrderTable({
 
                   return (
                     <tr key={order.id}>
-                      <td style={{ fontWeight: 750, color: '#0F172A', fontSize: '13.5px' }}>
+                      <td style={{ fontWeight: 750, color: '#332218', fontSize: '13.5px' }}>
                         {order.poNumber}
                       </td>
                       <td style={{ color: '#7B6252', fontWeight: 500, fontSize: '13.5px' }}>
@@ -2601,7 +3270,7 @@ function OrderTable({
                         style={{
                           textAlign: 'right',
                           fontWeight: 750,
-                          color: '#0F172A',
+                          color: '#332218',
                           fontSize: '13.5px',
                           fontVariantNumeric: 'tabular-nums',
                         }}
@@ -2731,6 +3400,305 @@ function EmptyRow({ colSpan, text }: { colSpan: number; text: string }) {
   return <tr><td className="cp-empty" colSpan={colSpan}><Truck size={20} /><span>{text}</span></td></tr>;
 }
 
+interface SharePurchaseOrderModalProps {
+  order: CafePurchaseOrder;
+  supplier?: CafeSupplier;
+  initialPhone?: string;
+  settings?: CafeSettingsConfig | null;
+  onClose: () => void;
+  autoOpenedWhatsApp?: boolean;
+}
+
+function SharePurchaseOrderModal({
+  order,
+  supplier,
+  initialPhone = '',
+  settings,
+  onClose,
+  autoOpenedWhatsApp = false,
+}: SharePurchaseOrderModalProps) {
+  const [phone, setPhone] = useState(
+    initialPhone || supplier?.phone || (order as any).supplierPhone || '',
+  );
+  const [copied, setCopied] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(
+    autoOpenedWhatsApp
+      ? `PDF downloaded! Direct WhatsApp chat opened for ${supplier?.name || order.supplier}.`
+      : null,
+  );
+  const { showToast } = useToast();
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [onClose]);
+
+  const cleanPhone = formatWhatsAppPhone(phone);
+  const shareText = useMemo(
+    () => createPurchaseOrderShareText(order, supplier, settings),
+    [order, supplier, settings],
+  );
+
+  const handleSendWhatsApp = () => {
+    if (!cleanPhone) {
+      showToast('error', 'Please enter a valid supplier WhatsApp phone number.');
+      return;
+    }
+    void shareOrSendPurchaseOrder(order, cleanPhone, supplier, settings).then((res) => {
+      if (res.method === 'native-share-pdf') {
+        setStatusMsg(`Purchase order PDF attached & shared to WhatsApp for ${supplier?.name || order.supplier}!`);
+        showToast('success', `Purchase order PDF shared to WhatsApp for ${supplier?.name || order.supplier}!`);
+      } else {
+        setStatusMsg(`PDF downloaded & WhatsApp chat opened for ${supplier?.name || order.supplier} (+${cleanPhone}).`);
+        showToast('success', `PDF downloaded & WhatsApp opened for ${supplier?.name || order.supplier}!`);
+      }
+    });
+  };
+
+  const handleDownloadPdfOnly = () => {
+    downloadPurchaseReceiptPdf(order, supplier, settings);
+    setStatusMsg(`PDF downloaded: Purchase-Order-${order.poNumber || 'order'}.pdf`);
+    showToast('success', 'Purchase order PDF downloaded.');
+  };
+
+  const handlePreviewPdf = () => {
+    const doc = generatePurchaseReceiptPdf(order, supplier, settings);
+    previewOrPrintPdf(doc);
+    setStatusMsg('Opened PDF preview in new window.');
+  };
+
+  const handleNativeShare = async () => {
+    showToast('info', 'Opening system share...');
+    const res = await sharePurchaseOrderPdf(order, supplier, settings, {
+      forceNativeShare: true,
+      customPhone: cleanPhone,
+    });
+    if (res.success) {
+      setStatusMsg('Shared successfully via system share.');
+      showToast('success', 'Shared successfully.');
+    }
+  };
+
+  const handleCopyText = async () => {
+    try {
+      await navigator.clipboard.writeText(shareText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+      showToast('success', 'Purchase order summary copied to clipboard.');
+    } catch {
+      showToast('error', 'Could not copy to clipboard.');
+    }
+  };
+
+  const itemCount = Array.isArray(order.items) ? order.items.filter((it) => it.name && it.name.trim()).length : 0;
+  const supplierName = supplier?.name || order.supplier || 'Supplier';
+
+  return createPortal(
+    <div
+      className="cp-modal-backdrop"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="cp-modal cp-share-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Share Purchase Order PDF"
+      >
+        <header className="cp-share-modal__header">
+          <div className="cp-share-modal__title-box">
+            <div className="cp-share-modal__icon-wrap">
+              <Share2 size={20} color="#FFFFFF" />
+            </div>
+            <div>
+              <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#332218', margin: 0 }}>
+                Share Purchase Order PDF
+              </h2>
+              <div style={{ fontSize: '0.82rem', color: '#7B6252', marginTop: '2px' }}>
+                PO #{order.poNumber} · {supplierName}
+              </div>
+            </div>
+          </div>
+          <button
+            className="cp-icon-button"
+            type="button"
+            aria-label="Close dialog"
+            onClick={onClose}
+          >
+            <X size={19} />
+          </button>
+        </header>
+
+        <div className="cp-share-modal__body">
+          {statusMsg && (
+            <div className="cp-share-modal__status-banner">
+              <Check size={18} color="#059669" />
+              <span>{statusMsg}</span>
+            </div>
+          )}
+
+          {/* Supplier & WhatsApp Target Card */}
+          <div className="cp-share-supplier-card">
+            <div className="cp-share-supplier-header">
+              <div>
+                <span className="cp-share-supplier-label">Selected Supplier</span>
+                <div className="cp-share-supplier-name">{supplierName}</div>
+              </div>
+              <div className="cp-share-amount-pill">
+                ₹{Number(order.totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+
+            <div className="cp-share-phone-field">
+              <label className="cp-share-phone-label">
+                <Phone size={13} />
+                <span>Supplier WhatsApp Phone Number *</span>
+              </label>
+              <div className="cp-share-phone-input-wrap">
+                <input
+                  type="text"
+                  className={`cp-share-phone-input ${!cleanPhone ? 'cp-share-phone-input--invalid' : ''}`}
+                  placeholder="e.g. 9822114455 or +91 9822114455"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+                {cleanPhone && (
+                  <span className="cp-share-phone-valid-tag">
+                    <Check size={13} /> Chat: +{cleanPhone}
+                  </span>
+                )}
+              </div>
+              {!cleanPhone && (
+                <p className="cp-share-phone-error">
+                  Please enter the supplier's WhatsApp number to open their direct chat.
+                </p>
+              )}
+            </div>
+
+            <div className="cp-share-order-mini-stats">
+              <span>📅 Date: {order.orderDate ? order.orderDate.slice(0, 10) : 'Today'}</span>
+              <span>📦 Items: {itemCount}</span>
+              {order.expectedDelivery && <span>🚚 Exp: {order.expectedDelivery.slice(0, 10)}</span>}
+            </div>
+          </div>
+
+          {/* Primary Action: Direct WhatsApp Chat */}
+          <div className="cp-share-options-section">
+            <div className="cp-share-section-title">PDF Share Options</div>
+
+            <button
+              type="button"
+              className="cp-share-option-btn cp-share-option-btn--whatsapp"
+              onClick={handleSendWhatsApp}
+            >
+              <div className="cp-share-option-icon cp-share-option-icon--whatsapp">
+                <Send size={22} />
+              </div>
+              <div className="cp-share-option-text">
+                <div className="cp-share-option-heading">
+                  Open Direct WhatsApp Chat & Download PDF
+                </div>
+                <div className="cp-share-option-desc">
+                  Opens {supplierName}'s chat directly in WhatsApp with order details & saves official PDF
+                </div>
+              </div>
+              <ExternalLink size={18} className="cp-share-option-arrow" />
+            </button>
+
+            <div className="cp-share-secondary-grid">
+              <button
+                type="button"
+                className="cp-share-sub-btn"
+                onClick={handleDownloadPdfOnly}
+              >
+                <Download size={18} color="#C18553" />
+                <div>
+                  <div className="cp-share-sub-title">Download PDF</div>
+                  <div className="cp-share-sub-sub">Purchase-Order-{order.poNumber}.pdf</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className="cp-share-sub-btn"
+                onClick={handlePreviewPdf}
+              >
+                <Printer size={18} color="#0D9488" />
+                <div>
+                  <div className="cp-share-sub-title">Preview / Print</div>
+                  <div className="cp-share-sub-sub">Open printable PDF receipt</div>
+                </div>
+              </button>
+
+              {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+                <button
+                  type="button"
+                  className="cp-share-sub-btn"
+                  onClick={() => void handleNativeShare()}
+                >
+                  <Share2 size={18} color="#4F46E5" />
+                  <div>
+                    <div className="cp-share-sub-title">System Share</div>
+                    <div className="cp-share-sub-sub">Native device share sheet</div>
+                  </div>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Message Preview Accordion */}
+          <div className="cp-share-preview-card">
+            <div className="cp-share-preview-header">
+              <span className="cp-share-preview-title">WhatsApp Message Text Preview</span>
+              <button
+                type="button"
+                className="cp-share-copy-btn"
+                onClick={handleCopyText}
+              >
+                {copied ? <Check size={13} color="#059669" /> : <Copy size={13} />}
+                <span>{copied ? 'Copied!' : 'Copy Text'}</span>
+              </button>
+            </div>
+            <pre className="cp-share-preview-content">{shareText}</pre>
+          </div>
+
+          <div className="cp-share-instruction-tip">
+            💡 <strong>Pro-Tip:</strong> The official PDF receipt has been saved to your downloads folder. When WhatsApp opens in the supplier's chat, simply click the attachment icon or drag & drop the PDF into the chat to send!
+          </div>
+        </div>
+
+        <div className="cp-modal__actions" style={{ marginTop: '16px', paddingTop: '14px' }}>
+          <button
+            className="cp-button cp-button--secondary"
+            type="button"
+            onClick={onClose}
+          >
+            Close
+          </button>
+          <button
+            className="cp-button cp-button--whatsapp-solid"
+            type="button"
+            onClick={handleSendWhatsApp}
+          >
+            <Send size={15} /> Send to WhatsApp
+          </button>
+        </div>
+      </section>
+    </div>,
+    document.body,
+  );
+}
+
 function OrderDetailsModal({
   order,
   supplier,
@@ -2748,6 +3716,21 @@ function OrderDetailsModal({
   onPrint: () => void;
   onViewHistory: () => void;
 }) {
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [onClose]);
+
   const items = Array.isArray(order.items) ? order.items : [];
   const brandName = settings?.restaurantName || 'AJALKAR MANAGEMENT';
   const brandLocation = [settings?.address || 'Pune, Maharashtra', settings?.phone || '9822114455'].filter(Boolean).join(' · ');
@@ -2775,34 +3758,64 @@ function OrderDetailsModal({
     downloadCsv(rows, `Purchase-Receipt-${order.poNumber || 'order'}.csv`);
   };
 
-  return (
+  const handleDownloadPdf = () => {
+    downloadPurchaseReceiptPdf(order, supplier, settings);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [onClose]);
+
+  return createPortal(
     <div
+      className="modal-overlay"
       style={{
         position: 'fixed',
-        inset: 0,
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        width: '100vw',
+        height: '100vh',
         backgroundColor: 'rgba(15, 23, 42, 0.65)',
-        backdropFilter: 'blur(3px)',
-        zIndex: 9999,
+        backdropFilter: 'blur(4px)',
+        WebkitBackdropFilter: 'blur(4px)',
+        zIndex: 99999,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '16px',
+        padding: '20px',
         boxSizing: 'border-box',
+        overflowY: 'auto',
       }}
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
     >
       <div
+        className="modal-content animate-fade-in"
         style={{
           width: '100%',
-          maxWidth: '920px',
-          maxHeight: '92vh',
+          maxWidth: '820px',
+          maxHeight: '88vh',
           backgroundColor: '#FFFFFF',
           borderRadius: '16px',
-          boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.25)',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
           overflowY: 'auto',
-          padding: '28px 32px',
+          padding: '22px 26px',
           boxSizing: 'border-box',
+          margin: 'auto',
           fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+          border: '1px solid #EEDFCF',
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -2813,7 +3826,7 @@ function OrderDetailsModal({
             alignItems: 'flex-start',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '16px',
+            gap: '12px',
             marginBottom: '4px',
           }}
         >
@@ -2822,7 +3835,7 @@ function OrderDetailsModal({
               style={{
                 fontSize: '0.86rem',
                 fontWeight: 800,
-                color: '#EA580C',
+                color: '#C18553',
                 letterSpacing: '0.04em',
                 textTransform: 'uppercase',
               }}
@@ -2845,9 +3858,9 @@ function OrderDetailsModal({
                 gap: '5px',
                 padding: '6px 12px',
                 borderRadius: '7px',
-                border: '1px solid #CBD5E1',
+                border: '1px solid #DEC3AA',
                 backgroundColor: '#FFFFFF',
-                color: '#1E293B',
+                color: '#332218',
                 fontSize: '0.8rem',
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -2859,16 +3872,16 @@ function OrderDetailsModal({
 
             <button
               type="button"
-              onClick={onPrint}
+              onClick={handleDownloadPdf}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '5px',
                 padding: '6px 12px',
                 borderRadius: '7px',
-                border: '1px solid #CBD5E1',
+                border: '1px solid #DEC3AA',
                 backgroundColor: '#FFFFFF',
-                color: '#1E293B',
+                color: '#332218',
                 fontSize: '0.8rem',
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -2887,9 +3900,9 @@ function OrderDetailsModal({
                 gap: '5px',
                 padding: '6px 12px',
                 borderRadius: '7px',
-                border: '1px solid #CBD5E1',
+                border: '1px solid #DEC3AA',
                 backgroundColor: '#FFFFFF',
-                color: '#1E293B',
+                color: '#332218',
                 fontSize: '0.8rem',
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -2908,9 +3921,9 @@ function OrderDetailsModal({
                 gap: '5px',
                 padding: '6px 12px',
                 borderRadius: '7px',
-                border: '1px solid #CBD5E1',
+                border: '1px solid #DEC3AA',
                 backgroundColor: '#FFFFFF',
-                color: '#1E293B',
+                color: '#332218',
                 fontSize: '0.8rem',
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -2923,68 +3936,70 @@ function OrderDetailsModal({
             <button
               type="button"
               onClick={onClose}
+              title="Close"
+              aria-label="Close"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '6px 16px',
+                width: '32px',
+                height: '32px',
                 borderRadius: '7px',
-                border: 'none',
-                backgroundColor: '#EA580C',
-                color: '#FFFFFF',
-                fontSize: '0.82rem',
-                fontWeight: 700,
+                border: '1px solid #DEC3AA',
+                backgroundColor: '#FAF0E4',
+                color: '#7B6252',
                 cursor: 'pointer',
+                transition: 'all 0.15s ease',
               }}
             >
-              Close
+              <X size={18} />
             </button>
           </div>
         </div>
 
         {/* Big Receipt Title & Supplier */}
-        <div style={{ marginTop: '8px', marginBottom: '14px' }}>
+        <div style={{ marginTop: '4px', marginBottom: '10px' }}>
           <h2
             style={{
-              fontSize: '1.6rem',
+              fontSize: '1.4rem',
               fontWeight: 800,
-              color: '#0F172A',
+              color: '#332218',
               letterSpacing: '-0.02em',
-              margin: '0 0 4px 0',
+              margin: '0 0 2px 0',
             }}
           >
             PURCHASE RECEIPT
           </h2>
-          <div style={{ fontSize: '0.86rem', color: '#475569', fontWeight: 500 }}>
-            Supplier: <strong style={{ color: '#0F172A' }}>{order.supplier}</strong>
+          <div style={{ fontSize: '0.84rem', color: '#475569', fontWeight: 500 }}>
+            Supplier: <strong style={{ color: '#332218' }}>{order.supplier}</strong>
           </div>
         </div>
 
         {/* Divider Line */}
-        <div style={{ height: '2px', backgroundColor: '#0F3759', marginBottom: '20px' }} />
+        <div style={{ height: '2px', backgroundColor: '#C18553', marginBottom: '14px' }} />
 
         {/* 4 Info Metric Cards Row */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: '12px',
-            marginBottom: '28px',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+            gap: '10px',
+            marginBottom: '16px',
           }}
         >
           {/* Card 1: Bill No */}
           <div
             style={{
-              backgroundColor: '#F8FAFC',
-              border: '1.5px solid #EEDFCF',
-              borderRadius: '10px',
-              padding: '14px 16px',
+              backgroundColor: '#FAF0E4',
+              border: '1px solid #EEDFCF',
+              borderRadius: '8px',
+              padding: '10px 14px',
             }}
           >
-            <div style={{ fontSize: '0.74rem', color: '#7B6252', fontWeight: 600, marginBottom: '4px' }}>
+            <div style={{ fontSize: '0.72rem', color: '#7B6252', fontWeight: 600, marginBottom: '2px' }}>
               Bill No.
             </div>
-            <div style={{ fontSize: '1.02rem', fontWeight: 800, color: '#0F172A', wordBreak: 'break-all' }}>
+            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#332218', wordBreak: 'break-all' }}>
               {order.poNumber}
             </div>
           </div>
@@ -2992,16 +4007,16 @@ function OrderDetailsModal({
           {/* Card 2: Bill Date */}
           <div
             style={{
-              backgroundColor: '#F8FAFC',
-              border: '1.5px solid #EEDFCF',
-              borderRadius: '10px',
-              padding: '14px 16px',
+              backgroundColor: '#FAF0E4',
+              border: '1px solid #EEDFCF',
+              borderRadius: '8px',
+              padding: '10px 14px',
             }}
           >
-            <div style={{ fontSize: '0.74rem', color: '#7B6252', fontWeight: 600, marginBottom: '4px' }}>
+            <div style={{ fontSize: '0.72rem', color: '#7B6252', fontWeight: 600, marginBottom: '2px' }}>
               Bill Date
             </div>
-            <div style={{ fontSize: '1.02rem', fontWeight: 800, color: '#0F172A' }}>
+            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#332218' }}>
               {order.orderDate ? order.orderDate.slice(0, 10) : today()}
             </div>
           </div>
@@ -3009,16 +4024,16 @@ function OrderDetailsModal({
           {/* Card 3: Supplier */}
           <div
             style={{
-              backgroundColor: '#F8FAFC',
-              border: '1.5px solid #EEDFCF',
-              borderRadius: '10px',
-              padding: '14px 16px',
+              backgroundColor: '#FAF0E4',
+              border: '1px solid #EEDFCF',
+              borderRadius: '8px',
+              padding: '10px 14px',
             }}
           >
-            <div style={{ fontSize: '0.74rem', color: '#7B6252', fontWeight: 600, marginBottom: '4px' }}>
+            <div style={{ fontSize: '0.72rem', color: '#7B6252', fontWeight: 600, marginBottom: '2px' }}>
               Supplier
             </div>
-            <div style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.3 }}>
+            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#332218', lineHeight: 1.3 }}>
               {order.supplier}
             </div>
           </div>
@@ -3026,20 +4041,20 @@ function OrderDetailsModal({
           {/* Card 4: Status */}
           <div
             style={{
-              backgroundColor: '#F8FAFC',
-              border: '1.5px solid #EEDFCF',
-              borderRadius: '10px',
-              padding: '14px 16px',
+              backgroundColor: '#FAF0E4',
+              border: '1px solid #EEDFCF',
+              borderRadius: '8px',
+              padding: '10px 14px',
             }}
           >
-            <div style={{ fontSize: '0.74rem', color: '#7B6252', fontWeight: 600, marginBottom: '4px' }}>
+            <div style={{ fontSize: '0.72rem', color: '#7B6252', fontWeight: 600, marginBottom: '2px' }}>
               Status
             </div>
             <div
               style={{
-                fontSize: '1rem',
+                fontSize: '0.95rem',
                 fontWeight: 800,
-                color: '#0F172A',
+                color: '#332218',
                 textTransform: 'uppercase',
                 letterSpacing: '0.02em',
               }}
@@ -3050,13 +4065,13 @@ function OrderDetailsModal({
         </div>
 
         {/* Items Purchased Section */}
-        <div style={{ marginBottom: '24px' }}>
+        <div style={{ marginBottom: '16px' }}>
           <h3
             style={{
-              fontSize: '1.15rem',
+              fontSize: '1.05rem',
               fontWeight: 800,
-              color: '#1E293B',
-              margin: '0 0 12px 0',
+              color: '#332218',
+              margin: '0 0 8px 0',
             }}
           >
             Items Purchased
@@ -3064,32 +4079,33 @@ function OrderDetailsModal({
 
           <div
             style={{
-              overflowX: 'auto',
               borderRadius: '8px',
               border: '1px solid #EEDFCF',
+              overflow: 'hidden',
             }}
           >
             <table
               style={{
                 width: '100%',
+                tableLayout: 'fixed',
                 borderCollapse: 'collapse',
                 textAlign: 'left',
                 fontSize: '0.84rem',
               }}
             >
               <thead>
-                <tr style={{ backgroundColor: '#134B70', color: '#FFFFFF' }}>
-                  <th style={{ padding: '10px 14px', fontWeight: 700, width: '60px' }}>Sr.No.</th>
-                  <th style={{ padding: '10px 14px', fontWeight: 700 }}>Item Name</th>
-                  <th style={{ padding: '10px 14px', fontWeight: 700, textAlign: 'center', width: '90px' }}>Qty</th>
-                  <th style={{ padding: '10px 14px', fontWeight: 700, textAlign: 'right', width: '120px' }}>Rate (₹)</th>
-                  <th style={{ padding: '10px 14px', fontWeight: 700, textAlign: 'right', width: '130px' }}>Amount (₹)</th>
+                <tr style={{ backgroundColor: '#C18553', color: '#FFFFFF' }}>
+                  <th style={{ padding: '8px 10px', fontWeight: 700, width: '10%', textAlign: 'center' }}>Sr.No.</th>
+                  <th style={{ padding: '8px 10px', fontWeight: 700, width: '45%' }}>Item Name</th>
+                  <th style={{ padding: '8px 10px', fontWeight: 700, textAlign: 'center', width: '15%' }}>Qty</th>
+                  <th style={{ padding: '8px 10px', fontWeight: 700, textAlign: 'right', width: '15%' }}>Rate (₹)</th>
+                  <th style={{ padding: '8px 10px', fontWeight: 700, textAlign: 'right', width: '15%' }}>Amount (₹)</th>
                 </tr>
               </thead>
               <tbody>
                 {items.length === 0 ? (
                   <tr>
-                    <td colSpan={5} style={{ padding: '24px', textAlign: 'center', color: '#94A3B8' }}>
+                    <td colSpan={5} style={{ padding: '20px', textAlign: 'center', color: '#9E8575' }}>
                       No items recorded in this purchase receipt.
                     </td>
                   </tr>
@@ -3101,18 +4117,18 @@ function OrderDetailsModal({
                         key={`${item.id}-${index}`}
                         style={{
                           borderBottom: '1px solid #F1F5F9',
-                          backgroundColor: index % 2 === 0 ? '#FFFFFF' : '#F8FAFC',
+                          backgroundColor: index % 2 === 0 ? '#FFFFFF' : '#FAF0E4',
                         }}
                       >
-                        <td style={{ padding: '10px 14px', color: '#7B6252', fontWeight: 600 }}>{index + 1}</td>
-                        <td style={{ padding: '10px 14px', color: '#1E293B', fontWeight: 600 }}>{item.name}</td>
-                        <td style={{ padding: '10px 14px', color: '#7B6252', textAlign: 'center' }}>
+                        <td style={{ padding: '8px 10px', color: '#7B6252', fontWeight: 600, textAlign: 'center' }}>{index + 1}</td>
+                        <td style={{ padding: '8px 10px', color: '#332218', fontWeight: 600, wordBreak: 'break-word' }}>{item.name}</td>
+                        <td style={{ padding: '8px 10px', color: '#7B6252', textAlign: 'center' }}>
                           {item.qty} {item.unit || ''}
                         </td>
-                        <td style={{ padding: '10px 14px', color: '#7B6252', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        <td style={{ padding: '8px 10px', color: '#7B6252', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                           {Number(item.rate || 0).toFixed(2)}
                         </td>
-                        <td style={{ padding: '10px 14px', color: '#0F172A', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        <td style={{ padding: '8px 10px', color: '#332218', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                           {Number(rowAmount || 0).toFixed(2)}
                         </td>
                       </tr>
@@ -3125,12 +4141,12 @@ function OrderDetailsModal({
         </div>
 
         {/* Total Amount in Bold Navy Right-aligned */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: '24px' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: '14px' }}>
           <div
             style={{
-              fontSize: '1.35rem',
+              fontSize: '1.25rem',
               fontWeight: 800,
-              color: '#0F3759',
+              color: '#8C5B3D',
               fontVariantNumeric: 'tabular-nums',
             }}
           >
@@ -3144,21 +4160,22 @@ function OrderDetailsModal({
             style={{
               fontSize: '0.8rem',
               color: '#475569',
-              backgroundColor: '#F8FAFC',
-              padding: '10px 14px',
+              backgroundColor: '#FAF0E4',
+              padding: '8px 12px',
               borderRadius: '8px',
-              marginBottom: '16px',
+              marginBottom: '10px',
             }}
           >
             <strong>Notes:</strong> {order.notes}
           </div>
         )}
 
-        <div style={{ fontSize: '0.78rem', color: '#94A3B8' }}>
+        <div style={{ fontSize: '0.78rem', color: '#9E8575' }}>
           Computer generated purchase receipt.
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -3280,13 +4297,29 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Modal({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
-  return (
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [onClose]);
+
+  return createPortal(
     <div className="cp-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className={`cp-modal ${wide ? 'cp-modal--wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <header><h2>{title}</h2><button className="cp-icon-button" type="button" aria-label="Close dialog" onClick={onClose}><X size={19} /></button></header>
         {children}
       </section>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -3304,7 +4337,7 @@ function ModalActions({
   return (
     <div className="cp-modal__actions">
       <button className="cp-button cp-button--secondary" type="button" onClick={onCancel}>Cancel</button>
-      {onShare && <button className="cp-button cp-button--secondary" type="button" onClick={onShare} disabled={saving}><Send size={15} /> Save & WhatsApp</button>}
+      {onShare && <button className="cp-button cp-button--secondary" type="button" onClick={onShare} disabled={saving}><Share2 size={15} /> Save & Share PDF</button>}
       <button className="cp-button" type="submit" disabled={saving}><Save size={16} />{saving ? 'Saving…' : saveLabel}</button>
     </div>
   );

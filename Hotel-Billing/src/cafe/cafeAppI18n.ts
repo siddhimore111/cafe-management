@@ -97,8 +97,29 @@ export interface CafeAppDictionary {
     cleanCompleteBtn: string;
     orderNowBtn: string;
     settleBillBtn: string;
+    todaySales: string;
+    todayOrders: string;
+    avgBillValue: string;
+    pendingKOTs: string;
+    salesTrend7Days: string;
+    paymentBreakdown: string;
+    topSellingItems: string;
+    currentTableOccupancy: string;
+    settledPayments: string;
+    viewZReport: string;
+    openPOS: string;
+    kitchenQueue: string;
+    avgPerOrder: string;
+    needsAttention: string;
+    queueCleared: string;
+    completedCount: string;
+    activeCount: string;
+    activeKitchenTicket: string;
+    sevenDayTotal: string;
   };
   pos: {
+    liveCafePos: string;
+    livePosSubtitle: string;
     dineIn: string;
     takeaway: string;
     delivery: string;
@@ -261,6 +282,41 @@ export interface CafeAppDictionary {
     noRecordsFound: string;
     switchToMonth: string;
     viewAllTime: string;
+    hubTitle: string;
+    hubSubtitle: string;
+    activeSuppliersCount: string;
+    savedReceiptsCount: string;
+    createPurchaseOrder: string;
+    createPoDesc: string;
+    supplierDirectory: string;
+    registeredVendorsCount: string;
+    itemsHistoryReceipts: string;
+    itemsHistoryDesc: string;
+    quickSuppliers: string;
+    quickSuppliersSubtitle: string;
+    manageAllSuppliers: string;
+    recentOrders: string;
+    ordersRecorded: string;
+    viewAllOrders: string;
+    poDetails: string;
+    rawMaterials: string;
+    ordersPlaced: string;
+    ordersCompleted: string;
+    manageBtn: string;
+    viewBtn: string;
+    supplierLabel: string;
+    supplierPhoneLabel: string;
+    poNumberLabel: string;
+    orderDateLabel: string;
+    expectedDeliveryLabel: string;
+    notesLabel: string;
+  };
+  menu: {
+    title: string;
+    subtitle: string;
+    addMenuItem: string;
+    refresh: string;
+    refreshing: string;
   };
   reports: {
     title: string;
@@ -381,8 +437,29 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       cleanCompleteBtn: 'Mark Cleaned',
       orderNowBtn: 'Take Order',
       settleBillBtn: 'Settle Bill',
+      todaySales: "Today's Sales",
+      todayOrders: "Today's Orders",
+      avgBillValue: 'Average Bill Value',
+      pendingKOTs: 'Pending KOTs',
+      salesTrend7Days: '7-Day Sales Trend',
+      paymentBreakdown: 'Payment Breakdown',
+      topSellingItems: 'Top-Selling Items',
+      currentTableOccupancy: 'Current Table Occupancy',
+      settledPayments: 'Settled Payment',
+      viewZReport: 'View Z-Report',
+      openPOS: 'Open POS',
+      kitchenQueue: 'Kitchen Queue',
+      avgPerOrder: 'Avg / Order',
+      needsAttention: 'Needs Attention',
+      queueCleared: 'Queue Cleared',
+      completedCount: 'Completed',
+      activeCount: 'Active',
+      activeKitchenTicket: 'Active Kitchen Ticket',
+      sevenDayTotal: '7-Day Total',
     },
     pos: {
+      liveCafePos: 'Live Cafe POS',
+      livePosSubtitle: 'One running order can receive multiple KOTs and one shared bill.',
       dineIn: 'Dine-In',
       takeaway: 'Takeaway',
       delivery: 'Delivery',
@@ -589,6 +666,41 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       noRecordsFound: 'No procurement records found for the selected period.',
       switchToMonth: 'Switch to This Month',
       viewAllTime: 'View All Time',
+      hubTitle: 'Purchase & Vendor Supply Hub',
+      hubSubtitle: 'Procurement orders, goods inward, vendor invoices, and spend analytics',
+      activeSuppliersCount: 'Active Suppliers',
+      savedReceiptsCount: 'Saved Receipts',
+      createPurchaseOrder: 'Create Purchase Order',
+      createPoDesc: 'Add items & share PDF invoice',
+      supplierDirectory: 'Supplier Directory',
+      registeredVendorsCount: 'registered vendors',
+      itemsHistoryReceipts: 'Items History & Receipts',
+      itemsHistoryDesc: 'View past receipts & bills',
+      quickSuppliers: 'Quick Supplier Directory',
+      quickSuppliersSubtitle: '1-click to start a new order for daily supplies',
+      manageAllSuppliers: 'Manage All Suppliers',
+      recentOrders: 'Recent Purchase Orders',
+      ordersRecorded: 'orders recorded',
+      viewAllOrders: 'View All Orders',
+      poDetails: 'PO Details',
+      rawMaterials: 'Raw Materials & Items',
+      ordersPlaced: 'orders placed',
+      ordersCompleted: 'orders completed',
+      manageBtn: 'Manage',
+      viewBtn: 'View',
+      supplierLabel: 'Supplier',
+      supplierPhoneLabel: 'Supplier WhatsApp No.',
+      poNumberLabel: 'PO Number',
+      orderDateLabel: 'Order Date',
+      expectedDeliveryLabel: 'Expected Delivery Date',
+      notesLabel: 'Order Notes & Instructions',
+    },
+    menu: {
+      title: 'Cafe Menu & Catalog Management',
+      subtitle: 'Configure menu recipes, categories, selling prices, and live POS item variants & customizations.',
+      addMenuItem: 'Add Menu Item',
+      refresh: 'Refresh',
+      refreshing: 'Refreshing...',
     },
     reports: {
       title: 'Cafe Reports & Analytics',
@@ -708,8 +820,29 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       cleanCompleteBtn: 'सफाई पूर्ण',
       orderNowBtn: 'ऑर्डर लें',
       settleBillBtn: 'बिल निपटान',
+      todaySales: 'आज की बिक्री',
+      todayOrders: 'आज के ऑर्डर',
+      avgBillValue: 'औसत बिल मूल्य',
+      pendingKOTs: 'लंबित KOT',
+      salesTrend7Days: '7-दिवसीय बिक्री रुझान',
+      paymentBreakdown: 'भुगतान साधन विवरण',
+      topSellingItems: 'शीर्ष बिकने वाले आइटम',
+      currentTableOccupancy: 'वर्तमान टेबल ऑक्यूपेंसी',
+      settledPayments: 'निपटान भुगतान',
+      viewZReport: 'Z-रिपोर्ट देखें',
+      openPOS: 'पीओएस खोलें',
+      kitchenQueue: 'रसोई कतार',
+      avgPerOrder: 'औसत / ऑर्डर',
+      needsAttention: 'ध्यान देने योग्य',
+      queueCleared: 'कतार खाली है',
+      completedCount: 'पूर्ण',
+      activeCount: 'सक्रिय',
+      activeKitchenTicket: 'सक्रिय रसोई टिकट',
+      sevenDayTotal: '7-दिन कुल',
     },
     pos: {
+      liveCafePos: 'लाइव कैफे पीओएस',
+      livePosSubtitle: 'एक चालू ऑर्डर में कई KOT और एक साझा बिल हो सकता है।',
       dineIn: 'डाइन-इन (हॉल)',
       takeaway: 'टेकअवे (पैक)',
       delivery: 'होम डिलीवरी',
@@ -916,6 +1049,41 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       noRecordsFound: 'चयनित अवधि के लिए कोई खरीद रिकॉर्ड नहीं मिला।',
       switchToMonth: 'इस महीने पर जाएं',
       viewAllTime: 'सभी समय देखें',
+      hubTitle: 'खरीद एवं विक्रेता आपूर्ति हब',
+      hubSubtitle: 'खरीद ऑर्डर, माल आवक, विक्रेता बिल एवं खर्च विश्लेषण',
+      activeSuppliersCount: 'सक्रिय विक्रेता',
+      savedReceiptsCount: 'सहेजी गई रसीदें',
+      createPurchaseOrder: 'खरीद ऑर्डर बनाएं',
+      createPoDesc: 'सामग्री जोड़ें और पीडीएफ साझा करें',
+      supplierDirectory: 'विक्रेता निर्देशिका',
+      registeredVendorsCount: 'पंजीकृत विक्रेता',
+      itemsHistoryReceipts: 'सामग्री इतिहास एवं रसीदें',
+      itemsHistoryDesc: 'पिछली रसीदें और बिल देखें',
+      quickSuppliers: 'त्वरित विक्रेता निर्देशिका',
+      quickSuppliersSubtitle: 'दैनिक आपूर्ति के लिए 1-क्लिक में ऑर्डर शुरू करें',
+      manageAllSuppliers: 'सभी विक्रेताओं का प्रबंधन',
+      recentOrders: 'हालिया खरीद ऑर्डर्स',
+      ordersRecorded: 'ऑर्डर दर्ज हैं',
+      viewAllOrders: 'सभी ऑर्डर्स देखें',
+      poDetails: 'PO विवरण',
+      rawMaterials: 'कच्चा माल एवं सामग्री',
+      ordersPlaced: 'ऑर्डर दिए गए',
+      ordersCompleted: 'ऑर्डर पूर्ण हुए',
+      manageBtn: 'प्रबंधित करें',
+      viewBtn: 'देखें',
+      supplierLabel: 'विक्रेता',
+      supplierPhoneLabel: 'विक्रेता व्हाट्सएप नं.',
+      poNumberLabel: 'PO नंबर',
+      orderDateLabel: 'ऑर्डर दिनांक',
+      expectedDeliveryLabel: 'अपेक्षित डिलीवरी दिनांक',
+      notesLabel: 'ऑर्डर टिप्पणियां',
+    },
+    menu: {
+      title: 'कैफे मेनू एवं कैटलॉग प्रबंधन',
+      subtitle: 'मेनू रेसिपी, श्रेणियां, बिक्री मूल्य और लाइव पीओएस आइटम प्रकार कॉन्फ़िगर करें।',
+      addMenuItem: '+ नया मेनू आइटम जोड़ें',
+      refresh: 'रिफ्रेश',
+      refreshing: 'रिफ्रेश हो रहा है...',
     },
     reports: {
       title: 'कैफे रिपोर्ट एवं विश्लेषण',
@@ -1035,8 +1203,29 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       cleanCompleteBtn: 'स्वच्छता पूर्ण',
       orderNowBtn: 'ऑर्डर घ्या',
       settleBillBtn: 'बिल पूर्ण करा',
+      todaySales: 'आजची विक्री',
+      todayOrders: 'आजच्या ऑर्डर्स',
+      avgBillValue: 'सरासरी बिल मूल्य',
+      pendingKOTs: 'प्रलंबित KOT',
+      salesTrend7Days: '७-दिवसीय विक्री कल',
+      paymentBreakdown: 'पेमेंट पद्धत तपशील',
+      topSellingItems: 'सर्वाधिक विकले जाणारे आयटम्स',
+      currentTableOccupancy: 'सध्याची टेबल ऑक्युपन्सी',
+      settledPayments: 'पूर्तता झालेले पेमेंट्स',
+      viewZReport: 'Z-अहवाल पहा',
+      openPOS: 'POS उघडा',
+      kitchenQueue: 'किचन रांग',
+      avgPerOrder: 'सरासरी / ऑर्डर',
+      needsAttention: 'लवकर करा',
+      queueCleared: 'सर्व ऑर्डर्स पूर्ण',
+      completedCount: 'पूर्ण',
+      activeCount: 'सक्रिय',
+      activeKitchenTicket: 'सक्रिय किचन तिकीट',
+      sevenDayTotal: '७-दिवस एकूण',
     },
     pos: {
+      liveCafePos: 'लाईव्ह कॅफे POS',
+      livePosSubtitle: 'एका चालू ऑर्डरमध्ये एकाधिक KOT आणि एक सामायिक बिल असू शकते.',
       dineIn: 'डाइन-इन (हॉल)',
       takeaway: 'पार्सल (टेकअवे)',
       delivery: 'होम डिलिव्हरी',
@@ -1243,6 +1432,41 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       noRecordsFound: 'निवडलेल्या कालावधीसाठी कोणतेही खरेदी रेकॉर्ड सापडले नाही.',
       switchToMonth: 'या महिन्यावर जा',
       viewAllTime: 'सर्व वेळ पहा',
+      hubTitle: 'खरेदी आणि पुरवठादार केंद्र',
+      hubSubtitle: 'खरेदी ऑर्डर्स, माल आवक, पुरवठादार बिले आणि खर्च विश्लेषण',
+      activeSuppliersCount: 'सक्रिय पुरवठादार',
+      savedReceiptsCount: 'जतन केलेल्या पावत्या',
+      createPurchaseOrder: 'खरेदी ऑर्डर तयार करा',
+      createPoDesc: 'वस्तू जोडा आणि पीडीएफ पावती शेअर करा',
+      supplierDirectory: 'पुरवठादार निर्देशिका',
+      registeredVendorsCount: 'नोंदणीकृत पुरवठादार',
+      itemsHistoryReceipts: 'वस्तू इतिहास आणि पावत्या',
+      itemsHistoryDesc: 'मागील पावत्या आणि बिले पहा',
+      quickSuppliers: 'जलद पुरवठादार निर्देशिका',
+      quickSuppliersSubtitle: 'दैनंदिन पुरवठ्यासाठी १-क्लिकमध्ये ऑर्डर सुरू करा',
+      manageAllSuppliers: 'सर्व पुरवठादार व्यवस्थापित करा',
+      recentOrders: 'अलीकडील खरेदी ऑर्डर्स',
+      ordersRecorded: 'ऑर्डर्स नोंदवल्या',
+      viewAllOrders: 'सर्व ऑर्डर्स पहा',
+      poDetails: 'PO तपशील',
+      rawMaterials: 'कच्चा माल आणि वस्तू',
+      ordersPlaced: 'ऑर्डर्स नोंदवल्या',
+      ordersCompleted: 'ऑर्डर्स पूर्ण झाल्या',
+      manageBtn: 'व्यवस्थापित करा',
+      viewBtn: 'पहा',
+      supplierLabel: 'पुरवठादार',
+      supplierPhoneLabel: 'पुरवठादार व्हॉट्सॲप क्र.',
+      poNumberLabel: 'PO क्रमांक',
+      orderDateLabel: 'ऑर्डर तारीख',
+      expectedDeliveryLabel: 'अपेक्षित डिलिव्हरी तारीख',
+      notesLabel: 'ऑर्डर नोंदी',
+    },
+    menu: {
+      title: 'कॅफे मेनू आणि कॅटलॉग व्यवस्थापन',
+      subtitle: 'मेनू रेसिपी, वर्गवारी, विक्री दर आणि लाईव्ह POS आयटम प्रकार व्यवस्थापित करा.',
+      addMenuItem: '+ नवीन मेनू आयटम जोडा',
+      refresh: 'रिफ्रेश',
+      refreshing: 'रिफ्रेश होत आहे...',
     },
     reports: {
       title: 'कॅफे अहवाल आणि विश्लेषण',

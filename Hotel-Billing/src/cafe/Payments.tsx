@@ -15,7 +15,7 @@ import {
   Search,
   ArrowRight,
   TrendingUp,
-  Receipt,
+  ReceiptIndianRupee,
   AlertCircle,
   FileText,
   Building2,
@@ -29,8 +29,11 @@ import {
   X,
   Filter,
   FileSpreadsheet,
+  Share2,
 } from 'lucide-react';
+import { shareBillReceiptPdf } from './sharePdf';
 import { useCafeLanguage } from './useCafeLanguage';
+import { useCountUp } from './useCountUp';
 import { Pagination } from '../common/Pagination';
 import {
   CafeTable,
@@ -236,7 +239,7 @@ export const Payments: React.FC = () => {
           icon = <FileText size={17} />;
           id = 'DUE';
         } else if (t.includes('CHEQUE')) {
-          icon = <Receipt size={17} />;
+          icon = <ReceiptIndianRupee size={17} />;
           id = 'CHEQUE';
         }
 
@@ -410,6 +413,25 @@ export const Payments: React.FC = () => {
     document.body.classList.add('printing-receipt');
     window.addEventListener('afterprint', clearPrintState, { once: true });
     window.print();
+  };
+
+  const handleShareReceiptPdf = async () => {
+    if (!activeReceiptBill) return;
+    try {
+      showToast('info', 'Generating Tax Invoice & Receipt PDF...');
+      const res = await shareBillReceiptPdf(activeReceiptBill, activeReceiptPayment, settings);
+      if (res.success) {
+        if (res.method === 'web-share') {
+          showToast('success', 'Receipt PDF shared successfully!');
+        } else if (res.method === 'download-and-whatsapp') {
+          showToast('success', 'Receipt PDF downloaded & WhatsApp opened!');
+        } else {
+          showToast('success', 'Receipt PDF downloaded!');
+        }
+      }
+    } catch (err: any) {
+      showToast('error', `Failed to share receipt: ${err?.message || 'Error'}`);
+    }
   };
 
   // Export All Over Payment Reports - CSV
@@ -918,6 +940,9 @@ export const Payments: React.FC = () => {
     return pendingBills.reduce((sum, b) => sum + b.grandTotal, 0);
   }, [pendingBills]);
 
+  const animatedTotalCollected = useCountUp(totalCollected, 750);
+  const animatedPendingAmount = useCountUp(pendingAmount, 700);
+
   const billMap = useMemo(() => {
     const map = new Map<string, CafeBill>();
     bills.forEach((b) => {
@@ -1027,7 +1052,7 @@ export const Payments: React.FC = () => {
   }, [filteredPayments, safeCurrentPage]);
 
   return (
-    <div className="payments-container">
+    <div className="payments-container animate-fade-slide-up">
       {/* 1. Executive Header */}
       <CafePageHeader
         title={dict.payments.title}
@@ -1191,7 +1216,7 @@ export const Payments: React.FC = () => {
       <CafeStatGrid minWidth="280px">
         <CafeStatCard
           label={dict.payments.totalCollections}
-          value={`₹${totalCollected.toFixed(2)}`}
+          value={`₹${animatedTotalCollected.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           variant="green"
           icon={<TrendingUp size={16} />}
           subtext={
@@ -1206,7 +1231,7 @@ export const Payments: React.FC = () => {
 
         <CafeStatCard
           label={dict.payments.dueCreditLedger}
-          value={`₹${pendingAmount.toFixed(2)}`}
+          value={`₹${animatedPendingAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           variant="amber"
           icon={<Clock size={16} />}
           subtext={
@@ -1229,7 +1254,7 @@ export const Payments: React.FC = () => {
 
       {/* 3. Unpaid Bills Queue if any */}
       {pendingBills.length > 0 && (
-        <div className="payments-queue-card">
+        <div key={`queue-${dateFilter}`} className="payments-queue-card animate-fade-slide-up">
           <div className="payments-queue-header">
             <h3 className="payments-queue-title">
               <span>Unpaid Bills Queue ({pendingBills.length})</span>
@@ -1272,6 +1297,16 @@ export const Payments: React.FC = () => {
                   >
                     <FileText size={14} />
                   </button>
+                  <button
+                    onClick={async () => {
+                      showToast('info', `Generating PDF for ${b.billNumber}...`);
+                      await shareBillReceiptPdf(b, null, settings);
+                    }}
+                    className="cafe-btn cafe-btn--outline cafe-btn--sm"
+                    title="Share Invoice (PDF)"
+                  >
+                    <Share2 size={14} />
+                  </button>
                 </div>
               </div>
             ))}
@@ -1280,7 +1315,7 @@ export const Payments: React.FC = () => {
       )}
 
       {/* 4. Main Payment History Table */}
-      <div className="payments-table-card">
+      <div key={`table-${dateFilter}-${searchQuery ? 's' : 'a'}-${selectedPaymentMethods.join('-')}-${discountFilter}-${currentPage}`} className="payments-table-card animate-fade-slide-up">
         {/* Controls Bar: Search Bar on Left, Filters on Right */}
         <div className="payments-toolbar">
           {/* Left Side: Search Bar */}
@@ -1428,7 +1463,7 @@ export const Payments: React.FC = () => {
           data={filteredPayments}
           minWidth="980px"
           emptyState={{
-            icon: <Receipt size={24} />,
+            icon: <ReceiptIndianRupee size={24} />,
             title: 'No payments recorded yet',
             description: 'Settled orders and customer payments will appear in this ledger immediately.',
           }}
@@ -1533,17 +1568,34 @@ export const Payments: React.FC = () => {
             {
               id: 'actions',
               header: dict.common.actions,
-              width: '110px',
+              width: '135px',
               align: 'right',
               render: (p) => (
-                <button
-                  onClick={() => viewReceiptForPayment(p)}
-                  className="cafe-btn cafe-btn--outline cafe-btn--sm"
-                  title="Print / View Official Tax Invoice"
-                >
-                  <Printer size={13} />
-                  <span>Receipt</span>
-                </button>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <button
+                    onClick={() => viewReceiptForPayment(p)}
+                    className="cafe-btn cafe-btn--outline cafe-btn--sm"
+                    title="Print / View Official Tax Invoice"
+                  >
+                    <Printer size={13} />
+                    <span>Receipt</span>
+                  </button>
+                  <button
+                    onClick={async () => {
+                      const linkedBill = bills.find((b) => b.id === p.billId || b.billNumber === p.billNumber);
+                      if (linkedBill) {
+                        showToast('info', `Generating PDF for ${linkedBill.billNumber}...`);
+                        await shareBillReceiptPdf(linkedBill, p, settings);
+                      } else {
+                        viewReceiptForPayment(p);
+                      }
+                    }}
+                    className="cafe-btn cafe-btn--outline cafe-btn--sm"
+                    title="Share Receipt (PDF)"
+                  >
+                    <Share2 size={13} />
+                  </button>
+                </div>
               ),
             },
           ]}
@@ -2201,7 +2253,7 @@ export const Payments: React.FC = () => {
             </div>
             ))}
 
-            <div className="modal-footer" style={{ position: 'sticky', bottom: '-20px', margin: '16px -20px -20px -20px', padding: '14px 20px', backgroundColor: 'var(--apple-surface-secondary)', borderTop: '1px solid var(--apple-border)', zIndex: 10, display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+            <div className="modal-footer" style={{ position: 'sticky', bottom: '-20px', margin: '16px -20px -20px -20px', padding: '14px 20px', backgroundColor: 'var(--apple-surface-secondary)', borderTop: '1px solid var(--apple-border)', zIndex: 10, display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 onClick={handlePrintReceipt}
@@ -2211,6 +2263,16 @@ export const Payments: React.FC = () => {
                 <span>
                   Print Official Receipt {settings?.receiptCopies === '2' ? '(2 Copies)' : ''}
                 </span>
+              </button>
+              <button
+                type="button"
+                onClick={handleShareReceiptPdf}
+                className="cafe-btn cafe-btn--outline"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                title="Share Receipt as PDF via WhatsApp / System Share"
+              >
+                <Share2 size={15} />
+                <span>Share Receipt (PDF)</span>
               </button>
               <button
                 type="button"

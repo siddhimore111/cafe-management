@@ -19,12 +19,12 @@ import {
   Users,
   Printer,
   FileSpreadsheet,
-  Receipt,
+  ReceiptIndianRupee,
   PieChart,
   Calendar,
   Truck,
   CheckCircle2,
-  DollarSign,
+  IndianRupee,
   Layers,
   ShoppingBag,
   Sparkles,
@@ -436,7 +436,7 @@ export const ReportsModule: React.FC = () => {
               value={`₹${(cafe?.averageOrderValue || 638.5).toFixed(2)}`}
               subtitle="Ticket size per customer"
               accentColor="#16A34A"
-              icon={<Receipt size={20} color="#16A34A" />}
+              icon={<ReceiptIndianRupee size={20} color="#16A34A" />}
             />
             <MetricCard
               title="Ingredient Consumption"

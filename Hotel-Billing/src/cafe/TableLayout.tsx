@@ -8,7 +8,7 @@ import {
   Grid,
   Users,
   Clock,
-  Receipt,
+  ReceiptIndianRupee,
   Sparkles,
   Search,
   Plus,
@@ -21,7 +21,6 @@ import {
   AlertCircle,
   X,
   CreditCard,
-  Utensils,
   ArrowRightLeft,
   ChevronDown,
   Check,
@@ -451,7 +450,7 @@ export const TableLayout: React.FC = () => {
   const activeSelectedOrder = selectedTable ? getActiveOrderForTable(selectedTable) : null;
 
   return (
-    <div className="cafe-floor-container">
+    <div className="cafe-floor-container animate-fade-slide-up">
       {/* 0. BACKEND ERROR ALERT BANNER */}
       {backendError && (
         <CafeAlertBanner
@@ -515,16 +514,6 @@ export const TableLayout: React.FC = () => {
             >
               <Plus size={15} strokeWidth={2.4} />
               <span>{dict.tables.addTableBtn.replace(/^\+\s*/, '')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate('/cafe/kitchen')}
-              className="cafe-btn cafe-btn--outline"
-              style={{ height: '36px' }}
-            >
-              <Utensils size={14} color="#C18553" />
-              <span>{dict.kitchen.title}</span>
             </button>
 
             <button
@@ -693,6 +682,8 @@ export const TableLayout: React.FC = () => {
       {/* 4. INTERACTIVE TABLE GRID */}
       {loading ? (
         <div
+          key={`floor-grid-${selectedSection}-${statusFilter}-${searchQuery ? 's' : 'a'}`}
+          className="cafe-floor-grid animate-fade-slide-up"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
@@ -862,6 +853,7 @@ export const TableLayout: React.FC = () => {
 
                     {/* Clean Status Pill, soft tint, no harsh border or dot */}
                     <div
+                      className="cafe-table-status-pill"
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -1034,7 +1026,7 @@ export const TableLayout: React.FC = () => {
                           onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F2E0CD'; }}
                           onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FAF0E4'; }}
                         >
-                          <Receipt size={13} />
+                          <ReceiptIndianRupee size={13} />
                           <span>Bill</span>
                         </button>
                       </>
@@ -1377,7 +1369,7 @@ export const TableLayout: React.FC = () => {
                       gap: '6px',
                     }}
                   >
-                    <Receipt size={15} />
+                    <ReceiptIndianRupee size={15} />
                     Request Bill
                   </button>
 

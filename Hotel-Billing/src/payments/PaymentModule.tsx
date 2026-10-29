@@ -5,7 +5,7 @@ import { DataTable } from '../common/DataTable';
 import { StatusBadge } from '../common/StatusBadge';
 import { Modal } from '../common/Modal';
 import { useToast } from '../context/ToastContext';
-import { CreditCard, Plus, ArrowUpRight, DollarSign } from 'lucide-react';
+import { CreditCard, Plus, ArrowUpRight, IndianRupee } from 'lucide-react';
 
 export const PaymentModule: React.FC = () => {
   const [payments, setPayments] = useState<Payment[]>([]);

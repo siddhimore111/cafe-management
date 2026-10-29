@@ -835,6 +835,162 @@
 }
 
 /* ==========================================================================
+   GLOBAL CAFE ANIMATION & TRANSITION SUITE (Apple HIG + Notion Style)
+   ========================================================================== */
+@keyframes cafeFadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cafeIconEntrance {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  70% {
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cafeSubtleAttentionPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes cafeBarGrowUp {
+  0% {
+    transform: scaleY(0);
+    opacity: 0.2;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes cafeScaleIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-fade-slide-up {
+  animation: cafeFadeSlideUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-icon-entrance {
+  animation: cafeIconEntrance 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-scale-in {
+  animation: cafeScaleIn 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Micro-interactions & Header Entrances across all Cafe pages */
+.cafe-page-header,
+.menu-header-panel,
+.settings-header-panel,
+.reports-header-panel,
+.payments-header-panel,
+.kitchen-header-panel {
+  animation: cafeFadeSlideUp 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Common stat card entrances & hover lifts */
+.cafe-stat-grid > *:nth-child(1),
+.reports-kpi-grid > *:nth-child(1) { animation-delay: 0ms; }
+.cafe-stat-grid > *:nth-child(2),
+.reports-kpi-grid > *:nth-child(2) { animation-delay: 60ms; }
+.cafe-stat-grid > *:nth-child(3),
+.reports-kpi-grid > *:nth-child(3) { animation-delay: 120ms; }
+.cafe-stat-grid > *:nth-child(4),
+.reports-kpi-grid > *:nth-child(4) { animation-delay: 180ms; }
+.cafe-stat-grid > *:nth-child(5),
+.reports-kpi-grid > *:nth-child(5) { animation-delay: 240ms; }
+.cafe-stat-grid > *:nth-child(6),
+.reports-kpi-grid > *:nth-child(6) { animation-delay: 300ms; }
+
+.cafe-stat-card,
+.reports-kpi-card,
+.cafe-floor-stat-item {
+  animation: cafeFadeSlideUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.22s ease !important;
+}
+
+.cafe-stat-card:hover,
+.reports-kpi-card:hover,
+.cafe-floor-stat-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(51, 34, 24, 0.08), 0 2px 6px rgba(51, 34, 24, 0.04) !important;
+  border-color: var(--apple-border-hover, #DEC3AA) !important;
+}
+
+.cafe-stat-card:active,
+.reports-kpi-card:active,
+.cafe-floor-stat-item:active {
+  transform: translateY(0) scale(0.995);
+}
+
+/* Button tactile feedback */
+.cafe-btn {
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 0.16s ease,
+              border-color 0.16s ease,
+              color 0.16s ease !important;
+}
+
+.cafe-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.cafe-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-slide-up,
+  .animate-icon-entrance,
+  .animate-scale-in,
+  .cafe-stat-card,
+  .reports-kpi-card,
+  .cafe-page-header,
+  .menu-header-panel,
+  .settings-header-panel,
+  .reports-header-panel,
+  .payments-header-panel,
+  .kitchen-header-panel {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
    KOT & RECEIPT PRINT RULES (Isolated to Cafe)
    ========================================================================== */
 @media print {

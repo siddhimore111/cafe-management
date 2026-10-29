@@ -1,5 +1,5 @@
 import React from 'react';
-import { Tag, Banknote, QrCode, CreditCard, Wallet, Building2, FileText, Receipt, CheckCircle, Clock } from 'lucide-react';
+import { Tag, Banknote, QrCode, CreditCard, Wallet, Building2, FileText, ReceiptIndianRupee, CheckCircle, Clock } from 'lucide-react';
 
 export type CafeBadgeVariant =
   | 'success'
@@ -160,7 +160,7 @@ export const getPaymentMethodBadgeConfig = (
     return { variant: 'danger', icon: <FileText size={13} />, label: method || 'Due / Credit' };
   }
   if (m.includes('CHEQUE')) {
-    return { variant: 'neutral', icon: <Receipt size={13} />, label: method || 'Cheque' };
+    return { variant: 'neutral', icon: <ReceiptIndianRupee size={13} />, label: method || 'Cheque' };
   }
   return { variant: 'neutral', icon: <Tag size={13} />, label: method || 'Payment' };
 };

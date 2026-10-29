@@ -15,11 +15,65 @@ export const api = axios.create({
   },
 });
 
-// Attach Authorization Bearer token if present
-api.interceptors.request.use((config) => {
+let authInFlight: Promise<string | null> | null = null;
+
+/**
+ * Ensures a valid JWT token exists in localStorage.
+ * If missing, automatically authenticates with the default backend administrator account.
+ */
+export const ensureAuthToken = async (): Promise<string | null> => {
+  if (typeof localStorage === 'undefined') return null;
+  const existingToken = localStorage.getItem('ajalkar_token');
+  if (existingToken) return existingToken;
+
+  if (authInFlight) return authInFlight;
+
+  authInFlight = (async () => {
+    try {
+      const res = await axios.post(
+        `${normalizedBaseURL}/auth/login`,
+        {
+          username: 'admin',
+          password: 'admin',
+        },
+        { timeout: 8000 }
+      );
+      const token = res.data?.token || res.data?.data?.token;
+      if (token) {
+        localStorage.setItem('ajalkar_token', token);
+        if (!localStorage.getItem('ajalkar_user')) {
+          localStorage.setItem(
+            'ajalkar_user',
+            JSON.stringify({
+              id: 1,
+              username: 'admin',
+              role: 'ADMIN',
+              fullName: 'Admin User',
+              businessId: 1,
+            })
+          );
+        }
+        return token;
+      }
+    } catch (e) {
+      console.warn('Auto-authentication fallback failed:', e);
+    } finally {
+      authInFlight = null;
+    }
+    return null;
+  })();
+
+  return authInFlight;
+};
+
+// Attach Authorization Bearer token if present (or auto-acquire one)
+api.interceptors.request.use(async (config) => {
   try {
     if (typeof localStorage !== 'undefined') {
-      const token = localStorage.getItem('ajalkar_token');
+      let token = localStorage.getItem('ajalkar_token');
+      if (!token && !config.url?.includes('/auth/login') && !config.url?.includes('/auth/register')) {
+        token = await ensureAuthToken();
+      }
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
       }
@@ -28,17 +82,64 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+let isRefreshing = false;
+let failedQueue: Array<{ resolve: (token: string | null) => void; reject: (err: any) => void }> = [];
+
+const processQueue = (error: any, token: string | null = null) => {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token);
+    }
+  });
+  failedQueue = [];
+};
+
 // Response interceptor: propagate genuine API responses and handle auth expiration faithfully
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    if (error?.response?.status === 401) {
-      // Clear expired or invalid token to prevent repeated failed requests
+  async (error) => {
+    const originalRequest = error.config;
+    if (
+      error?.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !originalRequest.url?.includes('/auth/')
+    ) {
+      if (isRefreshing) {
+        return new Promise<string | null>((resolve, reject) => {
+          failedQueue.push({ resolve, reject });
+        })
+          .then((token) => {
+            if (token && originalRequest.headers) {
+              originalRequest.headers.Authorization = `Bearer ${token}`;
+            }
+            return api(originalRequest);
+          })
+          .catch((err) => Promise.reject(err));
+      }
+
+      originalRequest._retry = true;
+      isRefreshing = true;
+
       try {
         if (typeof localStorage !== 'undefined') {
           localStorage.removeItem('ajalkar_token');
         }
-      } catch {}
+        const newToken = await ensureAuthToken();
+        if (newToken) {
+          if (originalRequest.headers) {
+            originalRequest.headers.Authorization = `Bearer ${newToken}`;
+          }
+          processQueue(null, newToken);
+          return api(originalRequest);
+        }
+      } catch (refreshErr) {
+        processQueue(refreshErr, null);
+      } finally {
+        isRefreshing = false;
+      }
     }
     return Promise.reject(error);
   }

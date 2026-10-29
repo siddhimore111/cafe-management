@@ -11,6 +11,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4, 16px);
+  animation: cafeFadeSlideUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
@@ -197,7 +198,7 @@
 .cafe-floor-card-item {
   background-color: #FFFFFF;
   border: 1px solid rgba(0, 0, 0, 0.07);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 16px 18px;
   display: flex;
   flex-direction: column;
@@ -205,17 +206,24 @@
   min-height: 162px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.22s ease !important;
   box-sizing: border-box;
   position: relative;
   outline: none;
   font-family: inherit;
+  animation: cafeFadeSlideUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .cafe-floor-card-item:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.07), 0 1px 3px rgba(0, 0, 0, 0.03);
-  border-color: rgba(0, 0, 0, 0.12);
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(51, 34, 24, 0.09), 0 2px 6px rgba(51, 34, 24, 0.04) !important;
+  border-color: #DEC3AA !important;
+}
+
+.cafe-floor-card-item:active {
+  transform: translateY(0) scale(0.985);
 }
 
 .cafe-floor-card-item:focus-visible {
@@ -631,4 +639,105 @@
 .cafe-table-overdue-pulse {
   animation: overdueTablePulse 2s infinite cubic-bezier(0.66, 0, 0, 1);
   border-color: #F59E0B !important;
+}
+
+
+/* ============================================================================
+   TABLES PAGE ANIMATION SUITE (Matching Cafe Reports & Dashboard)
+   ============================================================================ */
+
+/* Controls bar entrance */
+.cafe-floor-controls-bar {
+  animation: cafeFadeSlideUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: 60ms;
+}
+
+/* Floor Grid entrance */
+.cafe-floor-grid {
+  animation: cafeFadeSlideUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Table Cards Entrance & Staggering */
+.cafe-floor-card-item,
+.table-tile-card {
+  animation: cafeFadeSlideUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cafe-floor-card-item:nth-child(1), .table-tile-card:nth-child(1) { animation-delay: 0ms; }
+.cafe-floor-card-item:nth-child(2), .table-tile-card:nth-child(2) { animation-delay: 30ms; }
+.cafe-floor-card-item:nth-child(3), .table-tile-card:nth-child(3) { animation-delay: 60ms; }
+.cafe-floor-card-item:nth-child(4), .table-tile-card:nth-child(4) { animation-delay: 90ms; }
+.cafe-floor-card-item:nth-child(5), .table-tile-card:nth-child(5) { animation-delay: 120ms; }
+.cafe-floor-card-item:nth-child(6), .table-tile-card:nth-child(6) { animation-delay: 150ms; }
+.cafe-floor-card-item:nth-child(7), .table-tile-card:nth-child(7) { animation-delay: 180ms; }
+.cafe-floor-card-item:nth-child(8), .table-tile-card:nth-child(8) { animation-delay: 210ms; }
+.cafe-floor-card-item:nth-child(9), .table-tile-card:nth-child(9) { animation-delay: 240ms; }
+.cafe-floor-card-item:nth-child(10), .table-tile-card:nth-child(10) { animation-delay: 270ms; }
+.cafe-floor-card-item:nth-child(11), .table-tile-card:nth-child(11) { animation-delay: 300ms; }
+.cafe-floor-card-item:nth-child(12), .table-tile-card:nth-child(12) { animation-delay: 330ms; }
+.cafe-floor-card-item:nth-child(13), .table-tile-card:nth-child(13) { animation-delay: 360ms; }
+.cafe-floor-card-item:nth-child(14), .table-tile-card:nth-child(14) { animation-delay: 390ms; }
+.cafe-floor-card-item:nth-child(15), .table-tile-card:nth-child(15) { animation-delay: 420ms; }
+.cafe-floor-card-item:nth-child(16), .table-tile-card:nth-child(16) { animation-delay: 450ms; }
+.cafe-floor-card-item:nth-child(17), .table-tile-card:nth-child(17) { animation-delay: 480ms; }
+.cafe-floor-card-item:nth-child(18), .table-tile-card:nth-child(18) { animation-delay: 510ms; }
+.cafe-floor-card-item:nth-child(19), .table-tile-card:nth-child(19) { animation-delay: 540ms; }
+.cafe-floor-card-item:nth-child(20), .table-tile-card:nth-child(20) { animation-delay: 570ms; }
+.cafe-floor-card-item:nth-child(21), .table-tile-card:nth-child(21) { animation-delay: 600ms; }
+.cafe-floor-card-item:nth-child(22), .table-tile-card:nth-child(22) { animation-delay: 630ms; }
+.cafe-floor-card-item:nth-child(23), .table-tile-card:nth-child(23) { animation-delay: 660ms; }
+.cafe-floor-card-item:nth-child(24), .table-tile-card:nth-child(24) { animation-delay: 690ms; }
+
+/* Table Overdue Pulse Animation (composed with entrance) */
+.cafe-floor-card-item.cafe-table-overdue-pulse {
+  animation: cafeFadeSlideUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) both,
+             overdueTablePulse 2s 0.44s infinite cubic-bezier(0.66, 0, 0, 1) !important;
+  border-color: #F59E0B !important;
+}
+
+/* Micro-interactions for action buttons inside table tiles */
+.cafe-floor-card-item button {
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.16s ease,
+              background-color 0.16s ease,
+              border-color 0.16s ease !important;
+}
+
+.cafe-floor-card-item button:hover {
+  transform: translateY(-1px);
+}
+
+.cafe-floor-card-item button:active {
+  transform: translateY(0) scale(0.97);
+}
+
+/* Status Pill & Time Tag Subtle Entrance */
+.cafe-table-status-pill {
+  animation: cafeScaleIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.18s ease, background-color 0.18s ease;
+}
+
+.cafe-table-time-tag {
+  animation: cafeScaleIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Custom Dropdown animation */
+.cafe-custom-dropdown-menu {
+  animation: modalScaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .cafe-floor-container,
+  .cafe-floor-controls-bar,
+  .cafe-floor-grid,
+  .cafe-floor-card-item,
+  .table-tile-card,
+  .cafe-table-status-pill,
+  .cafe-table-time-tag,
+  .cafe-custom-dropdown-menu {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
 }
