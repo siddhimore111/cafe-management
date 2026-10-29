@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { cafeService } from '../services/cafeService';
+import { printBillHardware } from '../services/hardwarePrintService';
+import { CafeSettingsConfig } from '../types';
 import { CafeTable, CafeOrder } from '../types';
 import { useToast } from '../context/ToastContext';
 import { Modal } from '../common/Modal';
@@ -29,7 +31,7 @@ import {
 import { useCafeLanguage } from './useCafeLanguage';
 import { translateDbText } from './dbTranslate';
 import { useTenant } from '../hooks/useTenant';
-import { CafePageHeader, CafeAlertBanner, CafeStatCard, CafeStatGrid, CafeSearchBar, CafeLanguageSelector } from './components';
+import { CafePageHeader, CafeAlertBanner, CafeStatCard, CafeStatGrid, CafeSearchBar } from './components';
 import './TableLayout.css';
 
 /**
@@ -85,6 +87,7 @@ export const TableLayout: React.FC = () => {
 
   const [tables, setTables] = useState<CafeTable[]>([]);
   const [orders, setOrders] = useState<CafeOrder[]>([]);
+  const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [backendConnected, setBackendConnected] = useState<boolean>(true);
   const [backendError, setBackendError] = useState<string | null>(null);
@@ -301,6 +304,20 @@ export const TableLayout: React.FC = () => {
     try {
       const bill = await cafeService.requestBill(activeOrder.id);
       showToast('success', `Bill ${bill.billNumber} generated for Table ${table.tableNumber}!`);
+      // If direct thermal printing is enabled, dispatch table pre-check immediately
+      if (settings?.directPrintEnabled !== false && bill?.id) {
+        const paperWidth = (settings?.paperWidth as any) || (settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm');
+        printBillHardware(bill.id, {
+          printerName: settings?.receiptPrinter,
+          paperWidth,
+          copies: 1,
+          cutPaper: settings?.cutPaper ?? true,
+        }).then((pRes) => {
+          if (pRes?.success) {
+            showToast('success', `Pre-bill printed for Table ${table.tableNumber} on ${pRes.printerUsed || 'thermal printer'}`);
+          }
+        }).catch((e) => console.warn('Pre-bill print error:', e));
+      }
       await loadData();
     } catch (err: any) {
       showToast('error', err?.message || 'Failed to request bill');
@@ -495,7 +512,6 @@ export const TableLayout: React.FC = () => {
         subtitle={dict.tables.subtitle}
         actions={
           <>
-            <CafeLanguageSelector variant="segmented" />
 
             <button
               type="button"
@@ -543,23 +559,29 @@ export const TableLayout: React.FC = () => {
         }
       />
 
-      {/* 2. STATS & METRICS STRIP */}
+      {/* 2. STATS & METRICS STRIP (Clickable Quick-Filters) */}
       <CafeStatGrid minWidth={140} gap="12px">
         {[
-          { label: dict.tables.allTables, count: animatedTotal, variant: 'neutral' as const },
-          { label: dict.tables.available, count: animatedAvailable, variant: 'green' as const },
-          { label: dict.tables.occupied, count: animatedOccupied, variant: 'amber' as const },
-          { label: dict.tables.billed, count: animatedBilled, variant: 'blue' as const },
-          { label: dict.tables.reserved, count: animatedReserved, variant: 'purple' as const },
-          { label: dict.tables.outOfService || (language === 'Hindi' ? 'सेवा से बाहर' : language === 'Marathi' ? 'सेवेबाहेर' : 'Out of Service'), count: animatedOutOfService, variant: 'neutral' as const },
-        ].map((stat) => (
-          <CafeStatCard
-            key={stat.label}
-            label={stat.label}
-            value={stat.count}
-            variant={stat.variant}
-          />
-        ))}
+          { key: 'ALL', label: dict.tables.allTables, count: animatedTotal, variant: 'neutral' as const },
+          { key: 'AVAILABLE', label: dict.tables.available, count: animatedAvailable, variant: 'green' as const },
+          { key: 'OCCUPIED', label: dict.tables.occupied, count: animatedOccupied, variant: 'amber' as const },
+          { key: 'BILLING', label: dict.tables.billed, count: animatedBilled, variant: 'blue' as const },
+          { key: 'RESERVED', label: dict.tables.reserved, count: animatedReserved, variant: 'purple' as const },
+          { key: 'OUT_OF_SERVICE', label: dict.tables.outOfService || (language === 'Hindi' ? 'सेवा से बाहर' : language === 'Marathi' ? 'सेवेबाहेर' : 'Out of Service'), count: animatedOutOfService, variant: 'neutral' as const },
+        ].map((stat) => {
+          const isActive = statusFilter === stat.key;
+          return (
+            <CafeStatCard
+              key={stat.label}
+              label={stat.label}
+              value={stat.count}
+              variant={stat.variant}
+              interactive
+              onClick={() => setStatusFilter(stat.key)}
+              style={isActive ? { borderColor: 'var(--cafe-primary, #C18553)', boxShadow: '0 0 0 1.5px var(--cafe-primary, #C18553)' } : undefined}
+            />
+          );
+        })}
       </CafeStatGrid>
 
       {/* 3. CONTROLS: SEARCH ON LEFT, STATUS & SECTION DROPDOWNS ON RIGHT WITH SPACE BETWEEN */}
@@ -1486,7 +1508,22 @@ export const TableLayout: React.FC = () => {
               onChange={(e) => {
                 const val = e.target.value;
                 setNewTable({ ...newTable, tableNumber: val });
-                if (addTableErrors.tableNumber && val.trim()) {
+                if (addTableTouched.tableNumber) {
+                  const tableNum = val.trim();
+                  if (!tableNum) {
+                    setAddTableErrors((prev) => ({ ...prev, tableNumber: 'Table number is required (e.g. T15, VIP-1).' }));
+                  } else if (!/^[A-Za-z0-9\-_]+$/.test(tableNum)) {
+                    setAddTableErrors((prev) => ({ ...prev, tableNumber: 'Only letters, numbers, hyphens, and underscores are allowed.' }));
+                  } else if (tables.some((t) => t.tableNumber.trim().toUpperCase() === tableNum.toUpperCase())) {
+                    setAddTableErrors((prev) => ({ ...prev, tableNumber: `Table "${tableNum}" already exists! Please use a unique number.` }));
+                  } else {
+                    setAddTableErrors((prev) => {
+                      const c = { ...prev };
+                      delete c.tableNumber;
+                      return c;
+                    });
+                  }
+                } else if (addTableErrors.tableNumber && val.trim()) {
                   setAddTableErrors((prev) => {
                     const c = { ...prev };
                     delete c.tableNumber;

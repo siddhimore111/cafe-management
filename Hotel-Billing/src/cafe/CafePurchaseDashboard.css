@@ -621,6 +621,20 @@
   box-shadow: 0 0 0 3px var(--cafe-primary-ring, rgba(51, 102, 204, 0.2));
 }
 
+.cp-field--has-error input,
+.cp-field--has-error select,
+.cp-field--has-error textarea {
+  border-color: #DC2626 !important;
+  box-shadow: 0 0 0 1px #DC2626 !important;
+}
+
+.cp-field--has-error input:focus,
+.cp-field--has-error select:focus,
+.cp-field--has-error textarea:focus {
+  border-color: #DC2626 !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2) !important;
+}
+
 .cp-line-items {
   display: flex;
   flex-direction: column;

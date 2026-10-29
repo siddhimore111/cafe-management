@@ -838,13 +838,20 @@
    KOT & RECEIPT PRINT RULES (Isolated to Cafe)
    ========================================================================== */
 @media print {
-  body.printing-kot > *:not(#kot-print-root) {
+  body.printing-kot > *:not(#kot-print-root):not(.kot-print-overlay) {
     display: none !important;
   }
 
   body.printing-kot > #kot-print-root,
-  body.printing-kot > #kot-print-root * {
+  body.printing-kot > #kot-print-root *,
+  body.printing-kot > .kot-print-overlay,
+  body.printing-kot > .kot-print-overlay * {
     visibility: visible !important;
+  }
+
+  body.printing-kot .no-print,
+  body.printing-receipt .no-print {
+    display: none !important;
   }
 
   body.printing-receipt > *:not(.receipt-print-overlay) {

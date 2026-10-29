@@ -176,6 +176,98 @@ export function PurchaseDashboard() {
   const [returnDraft, setReturnDraft] = useState<ReturnDraft | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // Real-time Validation States
+  const [supplierErrors, setSupplierErrors] = useState<Record<string, string>>({});
+  const [supplierTouched, setSupplierTouched] = useState<Record<string, boolean>>({});
+
+  const validateSupplierField = (field: string, val: string) => {
+    let err = '';
+    const trimmed = (val || '').trim();
+    if (field === 'name') {
+      if (!trimmed) err = 'Supplier name is required.';
+      else if (trimmed.length < 2) err = 'Name must be at least 2 characters.';
+    } else if (field === 'phone') {
+      const digits = trimmed.replace(/\D/g, '');
+      if (digits && (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits))) {
+        err = 'Enter a valid 10-digit mobile number.';
+      }
+    } else if (field === 'email') {
+      if (trimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+        err = 'Enter a valid email address.';
+      }
+    } else if (field === 'gstin') {
+      if (trimmed && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(trimmed)) {
+        err = 'GSTIN format must be 15 alphanumeric (e.g. 27AAPFU0939F1ZV).';
+      }
+    }
+    setSupplierErrors((prev) => {
+      const next = { ...prev };
+      if (err) next[field] = err;
+      else delete next[field];
+      return next;
+    });
+    return err;
+  };
+
+  const [invoiceErrors, setInvoiceErrors] = useState<Record<string, string>>({});
+  const [invoiceTouched, setInvoiceTouched] = useState<Record<string, boolean>>({});
+
+  const validateInvoiceField = (field: string, val: any, draft = invoiceDraft) => {
+    let err = '';
+    if (field === 'invoiceNumber') {
+      if (!(val || '').trim()) err = 'Invoice number is required.';
+    } else if (field === 'supplier') {
+      if (!(val || '').trim()) err = 'Please select a supplier.';
+    } else if (field === 'invoiceDate') {
+      if (!val) err = 'Invoice date is required.';
+    } else if (field === 'totalAmount') {
+      const num = Number(val);
+      if (isNaN(num) || num <= 0) err = 'Total amount must be greater than ₹0.';
+      else if (draft && draft.paidAmount !== '' && Number(draft.paidAmount) > num) {
+        setInvoiceErrors((prev) => ({ ...prev, paidAmount: 'Amount paid cannot exceed invoice total.' }));
+      }
+    } else if (field === 'paidAmount') {
+      const paid = Number(val);
+      const total = Number(draft?.totalAmount || 0);
+      if (isNaN(paid) || paid < 0) err = 'Paid amount cannot be negative.';
+      else if (total > 0 && paid > total) err = 'Amount paid cannot exceed invoice total.';
+    }
+    setInvoiceErrors((prev) => {
+      const next = { ...prev };
+      if (err) next[field] = err;
+      else delete next[field];
+      return next;
+    });
+    return err;
+  };
+
+  const [returnErrors, setReturnErrors] = useState<Record<string, string>>({});
+  const [returnTouched, setReturnTouched] = useState<Record<string, boolean>>({});
+
+  const validateReturnField = (field: string, val: any) => {
+    let err = '';
+    if (field === 'supplier') {
+      if (!(val || '').trim()) err = 'Please select a supplier.';
+    } else if (field === 'returnDate') {
+      if (!val) err = 'Return date is required.';
+    } else if (field === 'name') {
+      if (!(val || '').trim()) err = 'Return item name is required.';
+    } else if (field === 'qty') {
+      const q = Number(val);
+      if (isNaN(q) || q <= 0) err = 'Quantity must be greater than 0.';
+    } else if (field === 'rate') {
+      const r = Number(val);
+      if (isNaN(r) || r <= 0) err = 'Rate must be greater than ₹0.';
+    }
+    setReturnErrors((prev) => {
+      const next = { ...prev };
+      if (err) next[field] = err;
+      else delete next[field];
+      return next;
+    });
+    return err;
+  };
+
   // Supplier category dropdown state
   const [isSupplierCategoryOpen, setIsSupplierCategoryOpen] = useState(false);
   const supplierCategoryRef = useRef<HTMLDivElement | null>(null);
@@ -371,7 +463,16 @@ export function PurchaseDashboard() {
 
   const saveSupplier = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!supplierDraft?.name.trim()) return;
+    if (!supplierDraft) return;
+    setSupplierTouched({ name: true, phone: true, email: true, gstin: true });
+    const errName = validateSupplierField('name', supplierDraft.name);
+    const errPhone = validateSupplierField('phone', supplierDraft.phone || '');
+    const errEmail = validateSupplierField('email', supplierDraft.email || '');
+    const errGstin = validateSupplierField('gstin', supplierDraft.gstin || '');
+    if (errName || errPhone || errEmail || errGstin) {
+      showToast('error', 'Please resolve highlighted errors in supplier form.');
+      return;
+    }
     setSaving(true);
     try {
       const savedSupplier = await cafeService.saveSupplier({
@@ -574,12 +675,18 @@ export function PurchaseDashboard() {
   const saveInvoice = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!invoiceDraft) return;
-    const totalAmount = Number(invoiceDraft.totalAmount) || 0;
-    const paidAmount = Number(invoiceDraft.paidAmount) || 0;
-    if (totalAmount <= 0 || paidAmount > totalAmount) {
-      showToast('error', 'Invoice total must be positive and amount paid cannot exceed the invoice total.');
+    setInvoiceTouched({ invoiceNumber: true, supplier: true, invoiceDate: true, totalAmount: true, paidAmount: true });
+    const errNum = validateInvoiceField('invoiceNumber', invoiceDraft.invoiceNumber, invoiceDraft);
+    const errSup = validateInvoiceField('supplier', invoiceDraft.supplier, invoiceDraft);
+    const errDate = validateInvoiceField('invoiceDate', invoiceDraft.invoiceDate, invoiceDraft);
+    const errTotal = validateInvoiceField('totalAmount', invoiceDraft.totalAmount, invoiceDraft);
+    const errPaid = validateInvoiceField('paidAmount', invoiceDraft.paidAmount, invoiceDraft);
+    if (errNum || errSup || errDate || errTotal || errPaid) {
+      showToast('error', 'Please resolve highlighted errors in invoice form.');
       return;
     }
+    const totalAmount = Number(invoiceDraft.totalAmount) || 0;
+    const paidAmount = Number(invoiceDraft.paidAmount) || 0;
     const balanceDue = Math.max(0, totalAmount - paidAmount);
     const supplier = suppliers.find((row) => row.name === invoiceDraft.supplier);
     setSaving(true);
@@ -609,12 +716,18 @@ export function PurchaseDashboard() {
   const saveReturn = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!returnDraft) return;
-    const qty = Number(returnDraft.qty) || 0;
-    const rate = Number(returnDraft.rate) || 0;
-    if (!returnDraft.name.trim() || qty <= 0 || qty * rate <= 0) {
-      showToast('error', 'Enter a return item, quantity, and a positive credit amount.');
+    setReturnTouched({ supplier: true, returnDate: true, name: true, qty: true, rate: true });
+    const errSup = validateReturnField('supplier', returnDraft.supplier);
+    const errDate = validateReturnField('returnDate', returnDraft.returnDate);
+    const errName = validateReturnField('name', returnDraft.name);
+    const errQty = validateReturnField('qty', returnDraft.qty);
+    const errRate = validateReturnField('rate', returnDraft.rate);
+    if (errSup || errDate || errName || errQty || errRate) {
+      showToast('error', 'Please resolve highlighted errors in return form.');
       return;
     }
+    const qty = Number(returnDraft.qty) || 0;
+    const rate = Number(returnDraft.rate) || 0;
     const items: CafePurchaseReturnItem[] = returnDraft.name.trim()
       ? [{ id: 1, name: returnDraft.name.trim(), qty, unit: returnDraft.unit.trim() || 'pcs', rate, amount: qty * rate }]
       : [];
@@ -2264,13 +2377,73 @@ export function PurchaseDashboard() {
       )}
 
       {supplierDraft && (
-        <Modal title={editingSupplierId ? 'Edit supplier' : 'Add supplier'} onClose={() => { setSupplierDraft(null); setEditingSupplierId(undefined); setCreateOrderAfterSupplierSaved(false); }}>
-          <form className="cp-form" onSubmit={(event) => void saveSupplier(event)}>
+        <Modal
+          title={editingSupplierId ? 'Edit supplier' : 'Add supplier'}
+          onClose={() => {
+            setSupplierDraft(null);
+            setEditingSupplierId(undefined);
+            setCreateOrderAfterSupplierSaved(false);
+            setSupplierErrors({});
+            setSupplierTouched({});
+          }}
+        >
+          <form className="cp-form" noValidate onSubmit={(event) => void saveSupplier(event)}>
             <div className="cp-form-grid">
-              <Field label="Supplier / company name"><input required value={supplierDraft.name} onChange={(event) => setSupplierDraft({ ...supplierDraft, name: event.target.value })} /></Field>
-              <Field label="Contact person"><input value={supplierDraft.contact} onChange={(event) => setSupplierDraft({ ...supplierDraft, contact: event.target.value })} /></Field>
-              <Field label={t.common.phone}><input type="tel" value={supplierDraft.phone} onChange={(event) => setSupplierDraft({ ...supplierDraft, phone: event.target.value })} /></Field>
-              <Field label="Email"><input type="email" value={supplierDraft.email} onChange={(event) => setSupplierDraft({ ...supplierDraft, email: event.target.value })} /></Field>
+              <Field label="Supplier / company name" required error={supplierTouched.name ? supplierErrors.name : undefined}>
+                <input
+                  required
+                  placeholder="e.g. Blue Tokai Roasters"
+                  value={supplierDraft.name}
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    setSupplierDraft({ ...supplierDraft, name: val });
+                    if (supplierTouched.name) validateSupplierField('name', val);
+                  }}
+                  onBlur={() => {
+                    setSupplierTouched((prev) => ({ ...prev, name: true }));
+                    validateSupplierField('name', supplierDraft.name);
+                  }}
+                />
+              </Field>
+              <Field label="Contact person">
+                <input
+                  placeholder="e.g. Amit Sharma"
+                  value={supplierDraft.contact}
+                  onChange={(event) => setSupplierDraft({ ...supplierDraft, contact: event.target.value })}
+                />
+              </Field>
+              <Field label={t.common.phone} error={supplierTouched.phone ? supplierErrors.phone : undefined}>
+                <input
+                  type="tel"
+                  placeholder="e.g. 9876543210"
+                  value={supplierDraft.phone}
+                  onChange={(event) => {
+                    const digits = event.target.value.replace(/\D/g, '').slice(0, 10);
+                    setSupplierDraft({ ...supplierDraft, phone: digits });
+                    if (supplierTouched.phone) validateSupplierField('phone', digits);
+                  }}
+                  onBlur={() => {
+                    setSupplierTouched((prev) => ({ ...prev, phone: true }));
+                    validateSupplierField('phone', supplierDraft.phone || '');
+                  }}
+                />
+              </Field>
+              <Field label="Email" error={supplierTouched.email ? supplierErrors.email : undefined}>
+                <input
+                  type="email"
+                  placeholder="e.g. orders@bluetokai.com"
+                  value={supplierDraft.email}
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    setSupplierDraft({ ...supplierDraft, email: val });
+                    if (supplierTouched.email) validateSupplierField('email', val);
+                  }}
+                  onBlur={() => {
+                    setSupplierTouched((prev) => ({ ...prev, email: true }));
+                    validateSupplierField('email', supplierDraft.email || '');
+                  }}
+                />
+              </Field>
               <Field label="Category">
                 <div ref={supplierCategoryRef} style={{ position: 'relative', width: '100%' }}>
                   <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -2383,7 +2556,21 @@ export function PurchaseDashboard() {
                   )}
                 </div>
               </Field>
-              <Field label="GSTIN"><input value={supplierDraft.gstin} onChange={(event) => setSupplierDraft({ ...supplierDraft, gstin: event.target.value.toUpperCase() })} /></Field>
+              <Field label="GSTIN" error={supplierTouched.gstin ? supplierErrors.gstin : undefined}>
+                <input
+                  placeholder="15-char e.g. 27AAPFU0939F1ZV"
+                  value={supplierDraft.gstin}
+                  onChange={(event) => {
+                    const val = event.target.value.toUpperCase().slice(0, 15);
+                    setSupplierDraft({ ...supplierDraft, gstin: val });
+                    if (supplierTouched.gstin) validateSupplierField('gstin', val);
+                  }}
+                  onBlur={() => {
+                    setSupplierTouched((prev) => ({ ...prev, gstin: true }));
+                    validateSupplierField('gstin', supplierDraft.gstin || '');
+                  }}
+                />
+              </Field>
               <Field label={t.common.status}><select value={supplierDraft.status} onChange={(event) => setSupplierDraft({ ...supplierDraft, status: event.target.value })}><option>Active</option><option>Inactive</option></select></Field>
             </div>
             <ModalActions saving={saving} onCancel={() => { setSupplierDraft(null); setCreateOrderAfterSupplierSaved(false); }} saveLabel={t.common.save} />
@@ -2407,35 +2594,256 @@ export function PurchaseDashboard() {
       )}
 
       {invoiceDraft && (
-        <Modal title="Record supplier invoice" onClose={() => setInvoiceDraft(null)}>
-          <form className="cp-form" onSubmit={(event) => void saveInvoice(event)}>
-            <Field label="Invoice number"><input required value={invoiceDraft.invoiceNumber} onChange={(event) => setInvoiceDraft({ ...invoiceDraft, invoiceNumber: event.target.value })} /></Field>
-            <Field label="Supplier"><select required value={invoiceDraft.supplier} onChange={(event) => setInvoiceDraft({ ...invoiceDraft, supplier: event.target.value })}>{suppliers.map((supplier) => <option key={supplier.id}>{supplier.name}</option>)}</select></Field>
+        <Modal
+          title="Record supplier invoice"
+          onClose={() => {
+            setInvoiceDraft(null);
+            setInvoiceErrors({});
+            setInvoiceTouched({});
+          }}
+        >
+          <form className="cp-form" noValidate onSubmit={(event) => void saveInvoice(event)}>
+            <Field label="Invoice number" required error={invoiceTouched.invoiceNumber ? invoiceErrors.invoiceNumber : undefined}>
+              <input
+                required
+                placeholder="e.g. INV-2026-089"
+                value={invoiceDraft.invoiceNumber}
+                onChange={(event) => {
+                  const val = event.target.value;
+                  setInvoiceDraft({ ...invoiceDraft, invoiceNumber: val });
+                  if (invoiceTouched.invoiceNumber) validateInvoiceField('invoiceNumber', val, invoiceDraft);
+                }}
+                onBlur={() => {
+                  setInvoiceTouched((prev) => ({ ...prev, invoiceNumber: true }));
+                  validateInvoiceField('invoiceNumber', invoiceDraft.invoiceNumber, invoiceDraft);
+                }}
+              />
+            </Field>
+            <Field label="Supplier" required error={invoiceTouched.supplier ? invoiceErrors.supplier : undefined}>
+              <select
+                required
+                value={invoiceDraft.supplier}
+                onChange={(event) => {
+                  const val = event.target.value;
+                  setInvoiceDraft({ ...invoiceDraft, supplier: val });
+                  if (invoiceTouched.supplier) validateInvoiceField('supplier', val, invoiceDraft);
+                }}
+                onBlur={() => {
+                  setInvoiceTouched((prev) => ({ ...prev, supplier: true }));
+                  validateInvoiceField('supplier', invoiceDraft.supplier, invoiceDraft);
+                }}
+              >
+                {suppliers.map((supplier) => (
+                  <option key={supplier.id}>{supplier.name}</option>
+                ))}
+              </select>
+            </Field>
             <div className="cp-form-grid">
-              <Field label="Invoice date"><input type="date" required value={invoiceDraft.invoiceDate} onChange={(event) => setInvoiceDraft({ ...invoiceDraft, invoiceDate: event.target.value })} /></Field>
-              <Field label="Due date"><input type="date" value={invoiceDraft.dueDate} onChange={(event) => setInvoiceDraft({ ...invoiceDraft, dueDate: event.target.value })} /></Field>
-              <Field label="Invoice total (₹)"><input type="number" min="0.01" step="0.01" required value={invoiceDraft.totalAmount} onChange={(event) => setInvoiceDraft({ ...invoiceDraft, totalAmount: event.target.value })} /></Field>
-              <Field label="Amount paid (₹)"><input type="number" min="0" step="0.01" max={invoiceDraft.totalAmount || undefined} required value={invoiceDraft.paidAmount} onChange={(event) => setInvoiceDraft({ ...invoiceDraft, paidAmount: event.target.value })} /></Field>
+              <Field label="Invoice date" required error={invoiceTouched.invoiceDate ? invoiceErrors.invoiceDate : undefined}>
+                <input
+                  type="date"
+                  required
+                  value={invoiceDraft.invoiceDate}
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    setInvoiceDraft({ ...invoiceDraft, invoiceDate: val });
+                    if (invoiceTouched.invoiceDate) validateInvoiceField('invoiceDate', val, invoiceDraft);
+                  }}
+                  onBlur={() => {
+                    setInvoiceTouched((prev) => ({ ...prev, invoiceDate: true }));
+                    validateInvoiceField('invoiceDate', invoiceDraft.invoiceDate, invoiceDraft);
+                  }}
+                />
+              </Field>
+              <Field label="Due date">
+                <input
+                  type="date"
+                  value={invoiceDraft.dueDate}
+                  onChange={(event) => setInvoiceDraft({ ...invoiceDraft, dueDate: event.target.value })}
+                />
+              </Field>
+              <Field label="Invoice total (₹)" required error={invoiceTouched.totalAmount ? invoiceErrors.totalAmount : undefined}>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  placeholder="0.00"
+                  value={invoiceDraft.totalAmount}
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    const updated = { ...invoiceDraft, totalAmount: val };
+                    setInvoiceDraft(updated);
+                    if (invoiceTouched.totalAmount) validateInvoiceField('totalAmount', val, updated);
+                  }}
+                  onBlur={() => {
+                    setInvoiceTouched((prev) => ({ ...prev, totalAmount: true }));
+                    validateInvoiceField('totalAmount', invoiceDraft.totalAmount, invoiceDraft);
+                  }}
+                />
+              </Field>
+              <Field label="Amount paid (₹)" required error={invoiceTouched.paidAmount ? invoiceErrors.paidAmount : undefined}>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  placeholder="0.00"
+                  value={invoiceDraft.paidAmount}
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    const updated = { ...invoiceDraft, paidAmount: val };
+                    setInvoiceDraft(updated);
+                    if (invoiceTouched.paidAmount) validateInvoiceField('paidAmount', val, updated);
+                  }}
+                  onBlur={() => {
+                    setInvoiceTouched((prev) => ({ ...prev, paidAmount: true }));
+                    validateInvoiceField('paidAmount', invoiceDraft.paidAmount, invoiceDraft);
+                  }}
+                />
+              </Field>
             </div>
-            <ModalActions saving={saving} onCancel={() => setInvoiceDraft(null)} saveLabel={t.common.save} />
+            <ModalActions
+              saving={saving}
+              onCancel={() => {
+                setInvoiceDraft(null);
+                setInvoiceErrors({});
+                setInvoiceTouched({});
+              }}
+              saveLabel={t.common.save}
+            />
           </form>
         </Modal>
       )}
 
       {returnDraft && (
-        <Modal title="Record purchase return" onClose={() => setReturnDraft(null)}>
-          <form className="cp-form" onSubmit={(event) => void saveReturn(event)}>
-            <Field label="Supplier"><select required value={returnDraft.supplier} onChange={(event) => setReturnDraft({ ...returnDraft, supplier: event.target.value })}>{suppliers.map((supplier) => <option key={supplier.id}>{supplier.name}</option>)}</select></Field>
+        <Modal
+          title="Record purchase return"
+          onClose={() => {
+            setReturnDraft(null);
+            setReturnErrors({});
+            setReturnTouched({});
+          }}
+        >
+          <form className="cp-form" noValidate onSubmit={(event) => void saveReturn(event)}>
+            <Field label="Supplier" required error={returnTouched.supplier ? returnErrors.supplier : undefined}>
+              <select
+                required
+                value={returnDraft.supplier}
+                onChange={(event) => {
+                  const val = event.target.value;
+                  setReturnDraft({ ...returnDraft, supplier: val });
+                  if (returnTouched.supplier) validateReturnField('supplier', val);
+                }}
+                onBlur={() => {
+                  setReturnTouched((prev) => ({ ...prev, supplier: true }));
+                  validateReturnField('supplier', returnDraft.supplier);
+                }}
+              >
+                {suppliers.map((supplier) => (
+                  <option key={supplier.id}>{supplier.name}</option>
+                ))}
+              </select>
+            </Field>
             <div className="cp-form-grid">
-              <Field label="Return date"><input type="date" required value={returnDraft.returnDate} onChange={(event) => setReturnDraft({ ...returnDraft, returnDate: event.target.value })} /></Field>
-              <Field label="Item"><input required value={returnDraft.name} onChange={(event) => setReturnDraft({ ...returnDraft, name: event.target.value })} /></Field>
-              <Field label={t.common.qty}><input type="number" min="0.01" step="any" required value={returnDraft.qty} onChange={(event) => setReturnDraft({ ...returnDraft, qty: event.target.value })} /></Field>
-              <Field label="Unit"><input value={returnDraft.unit} onChange={(event) => setReturnDraft({ ...returnDraft, unit: event.target.value })} /></Field>
-              <Field label="Rate (₹)"><input type="number" min="0.01" step="0.01" required value={returnDraft.rate} onChange={(event) => setReturnDraft({ ...returnDraft, rate: event.target.value })} /></Field>
-              <Field label="Reason"><input value={returnDraft.reason} onChange={(event) => setReturnDraft({ ...returnDraft, reason: event.target.value })} /></Field>
+              <Field label="Return date" required error={returnTouched.returnDate ? returnErrors.returnDate : undefined}>
+                <input
+                  type="date"
+                  required
+                  value={returnDraft.returnDate}
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    setReturnDraft({ ...returnDraft, returnDate: val });
+                    if (returnTouched.returnDate) validateReturnField('returnDate', val);
+                  }}
+                  onBlur={() => {
+                    setReturnTouched((prev) => ({ ...prev, returnDate: true }));
+                    validateReturnField('returnDate', returnDraft.returnDate);
+                  }}
+                />
+              </Field>
+              <Field label="Item" required error={returnTouched.name ? returnErrors.name : undefined}>
+                <input
+                  required
+                  placeholder="e.g. Arabica Roast Beans 1kg"
+                  value={returnDraft.name}
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    setReturnDraft({ ...returnDraft, name: val });
+                    if (returnTouched.name) validateReturnField('name', val);
+                  }}
+                  onBlur={() => {
+                    setReturnTouched((prev) => ({ ...prev, name: true }));
+                    validateReturnField('name', returnDraft.name);
+                  }}
+                />
+              </Field>
+              <Field label={t.common.qty} required error={returnTouched.qty ? returnErrors.qty : undefined}>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="any"
+                  required
+                  placeholder="0.00"
+                  value={returnDraft.qty}
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    setReturnDraft({ ...returnDraft, qty: val });
+                    if (returnTouched.qty) validateReturnField('qty', val);
+                  }}
+                  onBlur={() => {
+                    setReturnTouched((prev) => ({ ...prev, qty: true }));
+                    validateReturnField('qty', returnDraft.qty);
+                  }}
+                />
+              </Field>
+              <Field label="Unit">
+                <input
+                  placeholder="e.g. kg / packets"
+                  value={returnDraft.unit}
+                  onChange={(event) => setReturnDraft({ ...returnDraft, unit: event.target.value })}
+                />
+              </Field>
+              <Field label="Rate (₹)" required error={returnTouched.rate ? returnErrors.rate : undefined}>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  placeholder="0.00"
+                  value={returnDraft.rate}
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    setReturnDraft({ ...returnDraft, rate: val });
+                    if (returnTouched.rate) validateReturnField('rate', val);
+                  }}
+                  onBlur={() => {
+                    setReturnTouched((prev) => ({ ...prev, rate: true }));
+                    validateReturnField('rate', returnDraft.rate);
+                  }}
+                />
+              </Field>
+              <Field label="Reason">
+                <input
+                  placeholder="e.g. Damaged packaging, expired stock"
+                  value={returnDraft.reason}
+                  onChange={(event) => setReturnDraft({ ...returnDraft, reason: event.target.value })}
+                />
+              </Field>
             </div>
-            <div className="cp-order-total"><span>Credit amount</span><strong>{money((Number(returnDraft.qty) || 0) * (Number(returnDraft.rate) || 0))}</strong></div>
-            <ModalActions saving={saving} onCancel={() => setReturnDraft(null)} saveLabel={t.common.save} />
+            <div className="cp-order-total">
+              <span>Credit amount</span>
+              <strong>{money((Number(returnDraft.qty) || 0) * (Number(returnDraft.rate) || 0))}</strong>
+            </div>
+            <ModalActions
+              saving={saving}
+              onCancel={() => {
+                setReturnDraft(null);
+                setReturnErrors({});
+                setReturnTouched({});
+              }}
+              saveLabel={t.common.save}
+            />
           </form>
         </Modal>
       )}
@@ -3275,8 +3683,45 @@ function downloadCsv(rows: unknown[][], filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="cp-field"><span>{label}</span>{children}</label>;
+function Field({
+  label,
+  children,
+  error,
+  required,
+  hint,
+}: {
+  label: string;
+  children: ReactNode;
+  error?: string;
+  required?: boolean;
+  hint?: string;
+}) {
+  return (
+    <label className={`cp-field ${error ? 'cp-field--has-error' : ''}`}>
+      <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <span>
+          {label} {required && <strong style={{ color: '#DC2626', marginLeft: '2px' }}>*</strong>}
+        </span>
+        {hint && <span style={{ fontSize: '0.72rem', color: '#94A3B8', fontWeight: 'normal' }}>{hint}</span>}
+      </span>
+      {children}
+      {error && (
+        <span
+          style={{
+            color: '#DC2626',
+            fontSize: '0.74rem',
+            marginTop: '3px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px',
+            fontWeight: 500,
+          }}
+        >
+          <AlertCircle size={12} /> {error}
+        </span>
+      )}
+    </label>
+  );
 }
 
 function Modal({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {

@@ -33,9 +33,9 @@ import {
   Banknote,
   Wallet,
   Calendar,
-  CheckCircle2,
+  CheckCircle2, AlertCircle,
 } from 'lucide-react';
-import { CafePageHeader, CafeStatCard, CafeStatGrid, CafeLanguageSelector } from './components';
+import { CafePageHeader, CafeStatCard, CafeStatGrid } from './components';
 import './CafeDashboard.css';
 
 /**
@@ -125,6 +125,57 @@ export const CafeDashboard: React.FC = () => {
     time: '19:30',
     specialRequest: '',
   });
+  const [reserveErrors, setReserveErrors] = useState<{ [key: string]: string }>({});
+  const [reserveTouched, setReserveTouched] = useState<{ [key: string]: boolean }>({});
+
+  const validateReserveField = (field: string, value: any) => {
+    let error = '';
+    if (field === 'guestName') {
+      const name = (value || '').trim();
+      if (!name) {
+        error = 'Guest name is required.';
+      } else if (name.length < 2) {
+        error = 'Guest name must be at least 2 characters.';
+      } else if (name.length > 60) {
+        error = 'Guest name cannot exceed 60 characters.';
+      }
+    } else if (field === 'guestPhone') {
+      const phone = (value || '').trim().replace(/\D/g, '');
+      if (!phone) {
+        error = 'Contact phone number is required.';
+      } else if (phone.length !== 10 || !/^[6-9]\d{9}$/.test(phone)) {
+        error = 'Enter a valid 10-digit mobile number (starts with 6-9).';
+      }
+    } else if (field === 'tableNumber') {
+      if (!value) error = 'Please select a table.';
+    } else if (field === 'time') {
+      if (!value) error = 'Reservation time is required.';
+    }
+    setReserveErrors((prev) => {
+      const updated = { ...prev };
+      if (error) updated[field] = error;
+      else delete updated[field];
+      return updated;
+    });
+    return error;
+  };
+
+  const validateAllReserveFields = () => {
+    const errors: Record<string, string> = {};
+    const name = reserveForm.guestName.trim();
+    if (!name) errors.guestName = 'Guest name is required.';
+    else if (name.length < 2) errors.guestName = 'Guest name must be at least 2 characters.';
+
+    const phone = reserveForm.guestPhone.trim().replace(/\D/g, '');
+    if (!phone) errors.guestPhone = 'Contact phone number is required.';
+    else if (phone.length !== 10 || !/^[6-9]\d{9}$/.test(phone)) errors.guestPhone = 'Enter a valid 10-digit mobile number (starts with 6-9).';
+
+    if (!reserveForm.tableNumber) errors.tableNumber = 'Please select a table.';
+    if (!reserveForm.time) errors.time = 'Reservation time is required.';
+
+    setReserveErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
   // Load shared data from cafeService strictly without dummy fallbacks
   const loadData = async (includeStatic = true) => {
@@ -576,6 +627,16 @@ export const CafeDashboard: React.FC = () => {
   // Handlers connected to cafeService
   const handleReserveTable = async (e: React.FormEvent) => {
     e.preventDefault();
+    setReserveTouched({
+      tableNumber: true,
+      guestName: true,
+      guestPhone: true,
+      time: true,
+    });
+    if (!validateAllReserveFields()) {
+      showToast('error', 'Please resolve highlighted errors before reserving table.');
+      return;
+    }
     try {
       await cafeService.updateTableStatus(reserveForm.tableNumber, 'RESERVED', {
         note: reserveForm.specialRequest || `Reserved for ${reserveForm.guestName} at ${reserveForm.time}`,
@@ -583,6 +644,8 @@ export const CafeDashboard: React.FC = () => {
       });
       showToast('success', `Table ${reserveForm.tableNumber} reserved for ${reserveForm.guestName} at ${reserveForm.time}!`);
       setIsReserveModalOpen(false);
+      setReserveErrors({});
+      setReserveTouched({});
       await loadData();
     } catch (err: any) {
       showToast('error', err?.message || 'Failed to reserve table');
@@ -660,7 +723,6 @@ export const CafeDashboard: React.FC = () => {
         title={`${greeting}, ${displayName}`}
         actions={
           <>
-            <CafeLanguageSelector variant="segmented" />
 
             <button
               type="button"
@@ -1246,16 +1308,34 @@ export const CafeDashboard: React.FC = () => {
       {/* ========================================================================= */}
       <Modal
         isOpen={isReserveModalOpen}
-        onClose={() => setIsReserveModalOpen(false)}
+        onClose={() => {
+          setIsReserveModalOpen(false);
+          setReserveErrors({});
+          setReserveTouched({});
+        }}
         title="Reserve Cafe Dining Table"
       >
-        <form onSubmit={handleReserveTable} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <form onSubmit={handleReserveTable} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">Select Table</label>
+            <label className="form-label">
+              Select Table <span style={{ color: '#DC2626' }}>*</span>
+            </label>
             <select
               className="form-control"
               value={reserveForm.tableNumber}
-              onChange={(e) => setReserveForm({ ...reserveForm, tableNumber: e.target.value })}
+              onChange={(e) => {
+                const val = e.target.value;
+                setReserveForm({ ...reserveForm, tableNumber: val });
+                if (reserveTouched.tableNumber) validateReserveField('tableNumber', val);
+              }}
+              onBlur={() => {
+                setReserveTouched((prev) => ({ ...prev, tableNumber: true }));
+                validateReserveField('tableNumber', reserveForm.tableNumber);
+              }}
+              style={{
+                borderColor: reserveTouched.tableNumber && reserveErrors.tableNumber ? '#DC2626' : undefined,
+                boxShadow: reserveTouched.tableNumber && reserveErrors.tableNumber ? '0 0 0 1px #DC2626' : undefined,
+              }}
             >
               {tables.map((t) => (
                 <option key={t.id} value={t.tableNumber}>
@@ -1263,48 +1343,118 @@ export const CafeDashboard: React.FC = () => {
                 </option>
               ))}
             </select>
+            {reserveTouched.tableNumber && reserveErrors.tableNumber && (
+              <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <AlertCircle size={12} /> {reserveErrors.tableNumber}
+              </span>
+            )}
           </div>
 
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">Guest Name</label>
+            <label className="form-label">
+              Guest Name <span style={{ color: '#DC2626' }}>*</span>
+            </label>
             <input
               type="text"
               required
               className="form-control"
               placeholder="e.g. Priya Sharma"
               value={reserveForm.guestName}
-              onChange={(e) => setReserveForm({ ...reserveForm, guestName: e.target.value })}
+              onChange={(e) => {
+                const val = e.target.value;
+                setReserveForm({ ...reserveForm, guestName: val });
+                if (reserveTouched.guestName) validateReserveField('guestName', val);
+              }}
+              onBlur={() => {
+                setReserveTouched((prev) => ({ ...prev, guestName: true }));
+                validateReserveField('guestName', reserveForm.guestName);
+              }}
+              aria-invalid={!!(reserveTouched.guestName && reserveErrors.guestName)}
+              style={{
+                borderColor: reserveTouched.guestName && reserveErrors.guestName ? '#DC2626' : undefined,
+                boxShadow: reserveTouched.guestName && reserveErrors.guestName ? '0 0 0 1px #DC2626' : undefined,
+              }}
             />
+            {reserveTouched.guestName && reserveErrors.guestName && (
+              <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <AlertCircle size={12} /> {reserveErrors.guestName}
+              </span>
+            )}
           </div>
 
           <div className="cafe-form-grid-2col">
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Contact Number</label>
+              <label className="form-label">
+                Contact Number <span style={{ color: '#DC2626' }}>*</span>
+              </label>
               <input
                 type="text"
                 required
                 className="form-control"
                 placeholder="e.g. 9876543210"
                 value={reserveForm.guestPhone}
-                onChange={(e) => setReserveForm({ ...reserveForm, guestPhone: e.target.value })}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                  setReserveForm({ ...reserveForm, guestPhone: digits });
+                  if (reserveTouched.guestPhone) validateReserveField('guestPhone', digits);
+                }}
+                onBlur={() => {
+                  setReserveTouched((prev) => ({ ...prev, guestPhone: true }));
+                  validateReserveField('guestPhone', reserveForm.guestPhone);
+                }}
+                aria-invalid={!!(reserveTouched.guestPhone && reserveErrors.guestPhone)}
+                style={{
+                  borderColor: reserveTouched.guestPhone && reserveErrors.guestPhone ? '#DC2626' : undefined,
+                  boxShadow: reserveTouched.guestPhone && reserveErrors.guestPhone ? '0 0 0 1px #DC2626' : undefined,
+                }}
               />
+              {reserveTouched.guestPhone && reserveErrors.guestPhone && (
+                <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <AlertCircle size={12} /> {reserveErrors.guestPhone}
+                </span>
+              )}
             </div>
 
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Reservation Time</label>
+              <label className="form-label">
+                Reservation Time <span style={{ color: '#DC2626' }}>*</span>
+              </label>
               <input
                 type="time"
+                required
                 className="form-control"
                 value={reserveForm.time}
-                onChange={(e) => setReserveForm({ ...reserveForm, time: e.target.value })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setReserveForm({ ...reserveForm, time: val });
+                  if (reserveTouched.time) validateReserveField('time', val);
+                }}
+                onBlur={() => {
+                  setReserveTouched((prev) => ({ ...prev, time: true }));
+                  validateReserveField('time', reserveForm.time);
+                }}
+                aria-invalid={!!(reserveTouched.time && reserveErrors.time)}
+                style={{
+                  borderColor: reserveTouched.time && reserveErrors.time ? '#DC2626' : undefined,
+                  boxShadow: reserveTouched.time && reserveErrors.time ? '0 0 0 1px #DC2626' : undefined,
+                }}
               />
+              {reserveTouched.time && reserveErrors.time && (
+                <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <AlertCircle size={12} /> {reserveErrors.time}
+                </span>
+              )}
             </div>
           </div>
 
           <div style={{ display: 'flex', gap: '10px', marginTop: '12px' }}>
             <button
               type="button"
-              onClick={() => setIsReserveModalOpen(false)}
+              onClick={() => {
+                setIsReserveModalOpen(false);
+                setReserveErrors({});
+                setReserveTouched({});
+              }}
               className="cafe-btn cafe-btn--outline"
               style={{ flex: 1 }}
             >

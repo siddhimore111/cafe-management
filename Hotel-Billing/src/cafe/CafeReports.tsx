@@ -38,7 +38,7 @@ import { useToast } from '../context/ToastContext';
 import { useCafeLanguage } from './useCafeLanguage';
 import { CafeGstReportsSection } from './CafeGstReportsSection';
 import { useTenant } from '../hooks/useTenant';
-import { CafeStatCard, CafeStatGrid, CafeSearchBar, CafeTable, CafeBadge, CafeLanguageSelector } from './components';
+import { CafeStatCard, CafeStatGrid, CafeSearchBar, CafeTable, CafeBadge } from './components';
 import './CafeDashboard.css';
 import './CafeReports.css';
 
@@ -870,7 +870,6 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
 
         {/* Date Filter & Actions */}
         <div style={styles.headerActions}>
-          <CafeLanguageSelector variant="segmented" />
           <div style={styles.dateFilterWrapper}>
             <Calendar size={16} color="#6B7280" />
             <select

@@ -31,7 +31,6 @@ import {
   CafeTable,
   CafeSearchBar,
   CafeTableColumn,
-  CafeLanguageSelector,
 } from './components';
 import {
   CustomizationGroup,
@@ -820,7 +819,6 @@ export const CafeMenuManagement: React.FC = () => {
         subtitle="Configure menu recipes, categories, selling prices, and live POS item variants & customizations."
         actions={
           <>
-            <CafeLanguageSelector variant="segmented" />
 
             <button
               type="button"
