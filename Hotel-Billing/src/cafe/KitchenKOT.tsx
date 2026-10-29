@@ -28,7 +28,10 @@ import {
 } from 'lucide-react';
 import { useCafeLanguage } from './useCafeLanguage';
 import { translateDbText } from './dbTranslate';
-import { CafeAlertBanner, CafeFilterTabs, CafeSearchBar, CafeEmptyState, CafeBadge, CafeLanguageSelector } from './components';
+import { CafeAlertBanner, CafeFilterTabs, CafeSearchBar, CafeEmptyState, CafeBadge } from './components';
+import { printKotHardware } from '../services/hardwarePrintService';
+import { bluetoothPrinterService } from '../services/bluetoothPrinterService';
+import { printKotViaBluetooth } from '../services/bluetoothPrintSlipService';
 import './KitchenKOT.css';
 
 interface KitchenManagementProps {
@@ -341,8 +344,54 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
 
   // Active KOT slip for printing
   const [printingKot, setPrintingKot] = useState<CafeKOT | null>(null);
+  const [isPrintingBtKotId, setIsPrintingBtKotId] = useState<string | null>(null);
 
-  const handlePrintKOT = (kot: CafeKOT) => {
+  const handlePrintKOT = async (kot: CafeKOT) => {
+    setIsPrintingBtKotId(kot.id);
+    // 1. If Web Bluetooth is available and preferred, prompt user for Bluetooth Thermal Printer permission & print
+    if (bluetoothPrinterService.isSupported()) {
+      try {
+        const printerName = await printKotViaBluetooth(kot, settings);
+        showToast('success', `KOT #${kot.kotNumber} printed successfully via Bluetooth (${printerName})!`);
+        setIsPrintingBtKotId(null);
+        return;
+      } catch (btErr: any) {
+        console.warn('Web Bluetooth KOT print error/cancelled:', btErr);
+        if (btErr?.name === 'NotFoundError' || btErr?.message?.includes('User cancelled')) {
+          showToast('info', 'Bluetooth printer selection was cancelled.');
+          setIsPrintingBtKotId(null);
+          return;
+        }
+      }
+    }
+
+    // 2. Fallback to OS direct hardware printer spooler
+    try {
+      const kotPrinterName = settings?.kotPrinterDevice || settings?.receiptPrinter;
+      const paperWidth = (settings?.paperWidth as any) || ((kotPrinterName?.includes('58mm') || settings?.receiptPrinter?.includes('58mm')) ? '58mm' : '80mm');
+      const copies = settings?.kotCopies ? parseInt(settings.kotCopies.replace(/\D/g, '')) || 1 : 1;
+
+      const res = await printKotHardware(kot.orderId, {
+        printerName: kotPrinterName,
+        paperWidth,
+        copies,
+        cutPaper: settings?.cutPaper ?? true,
+        kotId: kot.id,
+        kotNumber: kot.kotNumber,
+      });
+
+      if (res?.success) {
+        showToast('success', `KOT #${kot.kotNumber} printed to thermal printer (${res.printerUsed || 'Ready'})!`);
+        setIsPrintingBtKotId(null);
+        return;
+      }
+    } catch (err) {
+      console.warn('Direct thermal print from kitchen screen unavailable, falling back to browser dialog:', err);
+    } finally {
+      setIsPrintingBtKotId(null);
+    }
+
+    // 3. Ultimate fallback: browser print
     setPrintingKot(kot);
   };
 
@@ -447,7 +496,6 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
 
         {/* Action Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <CafeLanguageSelector variant="segmented" />
 
           <button
             type="button"
@@ -686,7 +734,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
         <CafeEmptyState
           icon={<CheckCircle2 size={26} color="#16A34A" />}
           title="Kitchen is all caught up"
-          description="All orders have been prepared and dispatched to guests. New incoming tickets will appear here automatically."
+          description="All orders are fulfilled. New incoming tickets will appear here automatically."
         />
       ) : (
         <div
@@ -863,13 +911,16 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                       <div
                         style={{
                           fontSize: '0.75rem',
-                          color: '#B45309',
+                          color: '#92400E',
                           marginTop: '6px',
-                          fontStyle: 'italic',
-                          fontWeight: 500,
+                          padding: '4px 8px',
+                          borderRadius: '4px',
+                          backgroundColor: '#FEF3C7',
+                          border: '1px solid #FDE68A',
+                          fontWeight: 600,
                         }}
                       >
-                        Note: {kot.notes}
+                        {kot.notes}
                       </div>
                     )}
                   </div>
@@ -938,6 +989,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                   <button
                     type="button"
                     onClick={() => handlePrintKOT(kot)}
+                    disabled={isPrintingBtKotId === kot.id}
                     aria-label={`Print KOT slip for ${kot.kotNumber}`}
                     style={{
                       display: 'inline-flex',
@@ -945,23 +997,23 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                       justifyContent: 'center',
                       gap: '6px',
                       fontSize: '0.78rem',
-                      fontWeight: 600,
+                      fontWeight: 650,
                       padding: '0 14px',
                       height: '34px',
                       borderRadius: '6px',
                       border: '1px solid #E2E8F0',
                       backgroundColor: '#FFFFFF',
                       color: '#332218',
-                      cursor: 'pointer',
+                      cursor: isPrintingBtKotId === kot.id ? 'not-allowed' : 'pointer',
                       transition: 'all 0.15s ease',
                       width: '100%',
                     }}
                     onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F7F7F5'; e.currentTarget.style.borderColor = '#CBD5E1'; }}
                     onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FFFFFF'; e.currentTarget.style.borderColor = '#E2E8F0'; }}
-                    title="Print KOT Slip for Kitchen Chef"
+                    title="Print KOT Slip to Bluetooth Thermal Printer"
                   >
-                    <Printer size={14} />
-                    <span>{dict.kitchen.printSlip}</span>
+                    <Printer size={14} className={isPrintingBtKotId === kot.id ? 'animate-spin' : ''} />
+                    <span>{isPrintingBtKotId === kot.id ? 'Connecting Printer...' : dict.kitchen.printSlip}</span>
                   </button>
                 </div>
               </div>

@@ -33,6 +33,8 @@ import {
 } from 'lucide-react';
 import { useCafeLanguage } from './useCafeLanguage';
 import { printBillHardware } from '../services/hardwarePrintService';
+import { bluetoothPrinterService } from '../services/bluetoothPrinterService';
+import { printBillViaBluetooth } from '../services/bluetoothPrintSlipService';
 import { Pagination } from '../common/Pagination';
 import {
   CafeTable,
@@ -41,7 +43,6 @@ import {
   CafeStatGrid,
   CafeBadge,
   CafeSearchBar,
-  CafeLanguageSelector,
   getPaymentMethodBadgeConfig,
 } from './components';
 import './Payments.css';
@@ -378,6 +379,25 @@ export const Payments: React.FC = () => {
       setIsCollectModalOpen(false);
       setSelectedBillToPay(null);
 
+            // Auto-print receipt directly to physical thermal printer if configured
+      if (settings?.printReceiptOnPayment && res.bill?.id) {
+        const paperWidth = (settings?.paperWidth as any) || (settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm');
+        const copies = settings?.receiptCopies ? parseInt(settings.receiptCopies.replace(/\D/g, '')) || 1 : 1;
+        printBillHardware(res.bill.id, {
+          printerName: settings?.receiptPrinter,
+          paperWidth,
+          copies,
+          cutPaper: settings?.cutPaper ?? true,
+          openCashDrawer: selectedMethod === 'CASH' && (settings?.openCashDrawer ?? false),
+        })
+          .then((printRes) => {
+            if (printRes?.success) {
+              showToast('success', `Receipt auto-printed on ${printRes.printerUsed || 'thermal printer'}`);
+            }
+          })
+          .catch((err) => console.warn('Payments auto-print error:', err));
+      }
+
       // Open receipt for printing / viewing
       setActiveReceiptBill(res.bill);
       setActiveReceiptPayment(res.payment);
@@ -420,11 +440,30 @@ export const Payments: React.FC = () => {
   const handleDirectHardwarePrint = async () => {
     if (!activeReceiptBill) return;
     setIsPrintingDirect(true);
+
+    // 1. Try Bluetooth Thermal Printer first (shows browser pairing dialog)
+    if (bluetoothPrinterService.isSupported()) {
+      try {
+        const printerName = await printBillViaBluetooth(activeReceiptBill, activeReceiptPayment, settings);
+        showToast('success', `Receipt printed successfully via Bluetooth (${printerName})!`);
+        setIsPrintingDirect(false);
+        return;
+      } catch (btErr: any) {
+        console.warn('Bluetooth receipt print error/cancelled:', btErr);
+        if (btErr?.name === 'NotFoundError' || btErr?.message?.includes('User cancelled')) {
+          showToast('info', 'Bluetooth printer selection was cancelled.');
+          setIsPrintingDirect(false);
+          return;
+        }
+      }
+    }
+
+    // 2. Fallback to OS direct hardware printer spooler
     try {
       const res = await printBillHardware(activeReceiptBill.id, {
         printerName: settings?.receiptPrinter,
-        paperWidth: settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm',
-        copies: settings?.receiptCopies === '2' ? 2 : 1,
+        paperWidth: (settings?.paperWidth as any) || (settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm'),
+        copies: settings?.receiptCopies ? parseInt(settings.receiptCopies.replace(/\D/g, '')) || 1 : 1,
         cutPaper: settings?.cutPaper ?? true,
         openCashDrawer: settings?.openCashDrawer ?? false,
       });
@@ -1073,7 +1112,6 @@ export const Payments: React.FC = () => {
         subtitle={dict.payments.subtitle}
         actions={
           <>
-            <CafeLanguageSelector variant="segmented" />
 
             <button
               type="button"
@@ -1767,9 +1805,23 @@ export const Payments: React.FC = () => {
                     max={discountType === 'PERCENT' ? 100 : selectedBillToPay.subtotal}
                     value={discountValue}
                     onChange={(e) => {
-                      const v = e.target.value === '' ? '' : Math.max(0, Number(e.target.value));
+                      const raw = e.target.value;
+                      const v = raw === '' ? '' : Math.max(0, Number(raw));
                       setDiscountValue(v);
-                      if (paymentFormErrors.discount) {
+                      if (v !== '') {
+                        const dNum = Number(v);
+                        if (discountType === 'PERCENT' && (dNum < 0 || dNum > 100)) {
+                          setPaymentFormErrors((prev) => ({ ...prev, discount: 'Discount percentage must be between 0% and 100%.' }));
+                        } else if (discountType === 'FLAT' && (dNum < 0 || dNum > selectedBillToPay.subtotal)) {
+                          setPaymentFormErrors((prev) => ({ ...prev, discount: `Flat discount cannot exceed subtotal (₹${selectedBillToPay.subtotal.toFixed(2)}).` }));
+                        } else {
+                          setPaymentFormErrors((prev) => {
+                            const c = { ...prev };
+                            delete c.discount;
+                            return c;
+                          });
+                        }
+                      } else {
                         setPaymentFormErrors((prev) => {
                           const c = { ...prev };
                           delete c.discount;
