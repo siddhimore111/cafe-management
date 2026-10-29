@@ -51,7 +51,7 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
             style={{
               padding: '20px',
               borderRadius: '12px',
-              border: '1px solid var(--apple-border, #E9E9E7)',
+              border: '1px solid var(--apple-border, #EEDFCF)',
               background: '#FFFFFF',
             }}
           >
@@ -96,7 +96,7 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
             style={{
               padding: '20px',
               borderRadius: '12px',
-              border: '1px solid var(--apple-border, #E9E9E7)',
+              border: '1px solid var(--apple-border, #EEDFCF)',
               background: '#FFFFFF',
             }}
           >
@@ -181,7 +181,7 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
             style={{
               padding: '20px',
               borderRadius: '12px',
-              border: '1px solid var(--apple-border, #E9E9E7)',
+              border: '1px solid var(--apple-border, #EEDFCF)',
               background: '#FFFFFF',
               display: 'flex',
               flexDirection: 'column',
@@ -232,7 +232,7 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Printer size={14} color="#2563EB" />
+                <Printer size={14} color="#C18553" />
                 Live Thermal Simulation
               </span>
               <span

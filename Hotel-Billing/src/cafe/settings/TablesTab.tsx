@@ -84,7 +84,7 @@ export const TablesTab: React.FC<TablesTabProps> = ({
           padding: '14px 18px',
           borderRadius: '10px',
           background: '#F8FAFC',
-          border: '1px solid var(--apple-border, #E9E9E7)',
+          border: '1px solid var(--apple-border, #EEDFCF)',
           flexWrap: 'wrap',
           gap: '12px',
         }}
@@ -114,7 +114,7 @@ export const TablesTab: React.FC<TablesTabProps> = ({
         style={{
           padding: '18px',
           borderRadius: '12px',
-          border: '1px solid var(--apple-border, #E9E9E7)',
+          border: '1px solid var(--apple-border, #EEDFCF)',
           background: '#FFFFFF',
         }}
       >

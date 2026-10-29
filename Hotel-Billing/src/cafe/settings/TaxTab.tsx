@@ -53,7 +53,7 @@ export const TaxTab: React.FC<TaxTabProps> = ({ form, onChange, t }) => {
         style={{
           padding: '20px',
           borderRadius: '12px',
-          border: '1px solid var(--apple-border, #E9E9E7)',
+          border: '1px solid var(--apple-border, #EEDFCF)',
           background: '#FFFFFF',
         }}
       >
@@ -77,7 +77,7 @@ export const TaxTab: React.FC<TaxTabProps> = ({ form, onChange, t }) => {
               <div style={{ fontWeight: 700, fontSize: '0.98rem', color: '#1E293B' }}>
                 {t.gstEnableTitle || 'Enable GST Billing'}
               </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary, #787774)' }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary, #7B6252)' }}>
                 {t.gstEnableDesc || 'When enabled, tax breakdown is applied to POS sales and printed on bills.'}
               </div>
             </div>
@@ -186,8 +186,8 @@ export const TaxTab: React.FC<TaxTabProps> = ({ form, onChange, t }) => {
                           style={{
                             padding: '6px 12px',
                             borderRadius: '8px',
-                            border: isSelected ? '1.5px solid var(--apple-text-primary, #37352F)' : '1px solid #CBD5E1',
-                            background: isSelected ? 'var(--apple-surface-inset, #F1F1EF)' : '#FFFFFF',
+                            border: isSelected ? '1.5px solid var(--apple-text-primary, #332218)' : '1px solid #CBD5E1',
+                            background: isSelected ? 'var(--apple-surface-inset, #FAF0E4)' : '#FFFFFF',
                             color: isSelected ? '#1E293B' : '#475569',
                             fontWeight: isSelected ? 700 : 500,
                             fontSize: '0.8rem',
@@ -290,7 +290,7 @@ export const TaxTab: React.FC<TaxTabProps> = ({ form, onChange, t }) => {
         style={{
           padding: '20px',
           borderRadius: '12px',
-          border: '1px solid var(--apple-border, #E9E9E7)',
+          border: '1px solid var(--apple-border, #EEDFCF)',
           background: '#FFFFFF',
           display: 'flex',
           flexDirection: 'column',

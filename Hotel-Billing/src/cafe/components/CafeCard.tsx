@@ -28,7 +28,7 @@ export const CafeCard: React.FC<CafeCardProps> = ({
       className={`cafe-card ${className}`}
       style={{
         backgroundColor: 'var(--apple-surface, #FFFFFF)',
-        border: '1px solid var(--apple-border, #E9E9E7)',
+        border: '1px solid var(--apple-border, #EEDFCF)',
         borderRadius: '12px',
         boxShadow: 'var(--apple-shadow-card, 0 1px 3px rgba(0, 0, 0, 0.03))',
         boxSizing: 'border-box',
@@ -46,8 +46,8 @@ export const CafeCard: React.FC<CafeCardProps> = ({
             flexWrap: 'wrap',
             gap: '12px',
             padding: '14px 20px',
-            borderBottom: '1px solid var(--apple-border, #E9E9E7)',
-            backgroundColor: 'var(--apple-surface-secondary, #FAF9F8)',
+            borderBottom: '1px solid var(--apple-border, #EEDFCF)',
+            backgroundColor: 'var(--apple-surface-secondary, #FDF9F3)',
           }}
         >
           <div>
@@ -56,7 +56,7 @@ export const CafeCard: React.FC<CafeCardProps> = ({
                 style={{
                   fontSize: '0.98rem',
                   fontWeight: 750,
-                  color: 'var(--apple-text-primary, #37352F)',
+                  color: 'var(--apple-text-primary, #332218)',
                   margin: 0,
                   letterSpacing: '-0.01em',
                 }}
@@ -68,7 +68,7 @@ export const CafeCard: React.FC<CafeCardProps> = ({
               <p
                 style={{
                   fontSize: '0.78rem',
-                  color: 'var(--apple-text-secondary, #787774)',
+                  color: 'var(--apple-text-secondary, #7B6252)',
                   margin: '3px 0 0 0',
                 }}
               >
@@ -86,8 +86,8 @@ export const CafeCard: React.FC<CafeCardProps> = ({
         <footer
           style={{
             padding: '12px 20px',
-            borderTop: '1px solid var(--apple-border, #E9E9E7)',
-            backgroundColor: 'var(--apple-surface-secondary, #FAF9F8)',
+            borderTop: '1px solid var(--apple-border, #EEDFCF)',
+            backgroundColor: 'var(--apple-surface-secondary, #FDF9F3)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',

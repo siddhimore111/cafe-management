@@ -55,8 +55,8 @@ export const LanguageTab: React.FC<LanguageTabProps> = ({
               style={{
                 padding: '20px',
                 borderRadius: '14px',
-                border: isSelected ? '2px solid var(--apple-text-primary, #37352F)' : '1px solid #E2E8F0',
-                background: isSelected ? 'var(--apple-surface-inset, #F1F1EF)' : '#FFFFFF',
+                border: isSelected ? '2px solid var(--apple-text-primary, #332218)' : '1px solid #E2E8F0',
+                background: isSelected ? 'var(--apple-surface-inset, #FAF0E4)' : '#FFFFFF',
                 cursor: 'pointer',
                 transition: 'all 0.15s ease',
                 position: 'relative',
@@ -69,7 +69,7 @@ export const LanguageTab: React.FC<LanguageTabProps> = ({
                     width: '20px',
                     height: '20px',
                     borderRadius: '50%',
-                    border: isSelected ? '5px solid var(--apple-text-primary, #37352F)' : '2px solid #CBD5E1',
+                    border: isSelected ? '5px solid var(--apple-text-primary, #332218)' : '2px solid #CBD5E1',
                     background: '#FFFFFF',
                   }}
                 />

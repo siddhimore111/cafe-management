@@ -572,7 +572,7 @@ export const CafeMenuManagement: React.FC = () => {
               overflow: 'hidden',
               flexShrink: 0,
               background: '#F7F7F5',
-              border: '1px solid #E9E9E7',
+              border: '1px solid #EEDFCF',
             }}
           >
             <img
@@ -613,13 +613,13 @@ export const CafeMenuManagement: React.FC = () => {
             </div>
           </div>
           <div>
-            <div style={{ fontWeight: 600, fontSize: '0.92rem', color: 'var(--text-primary, #37352F)', lineHeight: 1.3 }}>
+            <div style={{ fontWeight: 600, fontSize: '0.92rem', color: 'var(--text-primary, #332218)', lineHeight: 1.3 }}>
               {translateDbText(row.itemName, language)}
             </div>
             <div
               style={{
                 fontSize: '0.78rem',
-                color: 'var(--text-secondary, #787774)',
+                color: 'var(--text-secondary, #7B6252)',
                 maxWidth: '240px',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -639,7 +639,7 @@ export const CafeMenuManagement: React.FC = () => {
       sortable: true,
       sortKey: 'categoryName',
       render: (row: CafeMenuItem) => (
-        <span style={{ fontSize: '0.88rem', color: 'var(--text-primary, #37352F)', fontWeight: 500 }}>
+        <span style={{ fontSize: '0.88rem', color: 'var(--text-primary, #332218)', fontWeight: 500 }}>
           {translateDbText(row.categoryName, language)}
         </span>
       ),
@@ -653,7 +653,7 @@ export const CafeMenuManagement: React.FC = () => {
         <span
           style={{
             fontWeight: 700,
-            color: 'var(--text-primary, #37352F)',
+            color: 'var(--text-primary, #332218)',
             fontSize: '0.95rem',
             fontVariantNumeric: 'tabular-nums',
             display: 'inline-block',
@@ -679,9 +679,9 @@ export const CafeMenuManagement: React.FC = () => {
                 gap: '4px',
                 padding: '2px 8px',
                 borderRadius: '6px',
-                background: isExempt ? '#F1F1EF' : '#EFF6FF',
-                color: isExempt ? '#787774' : '#2563EB',
-                border: isExempt ? '1px solid #E9E9E7' : '1px solid #BFDBFE',
+                background: isExempt ? '#FAF0E4' : '#FAF0E4',
+                color: isExempt ? '#7B6252' : '#C18553',
+                border: isExempt ? '1px solid #EEDFCF' : '1px solid #E8CFB8',
                 fontSize: '0.75rem',
                 fontWeight: 600,
                 width: 'fit-content',
@@ -690,7 +690,7 @@ export const CafeMenuManagement: React.FC = () => {
               <span>{isExempt ? pref : `${rate}% GST`}</span>
               {row.taxInclusive && <span style={{ fontSize: '0.70rem', opacity: 0.8 }}>(Inc)</span>}
             </span>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #787774)' }}>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #7B6252)' }}>
               HSN: {hsn}
             </span>
           </div>
@@ -715,7 +715,7 @@ export const CafeMenuManagement: React.FC = () => {
               <div
                 style={{
                   fontSize: '0.72rem',
-                  color: 'var(--text-secondary, #787774)',
+                  color: 'var(--text-secondary, #7B6252)',
                   maxWidth: '180px',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -735,8 +735,8 @@ export const CafeMenuManagement: React.FC = () => {
     {
       header: 'PREP TIME',
       render: (row: CafeMenuItem) => (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.82rem', color: 'var(--text-secondary, #787774)' }}>
-          <Clock size={13} color="var(--text-secondary, #787774)" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.82rem', color: 'var(--text-secondary, #7B6252)' }}>
+          <Clock size={13} color="var(--text-secondary, #7B6252)" />
           <span>{row.preparationTimeMins} mins</span>
         </div>
       ),
@@ -770,8 +770,8 @@ export const CafeMenuManagement: React.FC = () => {
               height: '32px',
               padding: '0 10px',
               backgroundColor: '#FFFFFF',
-              borderColor: 'var(--border-default, #E9E9E7)',
-              color: 'var(--text-primary, #37352F)',
+              borderColor: 'var(--border-default, #EEDFCF)',
+              color: 'var(--text-primary, #332218)',
             }}
           >
             <Edit3 size={13} />
@@ -910,7 +910,7 @@ export const CafeMenuManagement: React.FC = () => {
                 borderRadius: '8px',
                 border: 'none',
                 background: modalTab === 'details' ? '#FFFFFF' : 'transparent',
-                color: modalTab === 'details' ? 'var(--primary, #3366CC)' : 'var(--text-secondary, #787774)',
+                color: modalTab === 'details' ? 'var(--primary, #C18553)' : 'var(--text-secondary, #7B6252)',
                 fontWeight: modalTab === 'details' ? 800 : 600,
                 fontSize: '0.85rem',
                 cursor: 'pointer',
@@ -939,7 +939,7 @@ export const CafeMenuManagement: React.FC = () => {
                 borderRadius: '8px',
                 border: 'none',
                 background: modalTab === 'variants' ? '#FFFFFF' : 'transparent',
-                color: modalTab === 'variants' ? 'var(--primary, #3366CC)' : 'var(--text-secondary, #787774)',
+                color: modalTab === 'variants' ? 'var(--primary, #C18553)' : 'var(--text-secondary, #7B6252)',
                 fontWeight: modalTab === 'variants' ? 800 : 600,
                 fontSize: '0.85rem',
                 cursor: 'pointer',
@@ -1130,8 +1130,8 @@ export const CafeMenuManagement: React.FC = () => {
                                   width: '100%',
                                   padding: '8px 12px',
                                   textAlign: 'left',
-                                  background: isSelected ? '#EFF6FF' : 'transparent',
-                                  color: isSelected ? 'var(--primary, #3366CC)' : '#334155',
+                                  background: isSelected ? '#FAF0E4' : 'transparent',
+                                  color: isSelected ? 'var(--primary, #C18553)' : '#334155',
                                   fontWeight: isSelected ? 650 : 500,
                                   fontSize: '0.82rem',
                                   borderRadius: '6px',
@@ -1143,7 +1143,7 @@ export const CafeMenuManagement: React.FC = () => {
                                 }}
                               >
                                 <span>{c}</span>
-                                {isSelected && <Check size={14} color="var(--primary, #3366CC)" strokeWidth={2.5} />}
+                                {isSelected && <Check size={14} color="var(--primary, #C18553)" strokeWidth={2.5} />}
                               </button>
                             );
                           })}
@@ -1363,7 +1363,7 @@ export const CafeMenuManagement: React.FC = () => {
                       flexShrink: 0,
                     }}
                   >
-                    <UploadCloud size={16} color="#3366CC" />
+                    <UploadCloud size={16} color="#C18553" />
                     <span>Upload Image</span>
                   </button>
 
@@ -1575,7 +1575,7 @@ export const CafeMenuManagement: React.FC = () => {
                                     width: '100%',
                                     padding: '8px 10px',
                                     textAlign: 'left',
-                                    background: isSelected ? '#EFF6FF' : 'transparent',
+                                    background: isSelected ? '#FAF0E4' : 'transparent',
                                     color: '#1E293B',
                                     borderRadius: '6px',
                                     border: 'none',
@@ -1587,14 +1587,14 @@ export const CafeMenuManagement: React.FC = () => {
                                   }}
                                 >
                                   <div>
-                                    <div style={{ fontWeight: 700, fontSize: '0.82rem', color: isSelected ? 'var(--primary, #3366CC)' : '#0F172A' }}>
+                                    <div style={{ fontWeight: 700, fontSize: '0.82rem', color: isSelected ? 'var(--primary, #C18553)' : '#0F172A' }}>
                                       {h.code} ({h.taxRate}%)
                                     </div>
                                     <div style={{ fontSize: '0.72rem', color: '#64748B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '240px' }}>
                                       {h.description}
                                     </div>
                                   </div>
-                                  {isSelected && <Check size={14} color="var(--primary, #3366CC)" strokeWidth={2.5} />}
+                                  {isSelected && <Check size={14} color="var(--primary, #C18553)" strokeWidth={2.5} />}
                                 </button>
                               );
                             })}
@@ -1898,7 +1898,7 @@ export const CafeMenuManagement: React.FC = () => {
                                 width: '22px',
                                 height: '22px',
                                 borderRadius: '50%',
-                                backgroundColor: 'var(--primary, #3366CC)',
+                                backgroundColor: 'var(--primary, #C18553)',
                                 color: '#FFFFFF',
                                 fontSize: '0.72rem',
                                 fontWeight: 800,
@@ -2092,7 +2092,7 @@ export const CafeMenuManagement: React.FC = () => {
                               gap: '4px',
                               fontSize: '0.76rem',
                               fontWeight: 700,
-                              color: 'var(--text-primary, #37352F)',
+                              color: 'var(--text-primary, #332218)',
                               background: '#ECFDF5',
                               border: '1px solid #A7F3D0',
                               borderRadius: '6px',
@@ -2116,9 +2116,9 @@ export const CafeMenuManagement: React.FC = () => {
                       width: '100%',
                       padding: '12px',
                       borderRadius: '10px',
-                      border: '1.5px dashed var(--primary, #3366CC)',
+                      border: '1.5px dashed var(--primary, #C18553)',
                       background: '#F0FDF4',
-                      color: 'var(--text-primary, #37352F)',
+                      color: 'var(--text-primary, #332218)',
                       fontWeight: 750,
                       fontSize: '0.84rem',
                       display: 'flex',
@@ -2180,7 +2180,7 @@ export const CafeMenuManagement: React.FC = () => {
             }}
           >
             <div style={{ fontSize: '0.8rem', color: '#64748B' }}>
-              Base Price: <strong style={{ color: 'var(--text-primary, #37352F)' }}>₹{Number(itemForm.price || 0).toFixed(2)}</strong>
+              Base Price: <strong style={{ color: 'var(--text-primary, #332218)' }}>₹{Number(itemForm.price || 0).toFixed(2)}</strong>
               {hasCustomizations && (
                 <span style={{ marginLeft: '8px', color: '#B45309', fontWeight: 700 }}>
                   ({customizationGroups.length} Customization Groups)

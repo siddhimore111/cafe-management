@@ -89,8 +89,8 @@ export const Sidebar: React.FC = () => {
       case 'CAFE': 
         return { 
           title: 'Cafe & Bistro', 
-          icon: <Coffee size={20} color="#D4AF37" />, 
-          accentColor: 'var(--primary, #3366CC)', 
+          icon: <Coffee size={20} color="#C18553" />, 
+          accentColor: '#C18553', 
           badgeClass: 'badge-cafe', 
         }; 
       default: 
@@ -131,13 +131,13 @@ export const Sidebar: React.FC = () => {
                 width: '32px',
                 height: '32px',
                 borderRadius: '6px',
-                background: 'var(--primary, #3366CC)',
+                background: activeIndustryCode === 'CAFE' ? '#C18553' : 'var(--primary, #3366CC)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0,
                 color: '#FFFFFF',
-                boxShadow: '0 1px 3px rgba(51, 102, 204, 0.25)',
+                boxShadow: activeIndustryCode === 'CAFE' ? '0 1px 3px rgba(193, 133, 83, 0.35)' : '0 1px 3px rgba(51, 102, 204, 0.25)',
                 overflow: 'hidden',
               }}
             >
@@ -393,7 +393,7 @@ export const Sidebar: React.FC = () => {
           }} 
         > 
           <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '4px' }}> 
-            <Crown size={15} color="#3366CC" /> 
+            <Crown size={15} color={activeIndustryCode === 'CAFE' ? '#C18553' : '#3366CC'} /> 
             <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary, #37352F)' }}>
               {activeIndustryCode === 'HOTEL'
                 ? 'Hospitality Elite Plan'
@@ -419,7 +419,25 @@ export const Sidebar: React.FC = () => {
             Upgrade Plan 
           </button> 
         </div> 
-      </div> 
+              {activeIndustryCode === 'CAFE' && (
+          <div
+            style={{
+              padding: '10px 16px 14px',
+              textAlign: 'center',
+              fontStyle: 'italic',
+              fontFamily: "'Playfair Display', Georgia, serif",
+              fontSize: '0.88rem',
+              color: '#DEC3AA',
+              letterSpacing: '0.03em',
+              opacity: 0.95,
+              userSelect: 'none',
+              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+            }}
+          >
+            Good Food, Better Mood
+          </div>
+        )}
+      </div>
     </aside> 
     </>
   ); 

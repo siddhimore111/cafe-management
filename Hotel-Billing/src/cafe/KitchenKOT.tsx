@@ -435,7 +435,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#37352F' }}>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#332218' }}>
               {dict.kitchen.title}
             </h1>
          
@@ -464,9 +464,9 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
               minHeight: '36px',
               padding: '0 16px',
               borderRadius: '8px',
-              border: '1px solid #E9E9E7',
+              border: '1px solid #EEDFCF',
               background: '#FFFFFF',
-              color: '#37352F',
+              color: '#332218',
             }}
           >
             <RefreshCw size={15} className={isRefreshing ? 'animate-spin' : ''} />
@@ -500,7 +500,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
           flexWrap: 'wrap',
           gap: '14px',
           borderRadius: '12px',
-          border: '1px solid #E9E9E7',
+          border: '1px solid #EEDFCF',
           background: '#FFFFFF',
         }}
       >
@@ -609,8 +609,8 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                       justifyContent: 'space-between',
                       borderRadius: '6px',
                       border: 'none',
-                      backgroundColor: isSelected ? '#EFF6FF' : 'transparent',
-                      color: isSelected ? 'var(--primary, #3366CC)' : '#334155',
+                      backgroundColor: isSelected ? '#FAF0E4' : 'transparent',
+                      color: isSelected ? 'var(--primary, #C18553)' : '#334155',
                       fontSize: '0.82rem',
                       fontWeight: isSelected ? 650 : 500,
                       cursor: 'pointer',
@@ -632,7 +632,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                         padding: '1px 7px',
                         borderRadius: '999px',
                         backgroundColor: isSelected ? 'rgba(51, 102, 204, 0.14)' : '#F1F5F9',
-                        color: isSelected ? 'var(--primary, #3366CC)' : '#64748B',
+                        color: isSelected ? 'var(--primary, #C18553)' : '#64748B',
                       }}
                     >
                       {opt.count}
@@ -668,17 +668,17 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                 padding: '16px',
                 borderRadius: '12px',
                 background: '#F7F6F3',
-                border: '1px solid #E9E9E7',
+                border: '1px solid #EEDFCF',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '16px',
                 opacity: 0.7,
               }}
             >
-              <div style={{ height: '32px', background: '#E9E9E7', borderRadius: '6px' }} />
-              <div style={{ height: '48px', background: '#E9E9E7', borderRadius: '6px' }} />
-              <div style={{ height: '80px', background: '#E9E9E7', borderRadius: '6px' }} />
-              <div style={{ height: '32px', background: '#E9E9E7', borderRadius: '6px', marginTop: 'auto' }} />
+              <div style={{ height: '32px', background: '#EEDFCF', borderRadius: '6px' }} />
+              <div style={{ height: '48px', background: '#EEDFCF', borderRadius: '6px' }} />
+              <div style={{ height: '80px', background: '#EEDFCF', borderRadius: '6px' }} />
+              <div style={{ height: '32px', background: '#EEDFCF', borderRadius: '6px', marginTop: 'auto' }} />
             </div>
           ))}
         </div>
@@ -743,7 +743,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                   {/* 1. Ticket Header: Table/Destination left, Status & Time right */}
                   <div
                     style={{
-                      borderBottom: '1px solid #F1F1EF',
+                      borderBottom: '1px solid #FAF0E4',
                       paddingBottom: '12px',
                       marginBottom: '12px',
                     }}
@@ -769,7 +769,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                             {isDineIn ? 'DINE-IN' : isDelivery ? 'DELIVERY' : 'TAKEAWAY'}
                           </CafeBadge>
                         </div>
-                        <div style={{ fontSize: '0.76rem', color: '#787774', marginTop: '3px', display: 'flex', gap: '6px', alignItems: 'center' }}>
+                        <div style={{ fontSize: '0.76rem', color: '#7B6252', marginTop: '3px', display: 'flex', gap: '6px', alignItems: 'center' }}>
                           <span style={{ fontWeight: 600 }}>{kot.kotNumber}</span>
                           <span>•</span>
                           <span>Order #{kot.orderNumber}</span>
@@ -787,13 +787,13 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                             borderRadius: '9999px',
                             backgroundColor:
                               currentStatus === 'PREPARING'
-                                ? '#EFF6FF'
+                                ? '#FAF0E4'
                                 : currentStatus === 'READY'
                                 ? '#ECFDF5'
                                 : '#F7F7F5',
                             color:
                               currentStatus === 'PREPARING'
-                                ? '#1D4ED8'
+                                ? '#8C5B3D'
                                 : currentStatus === 'READY'
                                 ? '#15803D'
                                 : '#5A5A58',
@@ -808,7 +808,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                               borderRadius: '50%',
                               backgroundColor:
                                 currentStatus === 'PREPARING'
-                                  ? '#3366CC'
+                                  ? '#C18553'
                                   : currentStatus === 'READY'
                                   ? '#16A34A'
                                   : '#94A3B8',
@@ -825,7 +825,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                             gap: '4px',
                             fontSize: '0.72rem',
                             fontWeight: 700,
-                            color: isCritical ? '#DC2626' : isUrgent ? '#D97706' : '#787774',
+                            color: isCritical ? '#DC2626' : isUrgent ? '#D97706' : '#7B6252',
                             backgroundColor: isCritical ? '#FEF2F2' : isUrgent ? '#FFFBEB' : '#F7F7F5',
                             padding: '3px 8px',
                             borderRadius: '6px',
@@ -892,12 +892,12 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                         key={idx}
                         style={{
                           padding: '4px 0',
-                          borderBottom: idx < kot.items.length - 1 ? '1px dashed #F1F1EF' : 'none',
+                          borderBottom: idx < kot.items.length - 1 ? '1px dashed #FAF0E4' : 'none',
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
                           <span style={{ fontWeight: 600, fontSize: '0.88rem', color: '#22201D', lineHeight: 1.3 }}>
-                            <span style={{ color: '#3366CC', fontWeight: 700, marginRight: '6px' }}>{item.quantity}×</span>
+                            <span style={{ color: '#C18553', fontWeight: 700, marginRight: '6px' }}>{item.quantity}×</span>
                             {translateDbText(item.itemName, language)}
                           </span>
                         </div>
@@ -926,7 +926,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                 {/* 3. Bottom Actions: Print Slip */}
                 <div
                   style={{
-                    borderTop: '1px solid #F1F1EF',
+                    borderTop: '1px solid #FAF0E4',
                     paddingTop: '12px',
                     marginTop: 'auto',
                     display: 'flex',
@@ -951,7 +951,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                       borderRadius: '6px',
                       border: '1px solid #E2E8F0',
                       backgroundColor: '#FFFFFF',
-                      color: '#37352F',
+                      color: '#332218',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease',
                       width: '100%',

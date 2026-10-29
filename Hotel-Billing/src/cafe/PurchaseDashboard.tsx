@@ -666,9 +666,9 @@ export function PurchaseDashboard() {
                   padding: '6px 14px',
                   borderRadius: '8px',
                   border: '1px solid',
-                  borderColor: activeTab === tab ? '#2563EB' : '#E2E8F0',
-                  background: activeTab === tab ? '#EFF6FF' : '#FFFFFF',
-                  color: activeTab === tab ? '#2563EB' : '#64748B',
+                  borderColor: activeTab === tab ? '#C18553' : '#EEDFCF',
+                  background: activeTab === tab ? '#FAF0E4' : '#FFFFFF',
+                  color: activeTab === tab ? '#C18553' : '#7B6252',
                   fontWeight: activeTab === tab ? 750 : 500,
                   fontSize: '0.82rem',
                   cursor: 'pointer',
@@ -866,7 +866,7 @@ export function PurchaseDashboard() {
                 </div>
 
                 {orderDraft.photoUrl && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 12px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', marginBottom: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 12px', background: '#F8FAFC', border: '1px solid #EEDFCF', borderRadius: '8px', marginBottom: '16px' }}>
                     <img src={orderDraft.photoUrl} alt="Receipt Attachment" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '6px' }} />
                     <span style={{ fontSize: '13px', fontWeight: 600, color: '#1E293B' }}>Receipt / Bill Photo Attached</span>
                     <button
@@ -906,7 +906,7 @@ export function PurchaseDashboard() {
                           const computedAmount = lineAmounts(item).amount;
                           return (
                             <tr key={item.id ?? index}>
-                              <td style={{ color: '#64748B', fontWeight: 600 }}>{index + 1}</td>
+                              <td style={{ color: '#7B6252', fontWeight: 600 }}>{index + 1}</td>
                               <td>
                                 <input
                                   type="text"
@@ -1148,8 +1148,8 @@ export function PurchaseDashboard() {
                     <span className="cp-stat-value">{pendingOrders}</span>
                     <span className="cp-stat-sub">{completedOrders} orders completed</span>
                   </div>
-                  <div className="cp-stat-icon-wrap" style={{ backgroundColor: '#EFF6FF' }}>
-                    <Bell size={22} color="#2563EB" />
+                  <div className="cp-stat-icon-wrap" style={{ backgroundColor: '#FAF0E4' }}>
+                    <Bell size={22} color="#C18553" />
                   </div>
                 </div>
 
@@ -1203,8 +1203,8 @@ export function PurchaseDashboard() {
                 {/* Action Card 2: Supplier Directory */}
                 <div className="cp-action-card cp-action-card--blue">
                   <div className="cp-action-card-left">
-                    <div className="cp-action-card-icon" style={{ backgroundColor: '#EFF6FF' }}>
-                      <Users size={22} color="#2563EB" />
+                    <div className="cp-action-card-icon" style={{ backgroundColor: '#FAF0E4' }}>
+                      <Users size={22} color="#C18553" />
                     </div>
                     <div>
                       <div className="cp-action-card-title">Supplier Directory</div>
@@ -1537,7 +1537,7 @@ export function PurchaseDashboard() {
                               </td>
                               <td>
                                 <div style={{ fontWeight: 650, color: '#1E293B' }}>{order.poNumber}</div>
-                                <div style={{ fontSize: '12px', color: '#64748B' }}>{order.supplier}</div>
+                                <div style={{ fontSize: '12px', color: '#7B6252' }}>{order.supplier}</div>
                               </td>
                               <td style={{ color: '#475569', fontSize: '13px' }}>
                                 {displayDate(order.orderDate)}
@@ -1545,11 +1545,11 @@ export function PurchaseDashboard() {
                               <td style={{ textAlign: 'center', fontWeight: 700, color: '#0F172A' }}>
                                 {item.qty}
                               </td>
-                              <td style={{ color: '#64748B' }}>{item.unit || '—'}</td>
-                              <td style={{ textAlign: 'right', color: '#334155', fontVariantNumeric: 'tabular-nums' }}>
+                              <td style={{ color: '#7B6252' }}>{item.unit || '—'}</td>
+                              <td style={{ textAlign: 'right', color: '#7B6252', fontVariantNumeric: 'tabular-nums' }}>
                                 ₹{Number(item.rate).toFixed(2)}
                               </td>
-                              <td style={{ textAlign: 'right', color: '#64748B', fontVariantNumeric: 'tabular-nums' }}>
+                              <td style={{ textAlign: 'right', color: '#7B6252', fontVariantNumeric: 'tabular-nums' }}>
                                 {Number(item.tax) || 0}%
                               </td>
                               <td
@@ -1663,7 +1663,7 @@ export function PurchaseDashboard() {
                       }}
                     />
                   </div>
-                  <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600 }}>
+                  <div style={{ fontSize: '13px', color: '#7B6252', fontWeight: 600 }}>
                     {receipts.length} Goods Receipts
                   </div>
                 </div>
@@ -1695,9 +1695,9 @@ export function PurchaseDashboard() {
                               <td style={{ fontWeight: 750, color: '#0F172A', fontSize: '13.5px' }}>
                                 {receipt.grnNumber}
                               </td>
-                              <td style={{ color: '#334155', fontWeight: 600 }}>{receipt.poNumber}</td>
+                              <td style={{ color: '#7B6252', fontWeight: 600 }}>{receipt.poNumber}</td>
                               <td style={{ color: '#475569' }}>{receipt.supplier}</td>
-                              <td style={{ color: '#64748B', fontSize: '13px' }}>
+                              <td style={{ color: '#7B6252', fontSize: '13px' }}>
                                 {displayDate(receipt.receivedDate)}
                               </td>
                               <td style={{ textAlign: 'center' }}>
@@ -1841,7 +1841,7 @@ export function PurchaseDashboard() {
                           <tr key={supplier.id}>
                             <td style={{ fontWeight: 750, color: '#0F172A' }}>{supplier.name}</td>
                             <td style={{ color: '#475569' }}>{supplier.contact || '—'}</td>
-                            <td style={{ color: '#64748B', fontVariantNumeric: 'tabular-nums' }}>
+                            <td style={{ color: '#7B6252', fontVariantNumeric: 'tabular-nums' }}>
                               {supplier.phone || '—'}
                             </td>
                             <td style={{ textAlign: 'center' }}>
@@ -1980,7 +1980,7 @@ export function PurchaseDashboard() {
                       }}
                     />
                   </div>
-                  <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600 }}>
+                  <div style={{ fontSize: '13px', color: '#7B6252', fontWeight: 600 }}>
                     {invoices.length} Invoices recorded
                   </div>
                 </div>
@@ -2019,9 +2019,9 @@ export function PurchaseDashboard() {
                                 <td style={{ fontWeight: 750, color: '#0F172A', fontSize: '13.5px' }}>
                                   {inv.invoiceNumber}
                                 </td>
-                                <td style={{ color: '#334155', fontWeight: 500 }}>{inv.supplier}</td>
-                                <td style={{ color: '#64748B', fontSize: '13px' }}>{displayDate(inv.invoiceDate)}</td>
-                                <td style={{ color: '#64748B', fontSize: '13px' }}>{displayDate(inv.dueDate) || '—'}</td>
+                                <td style={{ color: '#7B6252', fontWeight: 500 }}>{inv.supplier}</td>
+                                <td style={{ color: '#7B6252', fontSize: '13px' }}>{displayDate(inv.invoiceDate)}</td>
+                                <td style={{ color: '#7B6252', fontSize: '13px' }}>{displayDate(inv.dueDate) || '—'}</td>
                                 <td style={{ textAlign: 'center' }}>
                                   <span
                                     className={
@@ -2154,7 +2154,7 @@ export function PurchaseDashboard() {
                       }}
                     />
                   </div>
-                  <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600 }}>
+                  <div style={{ fontSize: '13px', color: '#7B6252', fontWeight: 600 }}>
                     {returns.length} Purchase Returns
                   </div>
                 </div>
@@ -2193,9 +2193,9 @@ export function PurchaseDashboard() {
                                 <td style={{ fontWeight: 750, color: '#0F172A', fontSize: '13.5px' }}>
                                   {ret.returnNumber}
                                 </td>
-                                <td style={{ color: '#334155', fontWeight: 500 }}>{ret.supplier}</td>
-                                <td style={{ color: '#64748B', fontSize: '13px' }}>{displayDate(ret.returnDate)}</td>
-                                <td style={{ color: '#64748B', fontSize: '13px' }}>{ret.reason || '—'}</td>
+                                <td style={{ color: '#7B6252', fontWeight: 500 }}>{ret.supplier}</td>
+                                <td style={{ color: '#7B6252', fontSize: '13px' }}>{displayDate(ret.returnDate)}</td>
+                                <td style={{ color: '#7B6252', fontSize: '13px' }}>{ret.reason || '—'}</td>
                                 <td style={{ textAlign: 'center' }}>
                                   <span className={isCompleted ? 'cp-badge-active' : 'cp-badge-pending'}>
                                     {ret.status || 'Pending'}
@@ -2295,7 +2295,7 @@ export function PurchaseDashboard() {
                         transform: 'translateY(-50%)',
                         background: 'none',
                         border: 'none',
-                        color: '#64748B',
+                        color: '#7B6252',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
@@ -2322,7 +2322,7 @@ export function PurchaseDashboard() {
                         maxHeight: '190px',
                         overflowY: 'auto',
                         background: '#FFFFFF',
-                        border: '1.5px solid #E2E8F0',
+                        border: '1.5px solid #EEDFCF',
                         borderRadius: '8px',
                         boxShadow: '0 10px 25px -4px rgba(15, 23, 42, 0.12), 0 4px 8px -2px rgba(15, 23, 42, 0.06)',
                         zIndex: 1100,
@@ -2358,8 +2358,8 @@ export function PurchaseDashboard() {
                                 width: '100%',
                                 padding: '8px 12px',
                                 textAlign: 'left',
-                                background: isSelected ? '#EFF6FF' : 'transparent',
-                                color: isSelected ? 'var(--primary, #3366CC)' : '#334155',
+                                background: isSelected ? '#FAF0E4' : 'transparent',
+                                color: isSelected ? 'var(--primary, #C18553)' : '#7B6252',
                                 fontWeight: isSelected ? 650 : 500,
                                 fontSize: '0.82rem',
                                 borderRadius: '6px',
@@ -2564,13 +2564,13 @@ function OrderTable({
                       <td style={{ fontWeight: 750, color: '#0F172A', fontSize: '13.5px' }}>
                         {order.poNumber}
                       </td>
-                      <td style={{ color: '#334155', fontWeight: 500, fontSize: '13.5px' }}>
+                      <td style={{ color: '#7B6252', fontWeight: 500, fontSize: '13.5px' }}>
                         {order.supplier}
                       </td>
-                      <td style={{ color: '#64748B', fontSize: '13px' }}>
+                      <td style={{ color: '#7B6252', fontSize: '13px' }}>
                         {displayDate(order.orderDate)}
                       </td>
-                      <td style={{ color: '#64748B', fontSize: '13px' }}>
+                      <td style={{ color: '#7B6252', fontSize: '13px' }}>
                         {displayDate(order.expectedDelivery) || '—'}
                       </td>
                       <td style={{ textAlign: 'center' }}>
@@ -2829,7 +2829,7 @@ function OrderDetailsModal({
             >
               {brandName}
             </div>
-            <div style={{ fontSize: '0.8rem', color: '#64748B', marginTop: '2px' }}>
+            <div style={{ fontSize: '0.8rem', color: '#7B6252', marginTop: '2px' }}>
               {brandLocation}
             </div>
           </div>
@@ -2976,12 +2976,12 @@ function OrderDetailsModal({
           <div
             style={{
               backgroundColor: '#F8FAFC',
-              border: '1.5px solid #E2E8F0',
+              border: '1.5px solid #EEDFCF',
               borderRadius: '10px',
               padding: '14px 16px',
             }}
           >
-            <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600, marginBottom: '4px' }}>
+            <div style={{ fontSize: '0.74rem', color: '#7B6252', fontWeight: 600, marginBottom: '4px' }}>
               Bill No.
             </div>
             <div style={{ fontSize: '1.02rem', fontWeight: 800, color: '#0F172A', wordBreak: 'break-all' }}>
@@ -2993,12 +2993,12 @@ function OrderDetailsModal({
           <div
             style={{
               backgroundColor: '#F8FAFC',
-              border: '1.5px solid #E2E8F0',
+              border: '1.5px solid #EEDFCF',
               borderRadius: '10px',
               padding: '14px 16px',
             }}
           >
-            <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600, marginBottom: '4px' }}>
+            <div style={{ fontSize: '0.74rem', color: '#7B6252', fontWeight: 600, marginBottom: '4px' }}>
               Bill Date
             </div>
             <div style={{ fontSize: '1.02rem', fontWeight: 800, color: '#0F172A' }}>
@@ -3010,12 +3010,12 @@ function OrderDetailsModal({
           <div
             style={{
               backgroundColor: '#F8FAFC',
-              border: '1.5px solid #E2E8F0',
+              border: '1.5px solid #EEDFCF',
               borderRadius: '10px',
               padding: '14px 16px',
             }}
           >
-            <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600, marginBottom: '4px' }}>
+            <div style={{ fontSize: '0.74rem', color: '#7B6252', fontWeight: 600, marginBottom: '4px' }}>
               Supplier
             </div>
             <div style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0F172A', lineHeight: 1.3 }}>
@@ -3027,12 +3027,12 @@ function OrderDetailsModal({
           <div
             style={{
               backgroundColor: '#F8FAFC',
-              border: '1.5px solid #E2E8F0',
+              border: '1.5px solid #EEDFCF',
               borderRadius: '10px',
               padding: '14px 16px',
             }}
           >
-            <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 600, marginBottom: '4px' }}>
+            <div style={{ fontSize: '0.74rem', color: '#7B6252', fontWeight: 600, marginBottom: '4px' }}>
               Status
             </div>
             <div
@@ -3066,7 +3066,7 @@ function OrderDetailsModal({
             style={{
               overflowX: 'auto',
               borderRadius: '8px',
-              border: '1px solid #E2E8F0',
+              border: '1px solid #EEDFCF',
             }}
           >
             <table
@@ -3104,12 +3104,12 @@ function OrderDetailsModal({
                           backgroundColor: index % 2 === 0 ? '#FFFFFF' : '#F8FAFC',
                         }}
                       >
-                        <td style={{ padding: '10px 14px', color: '#64748B', fontWeight: 600 }}>{index + 1}</td>
+                        <td style={{ padding: '10px 14px', color: '#7B6252', fontWeight: 600 }}>{index + 1}</td>
                         <td style={{ padding: '10px 14px', color: '#1E293B', fontWeight: 600 }}>{item.name}</td>
-                        <td style={{ padding: '10px 14px', color: '#334155', textAlign: 'center' }}>
+                        <td style={{ padding: '10px 14px', color: '#7B6252', textAlign: 'center' }}>
                           {item.qty} {item.unit || ''}
                         </td>
-                        <td style={{ padding: '10px 14px', color: '#334155', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        <td style={{ padding: '10px 14px', color: '#7B6252', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                           {Number(item.rate || 0).toFixed(2)}
                         </td>
                         <td style={{ padding: '10px 14px', color: '#0F172A', fontWeight: 700, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>

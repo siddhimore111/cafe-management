@@ -36,10 +36,10 @@ const VARIANT_CONFIG: Record<
     defaultIcon: AlertCircle,
   },
   info: {
-    bg: '#EFF6FF',
-    border: '#BFDBFE',
-    text: '#1E40AF',
-    iconColor: '#2563EB',
+    bg: '#FAF0E4',
+    border: '#E8CFB8',
+    text: '#8C5B3D',
+    iconColor: '#C18553',
     defaultIcon: Info,
   },
   success: {

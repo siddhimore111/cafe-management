@@ -196,7 +196,7 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
         style={{
           padding: '18px 20px',
           borderRadius: '12px',
-          border: '1px solid var(--apple-border, #E9E9E7)',
+          border: '1px solid var(--apple-border, #EEDFCF)',
           background: '#FFFFFF',
         }}
       >
@@ -224,7 +224,7 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
         style={{
           padding: '20px',
           borderRadius: '12px',
-          border: '1px solid var(--apple-border, #E9E9E7)',
+          border: '1px solid var(--apple-border, #EEDFCF)',
           background: '#FFFFFF',
         }}
       >

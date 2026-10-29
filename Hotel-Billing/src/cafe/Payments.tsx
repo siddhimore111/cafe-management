@@ -577,7 +577,7 @@ export const Payments: React.FC = () => {
       letter-spacing: -0.01em;
     }
     .restaurant-sub {
-      color: #1E293B; font-weight: 600;
+      color: #332218; font-weight: 600;
       font-size: 10px;
       margin: 1px 0;
     }
@@ -591,7 +591,7 @@ export const Payments: React.FC = () => {
     }
     .report-meta {
       font-size: 10px;
-      color: #1E293B; font-weight: 600;
+      color: #332218; font-weight: 600;
       text-align: right;
     }
     .kpi-row {
@@ -609,7 +609,7 @@ export const Payments: React.FC = () => {
     .kpi-label {
       font-size: 9px;
       font-weight: 700;
-      color: #1E293B; font-weight: 600;
+      color: #332218; font-weight: 600;
       text-transform: uppercase;
       margin-bottom: 2px;
     }
@@ -667,7 +667,7 @@ export const Payments: React.FC = () => {
     }
     .status-CANCELLED {
       background: #E2E8F0; color: #000000; font-weight: 800;
-      color: #1E293B; font-weight: 600;
+      color: #332218; font-weight: 600;
     }
     .text-right {
       text-align: right;
@@ -1058,7 +1058,7 @@ export const Payments: React.FC = () => {
                   fontSize: '0.84rem',
                   padding: '7px 12px',
                   background: '#FFFFFF',
-                  borderColor: showDateDropdown ? '#2563EB' : undefined,
+                  borderColor: showDateDropdown ? '#C18553' : undefined,
                 }}
                 title="Filter payments by date range"
               >
@@ -1120,8 +1120,8 @@ export const Payments: React.FC = () => {
                           padding: '7px 10px',
                           border: 'none',
                           borderRadius: '6px',
-                          background: isSelected ? '#EFF6FF' : 'transparent',
-                          color: isSelected ? '#2563EB' : '#1E293B',
+                          background: isSelected ? '#FAF0E4' : 'transparent',
+                          color: isSelected ? '#C18553' : '#332218',
                           fontSize: '0.82rem',
                           fontWeight: isSelected ? 600 : 500,
                           cursor: 'pointer',
@@ -1129,7 +1129,7 @@ export const Payments: React.FC = () => {
                         }}
                       >
                         <span>{opt.label}</span>
-                        {isSelected && <Check size={14} color="#2563EB" />}
+                        {isSelected && <Check size={14} color="#C18553" />}
                       </button>
                     );
                   })}
@@ -1929,7 +1929,7 @@ export const Payments: React.FC = () => {
         title="Official Cafe Tax Invoice & Receipt"
       >
         {activeReceiptBill && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', color: '#1E293B' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', color: '#332218' }}>
             {Array.from({ length: Math.max(1, parseInt(settings?.receiptCopies || '1', 10) || 1) }).map((_, copyIdx, arr) => (
               <div
                 key={copyIdx}

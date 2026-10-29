@@ -1,92 +1,96 @@
 /**
  * ============================================================================
  * ESPRESSO BROWN + CREAM DESIGN SYSTEM TOKENS FOR CAFE SUITE
- * Warm Espresso • Oat Cream • Mocha • Caramel Gold Commercial Aesthetics
+ * Color Palette:
+ * - Canvas Background: #FFF8F0 (Oat Cream / Ivory)
+ * - Primary Action & Accents: #C18553 (Warm Caramel / Cinnamon Amber)
+ * - Secondary & Subheaders: #8C5B3D (Mocha Brown / Roast Walnut)
+ * - Espresso Dark Roast: #332218 (Sidebar, High-Contrast Typography)
  * ============================================================================
  */
 
 export const ESPRESSO_THEME = {
-  // Exact Color Tokens
-  espressoBrown: '#2B1B14',
+  // Exact Color Tokens from Uploaded Theme Swatches
+  espressoBrown: '#332218',
   deepChocolate: '#241811',
-  oatCream: '#F3E7D6',
+  oatCream: '#FFF8F0',
   warmWhite: '#FFFFFF',
-  mochaBrown: '#8B6A55',
-  caramelGold: '#C9A36A',
-  borderBeige: '#E6D8C6',
-  primaryText: '#30231D',
-  secondaryText: '#78685B',
+  mochaBrown: '#8C5B3D',
+  caramelGold: '#C18553',
+  borderBeige: '#EEDFCF',
+  primaryText: '#332218',
+  secondaryText: '#7B6252',
   successGreen: '#218653',
   errorRed: '#C74646',
 
   // Canvas & Surfaces
-  canvas: '#F3E7D6', // Oat Cream main warm background
-  surface: '#FFFFFF', // Warm White cards, modals, dropdowns
-  sidebar: '#2B1B14', // Espresso Brown primary sidebar & dark navigation
-  sidebarDark: '#2B1B14', // Espresso Brown
-  subtle: '#FAF4EB', // Softly tinted cream container fill
-  hover: 'rgba(139, 106, 85, 0.08)', // Mocha subtle hover tint
-  active: 'rgba(201, 163, 106, 0.16)', // Caramel gold subtle active tint
+  canvas: '#FFF8F0', // #FFF8F0 main warm background
+  surface: '#FFFFFF', // Clean White cards, modals, dropdowns
+  sidebar: '#332218', // Espresso Brown primary sidebar & dark navigation
+  sidebarDark: '#2D1C16',
+  subtle: '#FAF0E4', // Softly tinted cream container fill
+  hover: 'rgba(193, 133, 83, 0.08)', // Warm caramel subtle hover tint
+  active: 'rgba(193, 133, 83, 0.16)', // Caramel gold subtle active tint
 
   // Hairlines & Dividers
-  border: '#E6D8C6', // Border Beige card borders & dividers
-  borderSubtle: 'rgba(139, 106, 85, 0.14)', // Subtle mocha outline
-  borderHover: '#C9A36A', // Caramel Gold hover outline
-  borderFocus: '#C9A36A', // Caramel Gold focus state
+  border: '#EEDFCF', // Warm border beige card borders & dividers
+  borderSubtle: '#F6EDE2', // Subtle outline
+  borderHover: '#C18553', // Warm Caramel hover outline
+  borderFocus: '#C18553', // Warm Caramel focus state
 
   // Ink Typography
-  textPrimary: '#30231D', // Primary Text: Headings and important text
-  textSecondary: '#78685B', // Secondary Text: Supporting labels & descriptions
-  textPlaceholder: '#9E8E81', // Captions & placeholder text
-  textMuted: '#78685B', // Supporting labels
+  textPrimary: '#332218', // Headings and high-contrast text
+  textSecondary: '#7B6252', // Supporting labels & descriptions
+  textPlaceholder: '#9E8575', // Captions & placeholder text
+  textMuted: '#7B6252', // Supporting labels
 
   // Primary & Accent Actions
-  primary: '#2B1B14', // Espresso Brown primary action button
-  primaryHover: '#241811', // Deep Chocolate pressed/hover state
-  primaryActionText: '#FFFFFF', // High-contrast warm white ink
-  secondary: '#8B6A55', // Mocha Brown secondary accents
-  accent: '#C9A36A', // Caramel Gold premium details & chart accents
+  primary: '#C18553', // Warm Caramel primary action button
+  primaryHover: '#A5663D', // Deep caramel pressed/hover state
+  primaryActionText: '#FFFFFF', // High-contrast white ink
+  secondary: '#8C5B3D', // Mocha Brown secondary accents
+  accent: '#C18553', // Warm Caramel premium details & chart accents
 
-  // Status Badges (Espresso-Harmonized Palette)
+  // Status Badges (Harmonized Warm Palette)
   badge: {
     success: {
-      bg: '#EAF5EE',
+      bg: '#EDF5EE',
       text: '#218653',
-      border: '#C6E7D3',
+      border: '#CCE6D1',
     }, // Available, Settled, In-Stock, Approved
     warning: {
-      bg: '#FDF6EA',
-      text: '#9B620C',
-      border: '#F3DCB4',
+      bg: '#FAF0E4',
+      text: '#8C5B3D',
+      border: '#E8CFB8',
     }, // Occupied, Cooking, Pending, Partially Paid
     info: {
-      bg: '#F4EDE3',
-      text: '#8B6A55',
-      border: '#E6D8C6',
+      bg: '#FDF7F0',
+      text: '#C18553',
+      border: '#EEDFCF',
     }, // Reserved, Takeaway, Delivery, Online
     danger: {
-      bg: '#FDF0F0',
+      bg: '#FDF0EE',
       text: '#C74646',
-      border: '#F8C8C8',
+      border: '#F8CAC4',
     }, // Billed, Overdue, Cancelled, Damaged
     neutral: {
-      bg: '#F3E7D6',
-      text: '#78685B',
-      border: '#E6D8C6',
+      bg: '#FAF0E4',
+      text: '#7B6252',
+      border: '#EEDFCF',
     }, // Draft, Category tag, Offline, General
     gold: {
-      bg: '#FAF3E8',
-      text: '#C9A36A',
-      border: '#F0DEC4',
+      bg: '#FAF0E4',
+      text: '#C18553',
+      border: '#DEC3AA',
     }, // Chef Special, VIP, Premium Selection
   },
 
   // Soft Warm Shadows
   shadow: {
-    card: '0 2px 8px rgba(43, 27, 20, 0.05), 0 0 0 1px #E6D8C6',
-    hover: '0 6px 18px rgba(43, 27, 20, 0.09), 0 0 0 1px #C9A36A',
-    dropdown: '0 8px 24px rgba(43, 27, 20, 0.12), 0 0 0 1px #E6D8C6',
-    modal: '0 20px 48px rgba(36, 24, 17, 0.22), 0 0 0 1px #E6D8C6',
+    card: '0 2px 8px rgba(51, 34, 24, 0.05), 0 0 0 1px #EEDFCF',
+    hover: '0 6px 18px rgba(51, 34, 24, 0.09), 0 0 0 1px #C18553',
+    dropdown: '0 8px 24px rgba(51, 34, 24, 0.12), 0 0 0 1px #EEDFCF',
+    modal: '0 20px 48px rgba(36, 24, 17, 0.22), 0 0 0 1px #EEDFCF',
   },
 
   // Geometric Radii

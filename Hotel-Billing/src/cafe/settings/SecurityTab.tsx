@@ -63,7 +63,7 @@ export const SecurityTab: React.FC<SecurityTabProps> = ({
         style={{
           padding: '20px',
           borderRadius: '12px',
-          border: '1px solid var(--apple-border, #E9E9E7)',
+          border: '1px solid var(--apple-border, #EEDFCF)',
           background: '#FFFFFF',
           display: 'flex',
           justifyContent: 'space-between',
@@ -74,7 +74,7 @@ export const SecurityTab: React.FC<SecurityTabProps> = ({
       >
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '0.94rem', color: '#1E293B' }}>
-            <KeyRound size={18} color="#2563EB" />
+            <KeyRound size={18} color="#C18553" />
             <span>Terminal Manager PIN & Password</span>
           </div>
           <div style={{ fontSize: '0.76rem', color: '#64748B', marginTop: '3px' }}>
@@ -97,7 +97,7 @@ export const SecurityTab: React.FC<SecurityTabProps> = ({
         style={{
           padding: '20px',
           borderRadius: '12px',
-          border: '1px solid var(--apple-border, #E9E9E7)',
+          border: '1px solid var(--apple-border, #EEDFCF)',
           background: '#FFFFFF',
           display: 'flex',
           justifyContent: 'space-between',

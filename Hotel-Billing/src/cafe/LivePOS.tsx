@@ -1088,7 +1088,7 @@ export const LivePOS: React.FC = () => {
                   </span>
                 </div>
                 {i.variant && (
-                  <div style={{ fontSize: 11, color: 'var(--text-primary, #37352F)', marginTop: 2 }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-primary, #332218)', marginTop: 2 }}>
                     {translateDbText(i.variant, language)}
                   </div>
                 )}
@@ -1098,7 +1098,7 @@ export const LivePOS: React.FC = () => {
                   </div>
                 )}
               </div>
-              <b style={{ color: 'var(--text-primary, #37352F)' }}>{money(i.totalPrice)}</b>
+              <b style={{ color: 'var(--text-primary, #332218)' }}>{money(i.totalPrice)}</b>
             </div>
           ))}
 
@@ -1124,7 +1124,7 @@ export const LivePOS: React.FC = () => {
                             fontSize: '0.72rem',
                             backgroundColor: '#F7F6F3',
                             border: '1px solid #E2E8F0',
-                            color: 'var(--text-primary, #37352F)',
+                            color: 'var(--text-primary, #332218)',
                             padding: '1px 6px',
                             borderRadius: 4,
                             fontWeight: 600,
@@ -1147,7 +1147,7 @@ export const LivePOS: React.FC = () => {
                   </div>
                 </div>
 
-                <b style={{ color: 'var(--text-primary, #37352F)', fontSize: '0.95rem', whiteSpace: 'nowrap' }}>
+                <b style={{ color: 'var(--text-primary, #332218)', fontSize: '0.95rem', whiteSpace: 'nowrap' }}>
                   {money(x.unitPrice * x.quantity)}
                 </b>
               </div>
@@ -1297,8 +1297,8 @@ export const LivePOS: React.FC = () => {
               borderRadius: '8px',
               pointerEvents: busy || !runningOrder ? 'none' : 'auto',
               opacity: busy || !runningOrder ? 0.6 : 1,
-              borderColor: runningOrder ? 'var(--primary, #3366CC)' : undefined,
-              color: runningOrder ? 'var(--primary, #3366CC)' : undefined,
+              borderColor: runningOrder ? 'var(--primary, #C18553)' : undefined,
+              color: runningOrder ? 'var(--primary, #C18553)' : undefined,
               background: runningOrder ? '#F0FDF4' : undefined,
             }}
           >
@@ -1625,7 +1625,7 @@ export const LivePOS: React.FC = () => {
                                   <span>{t.status}</span>
                                 </span>
                                 {isSelected && (
-                                  <Check size={16} color="#3366CC" strokeWidth={2.5} />
+                                  <Check size={16} color="#C18553" strokeWidth={2.5} />
                                 )}
                               </div>
                             </button>
@@ -1751,11 +1751,11 @@ export const LivePOS: React.FC = () => {
             <div
               style={{
                 padding: '10px 14px',
-                background: '#eff6ff',
+                background: '#FAF0E4',
                 borderRadius: 9,
                 marginBottom: 12,
                 fontSize: 13,
-                border: '1px solid #bfdbfe',
+                border: '1px solid #E8CFB8',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -1773,7 +1773,7 @@ export const LivePOS: React.FC = () => {
               <span
                 style={{
                   fontSize: 11,
-                  background: '#dbeafe',
+                  background: '#F2E0CD',
                   color: '#1e40af',
                   padding: '2px 8px',
                   borderRadius: 999,
@@ -1855,7 +1855,7 @@ export const LivePOS: React.FC = () => {
                     justifyContent: 'space-between',
                     textAlign: 'left',
                     background: '#FFFFFF',
-                    border: '1px solid var(--border-default, #E9E9E7)',
+                    border: '1px solid var(--border-default, #EEDFCF)',
                     borderRadius: '10px',
                     padding: '12px',
                     cursor: item.available ? 'pointer' : 'not-allowed',
@@ -1879,7 +1879,7 @@ export const LivePOS: React.FC = () => {
                         marginBottom: '10px',
                         backgroundColor: '#F7F7F5',
                         position: 'relative',
-                        border: '1px solid #E9E9E7',
+                        border: '1px solid #EEDFCF',
                       }}
                     >
                       <img
@@ -1962,7 +1962,7 @@ export const LivePOS: React.FC = () => {
                           style={{
                             fontSize: '0.70rem',
                             fontWeight: 600,
-                            color: 'var(--text-secondary, #787774)',
+                            color: 'var(--text-secondary, #7B6252)',
                             textTransform: 'uppercase',
                             letterSpacing: '0.04em',
                             overflow: 'hidden',
@@ -1977,7 +1977,7 @@ export const LivePOS: React.FC = () => {
 
                       {/* Prep Time */}
                       {item.preparationTimeMins > 0 && (
-                        <span style={{ fontSize: '0.70rem', color: 'var(--text-secondary, #787774)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <span style={{ fontSize: '0.70rem', color: 'var(--text-secondary, #7B6252)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                           <span>⏱</span>
                           <span>{item.preparationTimeMins}m</span>
                         </span>
@@ -1989,7 +1989,7 @@ export const LivePOS: React.FC = () => {
                       style={{
                         fontWeight: 700,
                         fontSize: '0.92rem',
-                        color: item.available ? 'var(--text-primary, #37352F)' : 'var(--text-muted, #9B9A97)',
+                        color: item.available ? 'var(--text-primary, #332218)' : 'var(--text-muted, #9B9A97)',
                         lineHeight: 1.3,
                         marginBottom: 4,
                         textAlign: 'left',
@@ -2002,7 +2002,7 @@ export const LivePOS: React.FC = () => {
                     {item.description ? (
                       <div
                         style={{
-                          color: 'var(--text-secondary, #787774)',
+                          color: 'var(--text-secondary, #7B6252)',
                           fontSize: '0.75rem',
                           lineHeight: 1.35,
                           overflow: 'hidden',
@@ -2053,7 +2053,7 @@ export const LivePOS: React.FC = () => {
                       flexWrap: 'wrap',
                       gap: '6px',
                       paddingTop: '8px',
-                      borderTop: '1px solid var(--border-subtle, #F1F1EF)',
+                      borderTop: '1px solid var(--border-subtle, #FAF0E4)',
                       marginTop: 'auto',
                     }}
                   >
@@ -2061,7 +2061,7 @@ export const LivePOS: React.FC = () => {
                       style={{
                         fontSize: '0.95rem',
                         fontWeight: 700,
-                        color: item.available ? 'var(--text-primary, #37352F)' : 'var(--text-muted, #9B9A97)',
+                        color: item.available ? 'var(--text-primary, #332218)' : 'var(--text-muted, #9B9A97)',
                         whiteSpace: 'nowrap',
                         fontVariantNumeric: 'tabular-nums',
                       }}
@@ -2086,9 +2086,9 @@ export const LivePOS: React.FC = () => {
                           fontWeight: 650,
                           padding: '4px 8px',
                           borderRadius: '6px',
-                          backgroundColor: item.available ? 'var(--primary, #3366CC)' : '#F1F1EF',
+                          backgroundColor: item.available ? 'var(--primary, #C18553)' : '#FAF0E4',
                           color: item.available ? '#FFFFFF' : 'var(--text-muted, #9B9A97)',
-                          border: item.available ? '1px solid var(--primary, #3366CC)' : '1px solid var(--border-subtle, #F1F1EF)',
+                          border: item.available ? '1px solid var(--primary, #C18553)' : '1px solid var(--border-subtle, #FAF0E4)',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '3px',
@@ -2119,7 +2119,7 @@ export const LivePOS: React.FC = () => {
                             padding: '4px 7px',
                             borderRadius: '6px',
                             backgroundColor: '#F8FAFC',
-                            color: '#3366CC',
+                            color: '#C18553',
                             border: '1px solid #CBD5E1',
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -2231,7 +2231,7 @@ export const LivePOS: React.FC = () => {
               setIsCartDrawerOpen(true);
             }}
             style={{
-              background: 'var(--primary, #3366CC)',
+              background: 'var(--primary, #C18553)',
               border: 'none',
               color: '#FFFFFF',
               borderRadius: '8px',
@@ -2263,7 +2263,7 @@ export const LivePOS: React.FC = () => {
           >
             <div className="livepos-drawer-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <ShoppingBag size={18} color="#3366CC" className={isCartBumping ? 'livepos-cart-bump' : ''} />
+                <ShoppingBag size={18} color="#C18553" className={isCartBumping ? 'livepos-cart-bump' : ''} />
                 <h2 style={{ margin: 0, fontSize: 17, fontWeight: 750, color: '#22201D' }}>
                   {dict.pos.cartTitle} {type === 'TAKEAWAY' ? `(${dict.pos.takeaway})` : type === 'DELIVERY' ? `(${dict.pos.delivery})` : selectedTable ? `(${selectedTable.tableNumber})` : ''}
                 </h2>
@@ -2337,7 +2337,7 @@ export const LivePOS: React.FC = () => {
                 }}
               >
                 <div>
-                  <span style={{ fontWeight: 800, color: 'var(--text-primary, #37352F)', fontSize: '1rem' }}>
+                  <span style={{ fontWeight: 800, color: 'var(--text-primary, #332218)', fontSize: '1rem' }}>
                     Invoice {settleBill.billNumber}
                   </span>
                   <span style={{ fontSize: '0.8rem', color: '#64748B', marginLeft: '8px' }}>
@@ -2474,7 +2474,7 @@ export const LivePOS: React.FC = () => {
                     justifyContent: 'space-between',
                     fontWeight: 900,
                     fontSize: '1.25rem',
-                    color: 'var(--text-primary, #37352F)',
+                    color: 'var(--text-primary, #332218)',
                     borderTop: '1px dashed #CBD5E1',
                     paddingTop: '8px',
                     marginTop: '4px',
@@ -2702,7 +2702,7 @@ export const LivePOS: React.FC = () => {
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                 <label className="form-label" style={{ fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Tag size={16} color="var(--primary, #3366CC)" />
+                  <Tag size={16} color="var(--primary, #C18553)" />
                   {dict.pos.paymentMethod || 'Select Payment Method'} *
                 </label>
                 <span style={{ fontSize: '0.74rem', color: '#64748B' }}>
@@ -2745,10 +2745,10 @@ export const LivePOS: React.FC = () => {
                           cursor: 'pointer',
                           transition: 'all 0.18s cubic-bezier(0.4, 0, 0.2, 1)',
                           border: isSelected
-                            ? '2px solid var(--primary, #3366CC)'
+                            ? '2px solid var(--primary, #C18553)'
                             : '1.5px solid var(--border-subtle, #CBD5E1)',
                           background: isSelected
-                            ? 'var(--primary, #3366CC)'
+                            ? 'var(--primary, #C18553)'
                             : '#FFFFFF',
                           color: isSelected ? '#FFFFFF' : 'var(--text-main, #1E293B)',
                           boxShadow: isSelected

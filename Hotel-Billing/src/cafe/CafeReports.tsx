@@ -474,7 +474,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
       { amount: number; count: number; color: string; label: string; icon: React.ComponentType<{ size?: number; color?: string; className?: string }> }
     > = {
       UPI: { amount: 0, count: 0, color: '#7C3AED', label: 'UPI / QR', icon: QrCode },
-      CARD: { amount: 0, count: 0, color: '#2563EB', label: 'Card (POS)', icon: CreditCard },
+      CARD: { amount: 0, count: 0, color: '#C18553', label: 'Card (POS)', icon: CreditCard },
       CASH: { amount: 0, count: 0, color: '#16A34A', label: 'Cash in Till', icon: Banknote },
       WALLET: { amount: 0, count: 0, color: '#D97706', label: 'Digital Wallet', icon: Wallet },
       OTHER: { amount: 0, count: 0, color: '#6B7280', label: 'Other Tender', icon: CreditCard },
@@ -669,14 +669,14 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
         orders: dineInOrders,
         amount: dineInAmt,
         percentage: Math.round((dineInAmt / totalAmt) * 100),
-        color: 'var(--primary, #3366CC)',
+        color: 'var(--primary, #C18553)',
       },
       {
         type: 'Takeaway',
         orders: takeawayOrders,
         amount: takeawayAmt,
         percentage: Math.round((takeawayAmt / totalAmt) * 100),
-        color: 'var(--text-primary, #37352F)',
+        color: 'var(--text-primary, #332218)',
       },
       {
         type: 'Delivery',
@@ -980,8 +980,8 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
               width: '38px',
               height: '38px',
               borderRadius: '10px',
-              background: '#EFF6FF',
-              color: '#2563EB',
+              background: '#FAF0E4',
+              color: '#C18553',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -1011,7 +1011,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
               gap: '8px',
               padding: '8px 14px',
               background: '#FFFFFF',
-              border: '1px solid var(--apple-border, #E9E9E7)',
+              border: '1px solid var(--apple-border, #EEDFCF)',
               borderRadius: '8px',
               boxShadow: '0 1px 2px rgba(15, 15, 15, 0.04)',
               fontWeight: 650,
@@ -1056,7 +1056,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                           <span style={{ fontWeight: active ? 700 : 500 }}>{tab.label}</span>
                         </div>
                         {tab.badge && <span className="reports-nav-pill-badge">{tab.badge}</span>}
-                        {active && <Check size={14} color="#2563EB" strokeWidth={2.5} />}
+                        {active && <Check size={14} color="#C18553" strokeWidth={2.5} />}
                       </button>
                     );
                   })}
@@ -1079,7 +1079,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
             <div className="cafe-analytics-panel">
               <div className="cafe-analytics-panel__header">
                 <div className="cafe-analytics-panel__title-wrap">
-                  <BarChart3 size={18} color="#3366CC" />
+                  <BarChart3 size={18} color="#C18553" />
                   <div>
                     <h3 className="cafe-analytics-panel__title">{dict.reports.salesVolumeTrend}</h3>
                     <p className="cafe-analytics-panel__subtitle">
@@ -1167,7 +1167,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                                   <div
                                     style={{
                                       height: `${takeawayH}px`,
-                                      backgroundColor: 'var(--primary, #3366CC)',
+                                      backgroundColor: 'var(--primary, #C18553)',
                                     }}
                                     title={`Takeaway: ${formatMoney(bar.takeaway)}`}
                                   />
@@ -1176,7 +1176,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                                   <div
                                     style={{
                                       height: `${dineInH}px`,
-                                      backgroundColor: 'var(--primary, #3366CC)',
+                                      backgroundColor: 'var(--primary, #C18553)',
                                     }}
                                     title={`Dine-In: ${formatMoney(bar.dineIn)}`}
                                   />
@@ -1199,7 +1199,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
             <div className="cafe-analytics-panel">
               <div className="cafe-analytics-panel__header">
                 <div className="cafe-analytics-panel__title-wrap">
-                  <CreditCard size={18} color="#3366CC" />
+                  <CreditCard size={18} color="#C18553" />
                   <div>
                     <h3 className="cafe-analytics-panel__title">{dict.reports.paymentTenderSplit}</h3>
                     <p className="cafe-analytics-panel__subtitle">Actual collected tenders</p>
@@ -1231,7 +1231,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                         cy="85"
                         r={donutMath.radius}
                         fill="none"
-                        stroke="#F1F1EF"
+                        stroke="#FAF0E4"
                         strokeWidth="14"
                       />
 
@@ -1331,7 +1331,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
           <div className="cafe-analytics-panel reports-topitems-panel">
             <div className="cafe-analytics-panel__header">
               <div className="cafe-analytics-panel__title-wrap">
-                <Coffee size={18} color="#3366CC" />
+                <Coffee size={18} color="#C18553" />
                 <div>
                   <h3 className="cafe-analytics-panel__title">{dict.reports.topSellingItems}</h3>
                   <p className="cafe-analytics-panel__subtitle">Highest ordered menu items during this period</p>
@@ -1369,7 +1369,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                   sortable: true,
                   render: (item) => (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Coffee size={16} color="#3366CC" />
+                      <Coffee size={16} color="#C18553" />
                       <span style={{ fontWeight: 650 }}>{item.name}</span>
                     </div>
                   ),
@@ -1461,11 +1461,11 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
               </div>
               <div style={styles.trendLegend}>
                 <div style={styles.legendItem}>
-                  <span style={{ ...styles.legendDot, backgroundColor: 'var(--primary, #3366CC)' }} />
+                  <span style={{ ...styles.legendDot, backgroundColor: 'var(--primary, #C18553)' }} />
                   <span>Dine-In</span>
                 </div>
                 <div style={styles.legendItem}>
-                  <span style={{ ...styles.legendDot, backgroundColor: 'var(--primary, #3366CC)' }} />
+                  <span style={{ ...styles.legendDot, backgroundColor: 'var(--primary, #C18553)' }} />
                   <span>Takeaway</span>
                 </div>
                 <div style={styles.legendItem}>
@@ -1507,12 +1507,12 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                               )}
                               {takeawayH > 0 && (
                                 <div
-                                  style={{ height: `${takeawayH}px`, backgroundColor: 'var(--primary, #3366CC)' }}
+                                  style={{ height: `${takeawayH}px`, backgroundColor: 'var(--primary, #C18553)' }}
                                 />
                               )}
                               {dineInH > 0 && (
                                 <div
-                                  style={{ height: `${dineInH}px`, backgroundColor: 'var(--primary, #3366CC)' }}
+                                  style={{ height: `${dineInH}px`, backgroundColor: 'var(--primary, #C18553)' }}
                                 />
                               )}
                             </div>
@@ -1813,7 +1813,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                   header: 'Item Name',
                   render: (it) => (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, color: '#111827' }}>
-                      <Coffee size={16} color="#3366CC" />
+                      <Coffee size={16} color="#C18553" />
                       <span>{it.name}</span>
                     </div>
                   ),
@@ -2179,7 +2179,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
-                  borderBottom: '2px solid var(--primary, #3366CC)',
+                  borderBottom: '2px solid var(--primary, #C18553)',
                   paddingBottom: '20px',
                   marginBottom: '24px',
                   gap: '24px',
@@ -2187,8 +2187,8 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
               >
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                    <Coffee size={24} color="#3366CC" />
-                    <h1 style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: 'var(--text-primary, #37352F)' }}>
+                    <Coffee size={24} color="#C18553" />
+                    <h1 style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: 'var(--text-primary, #332218)' }}>
                       {settings?.restaurantName || 'Cafe & Bistro'}
                     </h1>
                   </div>
@@ -2210,7 +2210,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                       display: 'inline-block',
                       backgroundColor: '#FAF9F7',
                       border: '1px solid #E8E5DF',
-                      color: 'var(--primary, #3366CC)',
+                      color: 'var(--primary, #C18553)',
                       padding: '4px 10px',
                       borderRadius: '6px',
                       fontSize: '11px',
@@ -2241,7 +2241,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                     fontWeight: 700,
                     textTransform: 'uppercase',
                     letterSpacing: '0.06em',
-                    color: 'var(--primary, #3366CC)',
+                    color: 'var(--primary, #C18553)',
                     marginBottom: '10px',
                     display: 'flex',
                     alignItems: 'center',
@@ -2300,7 +2300,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                     }}
                   >
                     <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Average Order Value</div>
-                    <div style={{ fontSize: '20px', fontWeight: 800, color: '#2563EB', marginTop: '4px' }}>
+                    <div style={{ fontSize: '20px', fontWeight: 800, color: '#C18553', marginTop: '4px' }}>
                       {formatMoney(averageOrderValue)}
                     </div>
                     <div style={{ fontSize: '10px', color: '#94A3B8', marginTop: '2px' }}>Per settled bill</div>
@@ -2462,7 +2462,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                     fontWeight: 700,
                     textTransform: 'uppercase',
                     letterSpacing: '0.06em',
-                    color: 'var(--primary, #3366CC)',
+                    color: 'var(--primary, #C18553)',
                     marginBottom: '10px',
                   }}
                 >
@@ -2551,7 +2551,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                       fontWeight: 700,
                       textTransform: 'uppercase',
                       letterSpacing: '0.06em',
-                      color: 'var(--primary, #3366CC)',
+                      color: 'var(--primary, #C18553)',
                     }}
                   >
                     5. Verified Transactions Ledger
@@ -2741,7 +2741,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                   padding: '8px 18px',
                   borderRadius: '8px',
                   border: 'none',
-                  backgroundColor: 'var(--primary, #3366CC)',
+                  backgroundColor: 'var(--primary, #C18553)',
                   color: '#FFFFFF',
                   fontSize: '13px',
                   fontWeight: 600,
@@ -2770,7 +2770,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     padding: 'clamp(16px, 2.5vw, 28px) clamp(12px, 2.5vw, 32px)',
     boxSizing: 'border-box',
     fontFamily: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
   },
   headerRow: {
     display: 'flex',
@@ -2788,7 +2788,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   mainTitle: {
     fontSize: '26px',
     fontWeight: '800',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     margin: 0,
     letterSpacing: '-0.5px',
   },
@@ -2797,7 +2797,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     alignItems: 'center',
     gap: '6px',
     backgroundColor: '#ECFDF5',
-    color: 'var(--primary, #3366CC)',
+    color: 'var(--primary, #C18553)',
     padding: '3px 9px',
     borderRadius: '12px',
     fontSize: '11px',
@@ -2807,7 +2807,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '6px',
     height: '6px',
     borderRadius: '50%',
-    backgroundColor: 'var(--primary, #3366CC)',
+    backgroundColor: 'var(--primary, #C18553)',
   },
   subTitle: {
     fontSize: '13px',
@@ -2834,7 +2834,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     outline: 'none',
     fontSize: '13px',
     fontWeight: '600',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     backgroundColor: 'transparent',
     cursor: 'pointer',
   },
@@ -2851,7 +2851,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     border: 'none',
     outline: 'none',
     fontSize: '12px',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     cursor: 'pointer',
     backgroundColor: 'transparent',
   },
@@ -2869,7 +2869,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     display: 'flex',
     alignItems: 'center',
     gap: '6px',
-    backgroundColor: 'var(--primary, #3366CC)',
+    backgroundColor: 'var(--primary, #C18553)',
     color: '#FFFFFF',
     border: 'none',
     padding: '8px 16px',
@@ -2912,7 +2912,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   kpiValue: {
     fontSize: '22px',
     fontWeight: '800',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     marginTop: '2px',
     letterSpacing: '-0.5px',
   },
@@ -2947,13 +2947,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     transition: 'all 0.15s ease',
   },
   activeTabButton: {
-    backgroundColor: 'var(--primary, #3366CC)',
+    backgroundColor: 'var(--primary, #C18553)',
     color: '#FFFFFF',
     boxShadow: '0 2px 6px rgba(9, 51, 29, 0.25)',
   },
   inactiveTabButton: {
     backgroundColor: 'transparent',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
   },
   tabContentStack: {
     display: 'flex',
@@ -2991,7 +2991,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   cardTitle: {
     fontSize: '16px',
     fontWeight: '800',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     margin: 0,
   },
   cardSubtitle: {
@@ -3148,7 +3148,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     gap: '6px',
     background: 'none',
     border: 'none',
-    color: 'var(--primary, #3366CC)',
+    color: 'var(--primary, #C18553)',
     fontWeight: '750',
     fontSize: '0.86rem',
     cursor: 'pointer',
@@ -3188,7 +3188,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   td: {
     padding: '15px 16px',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     verticalAlign: 'middle',
     fontSize: '0.96rem',
   },
@@ -3210,7 +3210,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   tdItemName: {
     padding: '15px 16px',
     fontWeight: '750',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     fontSize: '1rem',
     display: 'flex',
     alignItems: 'center',
@@ -3235,7 +3235,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   tdRevenue: {
     padding: '15px 16px',
     fontWeight: '800',
-    color: 'var(--primary, #3366CC)',
+    color: 'var(--primary, #C18553)',
     fontSize: '1.08rem',
     fontVariantNumeric: 'tabular-nums',
     verticalAlign: 'middle',
@@ -3336,7 +3336,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     display: 'flex',
     alignItems: 'center',
     gap: '6px',
-    backgroundColor: 'var(--primary, #3366CC)',
+    backgroundColor: 'var(--primary, #C18553)',
     color: '#FFFFFF',
     border: 'none',
     padding: '8px 16px',
@@ -3359,7 +3359,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   miniBar: {
     height: '100%',
-    backgroundColor: 'var(--primary, #3366CC)',
+    backgroundColor: 'var(--primary, #C18553)',
     borderRadius: '3px',
   },
   shareText: {

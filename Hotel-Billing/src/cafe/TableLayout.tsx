@@ -439,12 +439,12 @@ export const TableLayout: React.FC = () => {
       case 'BILLED':
         return { label: 'Billing', bg: '#FFEAE7', text: '#C43827', border: '#FFD2CC' };
       case 'CLEANING':
-        return { label: 'Cleaning', bg: '#F1F1EF', text: '#5A5A58', border: '#E3E2E0' };
+        return { label: 'Cleaning', bg: '#FAF0E4', text: '#7B6252', border: '#EEDFCF' };
       case 'RESERVED':
         return { label: 'Reserved', bg: '#E7F3F8', text: '#205E85', border: '#CFE6F2' };
       case 'OUT_OF_SERVICE':
       default:
-        return { label: 'Out of Service', bg: '#F1F1EF', text: '#787774', border: '#E3E2E0' };
+        return { label: 'Out of Service', bg: '#FAF0E4', text: '#7B6252', border: '#EEDFCF' };
     }
   };
 
@@ -523,7 +523,7 @@ export const TableLayout: React.FC = () => {
               className="cafe-btn cafe-btn--outline"
               style={{ height: '36px' }}
             >
-              <Utensils size={14} color="#3366CC" />
+              <Utensils size={14} color="#C18553" />
               <span>{dict.kitchen.title}</span>
             </button>
 
@@ -730,12 +730,12 @@ export const TableLayout: React.FC = () => {
             padding: '48px 24px',
             borderRadius: '14px',
             textAlign: 'center',
-            border: '1px dashed #E9E9E7',
+            border: '1px dashed #EEDFCF',
             color: '#64748B',
           }}
         >
-          <Grid size={40} style={{ opacity: 0.35, marginBottom: '12px', color: 'var(--text-primary, #37352F)' }} />
-          <h3 style={{ margin: '0 0 6px', color: '#37352F', fontFamily: "'Outfit', sans-serif" }}>
+          <Grid size={40} style={{ opacity: 0.35, marginBottom: '12px', color: 'var(--text-primary, #332218)' }} />
+          <h3 style={{ margin: '0 0 6px', color: '#332218', fontFamily: "'Outfit', sans-serif" }}>
             No Tables Found
           </h3>
           <p style={{ margin: 0, fontSize: '0.88rem' }}>
@@ -752,9 +752,9 @@ export const TableLayout: React.FC = () => {
               marginTop: '16px',
               padding: '8px 18px',
               borderRadius: '8px',
-              border: '1px solid #E9E9E7',
+              border: '1px solid #EEDFCF',
               backgroundColor: '#FFFFFF',
-              color: '#37352F',
+              color: '#332218',
               fontSize: '0.82rem',
               fontWeight: 650,
               cursor: 'pointer',
@@ -789,7 +789,7 @@ export const TableLayout: React.FC = () => {
               : isCleaning
               ? '#0D9488'
               : isBilling
-              ? '#2563EB'
+              ? '#C18553'
               : isReserved
               ? '#7C3AED'
               : '#94A3B8';
@@ -839,7 +839,7 @@ export const TableLayout: React.FC = () => {
                         <span
                           style={{
                             fontSize: '0.74rem',
-                            color: '#787774',
+                            color: '#7B6252',
                             fontWeight: 500,
                           }}
                         >
@@ -882,21 +882,21 @@ export const TableLayout: React.FC = () => {
                   {(isOcc || isBilling) && activeOrder ? (
                     <div style={{ margin: '14px 0 8px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                        <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#37352F' }}>
+                        <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#332218' }}>
                           {activeOrder.orderNumber}
                         </span>
                         <strong
                           style={{
                             fontSize: '1.15rem',
                             fontWeight: 700,
-                            color: isBilling ? '#1D4ED8' : '#B45309',
+                            color: isBilling ? '#8C5B3D' : '#B45309',
                             fontVariantNumeric: 'tabular-nums',
                           }}
                         >
                           ₹{activeOrder.totalAmount}
                         </strong>
                       </div>
-                      <div style={{ fontSize: '0.74rem', color: '#787774', marginTop: '3px' }}>
+                      <div style={{ fontSize: '0.74rem', color: '#7B6252', marginTop: '3px' }}>
                         {activeOrder.items?.length || 0} items • {table.guests || table.seatingCapacity} guests
                       </div>
                     </div>
@@ -951,7 +951,7 @@ export const TableLayout: React.FC = () => {
                 <div
                   style={{
                     paddingTop: '12px',
-                    borderTop: '1px solid #F1F1EF',
+                    borderTop: '1px solid #FAF0E4',
                     display: 'flex',
                     gap: '8px',
                     marginTop: 'auto',
@@ -967,7 +967,7 @@ export const TableLayout: React.FC = () => {
                         height: '34px',
                         borderRadius: '6px',
                         border: 'none',
-                        backgroundColor: '#3366CC',
+                        backgroundColor: '#C18553',
                         color: '#FFFFFF',
                         fontSize: '0.82rem',
                         fontWeight: 600,
@@ -978,8 +978,8 @@ export const TableLayout: React.FC = () => {
                         gap: '6px',
                         transition: 'background-color 0.15s ease',
                       }}
-                      onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#2952A3'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#3366CC'; }}
+                      onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#A5663D'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#C18553'; }}
                     >
                       <Plus size={14} />
                       <span>Start Order</span>
@@ -996,7 +996,7 @@ export const TableLayout: React.FC = () => {
                             borderRadius: '6px',
                             border: 'none',
                             backgroundColor: '#F7F7F5',
-                            color: '#37352F',
+                            color: '#332218',
                             fontSize: '0.80rem',
                             fontWeight: 600,
                             cursor: 'pointer',
@@ -1020,8 +1020,8 @@ export const TableLayout: React.FC = () => {
                             height: '34px',
                             borderRadius: '6px',
                             border: 'none',
-                            backgroundColor: '#EFF6FF',
-                            color: '#2563EB',
+                            backgroundColor: '#FAF0E4',
+                            color: '#C18553',
                             fontSize: '0.80rem',
                             fontWeight: 600,
                             cursor: 'pointer',
@@ -1031,8 +1031,8 @@ export const TableLayout: React.FC = () => {
                             gap: '5px',
                             transition: 'background-color 0.15s ease',
                           }}
-                          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#DBEAFE'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#EFF6FF'; }}
+                          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F2E0CD'; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FAF0E4'; }}
                         >
                           <Receipt size={13} />
                           <span>Bill</span>
@@ -1048,7 +1048,7 @@ export const TableLayout: React.FC = () => {
                             height: '34px',
                             borderRadius: '6px',
                             border: 'none',
-                            backgroundColor: '#3366CC',
+                            backgroundColor: '#C18553',
                             color: '#FFFFFF',
                             fontSize: '0.80rem',
                             fontWeight: 600,
@@ -1059,8 +1059,8 @@ export const TableLayout: React.FC = () => {
                             gap: '4px',
                             transition: 'background-color 0.15s ease',
                           }}
-                          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#2952A3'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#3366CC'; }}
+                          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#A5663D'; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#C18553'; }}
                         >
                           <Plus size={13} />
                           <span>Order</span>
@@ -1074,7 +1074,7 @@ export const TableLayout: React.FC = () => {
                             borderRadius: '6px',
                             border: 'none',
                             backgroundColor: '#F7F7F5',
-                            color: '#37352F',
+                            color: '#332218',
                             fontSize: '0.80rem',
                             fontWeight: 600,
                             cursor: 'pointer',
@@ -1153,7 +1153,7 @@ export const TableLayout: React.FC = () => {
                         borderRadius: '6px',
                         border: 'none',
                         backgroundColor: '#F7F7F5',
-                        color: '#37352F',
+                        color: '#332218',
                         fontSize: '0.80rem',
                         fontWeight: 600,
                         cursor: 'pointer',
@@ -1391,7 +1391,7 @@ export const TableLayout: React.FC = () => {
                       padding: '11px 16px',
                       borderRadius: '12px',
                       border: 'none',
-                      backgroundColor: '#37352F',
+                      backgroundColor: '#332218',
                       color: '#FFFFFF',
                       fontWeight: 700,
                       fontSize: '0.86rem',
@@ -1637,7 +1637,7 @@ export const TableLayout: React.FC = () => {
                 padding: '10px',
                 borderRadius: '8px',
                 border: 'none',
-                backgroundColor: 'var(--primary, #3366CC)',
+                backgroundColor: 'var(--primary, #C18553)',
                 color: '#FFFFFF',
                 cursor: 'pointer',
                 fontWeight: 700,
@@ -1734,7 +1734,7 @@ export const TableLayout: React.FC = () => {
                 padding: '10px',
                 borderRadius: '8px',
                 border: 'none',
-                backgroundColor: '#37352F',
+                backgroundColor: '#332218',
                 color: '#FFFFFF',
                 cursor: transferTargetId ? 'pointer' : 'not-allowed',
                 opacity: transferTargetId ? 1 : 0.5,

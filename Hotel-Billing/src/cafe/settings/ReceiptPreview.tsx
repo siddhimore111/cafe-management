@@ -73,7 +73,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
                 fontSize: '0.72rem',
                 fontWeight: 700,
                 cursor: 'pointer',
-                background: is80mm ? 'var(--apple-text-primary, #37352F)' : 'transparent',
+                background: is80mm ? 'var(--apple-text-primary, #332218)' : 'transparent',
                 color: is80mm ? '#FFFFFF' : '#475569',
               }}
             >
@@ -89,7 +89,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
                 fontSize: '0.72rem',
                 fontWeight: 700,
                 cursor: 'pointer',
-                background: !is80mm ? 'var(--apple-text-primary, #37352F)' : 'transparent',
+                background: !is80mm ? 'var(--apple-text-primary, #332218)' : 'transparent',
                 color: !is80mm ? '#FFFFFF' : '#475569',
               }}
             >
@@ -111,7 +111,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
                 fontSize: '0.72rem',
                 fontWeight: 700,
                 cursor: 'pointer',
-                background: orderMode === 'DINE_IN' ? 'var(--apple-text-primary, #37352F)' : 'transparent',
+                background: orderMode === 'DINE_IN' ? 'var(--apple-text-primary, #332218)' : 'transparent',
                 color: orderMode === 'DINE_IN' ? '#FFFFFF' : '#475569',
               }}
             >
@@ -127,7 +127,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
                 fontSize: '0.72rem',
                 fontWeight: 700,
                 cursor: 'pointer',
-                background: orderMode === 'TAKEAWAY' ? 'var(--apple-text-primary, #37352F)' : 'transparent',
+                background: orderMode === 'TAKEAWAY' ? 'var(--apple-text-primary, #332218)' : 'transparent',
                 color: orderMode === 'TAKEAWAY' ? '#FFFFFF' : '#475569',
               }}
             >

@@ -56,7 +56,7 @@ export const BusinessTab: React.FC<BusinessTabProps> = ({
         style={{
           padding: '20px',
           borderRadius: '12px',
-          border: '1px solid var(--apple-border, #E9E9E7)',
+          border: '1px solid var(--apple-border, #EEDFCF)',
           background: '#FAFAFA',
           display: 'flex',
           alignItems: 'center',
@@ -143,7 +143,7 @@ export const BusinessTab: React.FC<BusinessTabProps> = ({
           <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#1E293B' }}>
             {t.brandLogoTitle || 'Cafe Brand Logo'}
           </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary, #787774)', marginTop: '2px' }}>
+          <div style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary, #7B6252)', marginTop: '2px' }}>
             {t.brandLogoDesc || 'Recommended 256x256 PNG or JPG. Used on bill receipts, reports and POS.'}
           </div>
           <div style={{ marginTop: '8px', display: 'flex', gap: '8px' }}>

@@ -47,7 +47,7 @@
 }
 
 .cafe-purchase__header .cafe-purchase__eyebrow {
-  color: var(--cafe-primary, #3366cc);
+  color: var(--cafe-primary, #C18553);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.11em;
@@ -85,7 +85,7 @@
 }
 
 .cafe-purchase__tabs button.is-active {
-  color: var(--cafe-primary, #3366cc);
+  color: var(--cafe-primary, #C18553);
 }
 
 .cafe-purchase__tabs button.is-active::after {
@@ -94,7 +94,7 @@
   bottom: -1px;
   left: 12px;
   height: 2px;
-  background: var(--cafe-primary, #3366cc);
+  background: var(--cafe-primary, #C18553);
   content: "";
 }
 
@@ -105,10 +105,10 @@
   justify-content: center;
   gap: 8px;
   padding: 8px 13px;
-  border: 1px solid var(--cafe-primary, #3366cc);
+  border: 1px solid var(--cafe-primary, #C18553);
   border-radius: 7px;
   color: #fff;
-  background: var(--cafe-primary, #3366cc);
+  background: var(--cafe-primary, #C18553);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 650;
@@ -117,8 +117,8 @@
 }
 
 .cp-button:hover:not(:disabled) {
-  border-color: var(--cafe-primary-hover, #2952a3);
-  background: var(--cafe-primary-hover, #2952a3);
+  border-color: var(--cafe-primary-hover, #A5663D);
+  background: var(--cafe-primary-hover, #A5663D);
 }
 
 .cp-button:disabled {
@@ -176,8 +176,8 @@
   grid-row: span 2;
   place-items: center;
   border-radius: 9px;
-  color: var(--cafe-primary, #3366cc);
-  background: var(--cafe-primary-subtle, #ebf1fa);
+  color: var(--cafe-primary, #C18553);
+  background: var(--cafe-primary-subtle, #FAF0E4);
 }
 
 .cp-metric__icon svg {
@@ -233,15 +233,15 @@
   padding: 14px;
   border: 1px solid var(--apple-border, #e9e9e7);
   border-radius: 9px;
-  color: var(--cafe-primary, #3366cc);
+  color: var(--cafe-primary, #C18553);
   background: #fff;
   text-align: left;
   cursor: pointer;
 }
 
 .cp-quick-links button:hover {
-  border-color: var(--cafe-primary-border, #cce0f5);
-  background: var(--cafe-primary-subtle, #ebf1fa);
+  border-color: var(--cafe-primary-border, #E8CFB8);
+  background: var(--cafe-primary-subtle, #FAF0E4);
 }
 
 .cp-quick-links button span {
@@ -409,7 +409,7 @@
 .cp-actions button:hover,
 .cp-icon-button:hover {
   border-color: var(--apple-border, #e9e9e7);
-  color: var(--cafe-primary, #3366cc);
+  color: var(--cafe-primary, #C18553);
   background: var(--apple-surface-secondary, #faf9f8);
 }
 
@@ -617,7 +617,7 @@
 .cp-field select:focus,
 .cp-field textarea:focus,
 .cp-table--compact input:focus {
-  border-color: var(--cafe-primary, #3366cc);
+  border-color: var(--cafe-primary, #C18553);
   box-shadow: 0 0 0 3px var(--cafe-primary-ring, rgba(51, 102, 204, 0.2));
 }
 
@@ -909,7 +909,7 @@
 }
 
 .cp-action-card--blue {
-  border: 1.5px solid #BFDBFE;
+  border: 1.5px solid #E8CFB8;
 }
 
 .cp-action-card--green {
@@ -973,13 +973,13 @@
 }
 
 .cp-action-btn--blue {
-  background: #2563EB;
+  background: #C18553;
   color: #FFFFFF;
-  box-shadow: 0 2px 4px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 2px 4px rgba(193, 133, 83, 0.25);
 }
 
 .cp-action-btn--blue:hover {
-  background: #1D4ED8;
+  background: #A5663D;
 }
 
 .cp-action-btn--green {
@@ -1074,13 +1074,13 @@
 }
 
 .cp-hub-nav-btn--blue {
-  background: #EFF6FF;
-  border: 1px solid #BFDBFE;
-  color: #2563EB;
+  background: #FAF0E4;
+  border: 1px solid #E8CFB8;
+  color: #C18553;
 }
 
 .cp-hub-nav-btn--blue:hover {
-  background: #DBEAFE;
+  background: #F2E0CD;
 }
 
 .cp-hub-nav-btn--orange {
@@ -1415,7 +1415,7 @@
 
 .cp-items-table input:focus,
 .cp-items-table select:focus {
-  border-color: #2563EB;
+  border-color: #C18553;
 }
 
 .cp-items-total-row {
@@ -1553,12 +1553,12 @@
 }
 
 .cp-icon-action-btn--blue {
-  background: #EFF6FF;
-  color: #2563EB;
+  background: #FAF0E4;
+  color: #C18553;
 }
 
 .cp-icon-action-btn--blue:hover {
-  background: #DBEAFE;
+  background: #F2E0CD;
 }
 
 .cp-icon-action-btn--red {

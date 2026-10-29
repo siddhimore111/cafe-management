@@ -36,8 +36,8 @@
   padding: 12px 14px 12px 14px;
   border-radius: 12px;
   background: #FFFFFF;
-  color: #37352F;
-  border: 1px solid #E9E9E7;
+  color: #332218;
+  border: 1px solid #EEDFCF;
   box-shadow: 
     0 10px 30px -4px rgba(15, 15, 15, 0.1),
     0 4px 8px -2px rgba(15, 15, 15, 0.04);
@@ -56,7 +56,7 @@
   box-shadow: 
     0 14px 34px -4px rgba(15, 15, 15, 0.14),
     0 6px 12px -2px rgba(15, 15, 15, 0.06);
-  border-color: #D3D3D0;
+  border-color: #DEC3AA;
 }
 
 .cafe-toast-card--exiting {
@@ -87,26 +87,26 @@
   border: 1px solid #FFD2CC;
 }
 
-/* WARNING: #9B620C / #FBEDD6 */
+/* WARNING: #C18553 / #FAF0E4 */
 .cafe-toast-card--warning {
-  border-left: 4px solid #9B620C;
+  border-left: 4px solid #C18553;
 }
 
 .cafe-toast-card--warning .cafe-toast-icon-wrap {
-  background: #FBEDD6;
-  color: #9B620C;
-  border: 1px solid #F3DCB4;
+  background: #FAF0E4;
+  color: #C18553;
+  border: 1px solid #E8CFB8;
 }
 
-/* INFO / DEFAULT: #3366CC / #EBF1FA */
+/* INFO / DEFAULT: #8C5B3D / #FAF0E4 */
 .cafe-toast-card--info {
-  border-left: 4px solid #3366CC;
+  border-left: 4px solid #8C5B3D;
 }
 
 .cafe-toast-card--info .cafe-toast-icon-wrap {
-  background: #EBF1FA;
-  color: #3366CC;
-  border: 1px solid #CFE6F2;
+  background: #FAF0E4;
+  color: #8C5B3D;
+  border: 1px solid #E8CFB8;
 }
 
 /* Icon Container */
@@ -133,13 +133,13 @@
   font-weight: 700;
   font-size: 0.8rem;
   letter-spacing: -0.01em;
-  color: #37352F;
+  color: #332218;
 }
 
 .cafe-toast-message {
   font-weight: 600;
   font-size: 0.85rem;
-  color: #37352F;
+  color: #332218;
   word-break: break-word;
 }
 
@@ -150,9 +150,9 @@
   justify-content: center;
   padding: 1px 7px;
   border-radius: 9999px;
-  background: #F1F1EF;
-  color: #37352F;
-  border: 1px solid #E9E9E7;
+  background: #FAF0E4;
+  color: #332218;
+  border: 1px solid #EEDFCF;
   font-size: 0.72rem;
   font-weight: 750;
   margin-left: 6px;
@@ -169,7 +169,7 @@
   padding: 0;
   border: none;
   background: transparent;
-  color: #787774;
+  color: #7B6252;
   border-radius: 6px;
   cursor: pointer;
   flex-shrink: 0;
@@ -177,8 +177,8 @@
 }
 
 .cafe-toast-close-btn:hover {
-  background: #F1F1EF;
-  color: #37352F;
+  background: #FAF0E4;
+  color: #332218;
 }
 
 /* Progress Countdown Bar */
@@ -188,7 +188,7 @@
   left: 0;
   height: 2.5px;
   width: 100%;
-  background: #F1F1EF;
+  background: #FAF0E4;
 }
 
 .cafe-toast-progress-fill {
@@ -205,11 +205,11 @@
 }
 
 .cafe-toast-card--warning .cafe-toast-progress-fill {
-  background: #9B620C;
+  background: #C18553;
 }
 
 .cafe-toast-card--info .cafe-toast-progress-fill {
-  background: #3366CC;
+  background: #8C5B3D;
 }
 
 /* Animations */

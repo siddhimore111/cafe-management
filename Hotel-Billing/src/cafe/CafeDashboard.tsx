@@ -514,7 +514,7 @@ export const CafeDashboard: React.FC = () => {
         label: 'UPI / QR',
         amount: upiTotal,
         percent: total > 0 ? (upiTotal / total) * 100 : 0,
-        color: '#3366CC',
+        color: '#C18553',
         icon: QrCode,
       },
       {
@@ -718,7 +718,7 @@ export const CafeDashboard: React.FC = () => {
           footer={
             <>
               <span>{todayPayments.length} Settled Payment{todayPayments.length === 1 ? '' : 's'}</span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#3366CC', fontWeight: 650 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#C18553', fontWeight: 650 }}>
                 <span>View Z-Report</span>
                 <ArrowRight size={12} />
               </span>
@@ -795,7 +795,7 @@ export const CafeDashboard: React.FC = () => {
         <div className="cafe-analytics-panel">
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
-              <Calendar size={18} color="#3366CC" />
+              <Calendar size={18} color="#C18553" />
               <h3 className="cafe-analytics-panel__title">7-Day Sales Trend</h3>
             </div>
             <span className="cafe-analytics-panel__tag">
@@ -811,9 +811,9 @@ export const CafeDashboard: React.FC = () => {
             >
               <defs>
                 <linearGradient id="cafeSalesAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#3366CC" stopOpacity="0.28" />
-                  <stop offset="90%" stopColor="#3366CC" stopOpacity="0.02" />
-                  <stop offset="100%" stopColor="#3366CC" stopOpacity="0.0" />
+                  <stop offset="0%" stopColor="#C18553" stopOpacity="0.28" />
+                  <stop offset="90%" stopColor="#C18553" stopOpacity="0.02" />
+                  <stop offset="100%" stopColor="#C18553" stopOpacity="0.0" />
                 </linearGradient>
               </defs>
 
@@ -826,7 +826,7 @@ export const CafeDashboard: React.FC = () => {
                 stroke="rgba(55, 53, 47, 0.08)"
                 strokeDasharray="3 3"
               />
-              <text x={chartMath.plotLeft - 8} y={chartMath.plotTop + 4} textAnchor="end" fontSize="10.5" fill="#787774" fontWeight="600">
+              <text x={chartMath.plotLeft - 8} y={chartMath.plotTop + 4} textAnchor="end" fontSize="10.5" fill="#7B6252" fontWeight="600">
                 ₹{chartMath.maxSales >= 1000 ? `${Math.round(chartMath.maxSales / 1000)}k` : chartMath.maxSales}
               </text>
 
@@ -838,7 +838,7 @@ export const CafeDashboard: React.FC = () => {
                 stroke="rgba(55, 53, 47, 0.08)"
                 strokeDasharray="3 3"
               />
-              <text x={chartMath.plotLeft - 8} y={chartMath.plotTop + (chartMath.plotBottom - chartMath.plotTop) / 2 + 4} textAnchor="end" fontSize="10.5" fill="#787774" fontWeight="600">
+              <text x={chartMath.plotLeft - 8} y={chartMath.plotTop + (chartMath.plotBottom - chartMath.plotTop) / 2 + 4} textAnchor="end" fontSize="10.5" fill="#7B6252" fontWeight="600">
                 ₹{Math.round(chartMath.maxSales / 2) >= 1000 ? `${(chartMath.maxSales / 2000).toFixed(1)}k` : Math.round(chartMath.maxSales / 2)}
               </text>
 
@@ -849,7 +849,7 @@ export const CafeDashboard: React.FC = () => {
                 y2={chartMath.plotBottom}
                 stroke="rgba(55, 53, 47, 0.12)"
               />
-              <text x={chartMath.plotLeft - 8} y={chartMath.plotBottom + 4} textAnchor="end" fontSize="10.5" fill="#787774" fontWeight="600">
+              <text x={chartMath.plotLeft - 8} y={chartMath.plotBottom + 4} textAnchor="end" fontSize="10.5" fill="#7B6252" fontWeight="600">
                 ₹0
               </text>
 
@@ -864,7 +864,7 @@ export const CafeDashboard: React.FC = () => {
               <path
                 d={chartMath.curveD}
                 fill="none"
-                stroke="#3366CC"
+                stroke="#C18553"
                 strokeWidth="2.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -878,7 +878,7 @@ export const CafeDashboard: React.FC = () => {
                   y1={chartMath.plotTop}
                   x2={chartMath.points[hoveredDayIdx].x}
                   y2={chartMath.plotBottom}
-                  stroke="#3366CC"
+                  stroke="#C18553"
                   strokeWidth="1.5"
                   strokeDasharray="3 3"
                 />
@@ -901,8 +901,8 @@ export const CafeDashboard: React.FC = () => {
                       cx={p.x}
                       cy={p.y}
                       r={isHovered ? 5.5 : 4}
-                      fill={isHovered ? '#3366CC' : '#FFFFFF'}
-                      stroke="#3366CC"
+                      fill={isHovered ? '#C18553' : '#FFFFFF'}
+                      stroke="#C18553"
                       strokeWidth={isHovered ? 2.5 : 2.2}
                       className="cafe-trend-point"
                     />
@@ -912,7 +912,7 @@ export const CafeDashboard: React.FC = () => {
                       textAnchor="middle"
                       fontSize={p.day.dayLabel === 'Today' ? '11.5' : '10.5'}
                       fontWeight={p.day.dayLabel === 'Today' ? '800' : '550'}
-                      fill={p.day.dayLabel === 'Today' ? '#3366CC' : '#787774'}
+                      fill={p.day.dayLabel === 'Today' ? '#C18553' : '#7B6252'}
                     >
                       {p.day.dayLabel}
                     </text>
@@ -961,7 +961,7 @@ export const CafeDashboard: React.FC = () => {
         <div className="cafe-analytics-panel">
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
-              <CreditCard size={18} color="#3366CC" />
+              <CreditCard size={18} color="#C18553" />
               <h3 className="cafe-analytics-panel__title">Payment Breakdown</h3>
             </div>
             <span className="cafe-analytics-panel__tag">
@@ -979,7 +979,7 @@ export const CafeDashboard: React.FC = () => {
                   cy="85"
                   r={donutMath.radius}
                   fill="none"
-                  stroke="#F1F1EF"
+                  stroke="#FAF0E4"
                   strokeWidth="14"
                 />
 
@@ -1088,7 +1088,7 @@ export const CafeDashboard: React.FC = () => {
         <div className="cafe-analytics-panel">
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
-              <Coffee size={18} color="#3366CC" />
+              <Coffee size={18} color="#C18553" />
               <h3 className="cafe-analytics-panel__title">Top-Selling Items</h3>
             </div>
             <span className="cafe-analytics-panel__tag">
@@ -1139,7 +1139,7 @@ export const CafeDashboard: React.FC = () => {
         <div className="cafe-analytics-panel">
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
-              <Grid size={18} color="#3366CC" />
+              <Grid size={18} color="#C18553" />
               <h3 className="cafe-analytics-panel__title">Current Table Occupancy</h3>
             </div>
             <span
@@ -1204,7 +1204,7 @@ export const CafeDashboard: React.FC = () => {
 
               <div className="cafe-occupancy-pill">
                 <div className="cafe-occupancy-pill__label">
-                  <span className="cafe-occupancy-pill__dot" style={{ backgroundColor: '#3366CC' }} />
+                  <span className="cafe-occupancy-pill__dot" style={{ backgroundColor: '#C18553' }} />
                   <span>Total Tables</span>
                 </div>
                 <div className="cafe-occupancy-pill__val">
@@ -1480,14 +1480,14 @@ export const CafeDashboard: React.FC = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <div className="cafe-zreport-row">
                   <span style={{ color: 'var(--cafe-text-body)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <QrCode size={14} color="#3366CC" />
+                    <QrCode size={14} color="#C18553" />
                     <span>UPI Instant QR</span>
                   </span>
                   <strong>₹{upiTotal > 0 ? upiTotal.toLocaleString() : '0.00'}</strong>
                 </div>
                 <div className="cafe-zreport-row">
                   <span style={{ color: 'var(--cafe-text-body)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <CreditCard size={14} color="#3366CC" />
+                    <CreditCard size={14} color="#C18553" />
                     <span>Card Terminal (POS)</span>
                   </span>
                   <strong>₹{cardTotal > 0 ? cardTotal.toLocaleString() : '0.00'}</strong>

@@ -261,8 +261,8 @@ export const CafeSettings: React.FC = () => {
   if (loading) {
     return (
       <div className="settings-container" style={{ padding: '40px', alignItems: 'center', justifyContent: 'center' }}>
-        <RefreshCw size={28} className="animate-spin" color="var(--apple-text-secondary, #787774)" />
-        <span style={{ marginTop: '12px', fontSize: '0.9rem', color: 'var(--apple-text-secondary, #787774)' }}>
+        <RefreshCw size={28} className="animate-spin" color="var(--apple-text-secondary, #7B6252)" />
+        <span style={{ marginTop: '12px', fontSize: '0.9rem', color: 'var(--apple-text-secondary, #7B6252)' }}>
           Loading Cafe Configuration...
         </span>
       </div>
@@ -314,7 +314,7 @@ export const CafeSettings: React.FC = () => {
               </span>
             )}
           </div>
-          <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--apple-text-secondary, #787774)' }}>
+          <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--apple-text-secondary, #7B6252)' }}>
             Configure POS billing parameters, tax schemes, thermal printing, floor layout, and system preferences.
           </p>
         </div>
@@ -333,7 +333,7 @@ export const CafeSettings: React.FC = () => {
                 gap: '8px',
                 padding: '8px 14px',
                 background: '#FFFFFF',
-                border: '1px solid var(--apple-border, #E9E9E7)',
+                border: '1px solid var(--apple-border, #EEDFCF)',
                 boxShadow: '0 1px 2px rgba(15,15,15,0.04)',
                 fontWeight: 650,
               }}
@@ -376,7 +376,7 @@ export const CafeSettings: React.FC = () => {
                             <span style={{ fontWeight: active ? 700 : 500 }}>{tab.label}</span>
                           </div>
                           {tab.badge && <span className="settings-nav-pill-badge">{tab.badge}</span>}
-                          {active && <Check size={14} color="#2563EB" strokeWidth={2.5} />}
+                          {active && <Check size={14} color="#C18553" strokeWidth={2.5} />}
                         </button>
                       );
                     })}

@@ -54,7 +54,7 @@ export const CafeSearchBar: React.FC<CafeSearchBarProps> = ({
         style={{
           position: 'absolute',
           left: '12px',
-          color: 'var(--apple-text-tertiary, #9B9A97)',
+          color: 'var(--apple-text-tertiary, #9E8575)',
           pointerEvents: 'none',
         }}
       />
@@ -75,21 +75,21 @@ export const CafeSearchBar: React.FC<CafeSearchBarProps> = ({
           paddingRight: value ? '32px' : '12px',
           fontSize: '0.86rem',
           borderRadius: '8px',
-          border: '1px solid var(--apple-border, #E9E9E7)',
-          backgroundColor: 'var(--apple-surface-secondary, #FAF9F8)',
-          color: 'var(--apple-text-primary, #37352F)',
+          border: '1px solid var(--apple-border, #EEDFCF)',
+          backgroundColor: 'var(--apple-surface-secondary, #FDF9F3)',
+          color: 'var(--apple-text-primary, #332218)',
           outline: 'none',
           transition: 'all 0.15s ease',
           fontFamily: 'inherit',
         }}
         onFocus={(e) => {
           e.target.style.backgroundColor = '#FFFFFF';
-          e.target.style.borderColor = 'var(--cafe-primary, #3366CC)';
+          e.target.style.borderColor = 'var(--cafe-primary, #C18553)';
           e.target.style.boxShadow = '0 0 0 2px var(--cafe-primary-ring, rgba(51, 102, 204, 0.2))';
         }}
         onBlur={(e) => {
-          e.target.style.backgroundColor = 'var(--apple-surface-secondary, #FAF9F8)';
-          e.target.style.borderColor = 'var(--apple-border, #E9E9E7)';
+          e.target.style.backgroundColor = 'var(--apple-surface-secondary, #FDF9F3)';
+          e.target.style.borderColor = 'var(--apple-border, #EEDFCF)';
           e.target.style.boxShadow = 'none';
         }}
       />
@@ -104,7 +104,7 @@ export const CafeSearchBar: React.FC<CafeSearchBarProps> = ({
             right: '8px',
             background: 'none',
             border: 'none',
-            color: 'var(--apple-text-tertiary, #9B9A97)',
+            color: 'var(--apple-text-tertiary, #9E8575)',
             cursor: 'pointer',
             padding: '4px',
             display: 'inline-flex',
@@ -113,8 +113,8 @@ export const CafeSearchBar: React.FC<CafeSearchBarProps> = ({
             borderRadius: '50%',
             transition: 'color 0.15s ease',
           }}
-          onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--apple-text-primary, #37352F)')}
-          onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--apple-text-tertiary, #9B9A97)')}
+          onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--apple-text-primary, #332218)')}
+          onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--apple-text-tertiary, #9E8575)')}
         >
           <X size={14} />
         </button>
