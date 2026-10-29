@@ -51,7 +51,7 @@ public class CafeKOT {
     @Enumerated(EnumType.STRING)
     private KotPriority priority; // HIGH, MEDIUM, LOW
 
-    @OneToMany(mappedBy = "kot", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "kot", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @Builder.Default
     private List<CafeKOTItem> items = new ArrayList<>();
 

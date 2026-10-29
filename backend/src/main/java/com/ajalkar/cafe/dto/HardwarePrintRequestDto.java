@@ -16,4 +16,6 @@ public class HardwarePrintRequestDto {
     private Boolean cutPaper; // Auto-cut paper after printing (default true)
     private Boolean openCashDrawer; // Kick cash drawer (default false)
     private Boolean rawEscPos; // Send raw ESC/POS bytes if printer supports it
+    private String kotId; // Optional specific KOT ID
+    private String kotNumber; // Optional specific KOT ticket number
 }

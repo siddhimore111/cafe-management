@@ -85,9 +85,15 @@ public class CafeSetting {
 
     private String receiptPrinter;
     private Boolean kotPrinter;
+    private String kotPrinterDevice;
     private String barcodeScanner;
     private String receiptCopies;
     private String kotCopies;
+    private String paperWidth;
+    private Boolean directPrintEnabled;
+    private Boolean cutPaper;
+    private Boolean openCashDrawer;
+    private Boolean kotSoundAlert;
 
     private Boolean cashEnabled;
     private Boolean upiEnabled;

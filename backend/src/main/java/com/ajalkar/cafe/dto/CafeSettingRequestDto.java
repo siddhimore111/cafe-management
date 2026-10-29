@@ -53,9 +53,15 @@ public class CafeSettingRequestDto {
     // Printer & Scanner
     private String receiptPrinter;
     private Boolean kotPrinter;
+    private String kotPrinterDevice;
     private String barcodeScanner;
     private String receiptCopies;
     private String kotCopies;
+    private String paperWidth;
+    private Boolean directPrintEnabled;
+    private Boolean cutPaper;
+    private Boolean openCashDrawer;
+    private Boolean kotSoundAlert;
 
     // Payment Methods
     private Boolean cashEnabled;
