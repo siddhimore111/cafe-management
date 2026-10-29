@@ -523,6 +523,10 @@ export interface CafeSettingsConfig {
   // Printer
   receiptPrinter?: string;
   kotPrinter?: boolean;
+  kotPrinterDevice?: string;
+  directPrintEnabled?: boolean;
+  cutPaper?: boolean;
+  openCashDrawer?: boolean;
   printReceiptOnPayment?: boolean;
   printKotWhenSent?: boolean;
   barcodeScanner?: string;

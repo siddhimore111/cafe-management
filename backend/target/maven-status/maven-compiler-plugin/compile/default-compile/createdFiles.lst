@@ -18,6 +18,7 @@ com\ajalkar\cafe\entity\CafeBill$CafeBillBuilder.class
 com\ajalkar\cafe\dto\SendKotResponseDto.class
 com\ajalkar\cafe\dto\CafeMenuItemRequestDto$CafeMenuItemRequestDtoBuilder.class
 com\ajalkar\cafe\dto\SendKotItemDto$SendKotItemDtoBuilder.class
+com\ajalkar\cafe\dto\CafePrinterDeviceDto.class
 com\ajalkar\cafe\dto\RegisterUserRequestDto.class
 com\ajalkar\cafe\dto\MergeTableRequestDto.class
 com\ajalkar\cafe\entity\CafeHsnCode$CafeHsnCodeBuilder.class
@@ -50,6 +51,7 @@ com\ajalkar\cafe\service\CafePaymentService.class
 com\ajalkar\cafe\entity\CafeOrder$CafeOrderBuilder.class
 com\ajalkar\cafe\security\CafeUserPrincipal.class
 com\ajalkar\cafe\config\AppProperties.class
+com\ajalkar\cafe\dto\CafePrinterDeviceDto$CafePrinterDeviceDtoBuilder.class
 com\ajalkar\cafe\dto\Gstr2bReconciliationDto$ReconciliationRowDto.class
 com\ajalkar\cafe\entity\CafeGstRate$CafeGstRateBuilder.class
 com\ajalkar\cafe\entity\CafeBill.class
@@ -69,6 +71,9 @@ com\ajalkar\cafe\dto\SendKotResponseDto$SendKotResponseDtoBuilder.class
 com\ajalkar\cafe\entity\CafeSetting$CafeSettingBuilder.class
 com\ajalkar\cafe\entity\CafeOrderItem$CafeOrderItemBuilder.class
 com\ajalkar\cafe\dto\CafeMenuItemResponseDto.class
+com\ajalkar\cafe\dto\HardwarePrintResponseDto.class
+com\ajalkar\cafe\service\impl\CafeHardwarePrintServiceImpl.class
+com\ajalkar\cafe\dto\HardwarePrintRequestDto$HardwarePrintRequestDtoBuilder.class
 com\ajalkar\cafe\entity\CafeTable.class
 com\ajalkar\cafe\dto\CafeKOTItemResponseDto.class
 com\ajalkar\cafe\entity\enums\OrderType.class
@@ -143,9 +148,11 @@ com\ajalkar\cafe\entity\CafeSupplierInvoice$CafeSupplierInvoiceBuilder.class
 com\ajalkar\cafe\service\CafeAuthService.class
 com\ajalkar\cafe\dto\CreateTableRequestDto.class
 com\ajalkar\cafe\dto\PaymentMethodBreakdownDto.class
+com\ajalkar\cafe\controller\CafeHardwarePrinterController.class
 com\ajalkar\cafe\dto\CafeBillResponseDto.class
 com\ajalkar\cafe\dto\CafeReceiptItemDto$CafeReceiptItemDtoBuilder.class
 com\ajalkar\cafe\dto\PurchaseGstReportDto$PurchaseGstInvoiceRowDto.class
+com\ajalkar\cafe\service\CafeHardwarePrintService.class
 com\ajalkar\cafe\dto\PurchaseGstReportDto$PurchaseGstInvoiceRowDto$PurchaseGstInvoiceRowDtoBuilder.class
 com\ajalkar\cafe\service\impl\CafeOrderServiceImpl.class
 com\ajalkar\cafe\dto\LoginRequestDto$LoginRequestDtoBuilder.class
@@ -190,6 +197,7 @@ com\ajalkar\cafe\dto\ProcessPaymentResponseDto.class
 com\ajalkar\cafe\entity\CafeOrder.class
 com\ajalkar\cafe\controller\CafeReportsController.class
 com\ajalkar\cafe\dto\CafeOrderItemResponseDto.class
+com\ajalkar\cafe\dto\HardwarePrintRequestDto.class
 com\ajalkar\cafe\entity\enums\PaymentMethod.class
 com\ajalkar\cafe\controller\CafeTableController.class
 com\ajalkar\cafe\dto\CafeMenuAvailabilityRequestDto.class
@@ -197,6 +205,7 @@ com\ajalkar\cafe\dto\CafeOrderItemRequestDto.class
 com\ajalkar\cafe\dto\CafeReceiptPreviewDto$CafeReceiptPreviewDtoBuilder.class
 com\ajalkar\cafe\service\CafeReportsService.class
 com\ajalkar\cafe\dto\CafeDashboardResponseDto.class
+com\ajalkar\cafe\dto\HardwarePrintResponseDto$HardwarePrintResponseDtoBuilder.class
 com\ajalkar\cafe\repository\CafeOrderRepository.class
 com\ajalkar\cafe\service\impl\CafeKOTServiceImpl.class
 com\ajalkar\cafe\dto\SalesGstReportDto$SalesGstReportDtoBuilder.class

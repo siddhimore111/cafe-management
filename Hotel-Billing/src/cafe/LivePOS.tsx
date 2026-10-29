@@ -24,6 +24,7 @@ import {
   Tag,
   Check,
   Printer,
+  Zap,
   X,
   Percent,
   Building2,
@@ -37,6 +38,8 @@ import { ItemCustomizationModal } from './ItemCustomizationModal';
 import { getItemCustomizations, SelectedCustomization } from './customizationConfig';
 import { useCafeLanguage } from './useCafeLanguage';
 import { translateDbText } from './dbTranslate';
+import { CafeLanguageSelector } from './components';
+import { printBillHardware } from '../services/hardwarePrintService';
 import './LivePOS.css';
 
 interface CartItem {
@@ -922,6 +925,23 @@ export const LivePOS: React.FC = () => {
       setSettledPayment(res.payment);
       setIsReceiptModalOpen(true);
 
+      // Auto-print receipt directly to physical thermal printer if configured
+      if (settings?.printReceiptOnPayment && res.bill?.id) {
+        printBillHardware(res.bill.id, {
+          printerName: settings?.receiptPrinter,
+          paperWidth: settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm',
+          copies: settings?.receiptCopies === '2' ? 2 : 1,
+          cutPaper: settings?.cutPaper ?? true,
+          openCashDrawer: settings?.openCashDrawer ?? false,
+        })
+          .then((printRes) => {
+            if (printRes?.success) {
+              showToast('success', `Receipt auto-printed on ${printRes.printerUsed || 'thermal printer'}`);
+            }
+          })
+          .catch((err) => console.warn('Auto-print error:', err));
+      }
+
       // Clear active cart & refresh
       setCart([]);
       setActiveOrderId(null);
@@ -935,11 +955,47 @@ export const LivePOS: React.FC = () => {
     }
   };
 
-  const handlePrintReceipt = () => {
+  const [isPrintingDirect, setIsPrintingDirect] = useState<boolean>(false);
+
+  const handleBrowserPrint = () => {
     const clearPrintState = () => document.body.classList.remove('printing-receipt');
     document.body.classList.add('printing-receipt');
     window.addEventListener('afterprint', clearPrintState, { once: true });
     window.print();
+  };
+
+  const handleDirectHardwarePrint = async () => {
+    if (!settledBill) return;
+    setIsPrintingDirect(true);
+    try {
+      const res = await printBillHardware(settledBill.id, {
+        printerName: settings?.receiptPrinter,
+        paperWidth: settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm',
+        copies: settings?.receiptCopies === '2' ? 2 : 1,
+        cutPaper: settings?.cutPaper ?? true,
+        openCashDrawer: settings?.openCashDrawer ?? false,
+      });
+
+      if (res?.success) {
+        showToast('success', `Receipt printed on ${res.printerUsed || 'thermal printer'}!`);
+      } else {
+        showToast('error', res?.message || 'Printer failed to respond. Opening browser print dialog.');
+        handleBrowserPrint();
+      }
+    } catch (err: any) {
+      showToast('error', 'Hardware print error. Falling back to browser print.');
+      handleBrowserPrint();
+    } finally {
+      setIsPrintingDirect(false);
+    }
+  };
+
+  const handlePrintReceipt = () => {
+    if (settings?.directPrintEnabled !== false) {
+      handleDirectHardwarePrint();
+    } else {
+      handleBrowserPrint();
+    }
   };
 
   // Order types filtered by Cafe Settings
@@ -998,7 +1054,7 @@ export const LivePOS: React.FC = () => {
                   title="Start a new Takeaway/Delivery order"
                   style={{ fontSize: 11, padding: '3px 8px' }}
                 >
-                  + New Order
+                  + {dict.pos.newOrder || 'New Order'}
                 </button>
               )}
               {cart.length > 0 && (
@@ -1031,7 +1087,7 @@ export const LivePOS: React.FC = () => {
                 }}
                 style={{ fontSize: 11, padding: '3px 8px' }}
               >
-                + New Order
+                + {dict.pos.newOrder || 'New Order'}
               </button>
             )}
             {cart.length > 0 && (
@@ -1084,7 +1140,7 @@ export const LivePOS: React.FC = () => {
                       fontWeight: 700,
                     }}
                   >
-                    Sent to Kitchen
+                    {dict.pos.sentToKitchen || 'Sent to Kitchen'}
                   </span>
                 </div>
                 {i.variant && (
@@ -1143,7 +1199,7 @@ export const LivePOS: React.FC = () => {
                   )}
 
                   <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: 2 }}>
-                    {money(x.unitPrice)} each
+                    {money(x.unitPrice)} {dict.pos.each || 'each'}
                   </div>
                 </div>
 
@@ -1239,7 +1295,7 @@ export const LivePOS: React.FC = () => {
           )}
           {settings?.roundOff && roundOff !== 0 && (
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>
-              <span>Round Off</span>
+              <span>{dict.pos.roundOff || 'Round Off'}</span>
               <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(roundOff)}</span>
             </div>
           )}
@@ -1354,16 +1410,18 @@ export const LivePOS: React.FC = () => {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-main)', margin: 0, letterSpacing: '-0.02em' }}>
-              Live Cafe POS
+              {dict.pos.posTerminal || 'Live Cafe POS'}
             </h1>
            
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.84rem', marginTop: '4px', margin: 0, fontWeight: 400 }}>
-            One running order can receive multiple KOTs and one shared bill.
+            {dict.pos.subtitle || 'One running order can receive multiple KOTs and one shared bill.'}
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <CafeLanguageSelector variant="segmented" />
+
           <button
             type="button"
             onClick={handleRefresh}
@@ -1383,7 +1441,7 @@ export const LivePOS: React.FC = () => {
             aria-label="Refresh live menu, tables and orders"
           >
             <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{isRefreshing ? (dict.common?.loading || 'Refreshing...') : (dict.common?.refresh || 'Refresh')}</span>
           </button>
         </div>
       </div>
@@ -1427,7 +1485,7 @@ export const LivePOS: React.FC = () => {
             }}
           >
             <UtensilsCrossed size={14} />
-            <span>Menu Items ({filtered.length})</span>
+            <span>{dict.pos.allItems || 'Menu Items'} ({filtered.length})</span>
           </button>
           <button
             type="button"
@@ -1453,7 +1511,7 @@ export const LivePOS: React.FC = () => {
             }}
           >
             <ShoppingBag size={14} />
-            <span>Order ({currentItems.length}) · {money(total)}</span>
+            <span>{dict.pos.currentOrder || 'Order'} ({currentItems.length}) · {money(total)}</span>
           </button>
         </div>
       )}
@@ -1916,7 +1974,7 @@ export const LivePOS: React.FC = () => {
                         {item.available && (
                           <span style={{ width: 5, height: 5, borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
                         )}
-                        {item.available ? 'In Stock' : 'Sold Out'}
+                        {item.available ? (dict.pos.inStock || 'In Stock') : (dict.pos.soldOut || 'Sold Out')}
                       </span>
                     </div>
 
@@ -1971,7 +2029,7 @@ export const LivePOS: React.FC = () => {
                             maxWidth: '110px',
                           }}
                         >
-                          {item.categoryName}
+                          {translateDbText(item.categoryName, language)}
                         </span>
                       </div>
 
@@ -2037,7 +2095,7 @@ export const LivePOS: React.FC = () => {
                             gap: 4,
                           }}
                         >
-                          <Sparkles size={11} color="#B45309" /> Customizable
+                          <Sparkles size={11} color="#B45309" /> {dict.pos.customizable || 'Customizable'}
                         </span>
                       </div>
                     )}
@@ -2098,7 +2156,7 @@ export const LivePOS: React.FC = () => {
                         }}
                       >
                         <Plus size={12} strokeWidth={2.4} />
-                        <span>Add</span>
+                        <span>{dict.common?.add || 'Add'}</span>
                       </button>
 
                       {/* 2. Customize Button (if item has options) */}
@@ -2130,7 +2188,7 @@ export const LivePOS: React.FC = () => {
                           }}
                         >
                           <SlidersHorizontal size={11} strokeWidth={2.2} />
-                          <span>Custom</span>
+                          <span>{dict.pos.customize || 'Custom'}</span>
                         </button>
                       )}
                     </div>
@@ -2218,9 +2276,11 @@ export const LivePOS: React.FC = () => {
               <ShoppingBag size={18} color="#93C5FD" className={isCartBumping ? 'livepos-cart-bump' : ''} />
             </div>
             <div>
-              <div style={{ fontSize: '0.76rem', color: '#94A3B8', fontWeight: 600 }}>Active Order</div>
+              <div style={{ fontSize: '0.76rem', color: '#94A3B8', fontWeight: 600 }}>
+                {dict.pos.activeOrder || 'Active Order'}
+              </div>
               <div style={{ fontSize: '1.02rem', fontWeight: 800 }}>
-                {currentItems.length} {currentItems.length === 1 ? 'item' : 'items'} · {money(total)}
+                {currentItems.length} {dict.common?.items || 'items'} · {money(total)}
               </div>
             </div>
           </div>
@@ -2245,7 +2305,7 @@ export const LivePOS: React.FC = () => {
               boxShadow: '0 2px 8px rgba(51, 102, 204, 0.4)',
             }}
           >
-            <span>Review &amp; Settle</span>
+            <span>{dict.pos.reviewAndSettle || 'Review & Settle'}</span>
             <ArrowRight size={14} />
           </button>
         </div>
@@ -2337,11 +2397,16 @@ export const LivePOS: React.FC = () => {
                 }}
               >
                 <div>
+<<<<<<< HEAD
                   <span style={{ fontWeight: 800, color: 'var(--text-primary, #332218)', fontSize: '1rem' }}>
                     Invoice {settleBill.billNumber}
+=======
+                  <span style={{ fontWeight: 800, color: 'var(--text-primary, #37352F)', fontSize: '1rem' }}>
+                    {dict.pos.invoice || 'Invoice'} {settleBill.billNumber}
+>>>>>>> origin/developement
                   </span>
                   <span style={{ fontSize: '0.8rem', color: '#64748B', marginLeft: '8px' }}>
-                    Order #{settleBill.orderNumber}
+                    {dict.pos.orderNumber || 'Order'} #{settleBill.orderNumber}
                   </span>
                 </div>
                 <span
@@ -2382,7 +2447,7 @@ export const LivePOS: React.FC = () => {
                     }}
                   >
                     <span>
-                      {item.quantity}× {item.itemName}
+                      {item.quantity}× {translateDbText(item.itemName, language)}
                     </span>
                     <span style={{ fontWeight: 600 }}>₹{item.totalPrice?.toFixed(2)}</span>
                   </div>
@@ -2401,7 +2466,7 @@ export const LivePOS: React.FC = () => {
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B' }}>
-                  <span>Subtotal ({settleBill.items?.length || 0} items):</span>
+                  <span>{dict.pos.subtotal || 'Subtotal'} ({settleBill.items?.length || 0} {dict.common?.items || 'items'}):</span>
                   <span>₹{computedSettleBill.subtotal.toFixed(2)}</span>
                 </div>
 
@@ -2418,7 +2483,7 @@ export const LivePOS: React.FC = () => {
                     }}
                   >
                     <span>
-                      Discount {computedSettleBill.discountPercentage ? `(${computedSettleBill.discountPercentage}%)` : ''}
+                      {dict.pos.discount || 'Discount'} {computedSettleBill.discountPercentage ? `(${computedSettleBill.discountPercentage}%)` : ''}
                       {discountReason ? ` · ${discountReason}` : ''}:
                     </span>
                     <span>- ₹{computedSettleBill.discountAmount.toFixed(2)}</span>
@@ -2427,7 +2492,7 @@ export const LivePOS: React.FC = () => {
 
                 {computedSettleBill.discountAmount > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontSize: '0.78rem' }}>
-                    <span>Net Taxable Base:</span>
+                    <span>{dict.pos.taxableBase || 'Net Taxable Base'}:</span>
                     <span>₹{computedSettleBill.taxable.toFixed(2)}</span>
                   </div>
                 )}
@@ -2463,7 +2528,7 @@ export const LivePOS: React.FC = () => {
 
                 {computedSettleBill.roundOff !== 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B' }}>
-                    <span>Round-Off:</span>
+                    <span>{dict.pos.roundOff || 'Round Off'}:</span>
                     <span>₹{computedSettleBill.roundOff.toFixed(2)}</span>
                   </div>
                 )}
@@ -2480,7 +2545,7 @@ export const LivePOS: React.FC = () => {
                     marginTop: '4px',
                   }}
                 >
-                  <span>Grand Total Due:</span>
+                  <span>{dict.pos.grandTotal || 'Grand Total Due'}:</span>
                   <span>₹{computedSettleBill.grandTotal.toFixed(2)}</span>
                 </div>
               </div>
@@ -3247,7 +3312,7 @@ export const LivePOS: React.FC = () => {
             </div>
 
             {/* Receipt Modal Actions */}
-            <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
+            <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', flexWrap: 'wrap', gap: '8px' }}>
               <button
                 type="button"
                 onClick={() => setIsReceiptModalOpen(false)}
@@ -3257,21 +3322,45 @@ export const LivePOS: React.FC = () => {
                 Close & Take Next Order
               </button>
 
-              <button
-                type="button"
-                onClick={handlePrintReceipt}
-                className="btn btn-cafe"
-                style={{
-                  fontSize: '0.84rem',
-                  fontWeight: 750,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
-                <Printer size={16} />
-                <span>Print Receipt</span>
-              </button>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={handleBrowserPrint}
+                  className="btn btn-secondary"
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                  title="Open standard browser print dialog"
+                >
+                  <Printer size={15} />
+                  <span>Browser Dialog</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDirectHardwarePrint}
+                  disabled={isPrintingDirect}
+                  className="btn btn-cafe"
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 750,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    background: '#16A34A',
+                    borderColor: '#16A34A',
+                    color: '#FFFFFF',
+                  }}
+                  title="Direct 1-Click print to physical thermal printer"
+                >
+                  <Zap size={15} />
+                  <span>{isPrintingDirect ? 'Printing...' : 'Direct Thermal Print'}</span>
+                </button>
+              </div>
             </div>
           </div>
         )}

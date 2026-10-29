@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { useCafeLanguage } from './useCafeLanguage';
 import { translateDbText } from './dbTranslate';
-import { CafeAlertBanner, CafeFilterTabs, CafeSearchBar, CafeEmptyState, CafeBadge } from './components';
+import { CafeAlertBanner, CafeFilterTabs, CafeSearchBar, CafeEmptyState, CafeBadge, CafeLanguageSelector } from './components';
 import './KitchenKOT.css';
 
 interface KitchenManagementProps {
@@ -447,7 +447,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
 
         {/* Action Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          
+          <CafeLanguageSelector variant="segmented" />
 
           <button
             type="button"
