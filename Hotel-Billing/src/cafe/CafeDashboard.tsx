@@ -798,13 +798,8 @@ export const CafeDashboard: React.FC = () => {
         <div className="cafe-analytics-panel">
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
-<<<<<<< HEAD
               <Calendar size={18} color="#C18553" />
-              <h3 className="cafe-analytics-panel__title">7-Day Sales Trend</h3>
-=======
-              <Calendar size={18} color="#3366CC" />
-              <h3 className="cafe-analytics-panel__title">{dict.dashboard.salesTrend7Days || '7-Day Sales Trend'}</h3>
->>>>>>> origin/developement
+              <h3 className="cafe-analytics-panel__title">{dict.dashboard.salesTrend7Days || "7-Day Sales Trend"}</h3>
             </div>
             <span className="cafe-analytics-panel__tag">
               7-Day Total: ₹{sevenDayTotalRevenue.toLocaleString()}
@@ -969,13 +964,8 @@ export const CafeDashboard: React.FC = () => {
         <div className="cafe-analytics-panel">
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
-<<<<<<< HEAD
               <CreditCard size={18} color="#C18553" />
-              <h3 className="cafe-analytics-panel__title">Payment Breakdown</h3>
-=======
-              <CreditCard size={18} color="#3366CC" />
-              <h3 className="cafe-analytics-panel__title">{dict.dashboard.paymentTenderSplit || 'Payment Breakdown'}</h3>
->>>>>>> origin/developement
+              <h3 className="cafe-analytics-panel__title">{dict.dashboard.paymentTenderSplit || "Payment Breakdown"}</h3>
             </div>
             <span className="cafe-analytics-panel__tag">
               Total: ₹{paymentBreakdown.total.toLocaleString()}
@@ -1101,13 +1091,8 @@ export const CafeDashboard: React.FC = () => {
         <div className="cafe-analytics-panel">
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
-<<<<<<< HEAD
               <Coffee size={18} color="#C18553" />
-              <h3 className="cafe-analytics-panel__title">Top-Selling Items</h3>
-=======
-              <Coffee size={18} color="#3366CC" />
-              <h3 className="cafe-analytics-panel__title">{dict.dashboard.topSellingItems || 'Top-Selling Items'}</h3>
->>>>>>> origin/developement
+              <h3 className="cafe-analytics-panel__title">{dict.dashboard.topSellingItems || "Top-Selling Items"}</h3>
             </div>
             <span className="cafe-analytics-panel__tag">
               By Units Sold
@@ -1157,13 +1142,8 @@ export const CafeDashboard: React.FC = () => {
         <div className="cafe-analytics-panel">
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
-<<<<<<< HEAD
               <Grid size={18} color="#C18553" />
-              <h3 className="cafe-analytics-panel__title">Current Table Occupancy</h3>
-=======
-              <Grid size={18} color="#3366CC" />
-              <h3 className="cafe-analytics-panel__title">{dict.dashboard.tableOccupancyRate || 'Current Table Occupancy'}</h3>
->>>>>>> origin/developement
+              <h3 className="cafe-analytics-panel__title">{dict.dashboard.tableOccupancyRate || "Current Table Occupancy"}</h3>
             </div>
             <span
               className="cafe-analytics-panel__tag"
@@ -1227,13 +1207,8 @@ export const CafeDashboard: React.FC = () => {
 
               <div className="cafe-occupancy-pill">
                 <div className="cafe-occupancy-pill__label">
-<<<<<<< HEAD
                   <span className="cafe-occupancy-pill__dot" style={{ backgroundColor: '#C18553' }} />
-                  <span>Total Tables</span>
-=======
-                  <span className="cafe-occupancy-pill__dot" style={{ backgroundColor: '#3366CC' }} />
-                  <span>{dict.dashboard.tableTotal || 'Total Tables'}</span>
->>>>>>> origin/developement
+                  <span>{dict.dashboard.tableTotal || "Total Tables"}</span>
                 </div>
                 <div className="cafe-occupancy-pill__val">
                   {totalTables}

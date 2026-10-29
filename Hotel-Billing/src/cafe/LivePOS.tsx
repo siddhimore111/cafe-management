@@ -2397,13 +2397,8 @@ export const LivePOS: React.FC = () => {
                 }}
               >
                 <div>
-<<<<<<< HEAD
                   <span style={{ fontWeight: 800, color: 'var(--text-primary, #332218)', fontSize: '1rem' }}>
-                    Invoice {settleBill.billNumber}
-=======
-                  <span style={{ fontWeight: 800, color: 'var(--text-primary, #37352F)', fontSize: '1rem' }}>
-                    {dict.pos.invoice || 'Invoice'} {settleBill.billNumber}
->>>>>>> origin/developement
+                    {dict.pos.invoice || "Invoice"} {settleBill.billNumber}
                   </span>
                   <span style={{ fontSize: '0.8rem', color: '#64748B', marginLeft: '8px' }}>
                     {dict.pos.orderNumber || 'Order'} #{settleBill.orderNumber}

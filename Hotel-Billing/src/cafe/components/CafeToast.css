@@ -1,225 +1,64 @@
 /* ==========================================================================
-   Cafe Product Toast Notification System (React Product UI)
-   - Dynamic Stacked Pill & Deck Architecture (Apple / Raycast / Linear design)
-   - 100% Pure Hardware-Accelerated CSS Animations & Keyframes (No heavy motion lib)
+   Cafe Product Pill Toast Notification System (React Product UI)
+   - Matches the sleek Apple / Linear Pill UI exactly
+   - 100% Pure CSS Hardware-Accelerated Animations
    - Stack Piling (collapsed) + Fan-out (hover/focus)
-   - Pure UI - No Audio/Music dependencies
+   - Fixed Top-Right positioning with zero overflow / zero right-edge clipping
    ========================================================================== */
 
 :root {
   --cafe-toast-bg: #FFFFFF;
-  --cafe-toast-fg: #1c1917;
-  --cafe-toast-muted: #71717a;
-  --cafe-toast-border: rgba(0, 0, 0, 0.1);
+  --cafe-toast-fg: #0f172a;
+  --cafe-toast-border: rgba(0, 0, 0, 0.08);
   --cafe-toast-shadow: 
-    0 4px 6px -1px rgba(0, 0, 0, 0.08),
-    0 12px 32px -4px rgba(0, 0, 0, 0.16),
-    0 0 0 1px rgba(0, 0, 0, 0.05);
+    0 4px 16px -2px rgba(15, 23, 42, 0.08),
+    0 2px 6px -1px rgba(15, 23, 42, 0.04),
+    0 0 0 1px rgba(15, 23, 42, 0.04);
   
-  --cafe-toast-success-fg: #15803d;
-  --cafe-toast-success-bg: #f0fdf4;
-  --cafe-toast-success-ring: rgba(34, 197, 94, 0.25);
+  --cafe-toast-success-color: #2563eb;
+  --cafe-toast-error-color: #dc2626;
+  --cafe-toast-warning-color: #d97706;
+  --cafe-toast-info-color: #2563eb;
 
-  --cafe-toast-error-fg: #b91c1c;
-  --cafe-toast-error-bg: #fef2f2;
-  --cafe-toast-error-ring: rgba(239, 68, 68, 0.25);
-
-  --cafe-toast-warning-fg: #b45309;
-  --cafe-toast-warning-bg: #fffbeb;
-  --cafe-toast-warning-ring: rgba(245, 158, 11, 0.25);
-
-  --cafe-toast-info-fg: #1d4ed8;
-  --cafe-toast-info-bg: #eff6ff;
-  --cafe-toast-info-ring: rgba(59, 130, 246, 0.25);
-
-  --cafe-toast-pending-fg: #0f172a;
-  --cafe-toast-pending-bg: #f8fafc;
-  --cafe-toast-pending-ring: rgba(148, 163, 184, 0.25);
-
-  --cafe-toast-easing: cubic-bezier(0.32, 0.72, 0, 1);
   --cafe-toast-spring: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dark {
-  --cafe-toast-bg: #18181b;
-  --cafe-toast-fg: #f4f4f5;
-  --cafe-toast-muted: #a1a1aa;
-  --cafe-toast-border: rgba(255, 255, 255, 0.14);
+  --cafe-toast-bg: #1e293b;
+  --cafe-toast-fg: #f8fafc;
+  --cafe-toast-border: rgba(255, 255, 255, 0.12);
   --cafe-toast-shadow: 
-    0 4px 6px -1px rgba(0, 0, 0, 0.4),
-    0 14px 36px -4px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(255, 255, 255, 0.1);
-
-  --cafe-toast-success-fg: #4ade80;
-  --cafe-toast-success-bg: rgba(34, 197, 94, 0.15);
-  --cafe-toast-success-ring: rgba(74, 222, 128, 0.25);
-
-  --cafe-toast-error-fg: #f87171;
-  --cafe-toast-error-bg: rgba(239, 68, 68, 0.15);
-  --cafe-toast-error-ring: rgba(248, 113, 113, 0.25);
-
-  --cafe-toast-warning-fg: #fbbf24;
-  --cafe-toast-warning-bg: rgba(245, 158, 11, 0.15);
-  --cafe-toast-warning-ring: rgba(251, 191, 36, 0.25);
-
-  --cafe-toast-info-fg: #60a5fa;
-  --cafe-toast-info-bg: rgba(59, 130, 246, 0.15);
-  --cafe-toast-info-ring: rgba(96, 165, 250, 0.25);
-
-  --cafe-toast-pending-fg: #cbd5e1;
-  --cafe-toast-pending-bg: rgba(148, 163, 184, 0.15);
-  --cafe-toast-pending-ring: rgba(203, 213, 225, 0.25);
+    0 6px 20px -2px rgba(0, 0, 0, 0.4),
+    0 2px 8px -1px rgba(0, 0, 0, 0.25),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 /* ==========================================================================
-   Viewport Container (Highest Global Z-Index to stay above all modals/headers)
+   Viewport Container
+   - Anchored at Top-Right (24px from top, 24px from right)
+   - Highest global z-index
    ========================================================================== */
 
 .cafe-toast-viewport {
   position: fixed !important;
+  top: 24px !important;
+  right: 24px !important;
   z-index: 2147483647 !important;
-  display: flex;
-  flex-direction: column;
   pointer-events: none;
   box-sizing: border-box;
+  margin: 0;
   padding: 0;
-  width: auto;
-  max-width: calc(100vw - 32px);
-  transition: all 0.3s var(--cafe-toast-easing);
-}
-
-/* Positions — 72px from top clears the sticky 56px navbar with 16px clean breathing gap */
-.cafe-toast-viewport--top-right,
-.cafe-toast-viewport--top-end {
-  top: 72px;
-  right: 24px;
-  left: auto;
-  transform: none;
-  justify-content: flex-end;
+  display: flex;
+  flex-direction: column;
   align-items: flex-end;
-}
-
-.cafe-toast-viewport--top-right .cafe-toast-slot,
-.cafe-toast-viewport--top-end .cafe-toast-slot {
-  top: 0;
-  right: 0;
-  left: auto;
-  justify-content: flex-end;
-  transform-origin: top right;
-}
-
-.cafe-toast-viewport--top-center {
-  top: 72px;
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-  justify-content: center;
-  align-items: center;
-}
-
-.cafe-toast-viewport--top-center .cafe-toast-slot {
-  top: 0;
-  left: 50%;
-  right: auto;
-  justify-content: center;
-  transform-origin: top center;
-  transform: translate3d(-50%, var(--toast-y, 0px), 0) scale(var(--toast-scale, 1));
-}
-
-.cafe-toast-viewport--top-left,
-.cafe-toast-viewport--top-start {
-  top: 72px;
-  left: 24px;
-  right: auto;
-  transform: none;
-  justify-content: flex-start;
-  align-items: flex-start;
-}
-
-.cafe-toast-viewport--top-left .cafe-toast-slot,
-.cafe-toast-viewport--top-start .cafe-toast-slot {
-  top: 0;
-  left: 0;
-  right: auto;
-  justify-content: flex-start;
-  transform-origin: top left;
-}
-
-.cafe-toast-viewport--bottom-right,
-.cafe-toast-viewport--bottom-end {
-  bottom: 24px;
-  right: 24px;
-  left: auto;
-  transform: none;
-  justify-content: flex-end;
-  align-items: flex-end;
-}
-
-.cafe-toast-viewport--bottom-right .cafe-toast-slot,
-.cafe-toast-viewport--bottom-end .cafe-toast-slot {
-  bottom: 0;
-  right: 0;
-  left: auto;
-  justify-content: flex-end;
-  transform-origin: bottom right;
-}
-
-.cafe-toast-viewport--bottom-center {
-  bottom: 24px;
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-  justify-content: center;
-  align-items: center;
-}
-
-.cafe-toast-viewport--bottom-center .cafe-toast-slot {
-  bottom: 0;
-  left: 50%;
-  right: auto;
-  justify-content: center;
-  transform-origin: bottom center;
-  transform: translate3d(-50%, var(--toast-y, 0px), 0) scale(var(--toast-scale, 1));
-}
-
-.cafe-toast-viewport--bottom-left,
-.cafe-toast-viewport--bottom-start {
-  bottom: 24px;
-  left: 24px;
-  right: auto;
-  transform: none;
-  justify-content: flex-start;
-  align-items: flex-start;
-}
-
-.cafe-toast-viewport--bottom-left .cafe-toast-slot,
-.cafe-toast-viewport--bottom-start .cafe-toast-slot {
-  bottom: 0;
-  left: 0;
-  right: auto;
-  justify-content: flex-start;
-  transform-origin: bottom left;
 }
 
 @media (max-width: 640px) {
   .cafe-toast-viewport {
-    top: 64px !important;
-    left: 0 !important;
-    right: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    transform: none !important;
-    justify-content: center !important;
+    top: 16px !important;
+    left: 16px !important;
+    right: 16px !important;
     align-items: center !important;
-    padding: 0 12px !important;
-  }
-
-  .cafe-toast-slot {
-    left: 50% !important;
-    right: auto !important;
-    justify-content: center !important;
-    transform-origin: top center !important;
-    transform: translate3d(-50%, var(--toast-y, 0px), 0) scale(var(--toast-scale, 1)) !important;
   }
 }
 
@@ -229,19 +68,31 @@
 
 .cafe-toast-slot {
   position: absolute;
-  width: auto;
-  max-width: 100%;
+  top: 0;
+  right: 0;
   display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
   transition: 
-    transform 0.35s var(--cafe-toast-easing),
-    opacity 0.28s ease,
-    filter 0.28s ease;
+    transform 0.32s var(--cafe-toast-spring),
+    opacity 0.24s ease;
   will-change: transform, opacity;
+  transform-origin: top right;
   transform: translate3d(0, var(--toast-y, 0px), 0) scale(var(--toast-scale, 1));
 }
 
+@media (max-width: 640px) {
+  .cafe-toast-slot {
+    left: 50%;
+    right: auto;
+    justify-content: center;
+    transform-origin: top center;
+    transform: translate3d(-50%, var(--toast-y, 0px), 0) scale(var(--toast-scale, 1));
+  }
+}
+
 /* ==========================================================================
-   Individual Toast Pill Card
+   Sleek Pill Card Component (Matches User Screenshots Exactly)
    ========================================================================== */
 
 .cafe-toast-card {
@@ -249,422 +100,214 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-<<<<<<< HEAD
-  gap: 12px;
-  padding: 12px 14px 12px 14px;
-  border-radius: 12px;
-  background: #FFFFFF;
-  color: #332218;
-  border: 1px solid #EEDFCF;
-  box-shadow: 
-    0 10px 30px -4px rgba(15, 15, 15, 0.1),
-    0 4px 8px -2px rgba(15, 15, 15, 0.04);
-  backdrop-filter: blur(12px);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  font-size: 0.86rem;
-  line-height: 1.4;
-=======
-  gap: 10px;
-  min-height: 44px;
-  max-width: min(440px, calc(100vw - 28px));
-  padding: 8px 14px 8px 10px;
+  gap: 9px;
+  height: 38px;
+  padding: 0 14px 0 12px;
   border-radius: 9999px;
   background: var(--cafe-toast-bg);
   color: var(--cafe-toast-fg);
   border: 1px solid var(--cafe-toast-border);
   box-shadow: var(--cafe-toast-shadow);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  font-size: 0.875rem;
-  line-height: 1.35;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   user-select: none;
-  cursor: grab;
->>>>>>> origin/developement
-  overflow: hidden;
-  animation: cafeToastPopIn 0.32s var(--cafe-toast-spring) forwards;
+  cursor: pointer;
+  white-space: nowrap;
+  animation: cafeToastPillIn 0.28s var(--cafe-toast-spring) forwards;
   transition: 
-    box-shadow 0.2s ease,
-    border-color 0.2s ease,
-    background-color 0.2s ease;
-}
-
-.cafe-toast-card:active {
-  cursor: grabbing;
+    box-shadow 0.18s ease,
+    transform 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .cafe-toast-card:hover {
   box-shadow: 
-<<<<<<< HEAD
-    0 14px 34px -4px rgba(15, 15, 15, 0.14),
-    0 6px 12px -2px rgba(15, 15, 15, 0.06);
-  border-color: #DEC3AA;
-=======
-    0 4px 8px -2px rgba(0, 0, 0, 0.08),
-    0 14px 34px -4px rgba(0, 0, 0, 0.16),
-    0 0 0 1px rgba(255, 255, 255, 0.9) inset;
->>>>>>> origin/developement
+    0 8px 24px -2px rgba(15, 23, 42, 0.12),
+    0 3px 8px -1px rgba(15, 23, 42, 0.06),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
 }
 
-/* Multi-line or Description mode adjusts radius slightly */
-.cafe-toast-card--has-detail {
-  border-radius: 20px;
-  padding: 10px 14px 10px 12px;
-  align-items: flex-start;
-}
-
-.cafe-toast-card--has-detail .cafe-toast-glyph {
-  margin-top: 1px;
+.cafe-toast-card:active {
+  transform: scale(0.98);
 }
 
 /* Exit State */
 .cafe-toast-card--exiting {
-  animation: cafeToastPopOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+  animation: cafeToastPillOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards !important;
 }
 
 /* ==========================================================================
-   Glyph / Status Badge
+   Glyphs / Status Icons (Exact match with images)
    ========================================================================== */
 
-<<<<<<< HEAD
-/* SUCCESS: #2A6836 / #EDF3EC */
-.cafe-toast-card--success {
-  border-left: 4px solid #2A6836;
-}
-
-.cafe-toast-card--success .cafe-toast-icon-wrap {
-  background: #EDF3EC;
-  color: #2A6836;
-  border: 1px solid #D3E5D2;
-}
-
-/* ERROR: #C43827 / #FFEAE7 */
-.cafe-toast-card--error {
-  border-left: 4px solid #C43827;
-}
-
-.cafe-toast-card--error .cafe-toast-icon-wrap {
-  background: #FFEAE7;
-  color: #C43827;
-  border: 1px solid #FFD2CC;
-}
-
-/* WARNING: #C18553 / #FAF0E4 */
-.cafe-toast-card--warning {
-  border-left: 4px solid #C18553;
-}
-
-.cafe-toast-card--warning .cafe-toast-icon-wrap {
-  background: #FAF0E4;
-  color: #C18553;
-  border: 1px solid #E8CFB8;
-}
-
-/* INFO / DEFAULT: #8C5B3D / #FAF0E4 */
-.cafe-toast-card--info {
-  border-left: 4px solid #8C5B3D;
-}
-
-.cafe-toast-card--info .cafe-toast-icon-wrap {
-  background: #FAF0E4;
-  color: #8C5B3D;
-  border: 1px solid #E8CFB8;
-}
-
-/* Icon Container */
-.cafe-toast-icon-wrap {
-  display: flex;
-=======
-.cafe-toast-glyph {
+.cafe-toast-glyph-wrap {
   display: inline-flex;
->>>>>>> origin/developement
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 9999px;
   flex-shrink: 0;
-  box-shadow: 0 0 0 1px var(--cafe-toast-border);
-  transition: transform 0.2s ease;
 }
 
-.cafe-toast-card--success .cafe-toast-glyph {
-  color: var(--cafe-toast-success-fg);
-  background: var(--cafe-toast-success-bg);
-  box-shadow: 0 0 0 1px var(--cafe-toast-success-ring);
+/* Success: Solid filled blue circle with white checkmark (Image 3) */
+.cafe-toast-icon--success {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #ffffff;
+  flex-shrink: 0;
 }
 
-.cafe-toast-card--error .cafe-toast-glyph {
-  color: var(--cafe-toast-error-fg);
-  background: var(--cafe-toast-error-bg);
-  box-shadow: 0 0 0 1px var(--cafe-toast-error-ring);
+/* Error: Red outline circle with exclamation mark (Image 2) */
+.cafe-toast-icon--error {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #dc2626;
+  flex-shrink: 0;
 }
 
-.cafe-toast-card--warning .cafe-toast-glyph {
-  color: var(--cafe-toast-warning-fg);
-  background: var(--cafe-toast-warning-bg);
-  box-shadow: 0 0 0 1px var(--cafe-toast-warning-ring);
+/* Warning: Amber outline circle with exclamation mark */
+.cafe-toast-icon--warning {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #d97706;
+  flex-shrink: 0;
 }
 
-.cafe-toast-card--info .cafe-toast-glyph {
-  color: var(--cafe-toast-info-fg);
-  background: var(--cafe-toast-info-bg);
-  box-shadow: 0 0 0 1px var(--cafe-toast-info-ring);
+/* Info: Blue outline circle with 'i' mark (Image 1) */
+.cafe-toast-icon--info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #2563eb;
+  flex-shrink: 0;
 }
 
-.cafe-toast-card--pending .cafe-toast-glyph,
-.cafe-toast-card--loading .cafe-toast-glyph {
-  color: var(--cafe-toast-pending-fg);
-  background: var(--cafe-toast-pending-bg);
-  box-shadow: 0 0 0 1px var(--cafe-toast-pending-ring);
-}
-
-/* ==========================================================================
-   Micro Spinner (Pending State)
-   ========================================================================== */
-
-.cafe-toast-spinner {
-  width: 14px;
-  height: 14px;
-  border: 2px solid currentColor;
+/* Spinner for pending/loading */
+.cafe-toast-icon--spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid #2563eb;
   border-right-color: transparent;
   border-radius: 50%;
   animation: cafeToastSpin 0.75s linear infinite;
+  flex-shrink: 0;
 }
 
 /* ==========================================================================
-   Content
+   Pill Message & Duplicate Count Badge
    ========================================================================== */
 
-.cafe-toast-body {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  flex: 1;
-  gap: 1px;
-}
-
-.cafe-toast-title {
-<<<<<<< HEAD
-  font-weight: 700;
-  font-size: 0.8rem;
-  letter-spacing: -0.01em;
-  color: #332218;
-}
-
 .cafe-toast-message {
-  font-weight: 600;
-  font-size: 0.85rem;
-  color: #332218;
-=======
-  font-weight: 650;
-  font-size: 0.825rem;
-  letter-spacing: -0.015em;
-  color: var(--cafe-toast-fg);
-  line-height: 1.25;
-}
-
-.cafe-toast-message {
-  font-weight: 550;
-  font-size: 0.865rem;
-  color: var(--cafe-toast-fg);
-  line-height: 1.35;
->>>>>>> origin/developement
-  word-break: break-word;
-  white-space: normal;
-}
-
-.cafe-toast-detail {
   font-weight: 450;
-  font-size: 0.775rem;
-  color: var(--cafe-toast-muted);
-  line-height: 1.3;
-  margin-top: 2px;
+  font-size: 0.855rem;
+  color: var(--cafe-toast-fg);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
 }
-
-/* ==========================================================================
-   Deduplication Count Badge (e.g. ×2)
-   ========================================================================== */
 
 .cafe-toast-count-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-<<<<<<< HEAD
-  padding: 1px 7px;
-  border-radius: 9999px;
-  background: #FAF0E4;
-  color: #332218;
-  border: 1px solid #EEDFCF;
-  font-size: 0.72rem;
-  font-weight: 750;
-=======
   padding: 1px 6px;
->>>>>>> origin/developement
-  margin-left: 6px;
+  margin-left: 4px;
   border-radius: 9999px;
-  background: rgba(0, 0, 0, 0.06);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  font-size: 0.7rem;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  font-size: 0.68rem;
   font-weight: 700;
   color: var(--cafe-toast-fg);
-  letter-spacing: 0.02em;
-  vertical-align: middle;
 }
 
 .dark .cafe-toast-count-pill {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
-/* ==========================================================================
-   Action Button
-   ========================================================================== */
-
+/* Action button inside pill (if present) */
 .cafe-toast-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 4px 12px;
-  height: 28px;
+  padding: 2px 10px;
+  height: 24px;
+  margin-left: 4px;
   border-radius: 9999px;
-  background: #18181b;
-  color: #fafafa;
-  font-size: 0.75rem;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 0.72rem;
   font-weight: 600;
   border: none;
   cursor: pointer;
   white-space: nowrap;
-  flex-shrink: 0;
-  margin-left: 2px;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  transition: all 0.15s ease;
 }
 
 .cafe-toast-action-btn:hover {
-  background: #27272a;
-  transform: scale(1.02);
-}
-
-.cafe-toast-action-btn:active {
-  transform: scale(0.97);
+  background: #1e293b;
 }
 
 .dark .cafe-toast-action-btn {
-  background: #f4f4f5;
-  color: #09090b;
+  background: #f8fafc;
+  color: #0f172a;
 }
 
-.dark .cafe-toast-action-btn:hover {
-  background: #e4e4e7;
-}
-
-/* ==========================================================================
-   Close Button
-   ========================================================================== */
-
+/* Dismiss X button */
 .cafe-toast-close-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   padding: 0;
+  margin-left: 2px;
   border: none;
   background: transparent;
-<<<<<<< HEAD
-  color: #7B6252;
-  border-radius: 6px;
-=======
-  color: var(--cafe-toast-muted);
-  border-radius: 9999px;
->>>>>>> origin/developement
+  color: #94a3b8;
+  border-radius: 50%;
   cursor: pointer;
   flex-shrink: 0;
-  margin-left: 2px;
-  opacity: 0.65;
   transition: all 0.15s ease;
 }
 
 .cafe-toast-close-btn:hover {
-<<<<<<< HEAD
-  background: #FAF0E4;
-  color: #332218;
-}
-
-/* Progress Countdown Bar */
-.cafe-toast-progress-bar {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 2.5px;
-  width: 100%;
-  background: #FAF0E4;
-=======
-  opacity: 1;
-  background: rgba(0, 0, 0, 0.05);
   color: var(--cafe-toast-fg);
+  background: rgba(0, 0, 0, 0.06);
 }
 
 .dark .cafe-toast-close-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
->>>>>>> origin/developement
+  background: rgba(255, 255, 255, 0.12);
 }
 
 /* ==========================================================================
-   Pure CSS Keyframe Animations
+   Pure CSS Animations
    ========================================================================== */
 
-<<<<<<< HEAD
-.cafe-toast-card--success .cafe-toast-progress-fill {
-  background: #2A6836;
-}
-
-.cafe-toast-card--error .cafe-toast-progress-fill {
-  background: #C43827;
-}
-
-.cafe-toast-card--warning .cafe-toast-progress-fill {
-  background: #C18553;
-}
-
-.cafe-toast-card--info .cafe-toast-progress-fill {
-  background: #8C5B3D;
-}
-
-/* Animations */
-@keyframes cafeToastSlideDown {
-=======
-@keyframes cafeToastPopIn {
->>>>>>> origin/developement
+@keyframes cafeToastPillIn {
   0% {
     opacity: 0;
-    transform: translateY(-14px) scale(0.92);
-    filter: blur(4px);
-  }
-  60% {
-    opacity: 1;
-    transform: translateY(2px) scale(1.01);
-    filter: blur(0px);
+    transform: translate3d(0, -12px, 0) scale(0.94);
+    filter: blur(3px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
     filter: blur(0px);
   }
 }
 
-@keyframes cafeToastPopOut {
+@keyframes cafeToastPillOut {
   0% {
     opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0px);
+    transform: translate3d(0, 0, 0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translateY(-12px) scale(0.9);
-    filter: blur(6px);
+    transform: translate3d(0, -10px, 0) scale(0.92);
   }
 }
 
@@ -684,8 +327,5 @@
   .cafe-toast-card--exiting {
     animation: none !important;
     transition: opacity 0.15s ease !important;
-  }
-  .cafe-toast-spinner {
-    animation-duration: 1.5s;
   }
 }
