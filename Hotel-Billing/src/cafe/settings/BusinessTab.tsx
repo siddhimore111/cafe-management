@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { CafeSettingsConfig } from '../../types';
 import { INDIAN_STATES } from './constants';
-import { Upload, X, Building, Phone, Mail, Globe, MapPin } from 'lucide-react';
+import { Upload, X, Building, Phone, Mail, Globe, MapPin, AlertCircle } from 'lucide-react';
 
 interface BusinessTabProps {
   form: CafeSettingsConfig;
@@ -176,8 +176,8 @@ export const BusinessTab: React.FC<BusinessTabProps> = ({
             />
           </div>
           {fieldErrors.restaurantName && (
-            <div style={{ color: '#DC2626', fontSize: '0.72rem', marginTop: '3px' }}>
-              {fieldErrors.restaurantName}
+            <div style={{ color: '#DC2626', fontSize: '0.74rem', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <AlertCircle size={12} /> {fieldErrors.restaurantName}
             </div>
           )}
         </div>
@@ -233,21 +233,29 @@ export const BusinessTab: React.FC<BusinessTabProps> = ({
             />
           </div>
           {fieldErrors.phone && (
-            <div style={{ color: '#DC2626', fontSize: '0.72rem', marginTop: '3px' }}>
-              {fieldErrors.phone}
+            <div style={{ color: '#DC2626', fontSize: '0.74rem', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <AlertCircle size={12} /> {fieldErrors.phone}
             </div>
           )}
         </div>
 
         <div className="form-group">
           <label className="form-label">{t.emailLabel || 'Official Email'}</label>
-          <input
-            type="email"
-            className="input"
-            value={form.email || ''}
-            onChange={(e) => onChange({ email: e.target.value })}
-            placeholder="e.g. cafe@ajalkar.com"
-          />
+          <div style={{ position: 'relative' }}>
+            <input
+              type="email"
+              className="input"
+              value={form.email || ''}
+              onChange={(e) => onChange({ email: e.target.value })}
+              placeholder="e.g. cafe@ajalkar.com"
+              style={{ borderColor: fieldErrors.email ? '#DC2626' : undefined }}
+            />
+          </div>
+          {fieldErrors.email && (
+            <div style={{ color: '#DC2626', fontSize: '0.74rem', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <AlertCircle size={12} /> {fieldErrors.email}
+            </div>
+          )}
         </div>
 
         <div className="form-group">

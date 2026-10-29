@@ -2,83 +2,27 @@ import React, { useState } from 'react';
 import { CafeLanguage } from '../cafeSettingsI18n';
 import {
   Globe,
-  Key,
   Sparkles,
-  CheckCircle2,
-  AlertCircle,
-  RefreshCw,
   Send,
   Zap,
 } from 'lucide-react';
-import {
-  getGoogleTranslateApiKey,
-  setGoogleTranslateApiKey,
-  testGoogleTranslateConnection,
-} from '../../services/googleTranslateService';
 import { translateDbText } from '../dbTranslate';
 
 interface LanguageTabProps {
   currentLang: CafeLanguage;
   onSelectLanguage: (lang: CafeLanguage) => void;
   t: any;
-  showToast: (type: 'success' | 'error' | 'info', msg: string) => void;
 }
 
 export const LanguageTab: React.FC<LanguageTabProps> = ({
   currentLang,
   onSelectLanguage,
   t,
-  showToast,
 }) => {
-  // Google Translate API Key State
-  const [apiKey, setApiKey] = useState<string>(getGoogleTranslateApiKey());
-  const [isSavingKey, setIsSavingKey] = useState<boolean>(false);
-  const [isTestingApi, setIsTestingApi] = useState<boolean>(false);
-  const [apiStatus, setApiStatus] = useState<{
-    success: boolean;
-    message: string;
-    sampleHi?: string;
-    sampleMr?: string;
-  } | null>(null);
-
   // Live Dish Translation Sandbox / Playground
   const [sampleDish, setSampleDish] = useState<string>('Special Paneer Tikka Masala');
   const [testResultHi, setTestResultHi] = useState<string>('');
   const [testResultMr, setTestResultMr] = useState<string>('');
-
-  const handleSaveApiKey = () => {
-    setIsSavingKey(true);
-    try {
-      setGoogleTranslateApiKey(apiKey);
-      showToast('success', 'Google Cloud Translation API Key updated successfully!');
-    } catch {
-      showToast('error', 'Failed to save API key.');
-    } finally {
-      setIsSavingKey(false);
-    }
-  };
-
-  const handleTestApiConnection = async () => {
-    setIsTestingApi(true);
-    setApiStatus(null);
-    try {
-      const res = await testGoogleTranslateConnection(apiKey);
-      setApiStatus(res);
-      if (res.success) {
-        showToast('success', res.message);
-      } else {
-        showToast('error', res.message);
-      }
-    } catch (err: any) {
-      setApiStatus({
-        success: false,
-        message: err?.message || 'Connection test failed. Verify network or API key.',
-      });
-      showToast('error', 'API test failed.');
-    } finally {
-      setIsTestingApi(false);
-    }
-  };
 
   const handleRunSandboxTranslation = () => {
     if (!sampleDish.trim()) return;
@@ -162,7 +106,7 @@ export const LanguageTab: React.FC<LanguageTabProps> = ({
         })}
       </div>
 
-      {/* Google Cloud Translation Engine Card */}
+      {/* Automatic Translation Information */}
       <div
         style={{
           padding: '20px',
@@ -178,10 +122,10 @@ export const LanguageTab: React.FC<LanguageTabProps> = ({
           <div>
             <div style={{ fontWeight: 700, fontSize: '0.98rem', color: '#0F172A', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Globe size={18} color="#2563EB" />
-              <span>Google Cloud Translation Engine & API Key</span>
+              <span>Automatic Translation</span>
             </div>
             <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '2px' }}>
-              Powers real-time translation for custom dishes, guest notes, and receipt printouts. Includes 350+ built-in zero-latency Indian food glossary.
+              Uses the built-in cafe glossary and online translation automatically. No API key setup is required.
             </div>
           </div>
 
@@ -190,85 +134,18 @@ export const LanguageTab: React.FC<LanguageTabProps> = ({
               fontSize: '0.74rem',
               padding: '3px 10px',
               borderRadius: '999px',
-              background: apiKey ? '#DCFCE7' : '#F1F5F9',
-              color: apiKey ? '#166534' : '#475569',
+              background: '#DCFCE7',
+              color: '#166534',
               fontWeight: 700,
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
             }}
           >
-            <Zap size={12} color={apiKey ? '#16A34A' : '#64748B'} />
-            <span>{apiKey ? 'Cloud API Configured' : 'Offline Glossary Active'}</span>
+            <Zap size={12} color="#16A34A" />
+            <span>Automatic</span>
           </div>
         </div>
-
-        {/* API Key Form Field */}
-        <div>
-          <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Key size={13} />
-            <span>Google Cloud Translation API Key (Optional)</span>
-          </label>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <input
-              type="password"
-              className="input"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder="AIzaSy... (Leave blank to use built-in 350+ Cafe glossary + fallback)"
-              style={{ flex: 1, fontFamily: 'monospace', fontSize: '0.85rem' }}
-            />
-            <button
-              type="button"
-              onClick={handleSaveApiKey}
-              disabled={isSavingKey}
-              className="btn btn-secondary"
-              style={{ whiteSpace: 'nowrap', fontSize: '0.82rem' }}
-            >
-              Save Key
-            </button>
-            <button
-              type="button"
-              onClick={handleTestApiConnection}
-              disabled={isTestingApi}
-              className="btn btn-primary"
-              style={{ whiteSpace: 'nowrap', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '6px' }}
-            >
-              <RefreshCw size={13} className={isTestingApi ? 'animate-spin' : ''} />
-              <span>{isTestingApi ? 'Testing...' : 'Test Connection'}</span>
-            </button>
-          </div>
-          <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '6px' }}>
-            💡 Tip: Google Cloud Translation provides <strong>500,000 characters free</strong> every month. Even without an API key, our local 350+ item cafe vocabulary translates almost all dishes with 0ms delay.
-          </div>
-        </div>
-
-        {/* Status notification */}
-        {apiStatus && (
-          <div
-            style={{
-              padding: '12px 14px',
-              borderRadius: '8px',
-              background: apiStatus.success ? '#F0FDF4' : '#FEF2F2',
-              border: `1px solid ${apiStatus.success ? '#86EFAC' : '#FCA5A5'}`,
-              color: apiStatus.success ? '#166534' : '#991B1B',
-              fontSize: '0.82rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '4px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700 }}>
-              {apiStatus.success ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-              <span>{apiStatus.message}</span>
-            </div>
-            {apiStatus.sampleHi && (
-              <div style={{ fontSize: '0.75rem', marginTop: '2px', paddingLeft: '24px' }}>
-                Sample: <em>"{apiStatus.sampleHi}"</em> (Hindi) / <em>"{apiStatus.sampleMr}"</em> (Marathi)
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Live Dish Translation Playground / Simulator */}
