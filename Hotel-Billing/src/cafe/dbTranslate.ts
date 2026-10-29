@@ -394,7 +394,7 @@ function translateSentence(text: string, lang: 'Hindi' | 'Marathi'): string {
 
 /**
  * Universal Database & Dynamic Content Translator
- * Powered by Local 350+ Hospitality Glossary + Google Cloud Translation Engine
+ * Powered by the local hospitality glossary and automatic online translation
  * Translates dish names, categories, notes, table sections, or UI strings in real time.
  */
 export function translateDbText(text: string | null | undefined, targetLang?: CafeLanguage): string {

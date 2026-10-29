@@ -465,7 +465,7 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       printBillBtn: 'Print Tax Invoice',
       officialTaxInvoice: 'Official Tax Invoice',
       posTerminal: 'Live Cafe POS',
-      subtitle: 'One running order can receive multiple KOTs and one shared bill.',
+      subtitle: 'Fast order billing, instant KOT dispatch & settlements',
       inStock: 'In Stock',
       soldOut: 'Sold Out',
       customizable: 'Customizable',
@@ -489,7 +489,7 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
     },
     tables: {
       title: 'Floor Plan & Table Management',
-      subtitle: 'Real-time floor grid, seating occupancy, and customer table sessions',
+      subtitle: 'Live floor plan, occupancy & table management',
       allTables: 'All Tables',
       allSections: 'All Sections',
       mainHall: 'Main Hall',
@@ -587,7 +587,7 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
     },
     kitchen: {
       title: 'Kitchen Display System (KDS)',
-      subtitle: 'Live barista & chef order dispatch, elapsed timers, and fulfillment queue',
+      subtitle: 'Real-time kitchen order dispatch & preparation',
       soundOn: 'Chime Sound ON',
       soundOff: 'Chime Sound OFF',
       allOrders: 'All Channels',
@@ -609,7 +609,7 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
     },
     payments: {
       title: 'Payment Collections & Tender Hub',
-      subtitle: 'Settle guest bills, reconcile UPI/Card/Cash collections, and track credit ledger',
+      subtitle: 'Daily collections, tender reconciliation & billing ledger',
       tabAll: 'All Transactions',
       tabPending: 'Pending / Due',
       tabCompleted: 'Completed / Paid',

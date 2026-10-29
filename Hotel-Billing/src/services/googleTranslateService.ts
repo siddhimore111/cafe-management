@@ -2,16 +2,12 @@
  * Google Translate API & Multi-Language Localization Service
  * Translates UI data and database content into Marathi, Hindi, and English.
  * 
- * Supports:
- * 1. Official Google Cloud Translation API (when API Key is configured in settings or .env)
- * 2. High-performance client-side Google Translate endpoint fallback (works out of the box)
- * 3. Two-tiered persistent caching (In-Memory + LocalStorage) for instant offline response
- * 4. Reactive event dispatching (`google_translation_updated`) for real-time UI re-renders
+ * Uses the public Google Translate endpoint with two-tiered persistent caching
+ * and reactive event dispatching (`google_translation_updated`) for UI re-renders.
  */
 
 export type SupportedLanguage = 'English' | 'Hindi' | 'Marathi';
 
-export const GOOGLE_TRANSLATE_API_KEY_STORAGE = 'ajalkar_google_translate_api_key';
 export const GOOGLE_TRANSLATE_EVENT = 'google_translation_updated';
 const CACHE_KEY_PREFIX = 'ajalkar_gt_cache_';
 
@@ -25,6 +21,7 @@ const memoryCache: Record<string, Record<string, string>> = {
 // Initialize memory cache from localStorage
 function initMemoryCache() {
   try {
+    localStorage.removeItem('ajalkar_google_translate_api_key');
     ['hi', 'mr'].forEach((lang) => {
       const stored = localStorage.getItem(`${CACHE_KEY_PREFIX}${lang}`);
       if (stored) {
@@ -57,35 +54,6 @@ function saveToCache(langCode: 'hi' | 'mr' | 'en', textKey: string, translated: 
 }
 
 /**
- * Get configured Google Cloud Translation API key from env or localStorage
- */
-export function getGoogleTranslateApiKey(): string {
-  try {
-    const fromStorage = localStorage.getItem(GOOGLE_TRANSLATE_API_KEY_STORAGE);
-    if (fromStorage && fromStorage.trim()) {
-      return fromStorage.trim();
-    }
-  } catch {}
-
-  const fromEnv = (import.meta as any).env?.VITE_GOOGLE_TRANSLATE_API_KEY;
-  if (fromEnv && typeof fromEnv === 'string' && fromEnv.trim()) {
-    return fromEnv.trim();
-  }
-
-  return '';
-}
-
-/**
- * Store Google Cloud Translation API key in localStorage
- */
-export function setGoogleTranslateApiKey(key: string): void {
-  try {
-    localStorage.setItem(GOOGLE_TRANSLATE_API_KEY_STORAGE, key.trim());
-    window.dispatchEvent(new CustomEvent('google_translate_key_changed', { detail: { apiKey: key.trim() } }));
-  } catch {}
-}
-
-/**
  * Convert app language to standard ISO 639-1 code
  */
 export function toLanguageCode(lang: SupportedLanguage | string): 'en' | 'hi' | 'mr' {
@@ -96,36 +64,6 @@ export function toLanguageCode(lang: SupportedLanguage | string): 'en' | 'hi' | 
 
 // Queue for active in-flight translation promises to prevent duplicate network calls
 const pendingRequests = new Map<string, Promise<string>>();
-
-/**
- * Fetch translation from official Google Cloud Translation REST API
- */
-async function fetchViaOfficialApi(text: string, targetCode: string, apiKey: string): Promise<string> {
-  const url = `https://translation.googleapis.com/language/translate/v2?key=${encodeURIComponent(apiKey)}`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      q: text,
-      target: targetCode,
-      format: 'text',
-    }),
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error?.message || `Google Translate API HTTP error: ${response.status}`);
-  }
-
-  const data = await response.json();
-  const result = data?.data?.translations?.[0]?.translatedText;
-  if (!result) {
-    throw new Error('No translation returned from Google Cloud API');
-  }
-  return result;
-}
 
 /**
  * Fetch translation from Google Translate public endpoint (fallback)
@@ -181,19 +119,7 @@ export async function translateWithGoogle(
 
   const translationPromise = (async () => {
     try {
-      const apiKey = getGoogleTranslateApiKey();
-      let translated = '';
-
-      if (apiKey) {
-        try {
-          translated = await fetchViaOfficialApi(trimmed, targetCode, apiKey);
-        } catch (apiErr) {
-          console.warn('Google Cloud Translation API failed, falling back to public endpoint:', apiErr);
-          translated = await fetchViaPublicEndpoint(trimmed, targetCode);
-        }
-      } else {
-        translated = await fetchViaPublicEndpoint(trimmed, targetCode);
-      }
+      const translated = await fetchViaPublicEndpoint(trimmed, targetCode);
 
       if (translated) {
         saveToCache(targetCode, cacheKey, translated);
@@ -260,60 +186,6 @@ export function getCachedGoogleTranslation(
   translateWithGoogle(trimmed, targetLang).catch(() => {});
 
   return text;
-}
-
-/**
- * Test Google Translate API connection with sample strings
- */
-export async function testGoogleTranslateConnection(customApiKey?: string): Promise<{
-  success: boolean;
-  message: string;
-  source: 'official_api' | 'public_endpoint';
-  sampleHi?: string;
-  sampleMr?: string;
-}> {
-  const apiKey = (customApiKey !== undefined ? customApiKey : getGoogleTranslateApiKey()).trim();
-  const testPhrase = 'Welcome to Ajalkar Cafe & Bistro';
-
-  try {
-    let sampleHi = '';
-    let sampleMr = '';
-    let source: 'official_api' | 'public_endpoint' = 'public_endpoint';
-
-    if (apiKey) {
-      try {
-        sampleHi = await fetchViaOfficialApi(testPhrase, 'hi', apiKey);
-        sampleMr = await fetchViaOfficialApi(testPhrase, 'mr', apiKey);
-        source = 'official_api';
-      } catch (err: any) {
-        console.warn('API Key test failed, testing public endpoint:', err);
-        sampleHi = await fetchViaPublicEndpoint(testPhrase, 'hi');
-        sampleMr = await fetchViaPublicEndpoint(testPhrase, 'mr');
-        source = 'public_endpoint';
-      }
-    } else {
-      sampleHi = await fetchViaPublicEndpoint(testPhrase, 'hi');
-      sampleMr = await fetchViaPublicEndpoint(testPhrase, 'mr');
-      source = 'public_endpoint';
-    }
-
-    return {
-      success: true,
-      message:
-        source === 'official_api'
-          ? 'Google Cloud Translation API is connected and verified successfully!'
-          : 'Google Translate endpoint is online and functioning smoothly!',
-      source,
-      sampleHi,
-      sampleMr,
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      message: err?.message || 'Failed to connect to Google Translate service.',
-      source: 'public_endpoint',
-    };
-  }
 }
 
 /**
