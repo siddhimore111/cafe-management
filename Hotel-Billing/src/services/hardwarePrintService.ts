@@ -15,6 +15,8 @@ export interface HardwarePrintOptions {
   paperWidth?: '80mm' | '58mm';
   cutPaper?: boolean;
   openCashDrawer?: boolean;
+  kotId?: string;
+  kotNumber?: string;
 }
 
 export interface HardwarePrintResponse {
@@ -60,12 +62,33 @@ export const printBillHardware = async (
 };
 
 /**
- * Print Kitchen Order Ticket (KOT) directly to the thermal kitchen printer.
+ * Print Kitchen Order Ticket (KOT) directly to the thermal kitchen printer by Order ID.
  */
 export const printKotHardware = async (
   orderId: number | string,
   options?: HardwarePrintOptions
 ): Promise<HardwarePrintResponse> => {
   const res = await api.post<HardwarePrintResponse>(`/cafe/hardware/print/kot/${orderId}`, options || {});
+  return res.data;
+};
+
+/**
+ * Print a specific Kitchen Order Ticket (KOT) directly to the thermal kitchen printer by KOT ID.
+ */
+export const printKotTicketHardware = async (
+  kotId: string,
+  options?: HardwarePrintOptions
+): Promise<HardwarePrintResponse> => {
+  const res = await api.post<HardwarePrintResponse>(`/cafe/hardware/print/kot-ticket/${kotId}`, options || {});
+  return res.data;
+};
+
+/**
+ * Send an ESC/POS pulse to open / kick the connected cash drawer solenoid without paper printing.
+ */
+export const kickCashDrawerHardware = async (
+  options?: HardwarePrintOptions
+): Promise<HardwarePrintResponse> => {
+  const res = await api.post<HardwarePrintResponse>('/cafe/hardware/kick-drawer', options || {});
   return res.data;
 };
