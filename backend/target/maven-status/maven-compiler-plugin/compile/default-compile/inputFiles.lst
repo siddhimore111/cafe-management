@@ -1,142 +1,148 @@
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\CafeApplication.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\config\AppProperties.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\config\CafeDataInitializer.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\config\CafePurchaseDataInitializer.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\config\OpenApiConfig.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\config\SecurityConfig.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeAuthController.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeBillController.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeDashboardController.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeGstController.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeKOTController.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeMenuItemController.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeOrderController.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafePaymentController.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafePurchaseController.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeReportsController.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeSettingController.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeTableController.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\AddOrderRoundRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\ApiResponse.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\BillingCalculationResult.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\BusinessDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeAnalyticsResponseDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeBillResponseDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeDashboardResponseDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeKOTItemResponseDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeKOTResponseDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeMenuAvailabilityRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeMenuItemRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeMenuItemResponseDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeOrderItemRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeOrderItemResponseDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeOrderRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeOrderResponseDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafePaymentResponseDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafePurchaseSummaryDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeReceiptItemDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeReceiptPreviewDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeSettingRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CategoryBreakdownDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CreateTableRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\GenerateBillRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\Gstr1PreparationDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\Gstr2bReconciliationDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\Gstr3bSummaryDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\HourlyTrendDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\HsnSummaryReportDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\LoginRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\LoginResponseDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\MergeTableRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\PaymentMethodBreakdownDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\ProcessPaymentRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\ProcessPaymentResponseDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\PurchaseGstReportDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\RegisterUserRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\RequestBillRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\SalesGstReportDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\SendKotItemDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\SendKotRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\SendKotResponseDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\TopItemDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\TopSoldItemSummaryDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\TransferTableRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\UpdateStatusRequestDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\UserDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\ZReportDto.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeBill.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeGoodsReceipt.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeGstRate.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeHsnCode.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeKOT.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeKOTItem.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeMenuItem.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeOrder.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeOrderItem.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafePayment.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafePurchaseOrder.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafePurchaseReturn.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeSetting.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeSupplier.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeSupplierInvoice.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeTable.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeUser.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\enums\BillStatus.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\enums\KotPriority.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\enums\KotStatus.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\enums\OrderItemStatus.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\enums\OrderStatus.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\enums\OrderType.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\enums\PaymentMethod.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\enums\TableStatus.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\exception\ErrorResponse.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\exception\GlobalExceptionHandler.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\exception\ResourceNotFoundException.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeBillRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeGoodsReceiptRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeGstRateRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeHsnCodeRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeKOTRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeMenuItemRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeOrderRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafePaymentRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafePurchaseOrderRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafePurchaseReturnRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeSettingRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeSupplierInvoiceRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeSupplierRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeTableRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeUserRepository.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\security\CafeUserDetailsServiceImpl.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\security\CafeUserPrincipal.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\security\CustomAccessDeniedHandler.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\security\JwtAuthenticationEntryPoint.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\security\JwtAuthenticationFilter.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\security\JwtTokenProvider.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\security\SecurityUtils.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeAuthService.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeBillingCalculationService.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeBillService.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeDashboardService.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeKOTService.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeMenuItemService.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeOrderService.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafePaymentService.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafePurchaseService.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeReceiptService.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeReportsService.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeSettingService.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeTableService.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeAuthServiceImpl.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeBillingCalculationServiceImpl.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeBillServiceImpl.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeDashboardServiceImpl.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeKOTServiceImpl.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeMenuItemServiceImpl.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeOrderServiceImpl.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafePaymentServiceImpl.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeReceiptServiceImpl.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeReportsServiceImpl.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeSettingServiceImpl.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeTableServiceImpl.java
-C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\util\CafeMapper.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\CafeApplication.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\config\AppProperties.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\config\CafeDataInitializer.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\config\CafePurchaseDataInitializer.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\config\OpenApiConfig.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\config\SecurityConfig.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\controller\CafeAuthController.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\controller\CafeBillController.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\controller\CafeDashboardController.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\controller\CafeGstController.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\controller\CafeHardwarePrinterController.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\controller\CafeKOTController.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\controller\CafeMenuItemController.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\controller\CafeOrderController.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\controller\CafePaymentController.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\controller\CafePurchaseController.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\controller\CafeReportsController.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\controller\CafeSettingController.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\controller\CafeTableController.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\AddOrderRoundRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\ApiResponse.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\BillingCalculationResult.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\BusinessDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeAnalyticsResponseDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeBillResponseDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeDashboardResponseDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeKOTItemResponseDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeKOTResponseDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeMenuAvailabilityRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeMenuItemRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeMenuItemResponseDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeOrderItemRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeOrderItemResponseDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeOrderRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeOrderResponseDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafePaymentResponseDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafePrinterDeviceDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafePurchaseSummaryDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeReceiptItemDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeReceiptPreviewDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CafeSettingRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CategoryBreakdownDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\CreateTableRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\GenerateBillRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\Gstr1PreparationDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\Gstr2bReconciliationDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\Gstr3bSummaryDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\HardwarePrintRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\HardwarePrintResponseDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\HourlyTrendDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\HsnSummaryReportDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\LoginRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\LoginResponseDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\MergeTableRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\PaymentMethodBreakdownDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\ProcessPaymentRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\ProcessPaymentResponseDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\PurchaseGstReportDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\RegisterUserRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\RequestBillRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\SalesGstReportDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\SendKotItemDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\SendKotRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\SendKotResponseDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\TopItemDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\TopSoldItemSummaryDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\TransferTableRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\UpdateStatusRequestDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\UserDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\dto\ZReportDto.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeBill.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeGoodsReceipt.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeGstRate.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeHsnCode.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeKOT.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeKOTItem.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeMenuItem.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeOrder.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeOrderItem.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafePayment.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafePurchaseOrder.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafePurchaseReturn.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeSetting.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeSupplier.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeSupplierInvoice.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeTable.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\CafeUser.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\enums\BillStatus.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\enums\KotPriority.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\enums\KotStatus.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\enums\OrderItemStatus.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\enums\OrderStatus.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\enums\OrderType.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\enums\PaymentMethod.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\entity\enums\TableStatus.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\exception\ErrorResponse.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\exception\GlobalExceptionHandler.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\exception\ResourceNotFoundException.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafeBillRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafeGoodsReceiptRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafeGstRateRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafeHsnCodeRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafeKOTRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafeMenuItemRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafeOrderRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafePaymentRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafePurchaseOrderRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafePurchaseReturnRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafeSettingRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafeSupplierInvoiceRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafeSupplierRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafeTableRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\repository\CafeUserRepository.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\security\CafeUserDetailsServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\security\CafeUserPrincipal.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\security\CustomAccessDeniedHandler.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\security\JwtAuthenticationEntryPoint.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\security\JwtAuthenticationFilter.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\security\JwtTokenProvider.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\security\SecurityUtils.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafeAuthService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafeBillingCalculationService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafeBillService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafeDashboardService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafeHardwarePrintService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafeKOTService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafeMenuItemService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafeOrderService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafePaymentService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafePurchaseService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafeReceiptService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafeReportsService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafeSettingService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\CafeTableService.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeAuthServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeBillingCalculationServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeBillServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeDashboardServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeHardwarePrintServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeKOTServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeMenuItemServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeOrderServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\impl\CafePaymentServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeReceiptServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeReportsServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeSettingServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeTableServiceImpl.java
+C:\Users\auday\Downloads\Hotel Cafe Biling management\hotel billing\backend\src\main\java\com\ajalkar\cafe\util\CafeMapper.java
