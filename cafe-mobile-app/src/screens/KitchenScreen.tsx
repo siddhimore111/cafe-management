@@ -17,8 +17,11 @@ import { CafeHeader } from '../components/CafeHeader';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable, GsapPulse } from '../components/GsapScreenWrapper';
-import { bluetoothThermalService } from '../services/bluetoothThermalPrinterService';
-import { BluetoothPrinterModal } from '../components/BluetoothPrinterModal';
+import {
+  bluetoothThermalService,
+  requestBluetoothPermissions,
+} from '../services/bluetoothThermalPrinterService';
+import { BluetoothPrinterModal, PrintTarget } from '../components/BluetoothPrinterModal';
 
 export const KitchenScreen: React.FC = () => {
   const { businessId, token } = useAuth();
@@ -30,6 +33,7 @@ export const KitchenScreen: React.FC = () => {
   // Printing modal state
   const [printingKot, setPrintingKot] = useState<CafeKOT | null>(null);
   const [btModalVisible, setBtModalVisible] = useState(false);
+  const [btPrintTarget, setBtPrintTarget] = useState<PrintTarget | null>(null);
   const [isSendingPrint, setIsSendingPrint] = useState(false);
   const [connectedPrinter, setConnectedPrinter] = useState(
     bluetoothThermalService.getConnectedPrinter()
@@ -71,8 +75,41 @@ export const KitchenScreen: React.FC = () => {
     setPrintingKot(kot);
   };
 
+  const handleHeaderBtPress = async () => {
+    const hasPerm = await requestBluetoothPermissions();
+    if (!hasPerm) {
+      Alert.alert(
+        'Bluetooth Permission Required',
+        'Please grant Bluetooth permissions to scan for your kitchen thermal printer.'
+      );
+      return;
+    }
+    setBtPrintTarget(null);
+    setBtModalVisible(true);
+  };
+
   const handleConfirmPrint = async () => {
     if (!printingKot) return;
+
+    // Check runtime Bluetooth permissions first
+    const hasPerm = await requestBluetoothPermissions();
+    if (!hasPerm) {
+      Alert.alert(
+        'Bluetooth Permission Required',
+        'Please grant Bluetooth permissions to print kitchen order tickets.'
+      );
+      return;
+    }
+
+    const currentPrinter = bluetoothThermalService.getConnectedPrinter();
+    if (!currentPrinter) {
+      // No printer paired: Open printer modal with KOT target to select and print immediately
+      setBtPrintTarget({ type: 'KOT', kot: printingKot, settings });
+      setPrintingKot(null);
+      setBtModalVisible(true);
+      return;
+    }
+
     setIsSendingPrint(true);
     try {
       const res = await bluetoothThermalService.printKot(printingKot, settings);
@@ -83,12 +120,19 @@ export const KitchenScreen: React.FC = () => {
         [{ text: 'OK', onPress: () => setPrintingKot(null) }]
       );
     } catch (e: any) {
+      setBtPrintTarget({ type: 'KOT', kot: printingKot, settings });
       Alert.alert(
         'Bluetooth Thermal Printer',
-        `Cannot reach printer: ${e?.message || 'Device disconnected'}. Would you like to setup Bluetooth printer?`,
+        `Cannot reach printer: ${e?.message || 'Device disconnected'}. Select printer to reconnect & print KOT.`,
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Pair Printer', onPress: () => setBtModalVisible(true) },
+          {
+            text: 'Select Printer',
+            onPress: () => {
+              setPrintingKot(null);
+              setBtModalVisible(true);
+            },
+          },
         ]
       );
     } finally {
@@ -104,7 +148,7 @@ export const KitchenScreen: React.FC = () => {
         rightAction={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <TouchableOpacity
-              onPress={() => setBtModalVisible(true)}
+              onPress={handleHeaderBtPress}
               style={styles.btHeaderBtn}
               activeOpacity={0.75}
             >
@@ -325,8 +369,10 @@ export const KitchenScreen: React.FC = () => {
       {/* Bluetooth Printer Setup Modal */}
       <BluetoothPrinterModal
         visible={btModalVisible}
+        printTarget={btPrintTarget}
         onClose={() => {
           setBtModalVisible(false);
+          setBtPrintTarget(null);
           setConnectedPrinter(bluetoothThermalService.getConnectedPrinter());
         }}
         onPrinterConnected={(p) => setConnectedPrinter(p)}

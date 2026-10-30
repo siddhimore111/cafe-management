@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PermissionsAndroid, Platform } from 'react-native';
 import { CafeKOT, CafeBill, CafeSettingsConfig } from '../types';
 import { buildKotEscPos, buildBillEscPos, EscPosBuilder, PaperWidth } from './escPosBuilder';
 
@@ -14,6 +15,42 @@ export interface BluetoothPrinterConfig {
   copies: number;
   autoPrintKot: boolean;
   autoPrintBill: boolean;
+}
+
+/**
+ * Request runtime Bluetooth permissions on Android
+ */
+export async function requestBluetoothPermissions(): Promise<boolean> {
+  if (Platform.OS === 'android') {
+    try {
+      const apiLevel = Platform.Version;
+      if (typeof apiLevel === 'number' && apiLevel >= 31) {
+        const granted = await PermissionsAndroid.requestMultiple([
+          PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+          PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+        ]);
+        const scanOk = granted[PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN] === PermissionsAndroid.RESULTS.GRANTED;
+        const connectOk = granted[PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT] === PermissionsAndroid.RESULTS.GRANTED;
+        return scanOk && connectOk;
+      } else {
+        const granted = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+          {
+            title: 'Bluetooth Thermal Printer Permission',
+            message: 'Cafe App needs Bluetooth & Location permission to discover and connect to your Bluetooth thermal receipt printer.',
+            buttonNeutral: 'Ask Later',
+            buttonNegative: 'Cancel',
+            buttonPositive: 'Grant Permission',
+          }
+        );
+        return granted === PermissionsAndroid.RESULTS.GRANTED;
+      }
+    } catch (err) {
+      console.warn('[BTPrinter] Permission request error:', err);
+      return false;
+    }
+  }
+  return true;
 }
 
 const STORAGE_KEY_DEVICE = '@cafe_bt_printer_device';

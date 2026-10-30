@@ -204,15 +204,9 @@ const AnimatedTabItem: React.FC<{
 const CustomFloatingTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) => {
   const insets = useSafeAreaInsets();
   const bottomOffset = Math.max(insets.bottom, SPACING.md);
-  const maskHeight = 64 + bottomOffset;
 
   return (
-    <>
-      {/* Blurry Masking Gradient strictly behind the floating bottom navbar */}
-      <BottomBlurMask height={maskHeight} />
-
-      {/* Floating Glassmorphic Pill Tab Bar */}
-      <View style={[styles.floatingWrapper, { bottom: bottomOffset }]}>
+    <View style={[styles.floatingWrapper, { bottom: bottomOffset }]}>
         <View style={styles.pillContainer}>
           <BlurView
             intensity={Platform.OS === 'ios' ? 40 : 20}
@@ -251,7 +245,6 @@ const CustomFloatingTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }
           })}
         </View>
       </View>
-    </>
   );
 };
 

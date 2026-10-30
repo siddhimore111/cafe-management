@@ -15,8 +15,12 @@ import { Feather } from '@expo/vector-icons';
 import { CafeBill, CafeSettingsConfig } from '../types';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { GsapPressable } from './GsapScreenWrapper';
-import { bluetoothThermalService } from '../services/bluetoothThermalPrinterService';
-import { BluetoothPrinterModal } from './BluetoothPrinterModal';
+import {
+  bluetoothThermalService,
+  BluetoothPrinterDevice,
+  requestBluetoothPermissions,
+} from '../services/bluetoothThermalPrinterService';
+import { BluetoothPrinterModal, PrintTarget } from './BluetoothPrinterModal';
 
 interface ThermalReceiptModalProps {
   visible: boolean;
@@ -41,6 +45,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 }) => {
   const [isPrinting, setIsPrinting] = useState(false);
   const [btModalVisible, setBtModalVisible] = useState(false);
+  const [btPrintTarget, setBtPrintTarget] = useState<PrintTarget | null>(null);
   const [connectedPrinter, setConnectedPrinter] = useState(
     bluetoothThermalService.getConnectedPrinter()
   );
@@ -148,8 +153,40 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     }
   };
 
+  const handleOpenBtModal = async () => {
+    const hasPerm = await requestBluetoothPermissions();
+    if (!hasPerm) {
+      Alert.alert(
+        'Bluetooth Permission Required',
+        'Please grant Bluetooth permissions to discover and print on your thermal printer.'
+      );
+      return;
+    }
+    setBtPrintTarget({ type: 'BILL', bill, paymentInfo, settings });
+    setBtModalVisible(true);
+  };
+
   const handlePrintHardware = async () => {
     if (!bill) return;
+
+    // Check runtime Bluetooth permissions first
+    const hasPerm = await requestBluetoothPermissions();
+    if (!hasPerm) {
+      Alert.alert(
+        'Bluetooth Permission Required',
+        'Please grant Bluetooth permissions to discover and print on your thermal printer.'
+      );
+      return;
+    }
+
+    // Check if printer is already paired and connected
+    const currentPrinter = bluetoothThermalService.getConnectedPrinter();
+    if (!currentPrinter) {
+      // Prompt user to select thermal device, then print immediately
+      setBtPrintTarget({ type: 'BILL', bill, paymentInfo, settings });
+      setBtModalVisible(true);
+      return;
+    }
 
     setIsPrinting(true);
     try {
@@ -160,12 +197,13 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
         [{ text: 'OK', onPress: onClose }]
       );
     } catch (e: any) {
+      setBtPrintTarget({ type: 'BILL', bill, paymentInfo, settings });
       Alert.alert(
         'Bluetooth Printer',
-        `Cannot print: ${e?.message || 'Device disconnected'}. Would you like to setup a Bluetooth thermal printer?`,
+        `Cannot reach printer: ${e?.message || 'Device disconnected'}. Select printer to reconnect & print receipt.`,
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Setup Printer', onPress: () => setBtModalVisible(true) },
+          { text: 'Select Printer', onPress: () => setBtModalVisible(true) },
         ]
       );
     } finally {
@@ -196,7 +234,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             {/* Bluetooth Printer Setup Pill */}
             <TouchableOpacity
               style={styles.btPillWrap}
-              onPress={() => setBtModalVisible(true)}
+              onPress={handleOpenBtModal}
               activeOpacity={0.75}
             >
               <View style={styles.btPillLeft}>
@@ -420,8 +458,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
       {/* Bluetooth Thermal Printer Setup Modal */}
       <BluetoothPrinterModal
         visible={btModalVisible}
+        printTarget={btPrintTarget}
         onClose={() => {
           setBtModalVisible(false);
+          setBtPrintTarget(null);
           setConnectedPrinter(bluetoothThermalService.getConnectedPrinter());
         }}
         onPrinterConnected={(p) => setConnectedPrinter(p)}
