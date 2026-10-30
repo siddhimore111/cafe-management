@@ -46,6 +46,13 @@ export const MainLayout: React.FC = () => {
 
   const industry = (activeIndustryCode || 'HOTEL').toLowerCase();
 
+  useEffect(() => {
+    document.body.setAttribute('data-industry', industry);
+    return () => {
+      document.body.removeAttribute('data-industry');
+    };
+  }, [industry]);
+
   return (
     <>
       {!isOnline && (

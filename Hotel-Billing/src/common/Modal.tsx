@@ -50,14 +50,14 @@ export const Modal: React.FC<ModalProps> = ({
         style={{ maxWidth }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal-header" style={{ borderBottom: '1px solid var(--border-default, #E9E9E7)' }}>
-          <h3 style={{ fontSize: '1.15rem', color: 'var(--text-primary, #37352F)', fontWeight: 600, margin: 0 }}>{title}</h3>
+        <div className="modal-header" style={{ borderBottom: '1px solid var(--border-default, #EEDFCF)' }}>
+          <h3 style={{ fontSize: '1.15rem', color: 'var(--text-primary, #332218)', fontWeight: 600, margin: 0 }}>{title}</h3>
           <button
             type="button"
             onClick={onClose}
             style={{
               background: '#FFFFFF',
-              border: '1px solid var(--border-default, #E9E9E7)',
+              border: '1px solid var(--border-default, #EEDFCF)',
               width: '32px',
               height: '32px',
               borderRadius: '6px',
@@ -83,7 +83,7 @@ export const Modal: React.FC<ModalProps> = ({
           </button>
         </div>
         <div className="modal-body">{children}</div>
-        {footer && <div className="modal-footer" style={{ borderTop: '1px solid var(--border-default, #E9E9E7)', backgroundColor: 'var(--surface-sidebar, #FBFBFA)' }}>{footer}</div>}
+        {footer && <div className="modal-footer" style={{ borderTop: '1px solid var(--border-default, #EEDFCF)', backgroundColor: 'var(--surface-secondary, #FDF9F3)' }}>{footer}</div>}
       </div>
     </div>
   );

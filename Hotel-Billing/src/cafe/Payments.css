@@ -595,3 +595,113 @@
     justify-content: flex-start;
   }
 }
+
+
+/* ============================================================================
+   PAYMENTS PAGE ANIMATION SUITE (Matching Cafe Reports & Dashboard)
+   ============================================================================ */
+
+/* Executive Header Panel entrance */
+.payments-header-panel {
+  animation: cafeFadeSlideUp 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* KPI Cards entrance */
+.payments-kpi-card {
+  animation: cafeFadeSlideUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.22s ease !important;
+}
+
+.payments-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(51, 34, 24, 0.08) !important;
+  border-color: #DEC3AA !important;
+}
+
+.payments-kpi-card:nth-child(1) { animation-delay: 0ms; }
+.payments-kpi-card:nth-child(2) { animation-delay: 60ms; }
+.payments-kpi-card:nth-child(3) { animation-delay: 120ms; }
+.payments-kpi-card:nth-child(4) { animation-delay: 180ms; }
+
+.payments-kpi-card__icon-wrap {
+  animation: cafeIconEntrance 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Unpaid Bills Queue Card entrance */
+.payments-queue-card {
+  animation: cafeFadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: 70ms;
+}
+
+/* Unpaid Bill Tiles Entrance, Hover Lift & Staggering */
+.payments-bill-tile {
+  animation: cafeFadeSlideUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.22s ease,
+              background-color 0.22s ease !important;
+}
+
+.payments-bill-tile:hover {
+  transform: translateY(-3px);
+  border-color: #DEC3AA !important;
+  background-color: #FFFFFF !important;
+  box-shadow: 0 10px 24px rgba(51, 34, 24, 0.09) !important;
+}
+
+.payments-bill-tile:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.payments-bill-tile:nth-child(1) { animation-delay: 0ms; }
+.payments-bill-tile:nth-child(2) { animation-delay: 40ms; }
+.payments-bill-tile:nth-child(3) { animation-delay: 80ms; }
+.payments-bill-tile:nth-child(4) { animation-delay: 120ms; }
+.payments-bill-tile:nth-child(5) { animation-delay: 160ms; }
+.payments-bill-tile:nth-child(6) { animation-delay: 200ms; }
+.payments-bill-tile:nth-child(7) { animation-delay: 240ms; }
+.payments-bill-tile:nth-child(8) { animation-delay: 280ms; }
+.payments-bill-tile:nth-child(9) { animation-delay: 320ms; }
+.payments-bill-tile:nth-child(10) { animation-delay: 360ms; }
+.payments-bill-tile:nth-child(11) { animation-delay: 400ms; }
+.payments-bill-tile:nth-child(12) { animation-delay: 440ms; }
+
+/* Main Payment History Table Card */
+.payments-table-card {
+  animation: cafeFadeSlideUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: 90ms;
+}
+
+/* Smooth row hover in payment history */
+.payments-table-card tbody tr {
+  transition: background-color 0.16s ease;
+}
+
+.payments-table-card tbody tr:hover {
+  background-color: rgba(193, 133, 83, 0.04) !important;
+}
+
+/* Dropdown menus smooth pop */
+.payments-dropdown-menu,
+.payments-filter-dropdown-menu {
+  animation: modalScaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .payments-container,
+  .payments-header-panel,
+  .payments-kpi-card,
+  .payments-kpi-card__icon-wrap,
+  .payments-queue-card,
+  .payments-bill-tile,
+  .payments-table-card,
+  .payments-dropdown-menu,
+  .payments-filter-dropdown-menu {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

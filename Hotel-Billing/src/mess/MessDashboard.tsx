@@ -16,7 +16,7 @@ import {
   ArrowDownLeft,
   UserPlus,
   ShoppingCart,
-  Receipt,
+  ReceiptIndianRupee,
   Check,
   Truck,
   TrendingUp,
@@ -443,7 +443,7 @@ export const MessDashboard: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div style={{ width: '30px', height: '30px', borderRadius: '50%', background: '#FDEBEC', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Receipt size={15} color="#DC2626" />
+                    <ReceiptIndianRupee size={15} color="#DC2626" />
                   </div>
                   <div>
                     <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #37352F)' }}>Expense entry added</div>

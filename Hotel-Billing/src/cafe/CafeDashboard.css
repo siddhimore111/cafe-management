@@ -10,7 +10,7 @@
     --apple-surface: #FFFFFF;
     --apple-surface-translucent: rgba(255, 255, 255, 0.96);
     --apple-surface-inset: #FAF0E4;
-    --apple-surface-secondary: #FAF9F8;
+    --apple-surface-secondary: #FDF9F3;
     --apple-surface-hover: rgba(55, 53, 47, 0.05);
 
     /* Borders */
@@ -36,7 +36,7 @@
     /* Cafe brand aliases */
     --cafe-primary: #C18553;
     --cafe-secondary: #8C5B3D;
-    --cafe-highlight: #787774;
+    --cafe-highlight: #7B6252;
     --cafe-espresso: #332218;
     --cafe-roast: #8C5B3D;
     --cafe-mocha: #8C5B3D;
@@ -156,13 +156,10 @@
 .cafe-dashboard-container {
     display: flex;
     flex-direction: column;
-    gap: var(--space-8);
-    padding: clamp(16px, 2.5vw, 32px);
-    max-width: 1680px;
-    margin: 0 auto;
+    gap: var(--space-4, 16px);
     width: 100%;
-    background-color: #FFFFFF;
-    min-height: 100vh;
+    max-width: 100%;
+    box-sizing: border-box;
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     font-size: var(--font-size-base);
     line-height: 1.5;
@@ -170,7 +167,6 @@
     color: var(--apple-text-primary);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    box-sizing: border-box;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -2132,7 +2128,7 @@ input[type="number"].form-control {
 .cafe-table-ref-code {
     font-size: 1.02rem;
     font-weight: 800;
-    color: var(--text-primary, #37352F);
+    color: var(--text-primary, #332218);
     letter-spacing: 0.01em;
 }
 
@@ -2380,7 +2376,7 @@ input[type="number"].form-control {
 .cafe-overview-kpi-card:hover {
     transform: translateY(-2px);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.03);
-    border-color: var(--apple-border-hover, #D3D3D0);
+    border-color: var(--apple-border-hover, #DEC3AA);
 }
 
 .cafe-overview-kpi-card--interactive {
@@ -2421,7 +2417,7 @@ input[type="number"].form-control {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--apple-text-secondary, #787774);
+    color: var(--apple-text-secondary, #7B6252);
     line-height: 1.2;
 }
 
@@ -2466,7 +2462,7 @@ input[type="number"].form-control {
 .cafe-overview-kpi-value {
     font-size: 28px;
     font-weight: 850;
-    color: var(--apple-text-primary, #37352F);
+    color: var(--apple-text-primary, #332218);
     letter-spacing: -0.025em;
     line-height: 1.15;
     margin: 8px 0 6px;
@@ -2479,14 +2475,14 @@ input[type="number"].form-control {
     justify-content: space-between;
     gap: 8px;
     font-size: 12px;
-    color: var(--apple-text-secondary, #787774);
+    color: var(--apple-text-secondary, #7B6252);
     line-height: 1.35;
     padding-top: 8px;
-    border-top: 1px solid var(--apple-border-subtle, rgba(55, 53, 47, 0.06));
+    border-top: 1px solid var(--apple-border-subtle, rgba(51, 34, 24, 0.06));
 }
 
 .cafe-overview-kpi-footer strong {
-    color: var(--apple-text-primary, #37352F);
+    color: var(--apple-text-primary, #332218);
     font-weight: 650;
 }
 
@@ -2597,7 +2593,7 @@ input[type="number"].form-control {
     flex-wrap: wrap;
     margin-bottom: 16px;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--apple-border-subtle, rgba(55, 53, 47, 0.06));
+    border-bottom: 1px solid var(--apple-border-subtle, rgba(51, 34, 24, 0.06));
 }
 
 .cafe-analytics-panel__title-wrap {
@@ -2609,14 +2605,14 @@ input[type="number"].form-control {
 .cafe-analytics-panel__title {
     font-size: 16px;
     font-weight: 800;
-    color: var(--apple-text-primary, #37352F);
+    color: var(--apple-text-primary, #332218);
     margin: 0;
     letter-spacing: -0.015em;
 }
 
 .cafe-analytics-panel__subtitle {
     font-size: 12px;
-    color: var(--apple-text-secondary, #787774);
+    color: var(--apple-text-secondary, #7B6252);
     margin: 2px 0 0;
     font-weight: 450;
 }
@@ -2626,9 +2622,9 @@ input[type="number"].form-control {
     font-weight: 700;
     padding: 4px 10px;
     border-radius: 6px;
-    background: #F1F5F9;
-    color: #475569;
-    border: 1px solid #E2E8F0;
+    background: #FAF0E4;
+    color: #7B6252;
+    border: 1px solid #E8CFB8;
     white-space: nowrap;
 }
 
@@ -2668,12 +2664,13 @@ input[type="number"].form-control {
 .cafe-chart-floating-tooltip {
     position: absolute;
     pointer-events: none;
-    background: #0F172A;
-    color: #FFFFFF;
+    background: #332218;
+    color: #FFF8F0;
     border-radius: 8px;
+    border: 1px solid #4B2D2B;
     padding: 7px 11px;
     font-size: 11.5px;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.22);
+    box-shadow: 0 10px 25px rgba(51, 34, 24, 0.35);
     transform: translate(-50%, -125%);
     transition: opacity 0.12s ease, transform 0.12s ease;
     z-index: 30;
@@ -2688,25 +2685,25 @@ input[type="number"].form-control {
     transform: translateX(-50%);
     border-width: 5px 5px 0;
     border-style: solid;
-    border-color: #0F172A transparent transparent;
+    border-color: #332218 transparent transparent;
 }
 
 .cafe-chart-floating-tooltip__date {
     font-size: 10.5px;
-    color: #94A3B8;
+    color: #DEC3AA;
     font-weight: 500;
 }
 
 .cafe-chart-floating-tooltip__sales {
     font-size: 14px;
     font-weight: 850;
-    color: #38BDF8;
+    color: #C18553;
     margin: 2px 0;
 }
 
 .cafe-chart-floating-tooltip__orders {
     font-size: 10.5px;
-    color: #E2E8F0;
+    color: #EEDFCF;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -2759,13 +2756,13 @@ input[type="number"].form-control {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--apple-text-secondary, #787774);
+    color: var(--apple-text-secondary, #7B6252);
 }
 
 .cafe-donut-center-val {
     font-size: 18px;
     font-weight: 900;
-    color: var(--apple-text-primary, #37352F);
+    color: var(--apple-text-primary, #332218);
     letter-spacing: -0.02em;
     line-height: 1.15;
     margin: 2px 0;
@@ -2791,8 +2788,8 @@ input[type="number"].form-control {
     justify-content: space-between;
     padding: 8px 12px;
     border-radius: 8px;
-    background: #FAF9F8;
-    border: 1px solid var(--apple-border-subtle, rgba(55, 53, 47, 0.06));
+    background: #FDF9F3;
+    border: 1px solid var(--apple-border-subtle, rgba(51, 34, 24, 0.06));
     transition: all 0.18s ease;
     cursor: pointer;
 }
@@ -2800,7 +2797,7 @@ input[type="number"].form-control {
 .cafe-tender-row:hover,
 .cafe-tender-row--active {
     background: #FFFFFF;
-    border-color: var(--apple-border-hover, #D3D3D0);
+    border-color: var(--apple-border-hover, #DEC3AA);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
     transform: translateX(2px);
 }
@@ -2821,7 +2818,7 @@ input[type="number"].form-control {
 .cafe-tender-row__name {
     font-size: 12.5px;
     font-weight: 650;
-    color: var(--apple-text-primary, #37352F);
+    color: var(--apple-text-primary, #332218);
 }
 
 .cafe-tender-row__figures {
@@ -2831,12 +2828,12 @@ input[type="number"].form-control {
 .cafe-tender-row__amount {
     font-size: 13px;
     font-weight: 800;
-    color: var(--apple-text-primary, #37352F);
+    color: var(--apple-text-primary, #332218);
 }
 
 .cafe-tender-row__pct {
     font-size: 11px;
-    color: var(--apple-text-secondary, #787774);
+    color: var(--apple-text-secondary, #7B6252);
     display: block;
     line-height: 1.1;
 }
@@ -2857,15 +2854,15 @@ input[type="number"].form-control {
     gap: 12px;
     padding: 9px 12px;
     border-radius: 9px;
-    background: #FAF9F8;
-    border: 1px solid var(--apple-border-subtle, rgba(55, 53, 47, 0.06));
+    background: #FDF9F3;
+    border: 1px solid var(--apple-border-subtle, rgba(51, 34, 24, 0.06));
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     animation: cafeFadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .cafe-topitem-row:hover {
     background: #FFFFFF;
-    border-color: var(--apple-border-hover, #D3D3D0);
+    border-color: var(--apple-border-hover, #DEC3AA);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
     transform: translateY(-1px);
 }
@@ -2921,7 +2918,7 @@ input[type="number"].form-control {
 .cafe-topitem-name {
     font-size: 13px;
     font-weight: 700;
-    color: var(--apple-text-primary, #37352F);
+    color: var(--apple-text-primary, #332218);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2929,7 +2926,7 @@ input[type="number"].form-control {
 
 .cafe-topitem-category {
     font-size: 11px;
-    color: var(--apple-text-secondary, #787774);
+    color: var(--apple-text-secondary, #7B6252);
     font-weight: 500;
     flex-shrink: 0;
 }
@@ -2957,12 +2954,12 @@ input[type="number"].form-control {
 .cafe-topitem-rev {
     font-size: 13px;
     font-weight: 800;
-    color: var(--apple-text-primary, #37352F);
+    color: var(--apple-text-primary, #332218);
 }
 
 .cafe-topitem-units {
     font-size: 10.5px;
-    color: var(--apple-text-secondary, #787774);
+    color: var(--apple-text-secondary, #7B6252);
     display: block;
     line-height: 1.1;
     margin-top: 1px;
@@ -2994,7 +2991,7 @@ input[type="number"].form-control {
 
 .cafe-occupancy-gauge-bg {
     fill: none;
-    stroke: #F1F1EF;
+    stroke: #FAF0E4;
     stroke-width: 12;
 }
 
@@ -3019,7 +3016,7 @@ input[type="number"].form-control {
 .cafe-occupancy-gauge-pct {
     font-size: 23px;
     font-weight: 900;
-    color: var(--apple-text-primary, #37352F);
+    color: var(--apple-text-primary, #332218);
     letter-spacing: -0.02em;
     line-height: 1;
 }
@@ -3029,7 +3026,7 @@ input[type="number"].form-control {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--apple-text-secondary, #787774);
+    color: var(--apple-text-secondary, #7B6252);
     margin-top: 3px;
 }
 
@@ -3047,8 +3044,8 @@ input[type="number"].form-control {
     justify-content: space-between;
     padding: 8px 12px;
     border-radius: 8px;
-    background: #FAF9F8;
-    border: 1px solid var(--apple-border-subtle, rgba(55, 53, 47, 0.06));
+    background: #FDF9F3;
+    border: 1px solid var(--apple-border-subtle, rgba(51, 34, 24, 0.06));
 }
 
 .cafe-occupancy-pill__label {
@@ -3057,7 +3054,7 @@ input[type="number"].form-control {
     gap: 7px;
     font-size: 12px;
     font-weight: 600;
-    color: var(--apple-text-secondary, #787774);
+    color: var(--apple-text-secondary, #7B6252);
 }
 
 .cafe-occupancy-pill__dot {
@@ -3069,7 +3066,7 @@ input[type="number"].form-control {
 .cafe-occupancy-pill__val {
     font-size: 14px;
     font-weight: 850;
-    color: var(--apple-text-primary, #37352F);
+    color: var(--apple-text-primary, #332218);
     font-variant-numeric: tabular-nums;
 }
 
@@ -3079,7 +3076,7 @@ input[type="number"].form-control {
     justify-content: space-between;
     gap: 10px;
     padding-top: 12px;
-    border-top: 1px solid var(--apple-border-subtle, rgba(55, 53, 47, 0.06));
+    border-top: 1px solid var(--apple-border-subtle, rgba(51, 34, 24, 0.06));
     margin-top: auto;
 }
 

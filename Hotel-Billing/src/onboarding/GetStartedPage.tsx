@@ -21,7 +21,7 @@ import {
   Mail,
   MapPin,
   FileText,
-  BadgeDollarSign,
+  BadgeIndianRupee,
   Eye,
   EyeOff,
   AlertCircle,

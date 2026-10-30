@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 /**
  * ============================================================================
  * CAFE DESIGN SYSTEM & UI TOKENS (cafeUI.css)
@@ -866,3 +867,1022 @@
     display: none !important;
   }
 }
+=======
+/**
+ * ============================================================================
+ * CAFE DESIGN SYSTEM & UI TOKENS (cafeUI.css)
+ * High-Velocity React Product UI for Cafe Suite
+ * Isolated design tokens, controls, modals, tables, badges, and layout primitives
+ * ============================================================================
+ */
+
+:root {
+  /* Typography Stacks */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-heading: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+
+  /* Primary Cafe Brand & Bluish Precision System (#3366CC) */
+  --cafe-primary: #C18553;
+  --cafe-primary-hover: #A5663D;
+  --cafe-primary-active: #8C5B3D;
+  --cafe-primary-subtle: #FAF0E4;
+  --cafe-primary-border: #E8CFB8;
+  --cafe-primary-ring: rgba(193, 133, 83, 0.25);
+
+  --primary: var(--cafe-primary);
+  --primary-hover: var(--cafe-primary-hover);
+  --primary-active: var(--cafe-primary-active);
+  --primary-foreground: #FFFFFF;
+  --primary-subtle: var(--cafe-primary-subtle);
+  --primary-border: var(--cafe-primary-border);
+  --primary-ring: var(--cafe-primary-ring);
+
+  /* Cafe Semantic Identity */
+  --cafe-secondary: #8C5B3D;
+  --cafe-highlight: #787774;
+  --cafe-accent: #FAF0E4;
+  --cafe-bg: #FFF8F0;
+  --cafe-border: #EEDFCF;
+  --cafe-border-hover: #DEC3AA;
+  --cafe-border-focus: #C18553;
+  --cafe-border-light: rgba(51, 34, 24, 0.08);
+  --cafe-espresso: #332218;
+  --cafe-walnut: #4B2D2B;
+  --cafe-roast: #8C5B3D;
+  --cafe-mocha: #8C5B3D;
+  --cafe-caramel: #C18553;
+  --cafe-caramel-hover: #A5663D;
+  --cafe-caramel-light: #FAF0E4;
+  --cafe-crema: #FFF8F0;
+  --cafe-crema-subtle: #FAF0E4;
+  --cafe-surface: #FFFFFF;
+  --cafe-surface-glass: rgba(255, 248, 240, 0.96);
+  --cafe-text-dark: #332218;
+  --cafe-text-body: #7B6252;
+  --cafe-text-muted: #9E8575;
+  --cafe-text-light: #DEC3AA;
+
+  /* Apple HIG & Notion Canvas Surfaces */
+  --apple-canvas: #FFF8F0;
+  --apple-surface: #FFFFFF;
+  --apple-surface-translucent: rgba(255, 255, 255, 0.96);
+  --apple-surface-inset: #FAF0E4;
+  --apple-surface-secondary: #FDF9F3;
+  --apple-surface-hover: rgba(193, 133, 83, 0.06);
+
+  --apple-border: #EEDFCF;
+  --apple-border-subtle: rgba(51, 34, 24, 0.08);
+  --apple-border-hover: #DEC3AA;
+  --apple-border-focus: #C18553;
+
+  --apple-text-primary: #332218;
+  --apple-text-secondary: #7B6252;
+  --apple-text-tertiary: #9E8575;
+  --apple-text-inverted: #FFFFFF;
+
+  --apple-accent: #C18553;
+  --apple-accent-hover: #A5663D;
+  --apple-accent-light: #FAF0E4;
+  --apple-primary-btn: #C18553;
+  --apple-primary-btn-hover: #A5663D;
+  --apple-primary-btn-active: #8C5B3D;
+
+  /* Status Colors */
+  --apple-status-avail-bg: #EDF3EC;
+  --apple-status-avail-text: #2A6836;
+  --apple-status-avail-border: #D3E5D2;
+
+  --apple-status-occ-bg: #FAF0E4;
+  --apple-status-occ-text: #8C5B3D;
+  --apple-status-occ-border: #E8CFB8;
+
+  --apple-status-billed-bg: #FFEAE7;
+  --apple-status-billed-text: #C43827;
+  --apple-status-billed-border: #FFD2CC;
+
+  --apple-status-clean-bg: #F1F1EF;
+  --apple-status-clean-text: #5A5A58;
+  --apple-status-clean-border: #E3E2E0;
+
+  --apple-status-res-bg: #FAF0E4;
+  --apple-status-res-text: #C18553;
+  --apple-status-res-border: #E8CFB8;
+
+  --apple-status-ready-bg: #FEF3C7;
+  --apple-status-ready-text: #B45309;
+  --apple-status-ready-border: #FDE68A;
+
+  /* Surfaces & Canvas Fallbacks */
+  --bg-page: #FFF8F0;
+  --bg-secondary: #FDF9F3;
+  --bg-muted: #FAF0E4;
+  --bg-subtle: #FAF2E8;
+  --bg-main: var(--bg-page);
+
+  --surface-card: #FFFFFF;
+  --surface-sidebar: #332218;
+  --surface-elevated: #FFFFFF;
+  --surface-inset: #FAF0E4;
+
+  /* Text Colors */
+  --text-primary: #332218;
+  --text-secondary: #7B6252;
+  --text-muted: #9E8575;
+  --text-inverse: #FFFFFF;
+
+  /* Hairlines & Borders */
+  --border-default: #EEDFCF;
+  --border-subtle: #F6EDE2;
+  --border-focus: #C18553;
+
+  /* Semantic Feedback */
+  --success: #2A6836;
+  --success-bg: #EDF3EC;
+  --success-border: #D3E5D2;
+  --success-text: #2A6836;
+
+  --warning: #9B620C;
+  --warning-bg: #FBEDD6;
+  --warning-border: #F3DCB4;
+  --warning-text: #9B620C;
+
+  --danger: #C43827;
+  --danger-bg: #FFEAE7;
+  --danger-border: #FFD2CC;
+  --danger-text: #C43827;
+
+  --info: #8C5B3D;
+  --info-bg: #FAF0E4;
+  --info-border: #E8CFB8;
+  --info-text: #8C5B3D;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(15, 15, 15, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 15, 15, 0.05);
+  --shadow-md: 0 3px 8px rgba(15, 15, 15, 0.07);
+  --shadow-lg: 0 8px 24px rgba(15, 15, 15, 0.09);
+  --shadow-modal: 0 16px 40px rgba(15, 15, 15, 0.12), 0 0 0 1px rgba(15, 15, 15, 0.06);
+
+  --apple-shadow-xs: 0 1px 2px rgba(15, 15, 15, 0.04);
+  --apple-shadow-sm: 0 1px 2px rgba(15, 15, 15, 0.04);
+  --apple-shadow-card: 0 1px 2px rgba(15, 15, 15, 0.04);
+  --apple-shadow-hover: 0 3px 8px rgba(15, 15, 15, 0.06);
+  --apple-shadow-modal: var(--shadow-modal);
+
+  --cafe-shadow-sm: var(--apple-shadow-sm);
+  --cafe-shadow-md: var(--apple-shadow-card);
+  --cafe-shadow-lg: var(--apple-shadow-hover);
+  --cafe-shadow-hover: var(--apple-shadow-hover);
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-pill: 9999px;
+  --radius-full: 9999px;
+
+  /* Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Typography Scale */
+  --font-size-xs: 12px;
+  --font-size-sm: 13px;
+  --font-size-base: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 20px;
+  --font-size-xl: 24px;
+  --font-size-2xl: 32px;
+
+  --font-weight-body: 400;
+  --font-weight-label: 600;
+  --font-weight-heading: 700;
+
+  /* Motion */
+  --motion-duration-fast: 150ms;
+  --motion-duration-normal: 200ms;
+  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ==========================================================================
+   BUTTONS & ACTION PRINTS (React Product UI Quality)
+   ========================================================================== */
+.btn,
+.cafe-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.14s ease;
+  text-decoration: none;
+  line-height: 1.25;
+  user-select: none;
+  white-space: nowrap;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.btn:disabled,
+.cafe-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Primary Cafe Action */
+.btn-primary,
+.btn-cafe,
+.cafe-btn--primary {
+  background-color: var(--cafe-primary);
+  color: #FFFFFF;
+  border-color: var(--cafe-primary);
+  box-shadow: 0 1px 2px rgba(15, 15, 15, 0.08);
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-cafe:hover:not(:disabled),
+.cafe-btn--primary:hover:not(:disabled) {
+  background-color: var(--cafe-primary-hover);
+  border-color: var(--cafe-primary-hover);
+  box-shadow: 0 2px 5px rgba(15, 15, 15, 0.12);
+}
+
+.btn-primary:active:not(:disabled),
+.btn-cafe:active:not(:disabled),
+.cafe-btn--primary:active:not(:disabled) {
+  background-color: var(--cafe-primary-active);
+  transform: translateY(1px);
+}
+
+.btn-primary:focus-visible,
+.btn-cafe:focus-visible,
+.cafe-btn--primary:focus-visible {
+  outline: 2px solid var(--cafe-primary);
+  outline-offset: 2px;
+}
+
+/* Secondary Button */
+.btn-secondary,
+.cafe-btn--secondary {
+  background-color: var(--cafe-primary-subtle);
+  color: var(--cafe-primary);
+  border-color: var(--cafe-primary-border);
+}
+
+.btn-secondary:hover:not(:disabled),
+.cafe-btn--secondary:hover:not(:disabled) {
+  background-color: #F2E0CD;
+  color: var(--cafe-primary-hover);
+}
+
+.btn-secondary:active:not(:disabled),
+.cafe-btn--secondary:active:not(:disabled) {
+  background-color: #E5CCB5;
+}
+
+/* Outline / Clean Neutral Button */
+.btn-outline,
+.cafe-btn--outline {
+  background-color: #FFFFFF;
+  border-color: var(--border-default);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(15, 15, 15, 0.04);
+}
+
+.btn-outline:hover:not(:disabled),
+.cafe-btn--outline:hover:not(:disabled) {
+  background-color: var(--bg-secondary);
+  border-color: var(--apple-border-hover);
+  color: var(--text-primary);
+}
+
+.btn-outline:active:not(:disabled),
+.cafe-btn--outline:active:not(:disabled) {
+  background-color: var(--bg-muted);
+}
+
+/* Danger Button */
+.btn-danger,
+.cafe-btn--danger {
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
+.btn-danger:hover:not(:disabled),
+.cafe-btn--danger:hover:not(:disabled) {
+  background-color: #FFD9D3;
+}
+
+.btn-danger:active:not(:disabled),
+.cafe-btn--danger:active:not(:disabled) {
+  background-color: #FFC8BF;
+}
+
+/* POS High-Visibility Accent Button */
+.cafe-btn--pos {
+  background-color: #218653;
+  color: #FFFFFF;
+  border-color: #218653;
+  box-shadow: 0 1px 3px rgba(33, 134, 83, 0.25);
+  font-weight: 600;
+}
+
+.cafe-btn--pos:hover:not(:disabled) {
+  background-color: #1a6d43;
+  border-color: #1a6d43;
+}
+
+/* Compact Button */
+.btn-sm,
+.cafe-btn--sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+  border-radius: var(--radius-sm);
+}
+
+/* Icon-only Button */
+.btn-icon,
+.cafe-btn--icon {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.btn-icon:hover,
+.cafe-btn--icon:hover {
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  border-color: var(--apple-border-hover);
+}
+
+/* ==========================================================================
+   CARDS & SURFACE CONTAINERS
+   ========================================================================== */
+.card,
+.cafe-card {
+  background-color: var(--surface-card);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  padding: 20px;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+}
+
+.card:hover,
+.cafe-card:hover {
+  border-color: var(--apple-border-hover);
+}
+
+/* Grid Layout Primitives */
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+.grid-1 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  width: 100%;
+}
+
+@media (max-width: 1100px) {
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .grid-4, .grid-3, .grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   FORM CONTROLS & INPUTS (Sleek Product UI Feel)
+   ========================================================================== */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+.form-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.form-control,
+.input,
+.select,
+.textarea {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  font-size: 0.875rem;
+  font-family: inherit;
+  background-color: #FFFFFF;
+  color: var(--text-primary);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.textarea {
+  height: auto;
+  min-height: 80px;
+  padding: 8px 12px;
+  line-height: 1.5;
+}
+
+.form-control:hover,
+.input:hover,
+.select:hover,
+.textarea:hover {
+  border-color: var(--apple-border-hover);
+}
+
+.form-control:focus,
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--cafe-primary);
+  box-shadow: 0 0 0 2px var(--cafe-primary-ring);
+  background-color: #FFFFFF;
+}
+
+.form-control.is-invalid,
+.input.is-invalid {
+  border-color: var(--danger) !important;
+  background-color: var(--danger-bg) !important;
+}
+
+.form-control.is-invalid:focus,
+.input.is-invalid:focus {
+  box-shadow: 0 0 0 2px rgba(196, 56, 39, 0.2) !important;
+}
+
+.input-with-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.input-with-icon .input-icon {
+  position: absolute;
+  left: 10px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.input-with-icon .form-control,
+.input-with-icon .input {
+  padding-left: 36px;
+}
+
+.input-with-prefix {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.input-with-prefix .prefix-badge {
+  position: absolute;
+  left: 6px;
+  background-color: var(--bg-muted);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xs);
+  padding: 2px 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.input-with-prefix .form-control,
+.input-with-prefix .input {
+  padding-left: 50px;
+}
+
+.form-error-msg {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--danger);
+  font-size: 0.78rem;
+  font-weight: 500;
+  margin-top: 3px;
+}
+
+/* ==========================================================================
+   BADGES & METADATA PILLS
+   ========================================================================== */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.badge-cafe { background: #FAF0E4; color: #8C5B3D; border: 1px solid #E8CFB8; }
+.badge-success { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
+.badge-warning { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-border); }
+.badge-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
+.badge-info { background: var(--info-bg); color: var(--info); border: 1px solid var(--info-border); }
+.badge-brand { background: var(--cafe-primary-subtle); color: var(--cafe-primary); border: 1px solid var(--cafe-primary-border); }
+
+/* ==========================================================================
+   DATA TABLES (Modern Minimal Precision)
+   ========================================================================== */
+.table-container {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: #FFFFFF;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.data-table th {
+  background-color: var(--surface-sidebar);
+  padding: 10px 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-default);
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.data-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  vertical-align: middle;
+  font-size: 0.875rem;
+}
+
+.data-table tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table tr:hover td {
+  background-color: var(--bg-secondary);
+}
+
+/* ==========================================================================
+   MODALS & OVERLAYS
+   ========================================================================== */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(15, 15, 15, 0.45);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 99999;
+  padding: 20px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  animation: modalBackdropIn 0.18s ease-out forwards;
+}
+
+.modal-content {
+  background: #FFFFFF;
+  border-radius: var(--radius-lg);
+  max-width: 600px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-modal);
+  border: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  margin: auto;
+  position: relative;
+  animation: modalScaleUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: center center;
+}
+
+.modal-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-default);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-header h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.modal-body {
+  padding: 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modal-footer {
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-default);
+  background-color: var(--surface-sidebar);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  border-bottom-left-radius: var(--radius-lg);
+  border-bottom-right-radius: var(--radius-lg);
+}
+
+/* ==========================================================================
+   PAYMENT CONTROLS & CHECKOUT TABS
+   ========================================================================== */
+.payment-method-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr));
+  gap: 8px;
+}
+
+.payment-method-btn {
+  position: relative;
+  min-width: 0;
+  min-height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: #FFFFFF;
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+  outline: none;
+}
+
+.payment-method-btn:hover:not(:disabled) {
+  border-color: var(--cafe-primary);
+  background: var(--bg-secondary);
+  color: var(--cafe-primary);
+}
+
+.payment-method-btn:focus-visible {
+  outline: 2px solid var(--cafe-primary);
+  outline-offset: 1px;
+}
+
+.payment-method-btn.selected {
+  border-color: var(--cafe-primary) !important;
+  background: var(--cafe-primary-subtle) !important;
+  color: var(--cafe-primary) !important;
+  box-shadow: 0 1px 4px rgba(193, 133, 83, 0.2) !important;
+}
+
+.payment-method-btn.selected svg {
+  color: var(--cafe-primary) !important;
+  stroke: var(--cafe-primary) !important;
+}
+
+.payment-method-btn:not(.selected) svg {
+  color: var(--text-secondary);
+  transition: color 0.15s ease;
+}
+
+.payment-method-btn:hover:not(:disabled):not(.selected) svg {
+  color: var(--cafe-primary);
+}
+
+.collect-payment-modal {
+  overflow: hidden;
+}
+
+.collect-payment-modal .modal-header {
+  flex-shrink: 0;
+}
+
+.collect-payment-modal .modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ==========================================================================
+   ANIMATIONS & MICRO-INTERACTIONS
+   ========================================================================== */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pageFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalScaleUp {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-fade-in {
+  animation: pageFadeInUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+/* ==========================================================================
+   GLOBAL CAFE ANIMATION & TRANSITION SUITE (Apple HIG + Notion Style)
+   ========================================================================== */
+@keyframes cafeFadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cafeIconEntrance {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  70% {
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cafeSubtleAttentionPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes cafeBarGrowUp {
+  0% {
+    transform: scaleY(0);
+    opacity: 0.2;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes cafeScaleIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-fade-slide-up {
+  animation: cafeFadeSlideUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-icon-entrance {
+  animation: cafeIconEntrance 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-scale-in {
+  animation: cafeScaleIn 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Micro-interactions & Header Entrances across all Cafe pages */
+.cafe-page-header,
+.menu-header-panel,
+.settings-header-panel,
+.reports-header-panel,
+.payments-header-panel,
+.kitchen-header-panel {
+  animation: cafeFadeSlideUp 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Common stat card entrances & hover lifts */
+.cafe-stat-grid > *:nth-child(1),
+.reports-kpi-grid > *:nth-child(1) { animation-delay: 0ms; }
+.cafe-stat-grid > *:nth-child(2),
+.reports-kpi-grid > *:nth-child(2) { animation-delay: 60ms; }
+.cafe-stat-grid > *:nth-child(3),
+.reports-kpi-grid > *:nth-child(3) { animation-delay: 120ms; }
+.cafe-stat-grid > *:nth-child(4),
+.reports-kpi-grid > *:nth-child(4) { animation-delay: 180ms; }
+.cafe-stat-grid > *:nth-child(5),
+.reports-kpi-grid > *:nth-child(5) { animation-delay: 240ms; }
+.cafe-stat-grid > *:nth-child(6),
+.reports-kpi-grid > *:nth-child(6) { animation-delay: 300ms; }
+
+.cafe-stat-card,
+.reports-kpi-card,
+.cafe-floor-stat-item {
+  animation: cafeFadeSlideUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.22s ease !important;
+}
+
+.cafe-stat-card:hover,
+.reports-kpi-card:hover,
+.cafe-floor-stat-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(51, 34, 24, 0.08), 0 2px 6px rgba(51, 34, 24, 0.04) !important;
+  border-color: var(--apple-border-hover, #DEC3AA) !important;
+}
+
+.cafe-stat-card:active,
+.reports-kpi-card:active,
+.cafe-floor-stat-item:active {
+  transform: translateY(0) scale(0.995);
+}
+
+/* Button tactile feedback */
+.cafe-btn {
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 0.16s ease,
+              border-color 0.16s ease,
+              color 0.16s ease !important;
+}
+
+.cafe-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.cafe-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-slide-up,
+  .animate-icon-entrance,
+  .animate-scale-in,
+  .cafe-stat-card,
+  .reports-kpi-card,
+  .cafe-page-header,
+  .menu-header-panel,
+  .settings-header-panel,
+  .reports-header-panel,
+  .payments-header-panel,
+  .kitchen-header-panel {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   KOT & RECEIPT PRINT RULES (Isolated to Cafe)
+   ========================================================================== */
+@media print {
+  body.printing-kot > *:not(#kot-print-root) {
+    display: none !important;
+  }
+
+  body.printing-kot > #kot-print-root,
+  body.printing-kot > #kot-print-root * {
+    visibility: visible !important;
+  }
+
+  body.printing-receipt > *:not(.receipt-print-overlay) {
+    display: none !important;
+  }
+
+  body.printing-receipt > .receipt-print-overlay {
+    display: block !important;
+  }
+
+  .cafe-btn {
+    display: none !important;
+  }
+}
+>>>>>>> feature/report-analytics-module

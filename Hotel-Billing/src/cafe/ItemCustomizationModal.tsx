@@ -127,10 +127,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
             style={{
               display: 'flex',
               alignItems: 'center',
-              background: '#F1F5F9',
-              borderRadius: '12px',
-              padding: '4px',
-              border: '1px solid #E2E8F0',
+              background: '#FAF0E4', borderRadius: '12px', padding: '4px', border: '1px solid #EEDFCF',
             }}
           >
             <button
@@ -143,7 +140,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                 borderRadius: '8px',
                 border: 'none',
                 background: quantity <= 1 ? 'transparent' : '#FFFFFF',
-                color: quantity <= 1 ? '#94A3B8' : '#0F172A',
+                color: quantity <= 1 ? '#DEC3AA' : '#332218',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -160,7 +157,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                 textAlign: 'center',
                 fontWeight: 700,
                 fontSize: '0.95rem',
-                color: '#0F172A',
+                color: '#332218',
               }}
             >
               {quantity}
@@ -174,7 +171,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                 borderRadius: '8px',
                 border: 'none',
                 background: '#FFFFFF',
-                color: '#0F172A',
+                color: '#332218',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -197,19 +194,9 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
               alignItems: 'center',
               justifyContent: 'center',
               gap: '8px',
-              background: 'var(--primary, #C18553)',
-              color: '#FAF9F7',
-              border: '1px solid rgba(212, 175, 55, 0.35)',
-              padding: '12px 20px',
-              borderRadius: '12px',
-              fontWeight: 700,
-              fontSize: '0.95rem',
-              cursor: 'pointer',
-              boxShadow: '0 4px 14px rgba(9, 51, 29, 0.25)',
-              transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+              background: '#C18553', color: '#FFFFFF', border: '1px solid #A5663D', padding: '12px 20px', borderRadius: '12px', fontWeight: 700, fontSize: '0.95rem', cursor: 'pointer', boxShadow: '0 4px 14px rgba(193, 133, 83, 0.35)', transition: 'all 0.15s ease',
             }}
-            onMouseEnter={(e) => (e.currentTarget.style.transform = 'translateY(-1px)')}
-            onMouseLeave={(e) => (e.currentTarget.style.transform = 'translateY(0)')}
+            onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.backgroundColor = '#A5663D'; }} onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.backgroundColor = '#C18553'; }}
           >
             <span>Add to Order</span>
             <span
@@ -252,10 +239,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: '#FAF9F7',
-            padding: '12px 16px',
-            borderRadius: '14px',
-            border: '1px solid #E8E5DF',
+            background: '#FAF0E4', padding: '12px 16px', borderRadius: '14px', border: '1px solid #EEDFCF',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -264,17 +248,16 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                 width: '36px',
                 height: '36px',
                 borderRadius: '10px',
-                background: 'var(--primary, #C18553)',
-                color: '#FAF9F7',
+                background: '#C18553', color: '#FFF8F0',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Coffee size={18} color="#D4AF37" />
+              <Coffee size={18} color="#FFFFFF" />
             </div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary, #332218)' }}>{item.itemName}</div>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#332218' }}>{item.itemName}</div>
               <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
                 Base Price: ₹{item.price.toFixed(2)} • {item.categoryName}
               </div>
@@ -284,7 +267,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
             <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Unit Total
             </div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--primary, #C18553)' }}>
+            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#C18553' }}>
               ₹{unitPriceWithCustomizations.toFixed(2)}
             </div>
           </div>
@@ -312,9 +295,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
               <div
                 key={group.id}
                 style={{
-                  background: '#FFFFFF',
-                  borderRadius: '14px',
-                  border: '1px solid #E2E8F0',
+                  background: '#FFFFFF', borderRadius: '14px', border: '1px solid #EEDFCF',
                   padding: '14px',
                   boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
                 }}
@@ -328,7 +309,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#1E293B' }}>{group.name}</span>
+                    <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#332218' }}>{group.name}</span>
                     {group.required && (
                       <span
                         style={{
@@ -364,8 +345,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                           justifyContent: 'space-between',
                           padding: '10px 12px',
                           borderRadius: '10px',
-                          border: isSelected ? '1.5px solid var(--primary, #C18553)' : '1px solid var(--border-default, #EEDFCF)',
-                          background: isSelected ? '#EBF7EE' : '#FAF9F7',
+                          border: isSelected ? '1.5px solid #C18553' : '1px solid #EEDFCF', background: isSelected ? '#FAF0E4' : '#FDF9F3',
                           cursor: 'pointer',
                           transition: 'all 0.15s ease',
                           textAlign: 'left',
@@ -377,8 +357,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                               width: '18px',
                               height: '18px',
                               borderRadius: group.type === 'single' ? '50%' : '5px',
-                              border: isSelected ? '2px solid var(--primary, #C18553)' : '1.5px solid var(--border-default, #EEDFCF)',
-                              background: isSelected ? 'var(--primary, #C18553)' : '#FFFFFF',
+                              border: isSelected ? '2px solid #C18553' : '1.5px solid #DEC3AA', background: isSelected ? '#C18553' : '#FFFFFF',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -391,7 +370,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                             style={{
                               fontSize: '0.82rem',
                               fontWeight: isSelected ? 700 : 500,
-                              color: isSelected ? '#9A3412' : '#334155',
+                              color: isSelected ? '#332218' : '#7B6252',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -405,7 +384,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                             style={{
                               fontSize: '0.75rem',
                               fontWeight: 700,
-                              color: isSelected ? '#EA580C' : '#64748B',
+                              color: isSelected ? '#C18553' : '#7B6252',
                               marginLeft: '4px',
                               flexShrink: 0,
                             }}
@@ -436,9 +415,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
         {/* Special Instructions Note */}
         <div
           style={{
-            background: '#F8FAFC',
-            borderRadius: '14px',
-            border: '1px solid #E2E8F0',
+            background: '#FDF9F3', borderRadius: '14px', border: '1px solid #EEDFCF',
             padding: '14px',
           }}
         >
@@ -453,7 +430,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
               marginBottom: '6px',
             }}
           >
-            <Sparkles size={14} color="#C59B27" />
+            <Sparkles size={14} color="#C18553" />
             Kitchen / Barista Special Request
           </label>
           <textarea
@@ -464,10 +441,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
             style={{
               width: '100%',
               borderRadius: '10px',
-              border: '1px solid #CBD5E1',
-              padding: '8px 12px',
-              fontSize: '0.84rem',
-              color: '#1E293B',
+              border: '1px solid #EEDFCF', background: '#FFFFFF', padding: '8px 12px', fontSize: '0.84rem', color: '#332218',
               resize: 'none',
               outline: 'none',
               boxSizing: 'border-box',

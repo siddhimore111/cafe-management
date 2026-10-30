@@ -763,3 +763,27 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+
+/* ANIMATIONS: LIVE POS ITEMS */
+.livepos-item-card,
+.cafe-pos-item-card {
+  animation: cafeFadeSlideUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.livepos-item-card:nth-child(1), .cafe-pos-item-card:nth-child(1) { animation-delay: 0ms; }
+.livepos-item-card:nth-child(2), .cafe-pos-item-card:nth-child(2) { animation-delay: 35ms; }
+.livepos-item-card:nth-child(3), .cafe-pos-item-card:nth-child(3) { animation-delay: 70ms; }
+.livepos-item-card:nth-child(4), .cafe-pos-item-card:nth-child(4) { animation-delay: 105ms; }
+.livepos-item-card:nth-child(5), .cafe-pos-item-card:nth-child(5) { animation-delay: 140ms; }
+.livepos-item-card:nth-child(6), .cafe-pos-item-card:nth-child(6) { animation-delay: 175ms; }
+.livepos-item-card:nth-child(7), .cafe-pos-item-card:nth-child(7) { animation-delay: 210ms; }
+.livepos-item-card:nth-child(8), .cafe-pos-item-card:nth-child(8) { animation-delay: 245ms; }
+.livepos-item-card:nth-child(9), .cafe-pos-item-card:nth-child(9) { animation-delay: 280ms; }
+.livepos-item-card:nth-child(10), .cafe-pos-item-card:nth-child(10) { animation-delay: 315ms; }
+.livepos-item-card:nth-child(11), .cafe-pos-item-card:nth-child(11) { animation-delay: 350ms; }
+.livepos-item-card:nth-child(12), .cafe-pos-item-card:nth-child(12) { animation-delay: 385ms; }
+
+.livepos-cart-row {
+  animation: cafeFadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}

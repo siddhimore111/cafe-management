@@ -21,9 +21,9 @@ import {
   TruckIcon, 
   CreditCard, 
   BarChart3, 
-  BadgeDollarSign, 
+  BadgeIndianRupee, 
   Crown, 
-  Receipt, 
+  ReceiptIndianRupee, 
   ShoppingCart, 
   Settings as SettingsIcon, 
   GitBranch, 
@@ -259,7 +259,7 @@ export const Sidebar: React.FC = () => {
                   <span>Suppliers</span> 
                 </NavLink> 
                 <NavLink to="/expenses" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                  <Receipt size={18} /> 
+                  <ReceiptIndianRupee size={18} /> 
                   <span>Expenses</span> 
                 </NavLink> 
                 <NavLink to="/reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
@@ -320,7 +320,7 @@ export const Sidebar: React.FC = () => {
                   <span>Suppliers</span> 
                 </NavLink> 
                 <NavLink to="/reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                  <Receipt size={18} /> 
+                  <ReceiptIndianRupee size={18} /> 
                   <span>Expenses</span> 
                 </NavLink> 
                 <NavLink to="/reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
