@@ -18,6 +18,8 @@ import { CafeHeader } from '../components/CafeHeader';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
 import { GsapScreenWrapper } from '../components/GsapScreenWrapper';
+import { BluetoothPrinterModal } from '../components/BluetoothPrinterModal';
+import { bluetoothThermalService, BluetoothPrinterDevice } from '../services/bluetoothThermalPrinterService';
 
 type SettingsTab =
   | 'business'
@@ -40,6 +42,14 @@ export const SettingsScreen: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [btModalVisible, setBtModalVisible] = useState<boolean>(false);
+  const [connectedPrinter, setConnectedPrinter] = useState<BluetoothPrinterDevice | null>(
+    bluetoothThermalService.getConnectedPrinter()
+  );
+
+  useEffect(() => {
+    setConnectedPrinter(bluetoothThermalService.getConnectedPrinter());
+  }, [activeTab]);
 
   const loadData = useCallback(async () => {
     try {
@@ -465,7 +475,108 @@ export const SettingsScreen: React.FC = () => {
         {/* 5. PRINTER & HARDWARE TAB                                                 */}
         {/* ========================================================================= */}
         {activeTab === 'printer' && form && (
-          <View>
+          <View style={{ gap: 14 }}>
+            {/* Bluetooth Thermal Printer Hardware Card */}
+            <View style={[styles.panelCard, SHADOWS.card]}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Feather name="bluetooth" size={18} color={COLORS.primary} />
+                  <Text style={styles.panelTitle}>Bluetooth Thermal Printer</Text>
+                </View>
+                <View
+                  style={{
+                    backgroundColor: connectedPrinter ? '#EDF5EE' : '#FAF0E4',
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: RADIUS.pill,
+                    borderWidth: 1,
+                    borderColor: connectedPrinter ? '#CCE6D1' : '#E8CFB8',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      fontWeight: '800',
+                      color: connectedPrinter ? '#218653' : '#8C5B3D',
+                    }}
+                  >
+                    {connectedPrinter ? 'CONNECTED' : 'DISCONNECTED'}
+                  </Text>
+                </View>
+              </View>
+
+              <Text style={styles.panelSubtitle}>
+                Pair portable ESC/POS thermal printers (58mm / 80mm) for wireless Kitchen KOT and Customer Bill receipts.
+              </Text>
+
+              <View
+                style={{
+                  backgroundColor: COLORS.subtle,
+                  borderRadius: RADIUS.md,
+                  padding: SPACING.md,
+                  marginVertical: SPACING.xs,
+                  borderWidth: 1,
+                  borderColor: COLORS.border,
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.textPrimary }}>
+                  {connectedPrinter ? connectedPrinter.name : 'No Bluetooth printer paired'}
+                </Text>
+                <Text style={{ fontSize: 11, color: COLORS.textSecondary, marginTop: 2 }}>
+                  Paper Width: {bluetoothThermalService.getConfig().paperWidth} • Copies: {bluetoothThermalService.getConfig().copies}
+                </Text>
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    backgroundColor: COLORS.primary,
+                    paddingVertical: 10,
+                    borderRadius: RADIUS.md,
+                  }}
+                  onPress={() => setBtModalVisible(true)}
+                >
+                  <Feather name="settings" size={15} color={COLORS.textOnPrimary} />
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.textOnPrimary }}>
+                    Setup / Pair Printer
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    backgroundColor: COLORS.surface,
+                    paddingVertical: 10,
+                    borderRadius: RADIUS.md,
+                    borderWidth: 1.5,
+                    borderColor: COLORS.border,
+                  }}
+                  onPress={async () => {
+                    try {
+                      await bluetoothThermalService.printTestSlip(form);
+                      Alert.alert('Printed ✅', 'Test slip dispatched to thermal printer.');
+                    } catch (e: any) {
+                      Alert.alert('Print Error', e?.message || 'Check printer connection');
+                    }
+                  }}
+                >
+                  <Feather name="printer" size={15} color={COLORS.textPrimary} />
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.textPrimary }}>
+                    Print Test Slip
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
             <View style={[styles.panelCard, SHADOWS.card]}>
               <Text style={styles.panelTitle}>Thermal Printer Routing</Text>
               <Text style={styles.panelSubtitle}>Configure Kitchen KOT ticket routing and auto-print.</Text>
@@ -651,6 +762,16 @@ export const SettingsScreen: React.FC = () => {
         )}
       </ScrollView>
       </GsapScreenWrapper>
+
+      {/* Bluetooth Printer Setup Modal */}
+      <BluetoothPrinterModal
+        visible={btModalVisible}
+        onClose={() => {
+          setBtModalVisible(false);
+          setConnectedPrinter(bluetoothThermalService.getConnectedPrinter());
+        }}
+        onPrinterConnected={(p) => setConnectedPrinter(p)}
+      />
     </View>
   );
 };

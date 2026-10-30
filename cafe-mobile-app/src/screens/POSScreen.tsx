@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable, GsapPop } from '../components/GsapScreenWrapper';
 import { SettleBillModal } from '../components/SettleBillModal';
 import { ThermalReceiptModal } from '../components/ThermalReceiptModal';
+import { bluetoothThermalService } from '../services/bluetoothThermalPrinterService';
 
 interface CartItem {
   id: string;
@@ -305,6 +306,33 @@ export const POSScreen: React.FC = () => {
       setPlacedOrder(order);
       setPlacedBill(billData);
       tableService.getTables(businessId).then(setTables).catch(() => null);
+
+      // Auto-print KOT via Bluetooth if enabled in printer config
+      if (bluetoothThermalService.getConfig().autoPrintKot) {
+        bluetoothThermalService
+          .printKot(
+            {
+              id: String(order.id),
+              businessId,
+              orderId: order.id,
+              orderNumber: order.orderNumber,
+              tableNumber: order.tableNumber || undefined,
+              orderType: order.orderType,
+              status: 'PENDING',
+              items: (order.items || []).map((it) => ({
+                menuItemId: it.menuItemId,
+                itemName: it.itemName,
+                quantity: it.quantity,
+                specialInstructions: it.specialInstructions,
+                notes: it.notes,
+                variant: it.variant,
+              })),
+              createdAt: new Date().toISOString(),
+            },
+            settings
+          )
+          .catch(() => null);
+      }
     } catch (e: any) {
       Alert.alert('Order Failed', e.message || 'Could not place order');
     } finally {
