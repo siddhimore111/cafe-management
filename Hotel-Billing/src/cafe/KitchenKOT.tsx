@@ -29,6 +29,9 @@ import {
 import { useCafeLanguage } from './useCafeLanguage';
 import { translateDbText } from './dbTranslate';
 import { CafeAlertBanner, CafeFilterTabs, CafeSearchBar, CafeEmptyState, CafeBadge } from './components';
+import { printKotHardware } from '../services/hardwarePrintService';
+import { bluetoothPrinterService } from '../services/bluetoothPrinterService';
+import { printKotViaBluetooth } from '../services/bluetoothPrintSlipService';
 import './KitchenKOT.css';
 
 interface KitchenManagementProps {
@@ -341,8 +344,54 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
 
   // Active KOT slip for printing
   const [printingKot, setPrintingKot] = useState<CafeKOT | null>(null);
+  const [isPrintingBtKotId, setIsPrintingBtKotId] = useState<string | null>(null);
 
-  const handlePrintKOT = (kot: CafeKOT) => {
+  const handlePrintKOT = async (kot: CafeKOT) => {
+    setIsPrintingBtKotId(kot.id);
+    // 1. If Web Bluetooth is available and preferred, prompt user for Bluetooth Thermal Printer permission & print
+    if (bluetoothPrinterService.isSupported()) {
+      try {
+        const printerName = await printKotViaBluetooth(kot, settings);
+        showToast('success', `KOT #${kot.kotNumber} printed successfully via Bluetooth (${printerName})!`);
+        setIsPrintingBtKotId(null);
+        return;
+      } catch (btErr: any) {
+        console.warn('Web Bluetooth KOT print error/cancelled:', btErr);
+        if (btErr?.name === 'NotFoundError' || btErr?.message?.includes('User cancelled')) {
+          showToast('info', 'Bluetooth printer selection was cancelled.');
+          setIsPrintingBtKotId(null);
+          return;
+        }
+      }
+    }
+
+    // 2. Fallback to OS direct hardware printer spooler
+    try {
+      const kotPrinterName = settings?.kotPrinterDevice || settings?.receiptPrinter;
+      const paperWidth = (settings?.paperWidth as any) || ((kotPrinterName?.includes('58mm') || settings?.receiptPrinter?.includes('58mm')) ? '58mm' : '80mm');
+      const copies = settings?.kotCopies ? parseInt(settings.kotCopies.replace(/\D/g, '')) || 1 : 1;
+
+      const res = await printKotHardware(kot.orderId, {
+        printerName: kotPrinterName,
+        paperWidth,
+        copies,
+        cutPaper: settings?.cutPaper ?? true,
+        kotId: kot.id,
+        kotNumber: kot.kotNumber,
+      });
+
+      if (res?.success) {
+        showToast('success', `KOT #${kot.kotNumber} printed to thermal printer (${res.printerUsed || 'Ready'})!`);
+        setIsPrintingBtKotId(null);
+        return;
+      }
+    } catch (err) {
+      console.warn('Direct thermal print from kitchen screen unavailable, falling back to browser dialog:', err);
+    } finally {
+      setIsPrintingBtKotId(null);
+    }
+
+    // 3. Ultimate fallback: browser print
     setPrintingKot(kot);
   };
 
@@ -435,7 +484,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#37352F' }}>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#332218' }}>
               {dict.kitchen.title}
             </h1>
          
@@ -447,7 +496,6 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
 
         {/* Action Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          
 
           <button
             type="button"
@@ -464,9 +512,9 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
               minHeight: '36px',
               padding: '0 16px',
               borderRadius: '8px',
-              border: '1px solid #E9E9E7',
+              border: '1px solid #EEDFCF',
               background: '#FFFFFF',
-              color: '#37352F',
+              color: '#332218',
             }}
           >
             <RefreshCw size={15} className={isRefreshing ? 'animate-spin' : ''} />
@@ -500,7 +548,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
           flexWrap: 'wrap',
           gap: '14px',
           borderRadius: '12px',
-          border: '1px solid #E9E9E7',
+          border: '1px solid #EEDFCF',
           background: '#FFFFFF',
         }}
       >
@@ -609,8 +657,8 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                       justifyContent: 'space-between',
                       borderRadius: '6px',
                       border: 'none',
-                      backgroundColor: isSelected ? '#EFF6FF' : 'transparent',
-                      color: isSelected ? 'var(--primary, #3366CC)' : '#334155',
+                      backgroundColor: isSelected ? '#FAF0E4' : 'transparent',
+                      color: isSelected ? 'var(--primary, #C18553)' : '#334155',
                       fontSize: '0.82rem',
                       fontWeight: isSelected ? 650 : 500,
                       cursor: 'pointer',
@@ -632,7 +680,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                         padding: '1px 7px',
                         borderRadius: '999px',
                         backgroundColor: isSelected ? 'rgba(51, 102, 204, 0.14)' : '#F1F5F9',
-                        color: isSelected ? 'var(--primary, #3366CC)' : '#64748B',
+                        color: isSelected ? 'var(--primary, #C18553)' : '#64748B',
                       }}
                     >
                       {opt.count}
@@ -668,17 +716,17 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                 padding: '16px',
                 borderRadius: '12px',
                 background: '#F7F6F3',
-                border: '1px solid #E9E9E7',
+                border: '1px solid #EEDFCF',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '16px',
                 opacity: 0.7,
               }}
             >
-              <div style={{ height: '32px', background: '#E9E9E7', borderRadius: '6px' }} />
-              <div style={{ height: '48px', background: '#E9E9E7', borderRadius: '6px' }} />
-              <div style={{ height: '80px', background: '#E9E9E7', borderRadius: '6px' }} />
-              <div style={{ height: '32px', background: '#E9E9E7', borderRadius: '6px', marginTop: 'auto' }} />
+              <div style={{ height: '32px', background: '#EEDFCF', borderRadius: '6px' }} />
+              <div style={{ height: '48px', background: '#EEDFCF', borderRadius: '6px' }} />
+              <div style={{ height: '80px', background: '#EEDFCF', borderRadius: '6px' }} />
+              <div style={{ height: '32px', background: '#EEDFCF', borderRadius: '6px', marginTop: 'auto' }} />
             </div>
           ))}
         </div>
@@ -686,7 +734,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
         <CafeEmptyState
           icon={<CheckCircle2 size={26} color="#16A34A" />}
           title="Kitchen is all caught up"
-          description="All orders have been prepared and dispatched to guests. New incoming tickets will appear here automatically."
+          description="All orders are fulfilled. New incoming tickets will appear here automatically."
         />
       ) : (
         <div
@@ -743,7 +791,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                   {/* 1. Ticket Header: Table/Destination left, Status & Time right */}
                   <div
                     style={{
-                      borderBottom: '1px solid #F1F1EF',
+                      borderBottom: '1px solid #FAF0E4',
                       paddingBottom: '12px',
                       marginBottom: '12px',
                     }}
@@ -769,7 +817,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                             {isDineIn ? 'DINE-IN' : isDelivery ? 'DELIVERY' : 'TAKEAWAY'}
                           </CafeBadge>
                         </div>
-                        <div style={{ fontSize: '0.76rem', color: '#787774', marginTop: '3px', display: 'flex', gap: '6px', alignItems: 'center' }}>
+                        <div style={{ fontSize: '0.76rem', color: '#7B6252', marginTop: '3px', display: 'flex', gap: '6px', alignItems: 'center' }}>
                           <span style={{ fontWeight: 600 }}>{kot.kotNumber}</span>
                           <span>•</span>
                           <span>Order #{kot.orderNumber}</span>
@@ -787,13 +835,13 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                             borderRadius: '9999px',
                             backgroundColor:
                               currentStatus === 'PREPARING'
-                                ? '#EFF6FF'
+                                ? '#FAF0E4'
                                 : currentStatus === 'READY'
                                 ? '#ECFDF5'
                                 : '#F7F7F5',
                             color:
                               currentStatus === 'PREPARING'
-                                ? '#1D4ED8'
+                                ? '#8C5B3D'
                                 : currentStatus === 'READY'
                                 ? '#15803D'
                                 : '#5A5A58',
@@ -808,7 +856,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                               borderRadius: '50%',
                               backgroundColor:
                                 currentStatus === 'PREPARING'
-                                  ? '#3366CC'
+                                  ? '#C18553'
                                   : currentStatus === 'READY'
                                   ? '#16A34A'
                                   : '#94A3B8',
@@ -825,7 +873,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                             gap: '4px',
                             fontSize: '0.72rem',
                             fontWeight: 700,
-                            color: isCritical ? '#DC2626' : isUrgent ? '#D97706' : '#787774',
+                            color: isCritical ? '#DC2626' : isUrgent ? '#D97706' : '#7B6252',
                             backgroundColor: isCritical ? '#FEF2F2' : isUrgent ? '#FFFBEB' : '#F7F7F5',
                             padding: '3px 8px',
                             borderRadius: '6px',
@@ -863,13 +911,16 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                       <div
                         style={{
                           fontSize: '0.75rem',
-                          color: '#B45309',
+                          color: '#92400E',
                           marginTop: '6px',
-                          fontStyle: 'italic',
-                          fontWeight: 500,
+                          padding: '4px 8px',
+                          borderRadius: '4px',
+                          backgroundColor: '#FEF3C7',
+                          border: '1px solid #FDE68A',
+                          fontWeight: 600,
                         }}
                       >
-                        Note: {kot.notes}
+                        {kot.notes}
                       </div>
                     )}
                   </div>
@@ -892,12 +943,12 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                         key={idx}
                         style={{
                           padding: '4px 0',
-                          borderBottom: idx < kot.items.length - 1 ? '1px dashed #F1F1EF' : 'none',
+                          borderBottom: idx < kot.items.length - 1 ? '1px dashed #FAF0E4' : 'none',
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
                           <span style={{ fontWeight: 600, fontSize: '0.88rem', color: '#22201D', lineHeight: 1.3 }}>
-                            <span style={{ color: '#3366CC', fontWeight: 700, marginRight: '6px' }}>{item.quantity}×</span>
+                            <span style={{ color: '#C18553', fontWeight: 700, marginRight: '6px' }}>{item.quantity}×</span>
                             {translateDbText(item.itemName, language)}
                           </span>
                         </div>
@@ -926,7 +977,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                 {/* 3. Bottom Actions: Print Slip */}
                 <div
                   style={{
-                    borderTop: '1px solid #F1F1EF',
+                    borderTop: '1px solid #FAF0E4',
                     paddingTop: '12px',
                     marginTop: 'auto',
                     display: 'flex',
@@ -938,6 +989,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                   <button
                     type="button"
                     onClick={() => handlePrintKOT(kot)}
+                    disabled={isPrintingBtKotId === kot.id}
                     aria-label={`Print KOT slip for ${kot.kotNumber}`}
                     style={{
                       display: 'inline-flex',
@@ -945,23 +997,23 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                       justifyContent: 'center',
                       gap: '6px',
                       fontSize: '0.78rem',
-                      fontWeight: 600,
+                      fontWeight: 650,
                       padding: '0 14px',
                       height: '34px',
                       borderRadius: '6px',
                       border: '1px solid #E2E8F0',
                       backgroundColor: '#FFFFFF',
-                      color: '#37352F',
-                      cursor: 'pointer',
+                      color: '#332218',
+                      cursor: isPrintingBtKotId === kot.id ? 'not-allowed' : 'pointer',
                       transition: 'all 0.15s ease',
                       width: '100%',
                     }}
                     onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F7F7F5'; e.currentTarget.style.borderColor = '#CBD5E1'; }}
                     onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FFFFFF'; e.currentTarget.style.borderColor = '#E2E8F0'; }}
-                    title="Print KOT Slip for Kitchen Chef"
+                    title="Print KOT Slip to Bluetooth Thermal Printer"
                   >
-                    <Printer size={14} />
-                    <span>{dict.kitchen.printSlip}</span>
+                    <Printer size={14} className={isPrintingBtKotId === kot.id ? 'animate-spin' : ''} />
+                    <span>{isPrintingBtKotId === kot.id ? 'Connecting Printer...' : dict.kitchen.printSlip}</span>
                   </button>
                 </div>
               </div>

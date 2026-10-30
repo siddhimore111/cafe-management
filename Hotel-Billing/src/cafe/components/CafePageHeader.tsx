@@ -31,7 +31,7 @@ export const CafePageHeader: React.FC<CafePageHeaderProps> = ({
         padding: '16px 20px',
         backgroundColor: 'var(--apple-surface, #FFFFFF)',
         borderRadius: '12px',
-        border: '1px solid var(--apple-border, #E9E9E7)',
+        border: '1px solid var(--apple-border, #EEDFCF)',
         boxShadow: 'var(--apple-shadow-card, 0 1px 3px rgba(0, 0, 0, 0.03))',
         boxSizing: 'border-box',
         width: '100%',
@@ -46,7 +46,7 @@ export const CafePageHeader: React.FC<CafePageHeaderProps> = ({
               fontWeight: 700,
               letterSpacing: '0.08em',
               textTransform: 'uppercase',
-              color: 'var(--apple-text-tertiary, #9B9A97)',
+              color: 'var(--apple-text-tertiary, #9E8575)',
               margin: '0 0 4px 0',
             }}
           >
@@ -58,7 +58,7 @@ export const CafePageHeader: React.FC<CafePageHeaderProps> = ({
             style={{
               fontSize: '1.5rem',
               fontWeight: 800,
-              color: 'var(--apple-text-primary, #37352F)',
+              color: 'var(--apple-text-primary, #332218)',
               margin: 0,
               letterSpacing: '-0.02em',
               lineHeight: 1.25,
@@ -72,7 +72,7 @@ export const CafePageHeader: React.FC<CafePageHeaderProps> = ({
           <p
             style={{
               fontSize: '0.84rem',
-              color: 'var(--apple-text-secondary, #787774)',
+              color: 'var(--apple-text-secondary, #7B6252)',
               margin: '4px 0 0 0',
               lineHeight: 1.4,
             }}

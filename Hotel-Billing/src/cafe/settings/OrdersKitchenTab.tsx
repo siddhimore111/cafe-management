@@ -45,7 +45,7 @@ export const OrdersKitchenTab: React.FC<OrdersKitchenTabProps> = ({
         style={{
           padding: '20px',
           borderRadius: '12px',
-          border: '1px solid var(--apple-border, #E9E9E7)',
+          border: '1px solid var(--apple-border, #EEDFCF)',
           background: '#FFFFFF',
         }}
       >
@@ -85,7 +85,7 @@ export const OrdersKitchenTab: React.FC<OrdersKitchenTabProps> = ({
         style={{
           padding: '20px',
           borderRadius: '12px',
-          border: '1px solid var(--apple-border, #E9E9E7)',
+          border: '1px solid var(--apple-border, #EEDFCF)',
           background: '#FFFFFF',
           display: 'flex',
           flexDirection: 'column',
@@ -148,7 +148,7 @@ export const OrdersKitchenTab: React.FC<OrdersKitchenTabProps> = ({
         style={{
           padding: '20px',
           borderRadius: '12px',
-          border: '1px solid var(--apple-border, #E9E9E7)',
+          border: '1px solid var(--apple-border, #EEDFCF)',
           background: '#FFFFFF',
           display: 'flex',
           flexDirection: 'column',
@@ -156,7 +156,7 @@ export const OrdersKitchenTab: React.FC<OrdersKitchenTabProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '0.96rem', color: '#1E293B' }}>
-          <Bell size={18} color="#2563EB" />
+          <Bell size={18} color="#C18553" />
           <span>Kitchen Live Display & KOT Sound Alerts</span>
         </div>
 

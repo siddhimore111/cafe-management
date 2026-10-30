@@ -197,7 +197,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
               alignItems: 'center',
               justifyContent: 'center',
               gap: '8px',
-              background: 'var(--primary, #3366CC)',
+              background: 'var(--primary, #C18553)',
               color: '#FAF9F7',
               border: '1px solid rgba(212, 175, 55, 0.35)',
               padding: '12px 20px',
@@ -264,7 +264,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                 width: '36px',
                 height: '36px',
                 borderRadius: '10px',
-                background: 'var(--primary, #3366CC)',
+                background: 'var(--primary, #C18553)',
                 color: '#FAF9F7',
                 display: 'flex',
                 alignItems: 'center',
@@ -274,7 +274,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
               <Coffee size={18} color="#D4AF37" />
             </div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary, #37352F)' }}>{item.itemName}</div>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary, #332218)' }}>{item.itemName}</div>
               <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
                 Base Price: ₹{item.price.toFixed(2)} • {item.categoryName}
               </div>
@@ -284,7 +284,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
             <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Unit Total
             </div>
-            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--primary, #3366CC)' }}>
+            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--primary, #C18553)' }}>
               ₹{unitPriceWithCustomizations.toFixed(2)}
             </div>
           </div>
@@ -364,7 +364,7 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                           justifyContent: 'space-between',
                           padding: '10px 12px',
                           borderRadius: '10px',
-                          border: isSelected ? '1.5px solid var(--primary, #3366CC)' : '1px solid var(--border-default, #E9E9E7)',
+                          border: isSelected ? '1.5px solid var(--primary, #C18553)' : '1px solid var(--border-default, #EEDFCF)',
                           background: isSelected ? '#EBF7EE' : '#FAF9F7',
                           cursor: 'pointer',
                           transition: 'all 0.15s ease',
@@ -377,8 +377,8 @@ export const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                               width: '18px',
                               height: '18px',
                               borderRadius: group.type === 'single' ? '50%' : '5px',
-                              border: isSelected ? '2px solid var(--primary, #3366CC)' : '1.5px solid var(--border-default, #E9E9E7)',
-                              background: isSelected ? 'var(--primary, #3366CC)' : '#FFFFFF',
+                              border: isSelected ? '2px solid var(--primary, #C18553)' : '1.5px solid var(--border-default, #EEDFCF)',
+                              background: isSelected ? 'var(--primary, #C18553)' : '#FFFFFF',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',

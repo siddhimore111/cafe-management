@@ -24,6 +24,7 @@ import {
   Tag,
   Check,
   Printer,
+  Zap,
   X,
   Percent,
   Building2,
@@ -32,11 +33,16 @@ import {
   ArrowLeft,
   ChevronDown,
   UtensilsCrossed,
+  Flame,
+  ChefHat,
 } from 'lucide-react';
 import { ItemCustomizationModal } from './ItemCustomizationModal';
 import { getItemCustomizations, SelectedCustomization } from './customizationConfig';
 import { useCafeLanguage } from './useCafeLanguage';
 import { translateDbText } from './dbTranslate';
+import { printBillHardware, printKotHardware } from '../services/hardwarePrintService';
+import { bluetoothPrinterService } from '../services/bluetoothPrinterService';
+import { printBillViaBluetooth, printKotViaBluetooth } from '../services/bluetoothPrintSlipService';
 import './LivePOS.css';
 
 interface CartItem {
@@ -151,6 +157,10 @@ export const LivePOS: React.FC = () => {
   const [menu, setMenu] = useState<CafeMenuItem[]>([]);
   const [tables, setTables] = useState<CafeTable[]>([]);
   const [orders, setOrders] = useState<CafeOrder[]>([]);
+  const [kots, setKots] = useState<CafeKOT[]>([]);
+  const [sidePanelTab, setSidePanelTab] = useState<'cart' | 'kots'>('cart');
+  const [selectedKotForPreview, setSelectedKotForPreview] = useState<CafeKOT | null>(null);
+  const [isPrintingKotHardware, setIsPrintingKotHardware] = useState<boolean>(false);
   const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
   const [backendConnected, setBackendConnected] = useState<boolean>(true);
   const [backendError, setBackendError] = useState<string | null>(null);
@@ -323,12 +333,19 @@ export const LivePOS: React.FC = () => {
 
   useEffect(() => {
     load();
-    const fn = () => load();
-    window.addEventListener('cafe_data_updated', fn);
-    window.addEventListener('cafe_settings_updated', fn);
+    const handleDataUpdate = () => load();
+    const handleSettingsUpdate = (e: any) => {
+      if (e?.detail) {
+        setSettings(e.detail);
+      }
+      load();
+    };
+
+    window.addEventListener('cafe_data_updated', handleDataUpdate);
+    window.addEventListener('cafe_settings_updated', handleSettingsUpdate);
     return () => {
-      window.removeEventListener('cafe_data_updated', fn);
-      window.removeEventListener('cafe_settings_updated', fn);
+      window.removeEventListener('cafe_data_updated', handleDataUpdate);
+      window.removeEventListener('cafe_settings_updated', handleSettingsUpdate);
     };
   }, [searchParams]);
 
@@ -430,6 +447,32 @@ export const LivePOS: React.FC = () => {
       }
     }
   }, [runningOrder?.id]);
+
+    // Active KOTs relevant to current table or running order
+  const activeTableKots = useMemo(() => {
+    if (!Array.isArray(kots)) return [];
+    if (type === 'DINE_IN' && selectedTable) {
+      return kots.filter((k) => {
+        const matchesTable =
+          k.tableId === selectedTable.id ||
+          k.tableNumber === selectedTable.tableNumber ||
+          (k.tableNumber && String(k.tableNumber).trim() === String(selectedTable.tableNumber).trim());
+        const matchesOrder = runningOrder ? k.orderId === runningOrder.id : false;
+        return matchesTable || matchesOrder;
+      });
+    }
+
+    if (runningOrder) {
+      return kots.filter((k) => k.orderId === runningOrder.id);
+    }
+
+    return kots;
+  }, [kots, selectedTable, runningOrder, type]);
+
+  const totalOpenKots = useMemo(() => {
+    if (!Array.isArray(kots)) return 0;
+    return kots.filter((k) => !['SERVED', 'CANCELLED', 'DELIVERED'].includes(k.status?.toUpperCase())).length;
+  }, [kots]);
 
   // Item selection: opens customization modal if item has options, else adds directly
   const handleItemSelect = (item: CafeMenuItem) => {
@@ -698,9 +741,15 @@ export const LivePOS: React.FC = () => {
         setTableId(res.order.tableId);
       }
       setLastKot(res.kot);
-      playAudioFeedback('kot');
+      if (settings?.kotSoundAlert !== false) { playAudioFeedback('kot'); }
       setCart([]);
       setNotes('');
+
+      // Auto-dispatch thermal KOT print if enabled in CafeSettings
+      const shouldAutoPrint = (settings?.printKotWhenSent ?? true) && (settings?.kotPrinter ?? true);
+      if (shouldAutoPrint) {
+        handlePrintKotThermal(res.kot);
+      }
 
       // Immediately update local orders list so UI renders instantly
       setOrders((prev) => {
@@ -922,6 +971,23 @@ export const LivePOS: React.FC = () => {
       setSettledPayment(res.payment);
       setIsReceiptModalOpen(true);
 
+      // Auto-print receipt directly to physical thermal printer if configured
+      if (settings?.printReceiptOnPayment && res.bill?.id) {
+        printBillHardware(res.bill.id, {
+          printerName: settings?.receiptPrinter,
+          paperWidth: (settings?.paperWidth as any) || (settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm'),
+          copies: settings?.receiptCopies === '2' ? 2 : 1,
+          cutPaper: settings?.cutPaper ?? true,
+          openCashDrawer: selectedPaymentMethod === 'CASH' && (settings?.openCashDrawer ?? false),
+        })
+          .then((printRes) => {
+            if (printRes?.success) {
+              showToast('success', `Receipt auto-printed on ${printRes.printerUsed || 'thermal printer'}`);
+            }
+          })
+          .catch((err) => console.warn('Auto-print error:', err));
+      }
+
       // Clear active cart & refresh
       setCart([]);
       setActiveOrderId(null);
@@ -935,11 +1001,125 @@ export const LivePOS: React.FC = () => {
     }
   };
 
-  const handlePrintReceipt = () => {
+  const [isPrintingDirect, setIsPrintingDirect] = useState<boolean>(false);
+
+  const handleBrowserPrint = () => {
     const clearPrintState = () => document.body.classList.remove('printing-receipt');
     document.body.classList.add('printing-receipt');
     window.addEventListener('afterprint', clearPrintState, { once: true });
     window.print();
+  };
+
+  const handleDirectHardwarePrint = async () => {
+    if (!settledBill) return;
+    setIsPrintingDirect(true);
+
+    // 1. Try Bluetooth Thermal Printer first (shows browser device pairing dialog)
+    if (bluetoothPrinterService.isSupported()) {
+      try {
+        const printerName = await printBillViaBluetooth(settledBill, settledPayment, settings);
+        showToast('success', `Receipt printed successfully via Bluetooth (${printerName})!`);
+        setIsPrintingDirect(false);
+        return;
+      } catch (btErr: any) {
+        console.warn('Bluetooth receipt print error/cancelled:', btErr);
+        if (btErr?.name === 'NotFoundError' || btErr?.message?.includes('User cancelled')) {
+          showToast('info', 'Bluetooth printer selection was cancelled.');
+          setIsPrintingDirect(false);
+          return;
+        }
+      }
+    }
+
+    // 2. Fallback to OS direct hardware printer spooler
+    try {
+      const res = await printBillHardware(settledBill.id, {
+        printerName: settings?.receiptPrinter,
+        paperWidth: settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm',
+        copies: settings?.receiptCopies === '2' ? 2 : 1,
+        cutPaper: settings?.cutPaper ?? true,
+        openCashDrawer: settings?.openCashDrawer ?? false,
+      });
+
+      if (res?.success) {
+        showToast('success', `Receipt printed on ${res.printerUsed || 'thermal printer'}!`);
+      } else {
+        showToast('error', res?.message || 'Printer failed to respond. Opening browser print dialog.');
+        handleBrowserPrint();
+      }
+    } catch (err: any) {
+      showToast('error', 'Hardware print error. Falling back to browser print.');
+      handleBrowserPrint();
+    } finally {
+      setIsPrintingDirect(false);
+    }
+  };
+
+  const handlePrintKotThermal = async (kot: CafeKOT) => {
+    setIsPrintingKotHardware(true);
+
+    // 1. Try Bluetooth Thermal Printer first (shows browser device pairing dialog)
+    if (bluetoothPrinterService.isSupported()) {
+      try {
+        const printerName = await printKotViaBluetooth(kot, settings);
+        showToast('success', `KOT #${kot.kotNumber} printed successfully via Bluetooth (${printerName})!`);
+        setIsPrintingKotHardware(false);
+        return;
+      } catch (btErr: any) {
+        console.warn('Bluetooth KOT print error/cancelled:', btErr);
+        if (btErr?.name === 'NotFoundError' || btErr?.message?.includes('User cancelled')) {
+          showToast('info', 'Bluetooth printer selection was cancelled.');
+          setIsPrintingKotHardware(false);
+          return;
+        }
+      }
+    }
+
+    // 2. Fallback to OS direct hardware printer spooler
+    try {
+      const kotPrinterName = settings?.kotPrinterDevice || settings?.receiptPrinter;
+      const paperWidth = (settings?.paperWidth as any) || ((kotPrinterName?.includes('58mm') || settings?.receiptPrinter?.includes('58mm')) ? '58mm' : '80mm');
+      const copies = settings?.kotCopies ? parseInt(settings.kotCopies.replace(/\D/g, '')) || 1 : 1;
+
+      const res = await printKotHardware(kot.orderId, {
+        printerName: kotPrinterName,
+        paperWidth,
+        copies,
+        cutPaper: settings?.cutPaper ?? true,
+        kotId: kot.id,
+        kotNumber: kot.kotNumber,
+      });
+
+      if (res?.success) {
+        showToast('success', `KOT ${kot.kotNumber} printed to thermal printer (${res.printerUsed || 'Ready'})!`);
+        setIsPrintingKotHardware(false);
+        return;
+      } else {
+        showToast('warning', res?.message || 'Thermal printer offline. Opening preview.');
+        setSelectedKotForPreview(kot);
+      }
+    } catch (err: any) {
+      console.warn('Hardware KOT print failed:', err);
+      showToast('warning', 'Direct thermal printer offline. Opening preview.');
+      setSelectedKotForPreview(kot);
+    } finally {
+      setIsPrintingKotHardware(false);
+    }
+  };
+
+  const handleBrowserKotPrint = () => {
+    const clearPrintState = () => document.body.classList.remove('printing-kot');
+    document.body.classList.add('printing-kot');
+    window.addEventListener('afterprint', clearPrintState, { once: true });
+    window.print();
+  };
+
+  const handlePrintReceipt = () => {
+    if (settings?.directPrintEnabled !== false) {
+      handleDirectHardwarePrint();
+    } else {
+      handleBrowserPrint();
+    }
   };
 
   // Order types filtered by Cafe Settings
@@ -958,7 +1138,7 @@ export const LivePOS: React.FC = () => {
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
         {/* Cart Top Header (when rendered in standard sticky desktop column) */}
         {!isInsideDrawer && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {isMobile && (
                 <button
@@ -971,15 +1151,9 @@ export const LivePOS: React.FC = () => {
                   <span>Menu</span>
                 </button>
               )}
-              <h2 style={{ margin: 0, fontSize: 18, display: 'flex', alignItems: 'center', gap: 7 }}>
+              <h2 style={{ margin: 0, fontSize: 17, display: 'flex', alignItems: 'center', gap: 7, fontWeight: 800 }}>
                 <ShoppingBag size={18} className={isCartBumping ? 'livepos-cart-bump' : ''} />
                 <span>{dict.pos.cartTitle} {type === 'TAKEAWAY' ? `(${dict.pos.takeaway})` : type === 'DELIVERY' ? `(${dict.pos.delivery})` : selectedTable ? `(${selectedTable.tableNumber})` : ''}</span>
-                <span
-                  className={`livepos-badge-status ${isCartBumping ? 'livepos-badge-pop' : ''}`}
-                  style={{ fontSize: 11, padding: '2px 7px', borderRadius: 999 }}
-                >
-                  {currentItems.length}
-                </span>
               </h2>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -998,7 +1172,7 @@ export const LivePOS: React.FC = () => {
                   title="Start a new Takeaway/Delivery order"
                   style={{ fontSize: 11, padding: '3px 8px' }}
                 >
-                  + New Order
+                  + {dict.pos.newOrder || 'New Order'}
                 </button>
               )}
               {cart.length > 0 && (
@@ -1016,7 +1190,7 @@ export const LivePOS: React.FC = () => {
 
         {/* Action controls when rendered inside Slide-over Drawer */}
         {isInsideDrawer && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginBottom: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginBottom: 8 }}>
             {runningOrder && type !== 'DINE_IN' && (
               <button
                 className="btn btn-sm btn-outline"
@@ -1031,7 +1205,7 @@ export const LivePOS: React.FC = () => {
                 }}
                 style={{ fontSize: 11, padding: '3px 8px' }}
               >
-                + New Order
+                + {dict.pos.newOrder || 'New Order'}
               </button>
             )}
             {cart.length > 0 && (
@@ -1046,281 +1220,678 @@ export const LivePOS: React.FC = () => {
           </div>
         )}
 
-        {/* Current Items List */}
+        {/* Segmented Control Switcher: Cart vs KOT Section */}
         <div
           style={{
-            maxHeight: isInsideDrawer ? '44vh' : '320px',
-            overflowY: 'auto',
-            marginTop: isInsideDrawer ? 0 : 8,
-            paddingRight: 4,
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            background: '#F1F5F9',
+            padding: '3px',
+            borderRadius: '9px',
+            marginBottom: '10px',
+            gap: '4px',
           }}
         >
-          {/* Running Order Items */}
-          {runningOrder?.items.map((i, idx) => (
+          <button
+            type="button"
+            onClick={() => setSidePanelTab('cart')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              padding: '6px 8px',
+              borderRadius: '7px',
+              border: 'none',
+              background: sidePanelTab === 'cart' ? '#FFFFFF' : 'transparent',
+              boxShadow: sidePanelTab === 'cart' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+              color: sidePanelTab === 'cart' ? '#0F172A' : '#64748B',
+              fontWeight: sidePanelTab === 'cart' ? 750 : 600,
+              fontSize: '0.80rem',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
+            }}
+          >
+            <ShoppingBag size={14} color={sidePanelTab === 'cart' ? '#C18553' : '#64748B'} />
+            <span>Order Cart</span>
+            {currentItems.length > 0 && (
+              <span
+                style={{
+                  background: sidePanelTab === 'cart' ? '#C18553' : '#94A3B8',
+                  color: '#FFFFFF',
+                  fontSize: '0.68rem',
+                  padding: '1px 6px',
+                  borderRadius: '999px',
+                  fontWeight: 700,
+                }}
+              >
+                {currentItems.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSidePanelTab('kots')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              padding: '6px 8px',
+              borderRadius: '7px',
+              border: 'none',
+              background: sidePanelTab === 'kots' ? '#FFFFFF' : 'transparent',
+              boxShadow: sidePanelTab === 'kots' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+              color: sidePanelTab === 'kots' ? '#C18553' : '#64748B',
+              fontWeight: sidePanelTab === 'kots' ? 750 : 600,
+              fontSize: '0.80rem',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
+            }}
+          >
+            <Flame size={14} color={sidePanelTab === 'kots' ? '#C18553' : '#64748B'} />
+            <span>KOT Section</span>
+            {activeTableKots.length > 0 && (
+              <span
+                style={{
+                  background: sidePanelTab === 'kots' ? '#C18553' : '#94A3B8',
+                  color: '#FFFFFF',
+                  fontSize: '0.68rem',
+                  padding: '1px 6px',
+                  borderRadius: '999px',
+                  fontWeight: 700,
+                }}
+              >
+                {activeTableKots.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* TAB 1: KOT SECTION */}
+        {sidePanelTab === 'kots' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+            {/* Table & Status Info Bar */}
             <div
-              key={`${i.id}-${idx}`}
               style={{
-                padding: '8px 0',
-                borderBottom: '1px solid #eef2f7',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                fontSize: 13,
-                color: '#475569',
+                padding: '8px 10px',
+                background: '#FFFBF5',
+                borderRadius: '8px',
+                border: '1px solid #F6D8BC',
+                marginBottom: '10px',
+                fontSize: '0.78rem',
               }}
             >
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontWeight: 600, color: '#1e293b' }}>
-                    {translateDbText(i.itemName, language)} × {i.quantity}
-                  </span>
-                  <span
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <ChefHat size={14} color="#C18553" />
+                <span style={{ fontWeight: 700, color: '#451A03' }}>
+                  {type === 'DINE_IN'
+                    ? selectedTable
+                      ? `Table ${selectedTable.tableNumber} Tickets`
+                      : 'All Active KOTs'
+                    : `${type} KOTs`}
+                </span>
+              </div>
+              <span style={{ color: '#92400E', fontWeight: 650, fontSize: '0.72rem' }}>
+                {activeTableKots.length} {activeTableKots.length === 1 ? 'ticket' : 'tickets'}
+              </span>
+            </div>
+
+            {/* KOT List */}
+            <div
+              style={{
+                flex: 1,
+                maxHeight: isInsideDrawer ? '55vh' : '420px',
+                overflowY: 'auto',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                paddingRight: '4px',
+              }}
+            >
+              {activeTableKots.length === 0 ? (
+                <div
+                  style={{
+                    padding: '36px 16px',
+                    textAlign: 'center',
+                    background: '#F8FAFC',
+                    borderRadius: '10px',
+                    border: '1px dashed #CBD5E1',
+                    margin: '10px 0',
+                  }}
+                >
+                  <ChefHat size={32} color="#94A3B8" style={{ margin: '0 auto 8px' }} />
+                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#334155' }}>
+                    No KOTs generated yet
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '4px', maxWidth: '240px', marginInline: 'auto', lineHeight: 1.4 }}>
+                    Select menu items and click <strong>"Send KOT"</strong> to dispatch orders to kitchen & thermal printer.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSidePanelTab('cart')}
+                    className="btn btn-sm btn-outline"
+                    style={{ marginTop: '12px', fontSize: '0.78rem' }}
+                  >
+                    ← Back to Cart
+                  </button>
+                </div>
+              ) : (
+                activeTableKots.map((kot) => {
+                  const statusColors: Record<string, { bg: string; text: string; border: string }> = {
+                    PENDING: { bg: '#FEF3C7', text: '#92400E', border: '#FDE68A' },
+                    PREPARING: { bg: '#DBEAFE', text: '#1E40AF', border: '#BFDBFE' },
+                    READY: { bg: '#DCFCE7', text: '#166534', border: '#BBF7D0' },
+                    SERVED: { bg: '#F1F5F9', text: '#475569', border: '#E2E8F0' },
+                    CANCELLED: { bg: '#FEE2E2', text: '#991B1B', border: '#FECACA' },
+                  };
+                  const st = (kot.status || 'PENDING').toUpperCase();
+                  const badgeStyle = statusColors[st] || statusColors.PENDING;
+
+                  return (
+                    <div
+                      key={kot.id}
+                      style={{
+                        padding: '12px',
+                        borderRadius: '10px',
+                        background: '#FFFFFF',
+                        border: '1px solid #E2E8F0',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '8px',
+                      }}
+                    >
+                      {/* KOT Header */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span style={{ fontWeight: 850, fontSize: '0.90rem', color: '#0F172A' }}>
+                            {kot.kotNumber}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '0.66rem',
+                              padding: '2px 7px',
+                              borderRadius: '999px',
+                              fontWeight: 750,
+                              background: badgeStyle.bg,
+                              color: badgeStyle.text,
+                              border: `1px solid ${badgeStyle.border}`,
+                            }}
+                          >
+                            {kot.status || 'PENDING'}
+                          </span>
+                        </div>
+
+                        <span style={{ fontSize: '0.70rem', color: '#64748B' }}>
+                          {kot.createdAt ? new Date(kot.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                        </span>
+                      </div>
+
+                      {/* Order info badge */}
+                      <div style={{ fontSize: '0.72rem', color: '#64748B', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <span>Order #{kot.orderNumber || kot.orderId}</span>
+                        {kot.tableNumber && <span>• Table {kot.tableNumber}</span>}
+                        {kot.orderType && <span>• {kot.orderType}</span>}
+                      </div>
+
+                      {/* Items */}
+                      <div
+                        style={{
+                          background: '#F8FAFC',
+                          borderRadius: '6px',
+                          padding: '8px 10px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '6px',
+                          border: '1px solid #F1F5F9',
+                        }}
+                      >
+                        {kot.items?.map((it, itIdx) => (
+                          <div key={it.id || itIdx} style={{ fontSize: '0.80rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                              <span style={{ fontWeight: 700, color: '#1E293B' }}>
+                                {it.quantity}× {it.itemName}
+                              </span>
+                            </div>
+                            {it.variant && (
+                              <div style={{ fontSize: '0.70rem', color: '#64748B', marginTop: '1px', fontStyle: 'italic' }}>
+                                {it.variant}
+                              </div>
+                            )}
+                            {it.notes && (
+                              <div style={{ fontSize: '0.70rem', color: '#D97706', marginTop: '1px', fontWeight: 600 }}>
+                                Note: {it.notes}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      {kot.notes && (
+                        <div style={{ fontSize: '0.72rem', color: '#D97706', fontStyle: 'italic' }}>
+                          {kot.notes}
+                        </div>
+                      )}
+
+                      {/* Action buttons on KOT Ticket */}
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '4px' }}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedKotForPreview(kot)}
+                          className="btn btn-sm btn-secondary"
+                          style={{ fontSize: '0.72rem', padding: '3px 8px', height: '28px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                          title="View thermal slip preview"
+                        >
+                          <FileText size={12} />
+                          <span>Slip</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handlePrintKotThermal(kot)}
+                          disabled={isPrintingKotHardware}
+                          className="btn btn-sm"
+                          style={{
+                            fontSize: '0.72rem',
+                            padding: '3px 10px',
+                            height: '28px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            background: '#C18553',
+                            color: '#FFFFFF',
+                            border: '1px solid #A86D3E',
+                            fontWeight: 700,
+                          }}
+                          title="Direct print to thermal printer"
+                        >
+                          <Printer size={12} />
+                          <span>{isPrintingKotHardware ? 'Printing...' : 'Print Thermal'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Quick Kitchen Navigation button */}
+            <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid #E2E8F0' }}>
+              <button
+                type="button"
+                onClick={() => navigate('/cafe/kitchen')}
+                className="btn btn-sm btn-outline"
+                style={{
+                  width: '100%',
+                  height: '34px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                  fontSize: '0.78rem',
+                  fontWeight: 650,
+                  color: '#475569',
+                }}
+              >
+                <span>Open Full Kitchen Display (KDS)</span>
+                <ArrowRight size={13} />
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* TAB 2: ORDER CART (Standard POS Cart Flow) */
+          <>
+            {/* Current Items List */}
+            <div
+              style={{
+                maxHeight: isInsideDrawer ? '44vh' : '320px',
+                overflowY: 'auto',
+                marginTop: isInsideDrawer ? 0 : 4,
+                paddingRight: 4,
+              }}
+            >
+              {/* Running Order Items */}
+              {runningOrder?.items.map((i, idx) => (
+                <div
+                  key={`${i.id}-${idx}`}
+                  style={{
+                    padding: '8px 0',
+                    borderBottom: '1px solid #eef2f7',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    fontSize: 13,
+                    color: '#475569',
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontWeight: 600, color: '#1e293b' }}>
+                        {translateDbText(i.itemName, language)} × {i.quantity}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 10,
+                          background: '#dcfce7',
+                          color: '#166534',
+                          padding: '1px 6px',
+                          borderRadius: 4,
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 3,
+                        }}
+                        title="Already sent to kitchen"
+                      >
+                        <ChefHat size={11} /> KOT Sent
+                      </span>
+                    </div>
+                    {i.variant && (
+                      <div style={{ fontSize: 11, color: 'var(--text-primary, #332218)', marginTop: 2 }}>
+                        {translateDbText(i.variant, language)}
+                      </div>
+                    )}
+                    {i.notes && (
+                      <div style={{ fontSize: 11, color: '#d97706', fontStyle: 'italic', marginTop: 2 }}>
+                        Note: {translateDbText(i.notes, language)}
+                      </div>
+                    )}
+                  </div>
+                  <b style={{ color: 'var(--text-primary, #332218)' }}>{money(i.totalPrice)}</b>
+                </div>
+              ))}
+
+              {/* Newly added items in cart */}
+              {cart.map((x) => (
+                <div
+                  key={x.id}
+                  className={recentlyAddedId === x.item.id ? 'livepos-row-new' : ''}
+                  style={{ padding: '10px 0', borderBottom: '1px solid #eef2f7', borderRadius: '4px' }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div style={{ flex: 1, paddingRight: 8 }}>
+                      <div style={{ fontWeight: 750, fontSize: '0.92rem', color: '#1E293B' }}>
+                        {translateDbText(x.item.itemName, language)}
+                      </div>
+
+                      {x.customizations && x.customizations.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 3 }}>
+                          {x.customizations.map((c, cIdx) => (
+                            <span
+                              key={cIdx}
+                              style={{
+                                fontSize: '0.72rem',
+                                backgroundColor: '#F7F6F3',
+                                border: '1px solid #E2E8F0',
+                                color: 'var(--text-primary, #332218)',
+                                padding: '1px 6px',
+                                borderRadius: 4,
+                                fontWeight: 600,
+                              }}
+                            >
+                              {c.optionName} {c.price > 0 ? `(+₹${c.price.toFixed(2)})` : ''}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {x.notes && (
+                        <div style={{ fontSize: 11, color: '#D97706', fontStyle: 'italic', marginTop: 3 }}>
+                          Note: {x.notes}
+                        </div>
+                      )}
+
+                      <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: 2 }}>
+                        {x.quantity > 1 ? `${x.quantity} × ${money(x.unitPrice)}` : money(x.unitPrice)}
+                      </div>
+                    </div>
+
+                    <b style={{ color: 'var(--text-primary, #332218)', fontSize: '0.95rem', whiteSpace: 'nowrap' }}>
+                      {money(x.unitPrice * x.quantity)}
+                    </b>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline cafe-pos-stepper-btn"
+                      onClick={() => changeQty(x.id, -1)}
+                      aria-label={`Decrease quantity of ${x.item.itemName}`}
+                    >
+                      <Minus size={13} />
+                    </button>
+                    <span style={{ fontWeight: 700, minWidth: 24, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+                      {x.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline cafe-pos-stepper-btn"
+                      onClick={() => changeQty(x.id, 1)}
+                      aria-label={`Increase quantity of ${x.item.itemName}`}
+                    >
+                      <Plus size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline cafe-pos-stepper-btn"
+                      onClick={() => remove(x.id)}
+                      aria-label={`Remove ${x.item.itemName} from order`}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {!currentItems.length && (
+                <div style={{ textAlign: 'center', color: '#94a3b8', padding: '40px 16px' }}>
+                  {dict.pos.cartEmpty}
+                </div>
+              )}
+            </div>
+
+            {/* Notes Input */}
+            <div style={{ marginTop: '10px', marginBottom: '10px' }}>
+              <input
+                className="input"
+                style={{ fontSize: '0.82rem', padding: '6px 10px', height: '32px' }}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={dict.pos.baristaNotes || 'Add kitchen/preparation note...'}
+              />
+            </div>
+
+            {/* Billing Breakdown */}
+            <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
+                <span>{dict.pos.subtotal}</span>
+                <b style={{ fontVariantNumeric: 'tabular-nums' }}>{money(subtotal)}</b>
+              </div>
+              {settings?.gstEnabled !== false && (
+                <>
+                  {settings?.splitGst !== false ? (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#475569', marginBottom: '2px' }}>
+                        <span>CGST ({(gstRate / 2).toFixed(1)}%)</span>
+                        <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(gst / 2)}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#475569', marginBottom: '4px' }}>
+                        <span>SGST ({(gstRate / 2).toFixed(1)}%)</span>
+                        <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(gst / 2)}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
+                      <span>IGST ({gstRate}%)</span>
+                      <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(gst)}</span>
+                    </div>
+                  )}
+                </>
+              )}
+              {serviceRate > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
+                  <span>Service Charge ({serviceRate}%)</span>
+                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(service)}</span>
+                </div>
+              )}
+              {settings?.roundOff && roundOff !== 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>
+                  <span>{dict.pos.roundOff || 'Round Off'}</span>
+                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(roundOff)}</span>
+                </div>
+              )}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: '18px',
+                  fontWeight: 800,
+                  marginTop: '8px',
+                }}
+              >
+                <span>{dict.pos.grandTotal}</span>
+                <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(total)}</span>
+              </div>
+            </div>
+
+            {/* Action Buttons: Send to Kitchen & Final Bill */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px' }}>
+              <button
+                type="button"
+                className="btn btn-cafe"
+                onClick={sendKOT}
+                disabled={busy || !cart.length}
+                title={cart.length ? dict.pos.sendKotBtn : 'Add items from menu first'}
+                style={{
+                  height: '38px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  borderRadius: '8px',
+                  pointerEvents: busy || !cart.length ? 'none' : 'auto',
+                  opacity: busy || !cart.length ? 0.6 : 1,
+                }}
+              >
+                <Send size={15} /> {busy ? dict.pos.sendingKot : dict.pos.sendKotBtn}
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={requestBill}
+                disabled={busy || !runningOrder}
+                title={runningOrder ? dict.pos.settleBillBtn : 'Send order to kitchen first'}
+                style={{
+                  height: '38px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  borderRadius: '8px',
+                  pointerEvents: busy || !runningOrder ? 'none' : 'auto',
+                  opacity: busy || !runningOrder ? 0.6 : 1,
+                  borderColor: runningOrder ? 'var(--primary, #C18553)' : undefined,
+                  color: runningOrder ? 'var(--primary, #C18553)' : undefined,
+                  background: runningOrder ? '#F0FDF4' : undefined,
+                }}
+              >
+                <Receipt size={15} /> {dict.pos.settleBillBtn}
+              </button>
+            </div>
+
+            {/* Dispatched KOT Banner */}
+            {lastKot && (
+              <div
+                style={{
+                  marginTop: 10,
+                  padding: '10px 14px',
+                  borderRadius: 9,
+                  background: '#F0FDF4',
+                  border: '1px solid #BBF7D0',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  fontSize: 13,
+                  color: '#166534',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Check size={14} color="#16A34A" />
+                    <span>{lastKot.kotNumber} Dispatched to Kitchen</span>
+                  </div>
+                  <div style={{ fontSize: 11, color: '#15803D', marginTop: 2 }}>
+                    Linked to Order #{lastKot.orderNumber} ({type === 'DINE_IN' ? `Table ${selectedTable?.tableNumber || ''}` : type})
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedKotForPreview(lastKot)}
+                    className="btn btn-sm btn-secondary"
                     style={{
-                      fontSize: 10,
-                      background: '#dcfce7',
+                      fontSize: 11,
+                      padding: '3px 8px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                    title="View KOT thermal slip preview"
+                  >
+                    <FileText size={12} />
+                    <span>Slip</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePrintKotThermal(lastKot)}
+                    disabled={isPrintingKotHardware}
+                    className="btn btn-sm"
+                    style={{
+                      fontSize: 11,
+                      padding: '3px 8px',
+                      background: '#DCFCE7',
                       color: '#166534',
-                      padding: '1px 6px',
-                      borderRadius: 4,
+                      border: '1px solid #86EFAC',
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                    title="Print ticket on thermal printer"
+                  >
+                    <Printer size={12} />
+                    <span>Print</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSidePanelTab('kots')}
+                    className="btn btn-sm"
+                    style={{
+                      fontSize: 11,
+                      padding: '3px 8px',
+                      background: '#FFFFFF',
+                      color: '#166534',
+                      border: '1px solid #BBF7D0',
                       fontWeight: 700,
                     }}
                   >
-                    Sent to Kitchen
-                  </span>
+                    View KOTs
+                  </button>
                 </div>
-                {i.variant && (
-                  <div style={{ fontSize: 11, color: 'var(--text-primary, #37352F)', marginTop: 2 }}>
-                    {translateDbText(i.variant, language)}
-                  </div>
-                )}
-                {i.notes && (
-                  <div style={{ fontSize: 11, color: '#d97706', fontStyle: 'italic', marginTop: 2 }}>
-                    Note: {translateDbText(i.notes, language)}
-                  </div>
-                )}
               </div>
-              <b style={{ color: 'var(--text-primary, #37352F)' }}>{money(i.totalPrice)}</b>
-            </div>
-          ))}
-
-          {/* Newly added items in cart */}
-          {cart.map((x) => (
-            <div
-              key={x.id}
-              className={recentlyAddedId === x.item.id ? 'livepos-row-new' : ''}
-              style={{ padding: '10px 0', borderBottom: '1px solid #eef2f7', borderRadius: '4px' }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div style={{ flex: 1, paddingRight: 8 }}>
-                  <div style={{ fontWeight: 750, fontSize: '0.92rem', color: '#1E293B' }}>
-                    {translateDbText(x.item.itemName, language)}
-                  </div>
-
-                  {x.customizations && x.customizations.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 3 }}>
-                      {x.customizations.map((c, cIdx) => (
-                        <span
-                          key={cIdx}
-                          style={{
-                            fontSize: '0.72rem',
-                            backgroundColor: '#F7F6F3',
-                            border: '1px solid #E2E8F0',
-                            color: 'var(--text-primary, #37352F)',
-                            padding: '1px 6px',
-                            borderRadius: 4,
-                            fontWeight: 600,
-                          }}
-                        >
-                          {c.optionName} {c.price > 0 ? `(+${money(c.price)})` : ''}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {x.notes && (
-                    <div style={{ fontSize: 11, color: '#D97706', fontStyle: 'italic', marginTop: 3 }}>
-                      Note: {x.notes}
-                    </div>
-                  )}
-
-                  <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: 2 }}>
-                    {money(x.unitPrice)} each
-                  </div>
-                </div>
-
-                <b style={{ color: 'var(--text-primary, #37352F)', fontSize: '0.95rem', whiteSpace: 'nowrap' }}>
-                  {money(x.unitPrice * x.quantity)}
-                </b>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline cafe-pos-stepper-btn"
-                  onClick={() => changeQty(x.id, -1)}
-                  aria-label={`Decrease quantity of ${x.item.itemName}`}
-                >
-                  <Minus size={13} />
-                </button>
-                <span style={{ fontWeight: 700, minWidth: 24, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
-                  {x.quantity}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline cafe-pos-stepper-btn"
-                  onClick={() => changeQty(x.id, 1)}
-                  aria-label={`Increase quantity of ${x.item.itemName}`}
-                >
-                  <Plus size={13} />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline cafe-pos-stepper-btn"
-                  onClick={() => remove(x.id)}
-                  aria-label={`Remove ${x.item.itemName} from order`}
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            </div>
-          ))}
-
-          {!currentItems.length && (
-            <div style={{ textAlign: 'center', color: '#94a3b8', padding: '40px 16px' }}>
-              {dict.pos.cartEmpty}
-            </div>
-          )}
-        </div>
-
-        {/* Notes Input */}
-        <div className="form-group" style={{ marginTop: '12px', marginBottom: '12px' }}>
-          <label className="form-label" style={{ fontSize: '12px' }}>
-            {dict.pos.baristaNotes}
-          </label>
-          <input
-            className="input"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Optional note"
-          />
-        </div>
-
-        {/* Billing Breakdown */}
-        <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
-            <span>{dict.pos.subtotal}</span>
-            <b style={{ fontVariantNumeric: 'tabular-nums' }}>{money(subtotal)}</b>
-          </div>
-          {settings?.gstEnabled !== false && (
-            <>
-              {settings?.splitGst !== false ? (
-                <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#475569', marginBottom: '2px' }}>
-                    <span>CGST ({(gstRate / 2).toFixed(1)}%)</span>
-                    <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(gst / 2)}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#475569', marginBottom: '4px' }}>
-                    <span>SGST ({(gstRate / 2).toFixed(1)}%)</span>
-                    <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(gst / 2)}</span>
-                  </div>
-                </>
-              ) : (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
-                  <span>IGST ({gstRate}%)</span>
-                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(gst)}</span>
-                </div>
-              )}
-            </>
-          )}
-          {serviceRate > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
-              <span>Service Charge ({serviceRate}%)</span>
-              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(service)}</span>
-            </div>
-          )}
-          {settings?.roundOff && roundOff !== 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>
-              <span>Round Off</span>
-              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(roundOff)}</span>
-            </div>
-          )}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: '18px',
-              fontWeight: 800,
-              marginTop: '8px',
-            }}
-          >
-            <span>{dict.pos.grandTotal}</span>
-            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(total)}</span>
-          </div>
-        </div>
-
-        {/* Action Buttons: Send to Kitchen & Final Bill */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px' }}>
-          <button
-            type="button"
-            className="btn btn-cafe"
-            onClick={sendKOT}
-            disabled={busy || !cart.length}
-            title={cart.length ? dict.pos.sendKotBtn : 'Add items from menu first'}
-            style={{
-              height: '38px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              fontSize: '0.84rem',
-              fontWeight: 700,
-              borderRadius: '8px',
-              pointerEvents: busy || !cart.length ? 'none' : 'auto',
-              opacity: busy || !cart.length ? 0.6 : 1,
-            }}
-          >
-            <Send size={15} /> {busy ? dict.pos.sendingKot : dict.pos.sendKotBtn}
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={requestBill}
-            disabled={busy || !runningOrder}
-            title={runningOrder ? dict.pos.settleBillBtn : 'Send order to kitchen first'}
-            style={{
-              height: '38px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              fontSize: '0.84rem',
-              fontWeight: 700,
-              borderRadius: '8px',
-              pointerEvents: busy || !runningOrder ? 'none' : 'auto',
-              opacity: busy || !runningOrder ? 0.6 : 1,
-              borderColor: runningOrder ? 'var(--primary, #3366CC)' : undefined,
-              color: runningOrder ? 'var(--primary, #3366CC)' : undefined,
-              background: runningOrder ? '#F0FDF4' : undefined,
-            }}
-          >
-            <Receipt size={15} /> {dict.pos.settleBillBtn}
-          </button>
-        </div>
-
-        {/* Dispatched KOT Banner */}
-        {lastKot && (
-          <div
-            style={{
-              marginTop: 10,
-              padding: 10,
-              borderRadius: 9,
-              background: '#f0fdf4',
-              border: '1px solid #bbf7d0',
-              fontSize: 13,
-              color: '#166534',
-            }}
-          >
-            <b>{lastKot.kotNumber}</b> created for Order {lastKot.orderNumber}. It is linked to the same running order/bill.
-          </div>
+            )}
+          </>
         )}
       </div>
     );
@@ -1354,16 +1925,17 @@ export const LivePOS: React.FC = () => {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-main)', margin: 0, letterSpacing: '-0.02em' }}>
-              Live Cafe POS
+              {dict.pos.posTerminal || 'Live Cafe POS'}
             </h1>
            
           </div>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.84rem', marginTop: '4px', margin: 0, fontWeight: 400 }}>
-            One running order can receive multiple KOTs and one shared bill.
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: '3px', margin: 0, fontWeight: 450 }}>
+            {dict.pos.subtitle || 'Fast order billing, instant KOT dispatch & settlements'}
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+
           <button
             type="button"
             onClick={handleRefresh}
@@ -1383,7 +1955,7 @@ export const LivePOS: React.FC = () => {
             aria-label="Refresh live menu, tables and orders"
           >
             <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{isRefreshing ? (dict.common?.loading || 'Refreshing...') : (dict.common?.refresh || 'Refresh')}</span>
           </button>
         </div>
       </div>
@@ -1427,7 +1999,7 @@ export const LivePOS: React.FC = () => {
             }}
           >
             <UtensilsCrossed size={14} />
-            <span>Menu Items ({filtered.length})</span>
+            <span>{dict.pos.allItems || 'Menu Items'} ({filtered.length})</span>
           </button>
           <button
             type="button"
@@ -1453,7 +2025,7 @@ export const LivePOS: React.FC = () => {
             }}
           >
             <ShoppingBag size={14} />
-            <span>Order ({currentItems.length}) · {money(total)}</span>
+            <span>{dict.pos.currentOrder || 'Order'} ({currentItems.length}) · {money(total)}</span>
           </button>
         </div>
       )}
@@ -1625,7 +2197,7 @@ export const LivePOS: React.FC = () => {
                                   <span>{t.status}</span>
                                 </span>
                                 {isSelected && (
-                                  <Check size={16} color="#3366CC" strokeWidth={2.5} />
+                                  <Check size={16} color="#C18553" strokeWidth={2.5} />
                                 )}
                               </div>
                             </button>
@@ -1659,13 +2231,23 @@ export const LivePOS: React.FC = () => {
                   placeholder={type === 'DELIVERY' ? 'e.g. Rahul Sharma' : `${dict.pos.customerName} (optional)`}
                   value={customerName}
                   onChange={(e) => {
-                    setCustomerName(e.target.value);
-                    if (customerErrors.customerName && e.target.value.trim()) {
-                      setCustomerErrors((prev) => {
-                        const copy = { ...prev };
-                        delete copy.customerName;
-                        return copy;
-                      });
+                    const val = e.target.value;
+                    setCustomerName(val);
+                    if (customerErrors.customerName) {
+                      if (type === 'DELIVERY' && !val.trim()) {
+                        setCustomerErrors((prev) => ({ ...prev, customerName: 'Customer name is required for home delivery.' }));
+                      } else {
+                        setCustomerErrors((prev) => {
+                          const copy = { ...prev };
+                          delete copy.customerName;
+                          return copy;
+                        });
+                      }
+                    }
+                  }}
+                  onBlur={() => {
+                    if (type === 'DELIVERY' && !customerName.trim()) {
+                      setCustomerErrors((prev) => ({ ...prev, customerName: 'Customer name is required for home delivery.' }));
                     }
                   }}
                   aria-invalid={!!customerErrors.customerName}
@@ -1691,12 +2273,30 @@ export const LivePOS: React.FC = () => {
                   onChange={(e) => {
                     const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
                     setCustomerPhone(digits);
-                    if (customerErrors.customerPhone && digits.length === 10) {
-                      setCustomerErrors((prev) => {
-                        const copy = { ...prev };
-                        delete copy.customerPhone;
-                        return copy;
-                      });
+                    if (customerErrors.customerPhone) {
+                      if (type === 'DELIVERY' && !digits) {
+                        setCustomerErrors((prev) => ({ ...prev, customerPhone: '10-digit phone number is required for delivery.' }));
+                      } else if (digits && (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits))) {
+                        setCustomerErrors((prev) => ({ ...prev, customerPhone: 'Enter a valid 10-digit mobile number.' }));
+                      } else {
+                        setCustomerErrors((prev) => {
+                          const copy = { ...prev };
+                          delete copy.customerPhone;
+                          return copy;
+                        });
+                      }
+                    }
+                  }}
+                  onBlur={() => {
+                    const digits = customerPhone.trim().replace(/\D/g, '');
+                    if (type === 'DELIVERY') {
+                      if (!digits) {
+                        setCustomerErrors((prev) => ({ ...prev, customerPhone: '10-digit phone number is required for delivery.' }));
+                      } else if (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits)) {
+                        setCustomerErrors((prev) => ({ ...prev, customerPhone: 'Enter a valid 10-digit mobile number.' }));
+                      }
+                    } else if (digits && (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits))) {
+                      setCustomerErrors((prev) => ({ ...prev, customerPhone: 'Enter a valid 10-digit mobile number.' }));
                     }
                   }}
                   aria-invalid={!!customerErrors.customerPhone}
@@ -1721,13 +2321,23 @@ export const LivePOS: React.FC = () => {
                     placeholder="Street / Flat / Area"
                     value={deliveryAddress}
                     onChange={(e) => {
-                      setDeliveryAddress(e.target.value);
-                      if (customerErrors.deliveryAddress && e.target.value.trim()) {
-                        setCustomerErrors((prev) => {
-                          const copy = { ...prev };
-                          delete copy.deliveryAddress;
-                          return copy;
-                        });
+                      const val = e.target.value;
+                      setDeliveryAddress(val);
+                      if (customerErrors.deliveryAddress) {
+                        if (!val.trim()) {
+                          setCustomerErrors((prev) => ({ ...prev, deliveryAddress: 'Delivery address is required.' }));
+                        } else {
+                          setCustomerErrors((prev) => {
+                            const copy = { ...prev };
+                            delete copy.deliveryAddress;
+                            return copy;
+                          });
+                        }
+                      }
+                    }}
+                    onBlur={() => {
+                      if (!deliveryAddress.trim()) {
+                        setCustomerErrors((prev) => ({ ...prev, deliveryAddress: 'Delivery address is required.' }));
                       }
                     }}
                     aria-invalid={!!customerErrors.deliveryAddress}
@@ -1751,11 +2361,11 @@ export const LivePOS: React.FC = () => {
             <div
               style={{
                 padding: '10px 14px',
-                background: '#eff6ff',
+                background: '#FAF0E4',
                 borderRadius: 9,
                 marginBottom: 12,
                 fontSize: 13,
-                border: '1px solid #bfdbfe',
+                border: '1px solid #E8CFB8',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -1773,7 +2383,7 @@ export const LivePOS: React.FC = () => {
               <span
                 style={{
                   fontSize: 11,
-                  background: '#dbeafe',
+                  background: '#F2E0CD',
                   color: '#1e40af',
                   padding: '2px 8px',
                   borderRadius: 999,
@@ -1855,7 +2465,7 @@ export const LivePOS: React.FC = () => {
                     justifyContent: 'space-between',
                     textAlign: 'left',
                     background: '#FFFFFF',
-                    border: '1px solid var(--border-default, #E9E9E7)',
+                    border: '1px solid var(--border-default, #EEDFCF)',
                     borderRadius: '10px',
                     padding: '12px',
                     cursor: item.available ? 'pointer' : 'not-allowed',
@@ -1879,7 +2489,7 @@ export const LivePOS: React.FC = () => {
                         marginBottom: '10px',
                         backgroundColor: '#F7F7F5',
                         position: 'relative',
-                        border: '1px solid #E9E9E7',
+                        border: '1px solid #EEDFCF',
                       }}
                     >
                       <img
@@ -1916,7 +2526,7 @@ export const LivePOS: React.FC = () => {
                         {item.available && (
                           <span style={{ width: 5, height: 5, borderRadius: '50%', backgroundColor: '#16A34A', display: 'inline-block' }} />
                         )}
-                        {item.available ? 'In Stock' : 'Sold Out'}
+                        {item.available ? (dict.pos.inStock || 'In Stock') : (dict.pos.soldOut || 'Sold Out')}
                       </span>
                     </div>
 
@@ -1962,7 +2572,7 @@ export const LivePOS: React.FC = () => {
                           style={{
                             fontSize: '0.70rem',
                             fontWeight: 600,
-                            color: 'var(--text-secondary, #787774)',
+                            color: 'var(--text-secondary, #7B6252)',
                             textTransform: 'uppercase',
                             letterSpacing: '0.04em',
                             overflow: 'hidden',
@@ -1971,13 +2581,13 @@ export const LivePOS: React.FC = () => {
                             maxWidth: '110px',
                           }}
                         >
-                          {item.categoryName}
+                          {translateDbText(item.categoryName, language)}
                         </span>
                       </div>
 
                       {/* Prep Time */}
                       {item.preparationTimeMins > 0 && (
-                        <span style={{ fontSize: '0.70rem', color: 'var(--text-secondary, #787774)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <span style={{ fontSize: '0.70rem', color: 'var(--text-secondary, #7B6252)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                           <span>⏱</span>
                           <span>{item.preparationTimeMins}m</span>
                         </span>
@@ -1989,7 +2599,7 @@ export const LivePOS: React.FC = () => {
                       style={{
                         fontWeight: 700,
                         fontSize: '0.92rem',
-                        color: item.available ? 'var(--text-primary, #37352F)' : 'var(--text-muted, #9B9A97)',
+                        color: item.available ? 'var(--text-primary, #332218)' : 'var(--text-muted, #9B9A97)',
                         lineHeight: 1.3,
                         marginBottom: 4,
                         textAlign: 'left',
@@ -2002,7 +2612,7 @@ export const LivePOS: React.FC = () => {
                     {item.description ? (
                       <div
                         style={{
-                          color: 'var(--text-secondary, #787774)',
+                          color: 'var(--text-secondary, #7B6252)',
                           fontSize: '0.75rem',
                           lineHeight: 1.35,
                           overflow: 'hidden',
@@ -2037,7 +2647,7 @@ export const LivePOS: React.FC = () => {
                             gap: 4,
                           }}
                         >
-                          <Sparkles size={11} color="#B45309" /> Customizable
+                          <Sparkles size={11} color="#B45309" /> {dict.pos.customizable || 'Customizable'}
                         </span>
                       </div>
                     )}
@@ -2053,7 +2663,7 @@ export const LivePOS: React.FC = () => {
                       flexWrap: 'wrap',
                       gap: '6px',
                       paddingTop: '8px',
-                      borderTop: '1px solid var(--border-subtle, #F1F1EF)',
+                      borderTop: '1px solid var(--border-subtle, #FAF0E4)',
                       marginTop: 'auto',
                     }}
                   >
@@ -2061,7 +2671,7 @@ export const LivePOS: React.FC = () => {
                       style={{
                         fontSize: '0.95rem',
                         fontWeight: 700,
-                        color: item.available ? 'var(--text-primary, #37352F)' : 'var(--text-muted, #9B9A97)',
+                        color: item.available ? 'var(--text-primary, #332218)' : 'var(--text-muted, #9B9A97)',
                         whiteSpace: 'nowrap',
                         fontVariantNumeric: 'tabular-nums',
                       }}
@@ -2086,9 +2696,9 @@ export const LivePOS: React.FC = () => {
                           fontWeight: 650,
                           padding: '4px 8px',
                           borderRadius: '6px',
-                          backgroundColor: item.available ? 'var(--primary, #3366CC)' : '#F1F1EF',
+                          backgroundColor: item.available ? 'var(--primary, #C18553)' : '#FAF0E4',
                           color: item.available ? '#FFFFFF' : 'var(--text-muted, #9B9A97)',
-                          border: item.available ? '1px solid var(--primary, #3366CC)' : '1px solid var(--border-subtle, #F1F1EF)',
+                          border: item.available ? '1px solid var(--primary, #C18553)' : '1px solid var(--border-subtle, #FAF0E4)',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '3px',
@@ -2098,7 +2708,7 @@ export const LivePOS: React.FC = () => {
                         }}
                       >
                         <Plus size={12} strokeWidth={2.4} />
-                        <span>Add</span>
+                        <span>{dict.common?.add || 'Add'}</span>
                       </button>
 
                       {/* 2. Customize Button (if item has options) */}
@@ -2119,7 +2729,7 @@ export const LivePOS: React.FC = () => {
                             padding: '4px 7px',
                             borderRadius: '6px',
                             backgroundColor: '#F8FAFC',
-                            color: '#3366CC',
+                            color: '#C18553',
                             border: '1px solid #CBD5E1',
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -2130,7 +2740,7 @@ export const LivePOS: React.FC = () => {
                           }}
                         >
                           <SlidersHorizontal size={11} strokeWidth={2.2} />
-                          <span>Custom</span>
+                          <span>{dict.pos.customize || 'Custom'}</span>
                         </button>
                       )}
                     </div>
@@ -2218,9 +2828,11 @@ export const LivePOS: React.FC = () => {
               <ShoppingBag size={18} color="#93C5FD" className={isCartBumping ? 'livepos-cart-bump' : ''} />
             </div>
             <div>
-              <div style={{ fontSize: '0.76rem', color: '#94A3B8', fontWeight: 600 }}>Active Order</div>
+              <div style={{ fontSize: '0.76rem', color: '#94A3B8', fontWeight: 600 }}>
+                {dict.pos.activeOrder || 'Active Order'}
+              </div>
               <div style={{ fontSize: '1.02rem', fontWeight: 800 }}>
-                {currentItems.length} {currentItems.length === 1 ? 'item' : 'items'} · {money(total)}
+                {currentItems.length} {dict.common?.items || 'items'} · {money(total)}
               </div>
             </div>
           </div>
@@ -2231,7 +2843,7 @@ export const LivePOS: React.FC = () => {
               setIsCartDrawerOpen(true);
             }}
             style={{
-              background: 'var(--primary, #3366CC)',
+              background: 'var(--primary, #C18553)',
               border: 'none',
               color: '#FFFFFF',
               borderRadius: '8px',
@@ -2245,7 +2857,7 @@ export const LivePOS: React.FC = () => {
               boxShadow: '0 2px 8px rgba(51, 102, 204, 0.4)',
             }}
           >
-            <span>Review &amp; Settle</span>
+            <span>{dict.pos.reviewAndSettle || 'Review & Settle'}</span>
             <ArrowRight size={14} />
           </button>
         </div>
@@ -2263,7 +2875,7 @@ export const LivePOS: React.FC = () => {
           >
             <div className="livepos-drawer-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <ShoppingBag size={18} color="#3366CC" className={isCartBumping ? 'livepos-cart-bump' : ''} />
+                <ShoppingBag size={18} color="#C18553" className={isCartBumping ? 'livepos-cart-bump' : ''} />
                 <h2 style={{ margin: 0, fontSize: 17, fontWeight: 750, color: '#22201D' }}>
                   {dict.pos.cartTitle} {type === 'TAKEAWAY' ? `(${dict.pos.takeaway})` : type === 'DELIVERY' ? `(${dict.pos.delivery})` : selectedTable ? `(${selectedTable.tableNumber})` : ''}
                 </h2>
@@ -2337,11 +2949,11 @@ export const LivePOS: React.FC = () => {
                 }}
               >
                 <div>
-                  <span style={{ fontWeight: 800, color: 'var(--text-primary, #37352F)', fontSize: '1rem' }}>
-                    Invoice {settleBill.billNumber}
+                  <span style={{ fontWeight: 800, color: 'var(--text-primary, #332218)', fontSize: '1rem' }}>
+                    {dict.pos.invoice || "Invoice"} {settleBill.billNumber}
                   </span>
                   <span style={{ fontSize: '0.8rem', color: '#64748B', marginLeft: '8px' }}>
-                    Order #{settleBill.orderNumber}
+                    {dict.pos.orderNumber || 'Order'} #{settleBill.orderNumber}
                   </span>
                 </div>
                 <span
@@ -2382,7 +2994,7 @@ export const LivePOS: React.FC = () => {
                     }}
                   >
                     <span>
-                      {item.quantity}× {item.itemName}
+                      {item.quantity}× {translateDbText(item.itemName, language)}
                     </span>
                     <span style={{ fontWeight: 600 }}>₹{item.totalPrice?.toFixed(2)}</span>
                   </div>
@@ -2401,7 +3013,7 @@ export const LivePOS: React.FC = () => {
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B' }}>
-                  <span>Subtotal ({settleBill.items?.length || 0} items):</span>
+                  <span>{dict.pos.subtotal || 'Subtotal'} ({settleBill.items?.length || 0} {dict.common?.items || 'items'}):</span>
                   <span>₹{computedSettleBill.subtotal.toFixed(2)}</span>
                 </div>
 
@@ -2418,7 +3030,7 @@ export const LivePOS: React.FC = () => {
                     }}
                   >
                     <span>
-                      Discount {computedSettleBill.discountPercentage ? `(${computedSettleBill.discountPercentage}%)` : ''}
+                      {dict.pos.discount || 'Discount'} {computedSettleBill.discountPercentage ? `(${computedSettleBill.discountPercentage}%)` : ''}
                       {discountReason ? ` · ${discountReason}` : ''}:
                     </span>
                     <span>- ₹{computedSettleBill.discountAmount.toFixed(2)}</span>
@@ -2427,7 +3039,7 @@ export const LivePOS: React.FC = () => {
 
                 {computedSettleBill.discountAmount > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B', fontSize: '0.78rem' }}>
-                    <span>Net Taxable Base:</span>
+                    <span>{dict.pos.taxableBase || 'Net Taxable Base'}:</span>
                     <span>₹{computedSettleBill.taxable.toFixed(2)}</span>
                   </div>
                 )}
@@ -2463,7 +3075,7 @@ export const LivePOS: React.FC = () => {
 
                 {computedSettleBill.roundOff !== 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: '#64748B' }}>
-                    <span>Round-Off:</span>
+                    <span>{dict.pos.roundOff || 'Round Off'}:</span>
                     <span>₹{computedSettleBill.roundOff.toFixed(2)}</span>
                   </div>
                 )}
@@ -2474,13 +3086,13 @@ export const LivePOS: React.FC = () => {
                     justifyContent: 'space-between',
                     fontWeight: 900,
                     fontSize: '1.25rem',
-                    color: 'var(--text-primary, #37352F)',
+                    color: 'var(--text-primary, #332218)',
                     borderTop: '1px dashed #CBD5E1',
                     paddingTop: '8px',
                     marginTop: '4px',
                   }}
                 >
-                  <span>Grand Total Due:</span>
+                  <span>{dict.pos.grandTotal || 'Grand Total Due'}:</span>
                   <span>₹{computedSettleBill.grandTotal.toFixed(2)}</span>
                 </div>
               </div>
@@ -2589,9 +3201,23 @@ export const LivePOS: React.FC = () => {
                     max={discountType === 'PERCENT' ? 100 : settleBill.subtotal}
                     value={discountValue}
                     onChange={(e) => {
-                      const v = e.target.value === '' ? '' : Math.max(0, Number(e.target.value));
+                      const raw = e.target.value;
+                      const v = raw === '' ? '' : Math.max(0, Number(raw));
                       setDiscountValue(v);
-                      if (settleErrors.discount) {
+                      if (v !== '') {
+                        const dNum = Number(v);
+                        if (discountType === 'PERCENT' && (dNum < 0 || dNum > 100)) {
+                          setSettleErrors((prev) => ({ ...prev, discount: 'Discount percentage must be between 0% and 100%.' }));
+                        } else if (discountType === 'FLAT' && (dNum < 0 || dNum > settleBill.subtotal)) {
+                          setSettleErrors((prev) => ({ ...prev, discount: `Flat discount cannot exceed subtotal (₹${settleBill.subtotal.toFixed(2)}).` }));
+                        } else {
+                          setSettleErrors((prev) => {
+                            const c = { ...prev };
+                            delete c.discount;
+                            return c;
+                          });
+                        }
+                      } else {
                         setSettleErrors((prev) => {
                           const c = { ...prev };
                           delete c.discount;
@@ -2702,7 +3328,7 @@ export const LivePOS: React.FC = () => {
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                 <label className="form-label" style={{ fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Tag size={16} color="var(--primary, #3366CC)" />
+                  <Tag size={16} color="var(--primary, #C18553)" />
                   {dict.pos.paymentMethod || 'Select Payment Method'} *
                 </label>
                 <span style={{ fontSize: '0.74rem', color: '#64748B' }}>
@@ -2745,10 +3371,10 @@ export const LivePOS: React.FC = () => {
                           cursor: 'pointer',
                           transition: 'all 0.18s cubic-bezier(0.4, 0, 0.2, 1)',
                           border: isSelected
-                            ? '2px solid var(--primary, #3366CC)'
+                            ? '2px solid var(--primary, #C18553)'
                             : '1.5px solid var(--border-subtle, #CBD5E1)',
                           background: isSelected
-                            ? 'var(--primary, #3366CC)'
+                            ? 'var(--primary, #C18553)'
                             : '#FFFFFF',
                           color: isSelected ? '#FFFFFF' : 'var(--text-main, #1E293B)',
                           boxShadow: isSelected
@@ -2802,8 +3428,23 @@ export const LivePOS: React.FC = () => {
                       className="input"
                       value={tenderedAmount}
                       onChange={(e) => {
-                        setTenderedAmount(e.target.value);
-                        if (settleErrors.tenderedAmount && Number(e.target.value) >= computedSettleBill.grandTotal) {
+                        const raw = e.target.value;
+                        setTenderedAmount(raw);
+                        if (raw !== '') {
+                          const tenderedNum = Number(raw);
+                          if (isNaN(tenderedNum) || tenderedNum < computedSettleBill.grandTotal) {
+                            setSettleErrors((prev) => ({
+                              ...prev,
+                              tenderedAmount: `Tendered cash (₹${(tenderedNum || 0).toFixed(2)}) is less than total due (₹${computedSettleBill.grandTotal.toFixed(2)}).`,
+                            }));
+                          } else {
+                            setSettleErrors((prev) => {
+                              const c = { ...prev };
+                              delete c.tenderedAmount;
+                              return c;
+                            });
+                          }
+                        } else {
                           setSettleErrors((prev) => {
                             const c = { ...prev };
                             delete c.tenderedAmount;
@@ -3247,7 +3888,7 @@ export const LivePOS: React.FC = () => {
             </div>
 
             {/* Receipt Modal Actions */}
-            <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
+            <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', flexWrap: 'wrap', gap: '8px' }}>
               <button
                 type="button"
                 onClick={() => setIsReceiptModalOpen(false)}
@@ -3257,29 +3898,230 @@ export const LivePOS: React.FC = () => {
                 Close & Take Next Order
               </button>
 
-              <button
-                type="button"
-                onClick={handlePrintReceipt}
-                className="btn btn-cafe"
-                style={{
-                  fontSize: '0.84rem',
-                  fontWeight: 750,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
-                <Printer size={16} />
-                <span>Print Receipt</span>
-              </button>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={handleBrowserPrint}
+                  className="btn btn-secondary"
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                  title="Open standard browser print dialog"
+                >
+                  <Printer size={15} />
+                  <span>Browser Dialog</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDirectHardwarePrint}
+                  disabled={isPrintingDirect}
+                  className="btn btn-cafe"
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 750,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    background: '#16A34A',
+                    borderColor: '#16A34A',
+                    color: '#FFFFFF',
+                  }}
+                  title="Direct 1-Click print to physical thermal printer"
+                >
+                  <Zap size={15} />
+                  <span>{isPrintingDirect ? 'Printing...' : 'Direct Thermal Print'}</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
       </Modal>
 
+      {/* KOT Thermal Slip Modal (matching Printer Setup Receipt Preview) */}
+      <Modal
+        isOpen={Boolean(selectedKotForPreview)}
+        onClose={() => setSelectedKotForPreview(null)}
+        maxWidth="460px"
+        overlayClassName="kot-print-overlay"
+        title={selectedKotForPreview ? `KOT Ticket · ${selectedKotForPreview.kotNumber}` : 'Kitchen Order Ticket'}
+      >
+        {selectedKotForPreview && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', color: '#1E293B' }}>
+            <div
+              id="printable-kot"
+              className="printable-content"
+              style={{
+                width: '100%',
+                maxWidth: settings?.paperWidth === '58mm' ? '280px' : '360px',
+                margin: '0 auto',
+                background: '#FFFDF9',
+                border: '1.5px dashed #C18553',
+                borderRadius: '8px',
+                padding: settings?.paperWidth === '58mm' ? '14px 10px' : '18px 16px',
+                boxShadow: '0 4px 16px rgba(193, 133, 83, 0.10)',
+                fontFamily: "'Courier New', Courier, monospace",
+                fontSize: settings?.paperWidth === '58mm' ? '0.74rem' : '0.82rem',
+                lineHeight: 1.35,
+              }}
+            >
+              {/* KOT Header */}
+              <div style={{ textAlign: 'center', marginBottom: '8px' }}>
+                <div style={{ fontWeight: 900, fontSize: settings?.paperWidth === '58mm' ? '0.96rem' : '1.08rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#1E293B' }}>
+                  {settings?.restaurantName || 'CAFE & BISTRO'}
+                </div>
+                <div
+                  style={{
+                    display: 'inline-block',
+                    fontWeight: 900,
+                    fontSize: settings?.paperWidth === '58mm' ? '0.76rem' : '0.84rem',
+                    background: '#1E293B',
+                    color: '#FFFFFF',
+                    padding: '2px 8px',
+                    borderRadius: '4px',
+                    marginTop: '4px',
+                    letterSpacing: '0.06em',
+                  }}
+                >
+                  KITCHEN ORDER TICKET
+                </div>
+              </div>
+
+              <div style={{ borderTop: '1px dashed #94A3B8', margin: '8px 0' }} />
+
+              {/* Table & KOT Meta */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 900 }}>
+                <span style={{ fontSize: settings?.paperWidth === '58mm' ? '0.84rem' : '0.92rem', color: '#0F172A' }}>
+                  {selectedKotForPreview.tableNumber ? `TABLE: ${selectedKotForPreview.tableNumber}` : (selectedKotForPreview.orderType || 'TAKEAWAY')}
+                </span>
+                <span style={{ color: '#C18553', fontSize: settings?.paperWidth === '58mm' ? '0.88rem' : '0.96rem' }}>
+                  {selectedKotForPreview.kotNumber}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: '#64748B', marginTop: '3px' }}>
+                <span>Order #{selectedKotForPreview.orderNumber}</span>
+                <span>{selectedKotForPreview.createdAt ? new Date(selectedKotForPreview.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+              </div>
+
+              {selectedKotForPreview.customerName && (
+                <div style={{ fontSize: '0.74rem', color: '#334155', marginTop: '2px' }}>
+                  Guest: {selectedKotForPreview.customerName} {selectedKotForPreview.customerPhone ? `(${selectedKotForPreview.customerPhone})` : ''}
+                </div>
+              )}
+
+              <div style={{ borderTop: '1px dashed #94A3B8', margin: '8px 0' }} />
+
+              {/* Items Table */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '0.74rem', color: '#475569' }}>
+                <span>ITEM NAME</span>
+                <span>QTY</span>
+              </div>
+              <div style={{ borderTop: '1px dashed #CBD5E1', margin: '4px 0 6px 0' }} />
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {selectedKotForPreview.items?.map((item, idx) => (
+                  <div key={idx} style={{ borderBottom: idx < (selectedKotForPreview.items?.length || 0) - 1 ? '1px dotted #E2E8F0' : 'none', paddingBottom: '4px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <span style={{ fontWeight: 800, color: '#0F172A' }}>
+                        {item.itemName}
+                      </span>
+                      <span style={{ fontWeight: 900, whiteSpace: 'nowrap', marginLeft: '8px', color: '#0F172A' }}>
+                        x{item.quantity}
+                      </span>
+                    </div>
+                    {item.variant && (
+                      <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '1px' }}>
+                        • {item.variant}
+                      </div>
+                    )}
+                    {item.notes && (
+                      <div style={{ fontSize: '0.72rem', color: '#C2410C', fontWeight: 700, fontStyle: 'italic', marginTop: '1px' }}>
+                        Note: {item.notes}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {selectedKotForPreview.notes && (
+                <div style={{ marginTop: '8px', padding: '6px', background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: '4px', fontSize: '0.75rem', color: '#92400E', fontWeight: 600 }}>
+                  Kitchen Note: {selectedKotForPreview.notes}
+                </div>
+              )}
+
+              <div style={{ borderTop: '1px dashed #94A3B8', margin: '10px 0 6px' }} />
+
+              <div style={{ textAlign: 'center', fontSize: '0.68rem', color: '#64748B', fontStyle: 'italic' }}>
+                *** KITCHEN PRODUCTION TICKET ***
+              </div>
+              <div style={{ textAlign: 'center', fontSize: '0.64rem', color: '#94A3B8', marginTop: '2px' }}>
+                Device: {settings?.kotPrinterDevice || settings?.receiptPrinter || 'Thermal Spooler'} ({settings?.paperWidth || '80mm'})
+              </div>
+            </div>
+
+            {/* Modal Action Controls */}
+            <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', flexWrap: 'wrap', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => setSelectedKotForPreview(null)}
+                className="btn btn-secondary"
+                style={{ fontSize: '0.84rem' }}
+              >
+                Close
+              </button>
+
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={handleBrowserKotPrint}
+                  className="btn btn-secondary"
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                  title="Open standard browser print dialog"
+                >
+                  <Printer size={15} />
+                  <span>Browser Print</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handlePrintKotThermal(selectedKotForPreview)}
+                  disabled={isPrintingKotHardware}
+                  className="btn btn-cafe"
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 750,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    background: '#C18553',
+                    borderColor: '#A86D3E',
+                    color: '#FFFFFF',
+                  }}
+                  title="Direct print to configured thermal kitchen printer"
+                >
+                  <Printer size={15} />
+                  <span>{isPrintingKotHardware ? 'Printing...' : 'Direct Thermal Print'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
 
     </div>
   );
 };
 
+      
 export default LivePOS;

@@ -100,7 +100,7 @@ export function CafeTable<T extends Record<string, any>>({
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   // Internal client pagination state
-  const isPaginationEnabled = Boolean(pagination);
+  const isPaginationEnabled = pagination !== false && (Boolean(pagination) || (pagination === undefined && data.length > 0));
   const paginationObj: CafeTablePaginationConfig =
     typeof pagination === 'object' && pagination !== null ? pagination : {};
 
@@ -223,7 +223,7 @@ export function CafeTable<T extends Record<string, any>>({
         display: 'flex',
         flexDirection: 'column',
         borderRadius: '12px',
-        border: '1px solid var(--apple-border, #E2E8F0)',
+        border: '1px solid var(--apple-border, #EEDFCF)',
         backgroundColor: 'var(--apple-surface, #FFFFFF)',
         boxShadow: 'var(--apple-shadow-card, 0 1px 3px rgba(15, 23, 42, 0.05))',
         overflow: 'hidden',
@@ -242,8 +242,8 @@ export function CafeTable<T extends Record<string, any>>({
             justifyContent: 'space-between',
             alignItems: 'center',
             padding: '13px 18px',
-            borderBottom: '1px solid var(--apple-border, #E2E8F0)',
-            backgroundColor: 'var(--apple-surface-secondary, #F8FAFC)',
+            borderBottom: '1px solid var(--apple-border, #EEDFCF)',
+            backgroundColor: 'var(--apple-surface-secondary, #FAF0E4)',
             flexWrap: 'wrap',
             gap: '10px',
           }}
@@ -253,7 +253,7 @@ export function CafeTable<T extends Record<string, any>>({
               style={{
                 fontSize: '0.92rem',
                 fontWeight: 750,
-                color: 'var(--apple-text-primary, #0F172A)',
+                color: 'var(--apple-text-primary, #332218)',
                 letterSpacing: '-0.01em',
               }}
             >
@@ -287,8 +287,8 @@ export function CafeTable<T extends Record<string, any>>({
           <thead>
             <tr
               style={{
-                backgroundColor: 'var(--apple-surface-secondary, #F8FAFC)',
-                borderBottom: '1px solid var(--apple-border, #E2E8F0)',
+                backgroundColor: 'var(--apple-surface-secondary, #FAF0E4)',
+                borderBottom: '1px solid var(--apple-border, #EEDFCF)',
               }}
             >
               {columns.map((col, idx) => {
@@ -301,7 +301,7 @@ export function CafeTable<T extends Record<string, any>>({
                       padding: headerPadding,
                       fontSize: '0.73rem',
                       fontWeight: 700,
-                      color: isSorted ? 'var(--cafe-primary, #2563EB)' : 'var(--apple-text-secondary, #64748B)',
+                      color: isSorted ? 'var(--cafe-primary, #C18553)' : 'var(--apple-text-secondary, #7B6252)',
                       textTransform: 'uppercase',
                       letterSpacing: '0.045em',
                       whiteSpace: 'nowrap',
@@ -312,7 +312,7 @@ export function CafeTable<T extends Record<string, any>>({
                       position: stickyHeader ? 'sticky' : undefined,
                       top: stickyHeader ? 0 : undefined,
                       zIndex: stickyHeader ? 2 : undefined,
-                      backgroundColor: 'var(--apple-surface-secondary, #F8FAFC)',
+                      backgroundColor: 'var(--apple-surface-secondary, #FAF0E4)',
                       userSelect: 'none',
                     }}
                   >
@@ -331,7 +331,7 @@ export function CafeTable<T extends Record<string, any>>({
                         <span
                           style={{
                             display: 'inline-flex',
-                            color: isSorted ? 'var(--cafe-primary, #2563EB)' : '#94A3B8',
+                            color: isSorted ? 'var(--cafe-primary, #C18553)' : '#9E8575',
                           }}
                         >
                           {isSorted ? (
@@ -357,15 +357,15 @@ export function CafeTable<T extends Record<string, any>>({
                         width: '32px',
                         height: '32px',
                         borderRadius: '50%',
-                        border: '3px solid #E2E8F0',
-                        borderTopColor: 'var(--cafe-primary, #2563EB)',
+                        border: '3px solid #EEDFCF',
+                        borderTopColor: 'var(--cafe-primary, #C18553)',
                         animation: 'spin 0.75s linear infinite',
                       }}
                     />
                     <span
                       style={{
                         fontSize: '0.85rem',
-                        color: 'var(--apple-text-secondary, #64748B)',
+                        color: 'var(--apple-text-secondary, #7B6252)',
                         fontWeight: 600,
                       }}
                     >
@@ -392,12 +392,12 @@ export function CafeTable<T extends Record<string, any>>({
                         width: '46px',
                         height: '46px',
                         borderRadius: '50%',
-                        backgroundColor: 'var(--cafe-primary-subtle, #EFF6FF)',
-                        border: '1px solid var(--cafe-primary-border, #BFDBFE)',
+                        backgroundColor: 'var(--cafe-primary-subtle, #FAF0E4)',
+                        border: '1px solid var(--cafe-primary-border, #E8CFB8)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: 'var(--cafe-primary, #2563EB)',
+                        color: 'var(--cafe-primary, #C18553)',
                         marginBottom: '14px',
                       }}
                     >
@@ -407,7 +407,7 @@ export function CafeTable<T extends Record<string, any>>({
                       style={{
                         fontSize: '0.96rem',
                         fontWeight: 750,
-                        color: 'var(--apple-text-primary, #0F172A)',
+                        color: 'var(--apple-text-primary, #332218)',
                         marginBottom: '4px',
                       }}
                     >
@@ -417,7 +417,7 @@ export function CafeTable<T extends Record<string, any>>({
                       <div
                         style={{
                           fontSize: '0.83rem',
-                          color: 'var(--apple-text-secondary, #64748B)',
+                          color: 'var(--apple-text-secondary, #7B6252)',
                           lineHeight: 1.45,
                         }}
                       >
@@ -440,18 +440,18 @@ export function CafeTable<T extends Record<string, any>>({
                     onClick={() => onRowClick && onRowClick(row, rowIndex)}
                     className="cafe-table-row"
                     style={{
-                      borderBottom: '1px solid var(--apple-border-subtle, #F1F5F9)',
-                      backgroundColor: striped && isEven ? 'var(--apple-surface-secondary, #FBFBFA)' : '#FFFFFF',
+                      borderBottom: '1px solid var(--apple-border-subtle, #FDF9F3)',
+                      backgroundColor: striped && isEven ? 'var(--apple-surface-secondary, #FDF9F3)' : '#FFFFFF',
                       cursor: onRowClick ? 'pointer' : 'default',
                       transition: 'background-color 0.12s ease',
                     }}
                     onMouseEnter={(e) => {
-                      if (highlightHover) e.currentTarget.style.backgroundColor = '#F1F5F9';
+                      if (highlightHover) e.currentTarget.style.backgroundColor = '#FDF9F3';
                     }}
                     onMouseLeave={(e) => {
                       if (highlightHover) {
                         e.currentTarget.style.backgroundColor =
-                          striped && isEven ? 'var(--apple-surface-secondary, #FBFBFA)' : '#FFFFFF';
+                          striped && isEven ? 'var(--apple-surface-secondary, #FDF9F3)' : '#FFFFFF';
                       }
                     }}
                   >
@@ -470,7 +470,7 @@ export function CafeTable<T extends Record<string, any>>({
                           key={col.id || col.key || colIndex}
                           style={{
                             padding: rowPadding,
-                            color: 'var(--apple-text-primary, #1E293B)',
+                            color: 'var(--apple-text-primary, #332218)',
                             textAlign: col.align || 'left',
                             verticalAlign: 'middle',
                             lineHeight: 1.4,
@@ -496,8 +496,8 @@ export function CafeTable<T extends Record<string, any>>({
             justifyContent: 'space-between',
             alignItems: 'center',
             padding: '12px 18px',
-            borderTop: '1px solid var(--apple-border, #E2E8F0)',
-            backgroundColor: 'var(--apple-surface-secondary, #F8FAFC)',
+            borderTop: '1px solid var(--apple-border, #EEDFCF)',
+            backgroundColor: 'var(--apple-surface-secondary, #FAF0E4)',
             flexWrap: 'wrap',
             gap: '12px',
           }}
@@ -505,21 +505,21 @@ export function CafeTable<T extends Record<string, any>>({
           {/* Left summary & Page size select */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
             {showSummary && (
-              <div style={{ fontSize: '0.82rem', color: 'var(--apple-text-secondary, #64748B)', fontWeight: 500 }}>
+              <div style={{ fontSize: '0.82rem', color: 'var(--apple-text-secondary, #7B6252)', fontWeight: 500 }}>
                 {totalItems === 0 ? (
                   <span>0 records</span>
                 ) : (
                   <>
                     Showing{' '}
-                    <strong style={{ color: 'var(--apple-text-primary, #0F172A)' }}>
+                    <strong style={{ color: 'var(--apple-text-primary, #332218)' }}>
                       {(currentPage - 1) * activePageSize + 1}
                     </strong>{' '}
                     to{' '}
-                    <strong style={{ color: 'var(--apple-text-primary, #0F172A)' }}>
+                    <strong style={{ color: 'var(--apple-text-primary, #332218)' }}>
                       {Math.min(currentPage * activePageSize, totalItems)}
                     </strong>{' '}
                     of{' '}
-                    <strong style={{ color: 'var(--apple-text-primary, #0F172A)' }}>{totalItems}</strong> records
+                    <strong style={{ color: 'var(--apple-text-primary, #332218)' }}>{totalItems}</strong> records
                   </>
                 )}
               </div>
@@ -527,7 +527,7 @@ export function CafeTable<T extends Record<string, any>>({
 
             {showPageSizeSelect && totalItems > 10 && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary, #64748B)' }}>Rows:</span>
+                <span style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary, #7B6252)' }}>Rows:</span>
                 <select
                   value={activePageSize}
                   onChange={(e) => handlePageSizeChange(Number(e.target.value))}
@@ -535,9 +535,9 @@ export function CafeTable<T extends Record<string, any>>({
                     height: '28px',
                     padding: '0 8px',
                     borderRadius: '6px',
-                    border: '1px solid var(--apple-border, #CBD5E1)',
+                    border: '1px solid var(--apple-border, #DEC3AA)',
                     backgroundColor: '#FFFFFF',
-                    color: 'var(--apple-text-primary, #0F172A)',
+                    color: 'var(--apple-text-primary, #332218)',
                     fontSize: '0.78rem',
                     fontWeight: 600,
                     cursor: 'pointer',
@@ -569,9 +569,9 @@ export function CafeTable<T extends Record<string, any>>({
                   width: '30px',
                   height: '30px',
                   borderRadius: '6px',
-                  border: '1px solid var(--apple-border, #CBD5E1)',
+                  border: '1px solid var(--apple-border, #DEC3AA)',
                   backgroundColor: '#FFFFFF',
-                  color: currentPage <= 1 ? '#94A3B8' : 'var(--apple-text-primary, #0F172A)',
+                  color: currentPage <= 1 ? '#9E8575' : 'var(--apple-text-primary, #332218)',
                   cursor: currentPage <= 1 ? 'not-allowed' : 'pointer',
                   opacity: currentPage <= 1 ? 0.45 : 1,
                   transition: 'all 0.15s ease',
@@ -593,9 +593,9 @@ export function CafeTable<T extends Record<string, any>>({
                   width: '30px',
                   height: '30px',
                   borderRadius: '6px',
-                  border: '1px solid var(--apple-border, #CBD5E1)',
+                  border: '1px solid var(--apple-border, #DEC3AA)',
                   backgroundColor: '#FFFFFF',
-                  color: currentPage <= 1 ? '#94A3B8' : 'var(--apple-text-primary, #0F172A)',
+                  color: currentPage <= 1 ? '#9E8575' : 'var(--apple-text-primary, #332218)',
                   cursor: currentPage <= 1 ? 'not-allowed' : 'pointer',
                   opacity: currentPage <= 1 ? 0.45 : 1,
                   transition: 'all 0.15s ease',
@@ -619,10 +619,10 @@ export function CafeTable<T extends Record<string, any>>({
                       borderRadius: '6px',
                       border:
                         currentPage === p
-                          ? '1px solid var(--cafe-primary, #2563EB)'
-                          : '1px solid var(--apple-border, #CBD5E1)',
-                      backgroundColor: currentPage === p ? 'var(--cafe-primary, #2563EB)' : '#FFFFFF',
-                      color: currentPage === p ? '#FFFFFF' : 'var(--apple-text-primary, #0F172A)',
+                          ? '1px solid var(--cafe-primary, #C18553)'
+                          : '1px solid var(--apple-border, #DEC3AA)',
+                      backgroundColor: currentPage === p ? 'var(--cafe-primary, #C18553)' : '#FFFFFF',
+                      color: currentPage === p ? '#FFFFFF' : 'var(--apple-text-primary, #332218)',
                       fontSize: '0.80rem',
                       fontWeight: currentPage === p ? 750 : 500,
                       cursor: 'pointer',
@@ -635,7 +635,7 @@ export function CafeTable<T extends Record<string, any>>({
                 ) : (
                   <span
                     key={pIdx}
-                    style={{ padding: '0 4px', color: 'var(--apple-text-secondary, #64748B)', fontSize: '0.80rem' }}
+                    style={{ padding: '0 4px', color: 'var(--apple-text-secondary, #7B6252)', fontSize: '0.80rem' }}
                   >
                     ...
                   </span>
@@ -654,9 +654,9 @@ export function CafeTable<T extends Record<string, any>>({
                   width: '30px',
                   height: '30px',
                   borderRadius: '6px',
-                  border: '1px solid var(--apple-border, #CBD5E1)',
+                  border: '1px solid var(--apple-border, #DEC3AA)',
                   backgroundColor: '#FFFFFF',
-                  color: currentPage >= totalPages ? '#94A3B8' : 'var(--apple-text-primary, #0F172A)',
+                  color: currentPage >= totalPages ? '#9E8575' : 'var(--apple-text-primary, #332218)',
                   cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer',
                   opacity: currentPage >= totalPages ? 0.45 : 1,
                   transition: 'all 0.15s ease',
@@ -678,9 +678,9 @@ export function CafeTable<T extends Record<string, any>>({
                   width: '30px',
                   height: '30px',
                   borderRadius: '6px',
-                  border: '1px solid var(--apple-border, #CBD5E1)',
+                  border: '1px solid var(--apple-border, #DEC3AA)',
                   backgroundColor: '#FFFFFF',
-                  color: currentPage >= totalPages ? '#94A3B8' : 'var(--apple-text-primary, #0F172A)',
+                  color: currentPage >= totalPages ? '#9E8575' : 'var(--apple-text-primary, #332218)',
                   cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer',
                   opacity: currentPage >= totalPages ? 0.45 : 1,
                   transition: 'all 0.15s ease',

@@ -28,6 +28,9 @@ import {
   Check,
   Menu,
   ChevronDown,
+  QrCode,
+  Banknote,
+  Wallet,
 } from 'lucide-react';
 import { cafeService } from '../services/cafeService';
 import { CafeOrder, CafePayment, CafeMenuItem, CafeSettingsConfig } from '../types';
@@ -36,6 +39,7 @@ import { useCafeLanguage } from './useCafeLanguage';
 import { CafeGstReportsSection } from './CafeGstReportsSection';
 import { useTenant } from '../hooks/useTenant';
 import { CafeStatCard, CafeStatGrid, CafeSearchBar, CafeTable, CafeBadge } from './components';
+import './CafeDashboard.css';
 import './CafeReports.css';
 
 interface CafeReportsProps {
@@ -89,6 +93,51 @@ const formatDate = (dateStr?: string): string => {
   } catch {
     return '—';
   }
+};
+
+/**
+ * Smooth ease-out cubic count-up animation hook with prefers-reduced-motion support
+ */
+const useCountUp = (endValue: number, duration = 750): number => {
+  const [displayValue, setDisplayValue] = useState<number>(0);
+  const prevEndRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setDisplayValue(endValue);
+      prevEndRef.current = endValue;
+      return;
+    }
+
+    const startValue = prevEndRef.current;
+    const diff = endValue - startValue;
+    if (diff === 0) {
+      setDisplayValue(endValue);
+      return;
+    }
+
+    let startTime: number | null = null;
+    let frameId: number;
+
+    const step = (timestamp: number) => {
+      if (!startTime) startTime = timestamp;
+      const progress = Math.min((timestamp - startTime) / duration, 1);
+      // easeOutCubic: 1 - (1 - t)^3
+      const ease = 1 - Math.pow(1 - progress, 3);
+      setDisplayValue(Math.round(startValue + diff * ease));
+
+      if (progress < 1) {
+        frameId = requestAnimationFrame(step);
+      } else {
+        prevEndRef.current = endValue;
+      }
+    };
+
+    frameId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frameId);
+  }, [endValue, duration]);
+
+  return displayValue;
 };
 
 const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
@@ -422,13 +471,13 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
   const paymentBreakdown = useMemo(() => {
     const methodMap: Record<
       string,
-      { amount: number; count: number; color: string; label: string }
+      { amount: number; count: number; color: string; label: string; icon: React.ComponentType<{ size?: number; color?: string; className?: string }> }
     > = {
-      UPI: { amount: 0, count: 0, color: '#7C3AED', label: 'UPI' },
-      CASH: { amount: 0, count: 0, color: '#16A34A', label: 'Cash' },
-      CARD: { amount: 0, count: 0, color: '#2563EB', label: 'Card' },
-      WALLET: { amount: 0, count: 0, color: '#D97706', label: 'Wallet' },
-      OTHER: { amount: 0, count: 0, color: '#6B7280', label: 'Other' },
+      UPI: { amount: 0, count: 0, color: '#7C3AED', label: 'UPI / QR', icon: QrCode },
+      CARD: { amount: 0, count: 0, color: '#C18553', label: 'Card (POS)', icon: CreditCard },
+      CASH: { amount: 0, count: 0, color: '#16A34A', label: 'Cash in Till', icon: Banknote },
+      WALLET: { amount: 0, count: 0, color: '#D97706', label: 'Digital Wallet', icon: Wallet },
+      OTHER: { amount: 0, count: 0, color: '#6B7280', label: 'Other Tender', icon: CreditCard },
     };
 
     successfulPayments.forEach((p) => {
@@ -451,12 +500,60 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
       color: methodMap[key].color,
     }));
 
+    const methods = (
+      Object.keys(methodMap) as Array<'UPI' | 'CARD' | 'CASH' | 'WALLET' | 'OTHER'>
+    ).map((key) => ({
+      key,
+      method: key,
+      label: methodMap[key].label,
+      amount: methodMap[key].amount,
+      count: methodMap[key].count,
+      percent: totalCollected > 0 ? (methodMap[key].amount / totalCollected) * 100 : 0,
+      color: methodMap[key].color,
+      icon: methodMap[key].icon,
+    })).filter((m) => m.amount > 0 || totalCollected === 0);
+
     return {
       list: list.filter((p) => p.amount > 0 || totalCollected === 0),
       allMethods: list,
+      methods,
       totalCollected,
+      total: totalCollected,
     };
   }, [successfulPayments]);
+
+  // Donut Chart SVG Math matching CafeDashboard
+  const donutMath = useMemo(() => {
+    const radius = 62;
+    const circumference = Number((2 * Math.PI * radius).toFixed(2)); // ~389.56
+    const total = paymentBreakdown.totalCollected;
+
+    let cumulativeOffset = 0;
+    const slices = paymentBreakdown.methods.map((method) => {
+      const share = total > 0 ? method.amount / total : 0;
+      const dashLength = Number((share * circumference).toFixed(2));
+      const offset = cumulativeOffset;
+      cumulativeOffset += dashLength;
+      return {
+        ...method,
+        dashLength,
+        dashArray: `${dashLength} ${circumference}`,
+        dashOffset: -offset,
+      };
+    });
+
+    return { radius, circumference, total, slices };
+  }, [paymentBreakdown]);
+
+  // Animated KPI values matching dashboard
+  const animatedTotalRevenue = useCountUp(totalRevenue, 800);
+  const animatedTotalOrdersCount = useCountUp(totalOrdersCount, 700);
+  const animatedAverageOrderValue = useCountUp(averageOrderValue, 750);
+  const animatedTotalItemsSold = useCountUp(totalItemsSold, 700);
+  const animatedTotalTaxCollected = useCountUp(totalTaxCollected, 750);
+
+  // Hover state for interactive payment donut breakdown matching dashboard
+  const [hoveredTenderMethod, setHoveredTenderMethod] = useState<string | null>(null);
 
   // Dynamic Sales Trend Aggregation
   const salesTrendData = useMemo((): TrendBar[] => {
@@ -572,14 +669,14 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
         orders: dineInOrders,
         amount: dineInAmt,
         percentage: Math.round((dineInAmt / totalAmt) * 100),
-        color: 'var(--primary, #3366CC)',
+        color: 'var(--primary, #C18553)',
       },
       {
         type: 'Takeaway',
         orders: takeawayOrders,
         amount: takeawayAmt,
         percentage: Math.round((takeawayAmt / totalAmt) * 100),
-        color: 'var(--text-primary, #37352F)',
+        color: 'var(--text-primary, #332218)',
       },
       {
         type: 'Delivery',
@@ -761,8 +858,8 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
         <div>
           <div style={styles.headerTitleFlex}>
             <h1 style={styles.mainTitle}>{dict.reports.title}</h1>
-            <span style={styles.liveIndicator}>
-              <span style={styles.liveDot} />
+            <span style={styles.liveIndicator} className="reports-live-indicator">
+              <span style={styles.liveDot} className="reports-live-dot" />
               {dict.common.realTime}
             </span>
           </div>
@@ -827,41 +924,51 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
       </div>
 
       {/* Top KPI Cards (Summary) */}
-      <CafeStatGrid minWidth="200px" style={{ marginBottom: '20px' }}>
+      <CafeStatGrid minWidth="200px" style={{ marginBottom: '20px' }} key={`kpis-${dateFilter}`}>
         <CafeStatCard
+          className="reports-overview-kpi-card"
           label={dict.reports.totalNetRevenue}
-          value={formatMoney(totalRevenue)}
+          value={formatMoney(animatedTotalRevenue)}
           variant="green"
           icon={<TrendingUp size={20} />}
           subtext="From completed bills & orders"
+          interactive
         />
         <CafeStatCard
+          className="reports-overview-kpi-card"
           label={dict.reports.totalBillsCount}
-          value={totalOrdersCount}
+          value={animatedTotalOrdersCount.toLocaleString()}
           variant="blue"
           icon={<Receipt size={20} />}
           subtext={`${completedOrdersCount} completed`}
+          interactive
         />
         <CafeStatCard
+          className="reports-overview-kpi-card"
           label={dict.reports.avgOrderValue}
-          value={formatMoney(averageOrderValue)}
+          value={formatMoney(animatedAverageOrderValue)}
           variant="amber"
           icon={<IndianRupee size={20} />}
           subtext="Revenue per completed order"
+          interactive
         />
         <CafeStatCard
+          className="reports-overview-kpi-card"
           label={dict.reports.itemsSold}
-          value={totalItemsSold}
+          value={animatedTotalItemsSold.toLocaleString()}
           variant="purple"
           icon={<ShoppingBag size={20} />}
           subtext={`${itemsSoldSummary.length} unique items sold`}
+          interactive
         />
         <CafeStatCard
+          className="reports-overview-kpi-card"
           label={dict.reports.taxCollected}
-          value={formatMoney(totalTaxCollected)}
+          value={formatMoney(animatedTotalTaxCollected)}
           variant="red"
           icon={<Receipt size={20} />}
           subtext="From completed paid orders"
+          interactive
         />
       </CafeStatGrid>
 
@@ -873,8 +980,8 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
               width: '38px',
               height: '38px',
               borderRadius: '10px',
-              background: '#EFF6FF',
-              color: '#2563EB',
+              background: '#FAF0E4',
+              color: '#C18553',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -904,7 +1011,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
               gap: '8px',
               padding: '8px 14px',
               background: '#FFFFFF',
-              border: '1px solid var(--apple-border, #E9E9E7)',
+              border: '1px solid var(--apple-border, #EEDFCF)',
               borderRadius: '8px',
               boxShadow: '0 1px 2px rgba(15, 15, 15, 0.04)',
               fontWeight: 650,
@@ -949,7 +1056,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                           <span style={{ fontWeight: active ? 700 : 500 }}>{tab.label}</span>
                         </div>
                         {tab.badge && <span className="reports-nav-pill-badge">{tab.badge}</span>}
-                        {active && <Check size={14} color="#2563EB" strokeWidth={2.5} />}
+                        {active && <Check size={14} color="#C18553" strokeWidth={2.5} />}
                       </button>
                     );
                   })}
@@ -965,19 +1072,22 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
 
       {/* TAB 1: OVERVIEW */}
       {activeTab === 'Overview' && (
-        <div style={styles.tabContentStack}>
+        <div key={`overview-${dateFilter}`} style={styles.tabContentStack} className="reports-overview-tab-content">
           {/* Middle Grid: Sales Trend + Payment Breakdown */}
-          <div style={styles.twoColumnGrid}>
+          <section className="cafe-overview-middle-grid">
             {/* Sales Trend Chart */}
-            <div style={styles.card}>
-              <div style={styles.cardHeader}>
-                <div>
-                  <h3 style={styles.cardTitle}>{dict.reports.salesVolumeTrend}</h3>
-                  <p style={styles.cardSubtitle}>
-                    {dateFilter === 'Today' || dateFilter === 'Yesterday'
-                      ? 'Hourly order revenue'
-                      : 'Daily sales timeline'}
-                  </p>
+            <div className="cafe-analytics-panel">
+              <div className="cafe-analytics-panel__header">
+                <div className="cafe-analytics-panel__title-wrap">
+                  <BarChart3 size={18} color="#C18553" />
+                  <div>
+                    <h3 className="cafe-analytics-panel__title">{dict.reports.salesVolumeTrend}</h3>
+                    <p className="cafe-analytics-panel__subtitle">
+                      {dateFilter === 'Today' || dateFilter === 'Yesterday'
+                        ? 'Hourly order revenue'
+                        : 'Daily sales timeline'}
+                    </p>
+                  </div>
                 </div>
                 <div style={styles.trendLegend}>
                   <div style={styles.legendItem}>
@@ -1001,8 +1111,8 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                   <p style={styles.emptyStateText}>No sales recorded for {filterRange.label}</p>
                 </div>
               ) : (
-                <div style={styles.barChartContainer}>
-                  <div style={styles.barsFlex}>
+                <div className="reports-bar-chart-container" style={{ paddingTop: '20px', borderBottom: '1px solid #E5E7EB' }}>
+                  <div className="reports-bars-flex" style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'flex-end', height: '180px', paddingBottom: '8px' }}>
                     {salesTrendData.map((bar, idx) => {
                       const totalBarHeight =
                         bar.total > 0 ? Math.max(Math.round((bar.total / maxTrendValue) * 140), 12) : 4;
@@ -1013,13 +1123,37 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                       const deliveryH = totalBarHeight - (dineInH + takeawayH);
 
                       return (
-                        <div key={idx} style={styles.barCol}>
-                          <div style={styles.barValText}>
+                        <div
+                          key={idx}
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            height: '100%',
+                            justifyContent: 'flex-end',
+                            flex: 1,
+                            maxWidth: '64px',
+                            animationDelay: `${idx * 35}ms`,
+                          }}
+                          className="reports-bar-col"
+                        >
+                          <div className="reports-bar-val" style={{ fontSize: '10px', fontWeight: 600, color: '#6B7280', marginBottom: '6px', whiteSpace: 'nowrap' }}>
                             {bar.total > 0 ? formatMoney(bar.total) : ''}
                           </div>
-                          <div style={styles.barColumnTrack}>
+                          <div className="reports-bar-track" style={{ height: '140px', display: 'flex', alignItems: 'flex-end', width: '24px' }}>
                             {bar.total > 0 ? (
-                              <div style={{ ...styles.stackedBar, height: `${totalBarHeight}px` }}>
+                              <div
+                                style={{
+                                  width: '100%',
+                                  borderRadius: '4px 4px 0 0',
+                                  overflow: 'hidden',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  justifyContent: 'flex-end',
+                                  height: `${totalBarHeight}px`,
+                                }}
+                                className="reports-stacked-bar"
+                              >
                                 {deliveryH > 0 && (
                                   <div
                                     style={{
@@ -1033,7 +1167,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                                   <div
                                     style={{
                                       height: `${takeawayH}px`,
-                                      backgroundColor: 'var(--primary, #3366CC)',
+                                      backgroundColor: 'var(--primary, #C18553)',
                                     }}
                                     title={`Takeaway: ${formatMoney(bar.takeaway)}`}
                                   />
@@ -1042,17 +1176,17 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                                   <div
                                     style={{
                                       height: `${dineInH}px`,
-                                      backgroundColor: 'var(--primary, #3366CC)',
+                                      backgroundColor: 'var(--primary, #C18553)',
                                     }}
                                     title={`Dine-In: ${formatMoney(bar.dineIn)}`}
                                   />
                                 )}
                               </div>
                             ) : (
-                              <div style={styles.zeroBar} />
+                              <div className="reports-zero-bar" style={{ width: '100%', height: '3px', backgroundColor: '#E5E7EB', borderRadius: '2px' }} />
                             )}
                           </div>
-                          <div style={styles.barXLabel}>{bar.label}</div>
+                          <div className="reports-bar-xlabel" style={{ fontSize: '11px', color: '#6B7280', marginTop: '8px', textAlign: 'center', whiteSpace: 'nowrap' }}>{bar.label}</div>
                         </div>
                       );
                     })}
@@ -1061,16 +1195,24 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
               )}
             </div>
 
-            {/* Payment Breakdown Donut */}
-            <div style={styles.card}>
-              <div style={styles.cardHeader}>
-                <div>
-                  <h3 style={styles.cardTitle}>{dict.reports.paymentTenderSplit}</h3>
-                  <p style={styles.cardSubtitle}>Actual collected tenders</p>
+            {/* Right: Payment Breakdown Donut Chart — Exactly matching CafeDashboard */}
+            <div className="cafe-analytics-panel">
+              <div className="cafe-analytics-panel__header">
+                <div className="cafe-analytics-panel__title-wrap">
+                  <CreditCard size={18} color="#C18553" />
+                  <div>
+                    <h3 className="cafe-analytics-panel__title">{dict.reports.paymentTenderSplit}</h3>
+                    <p className="cafe-analytics-panel__subtitle">Actual collected tenders</p>
+                  </div>
                 </div>
-                <span style={styles.badgeSuccess}>
-                  {successfulPayments.length} Payments
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span className="cafe-analytics-panel__tag" style={{ background: '#ECFDF5', color: '#059669', borderColor: '#A7F3D0' }}>
+                    {successfulPayments.length} Payments
+                  </span>
+                  <span className="cafe-analytics-panel__tag">
+                    Total: ₹{paymentBreakdown.totalCollected.toLocaleString()}
+                  </span>
+                </div>
               </div>
 
               {paymentBreakdown.totalCollected === 0 ? (
@@ -1079,76 +1221,121 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                   <p style={styles.emptyStateText}>No payment records in {filterRange.label}</p>
                 </div>
               ) : (
-                <div style={styles.donutRow}>
-                  {/* SVG Donut */}
-                  <div style={styles.donutSvgWrapper}>
-                    <svg width="150" height="150" viewBox="0 0 100 100">
+                <div className="cafe-payment-breakdown-body">
+                  {/* Donut SVG */}
+                  <div className="cafe-donut-wrapper">
+                    <svg viewBox="0 0 170 170" className="cafe-donut-svg">
+                      {/* Background Ring */}
                       <circle
-                        cx="50"
-                        cy="50"
-                        r="38"
-                        fill="transparent"
-                        stroke="#F3F4F6"
+                        cx="85"
+                        cy="85"
+                        r={donutMath.radius}
+                        fill="none"
+                        stroke="#FAF0E4"
                         strokeWidth="14"
                       />
-                      {(() => {
-                        let offset = 0;
-                        const c = 2 * Math.PI * 38;
-                        return paymentBreakdown.list.map((item, i) => {
-                          const dash = (item.percentage * c) / 100;
-                          const currentOffset = offset;
-                          offset += dash;
-                          return (
-                            <circle
-                              key={i}
-                              cx="50"
-                              cy="50"
-                              r="38"
-                              fill="transparent"
-                              stroke={item.color}
-                              strokeWidth="14"
-                              strokeDasharray={`${dash} ${c - dash}`}
-                              strokeDashoffset={-currentOffset}
-                              transform="rotate(-90 50 50)"
-                            />
-                          );
-                        });
-                      })()}
+
+                      {/* Slices */}
+                      {donutMath.slices.map((slice) => {
+                        if (slice.amount <= 0) return null;
+                        const isHovered = hoveredTenderMethod === slice.key;
+                        const isAnyHovered = hoveredTenderMethod !== null;
+                        return (
+                          <circle
+                            key={slice.key}
+                            cx="85"
+                            cy="85"
+                            r={donutMath.radius}
+                            fill="none"
+                            stroke={slice.color}
+                            strokeWidth={isHovered ? 18 : 14}
+                            strokeDasharray={slice.dashArray}
+                            strokeDashoffset={slice.dashOffset}
+                            strokeLinecap="butt"
+                            opacity={isAnyHovered && !isHovered ? 0.45 : 1}
+                            className="cafe-donut-segment"
+                            style={{
+                              transition: 'stroke-width 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease',
+                              cursor: 'pointer',
+                            }}
+                            onMouseEnter={() => setHoveredTenderMethod(slice.key)}
+                            onMouseLeave={() => setHoveredTenderMethod(null)}
+                          />
+                        );
+                      })}
                     </svg>
-                    <div style={styles.donutCenter}>
-                      <div style={styles.donutCenterValue}>
-                        {formatMoney(paymentBreakdown.totalCollected)}
-                      </div>
-                      <div style={styles.donutCenterLabel}>Collected</div>
+
+                    {/* Central Readout */}
+                    <div className="cafe-donut-center-readout">
+                      {(() => {
+                        const activeSlice = donutMath.slices.find((s) => s.key === hoveredTenderMethod);
+                        if (activeSlice) {
+                          return (
+                            <>
+                              <span className="cafe-donut-center-label" style={{ color: activeSlice.color }}>
+                                {activeSlice.label}
+                              </span>
+                              <div className="cafe-donut-center-val">₹{activeSlice.amount.toLocaleString()}</div>
+                              <span className="cafe-donut-center-share" style={{ color: activeSlice.color }}>
+                                {activeSlice.percent.toFixed(1)}% Share
+                              </span>
+                            </>
+                          );
+                        }
+                        return (
+                          <>
+                            <span className="cafe-donut-center-label">Total Settled</span>
+                            <div className="cafe-donut-center-val">₹{donutMath.total.toLocaleString()}</div>
+                            <span className="cafe-donut-center-share">
+                              {donutMath.total > 0
+                                ? `${donutMath.slices.filter((s) => s.amount > 0).length} Methods`
+                                : 'No Sales Yet'}
+                            </span>
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
 
-                  {/* Payment Methods List */}
-                  <div style={styles.paymentList}>
-                    {paymentBreakdown.list.map((pay) => (
-                      <div key={pay.method} style={styles.paymentRow}>
-                        <div style={styles.paymentLeft}>
-                          <span style={{ ...styles.dot, backgroundColor: pay.color }} />
-                          <span style={styles.paymentName}>{pay.label}</span>
+                  {/* Interactive Tender Legend */}
+                  <div className="cafe-tender-list">
+                    {paymentBreakdown.methods.map((method) => {
+                      const IconComponent = method.icon;
+                      const isHovered = hoveredTenderMethod === method.key;
+                      return (
+                        <div
+                          key={method.key}
+                          className={`cafe-tender-row ${isHovered ? 'cafe-tender-row--active' : ''}`}
+                          onMouseEnter={() => setHoveredTenderMethod(method.key)}
+                          onMouseLeave={() => setHoveredTenderMethod(null)}
+                        >
+                          <div className="cafe-tender-row__info">
+                            <span className="cafe-tender-row__dot" style={{ backgroundColor: method.color }} />
+                            <IconComponent size={14} color={method.color} />
+                            <span className="cafe-tender-row__name">{method.label}</span>
+                          </div>
+                          <div className="cafe-tender-row__figures">
+                            <div className="cafe-tender-row__amount">₹{method.amount.toLocaleString()}</div>
+                            <span className="cafe-tender-row__pct">{method.percent.toFixed(1)}%</span>
+                          </div>
                         </div>
-                        <div style={styles.paymentRight}>
-                          <span style={styles.paymentAmount}>{formatMoney(pay.amount)}</span>
-                          <span style={styles.paymentPct}>{pay.percentage}%</span>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
             </div>
-          </div>
+          </section>
 
           {/* Bottom Card: Top Selling Items Table */}
-          <div style={styles.card}>
-            <div style={styles.cardHeaderFlex}>
-              <div>
-                <h3 style={styles.cardTitle}>{dict.reports.topSellingItems}</h3>
-                <p style={styles.cardSubtitle}>Highest ordered menu items during this period</p>
+          <div className="cafe-analytics-panel reports-topitems-panel">
+            <div className="cafe-analytics-panel__header">
+              <div className="cafe-analytics-panel__title-wrap">
+                <Coffee size={18} color="#C18553" />
+                <div>
+                  <h3 className="cafe-analytics-panel__title">{dict.reports.topSellingItems}</h3>
+                  <p className="cafe-analytics-panel__subtitle">Highest ordered menu items during this period</p>
+                </div>
               </div>
               <button onClick={() => setActiveTab('Items')} style={styles.linkButton}>
                 View All Items <ChevronRight size={14} />
@@ -1158,12 +1345,23 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
             <CafeTable
               data={topSellingItems}
               minWidth="600px"
+              className="reports-topitems-table"
               keyExtractor={(item) => item.name}
               columns={[
                 {
                   header: '#',
-                  width: '50px',
-                  render: (_, idx) => <span style={styles.tdRank}>{idx + 1}</span>,
+                  width: '56px',
+                  render: (_, idx) => {
+                    const rankClass =
+                      idx === 0
+                        ? 'reports-topitem-rank--1'
+                        : idx === 1
+                        ? 'reports-topitem-rank--2'
+                        : idx === 2
+                        ? 'reports-topitem-rank--3'
+                        : 'reports-topitem-rank--other';
+                    return <span className={`reports-topitem-rank ${rankClass}`}>#{idx + 1}</span>;
+                  },
                 },
                 {
                   header: 'Menu Item',
@@ -1171,7 +1369,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                   sortable: true,
                   render: (item) => (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Coffee size={16} color="#3366CC" />
+                      <Coffee size={16} color="#C18553" />
                       <span style={{ fontWeight: 650 }}>{item.name}</span>
                     </div>
                   ),
@@ -1185,9 +1383,23 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                 {
                   header: 'Units Sold',
                   accessor: 'quantity',
-                  align: 'center',
+                  align: 'left',
                   sortable: true,
-                  render: (item) => <span style={{ fontWeight: 700 }}>{item.quantity}</span>,
+                  render: (item) => {
+                    const maxUnits = topSellingItems[0]?.quantity || 1;
+                    const percent = Math.min(100, Math.round((item.quantity / maxUnits) * 100));
+                    return (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '120px' }}>
+                        <span style={{ fontWeight: 700, minWidth: '24px' }}>{item.quantity}</span>
+                        <div className="reports-topitem-track" style={{ flex: 1, maxWidth: '80px' }}>
+                          <div
+                            className="reports-topitem-fill"
+                            style={{ width: `${percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  },
                 },
                 {
                   header: 'Revenue',
@@ -1249,11 +1461,11 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
               </div>
               <div style={styles.trendLegend}>
                 <div style={styles.legendItem}>
-                  <span style={{ ...styles.legendDot, backgroundColor: 'var(--primary, #3366CC)' }} />
+                  <span style={{ ...styles.legendDot, backgroundColor: 'var(--primary, #C18553)' }} />
                   <span>Dine-In</span>
                 </div>
                 <div style={styles.legendItem}>
-                  <span style={{ ...styles.legendDot, backgroundColor: 'var(--primary, #3366CC)' }} />
+                  <span style={{ ...styles.legendDot, backgroundColor: 'var(--primary, #C18553)' }} />
                   <span>Takeaway</span>
                 </div>
                 <div style={styles.legendItem}>
@@ -1295,12 +1507,12 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                               )}
                               {takeawayH > 0 && (
                                 <div
-                                  style={{ height: `${takeawayH}px`, backgroundColor: 'var(--primary, #3366CC)' }}
+                                  style={{ height: `${takeawayH}px`, backgroundColor: 'var(--primary, #C18553)' }}
                                 />
                               )}
                               {dineInH > 0 && (
                                 <div
-                                  style={{ height: `${dineInH}px`, backgroundColor: 'var(--primary, #3366CC)' }}
+                                  style={{ height: `${dineInH}px`, backgroundColor: 'var(--primary, #C18553)' }}
                                 />
                               )}
                             </div>
@@ -1601,7 +1813,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                   header: 'Item Name',
                   render: (it) => (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, color: '#111827' }}>
-                      <Coffee size={16} color="#3366CC" />
+                      <Coffee size={16} color="#C18553" />
                       <span>{it.name}</span>
                     </div>
                   ),
@@ -1967,7 +2179,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'flex-start',
-                  borderBottom: '2px solid var(--primary, #3366CC)',
+                  borderBottom: '2px solid var(--primary, #C18553)',
                   paddingBottom: '20px',
                   marginBottom: '24px',
                   gap: '24px',
@@ -1975,8 +2187,8 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
               >
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                    <Coffee size={24} color="#3366CC" />
-                    <h1 style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: 'var(--text-primary, #37352F)' }}>
+                    <Coffee size={24} color="#C18553" />
+                    <h1 style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: 'var(--text-primary, #332218)' }}>
                       {settings?.restaurantName || 'Cafe & Bistro'}
                     </h1>
                   </div>
@@ -1998,7 +2210,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                       display: 'inline-block',
                       backgroundColor: '#FAF9F7',
                       border: '1px solid #E8E5DF',
-                      color: 'var(--primary, #3366CC)',
+                      color: 'var(--primary, #C18553)',
                       padding: '4px 10px',
                       borderRadius: '6px',
                       fontSize: '11px',
@@ -2029,7 +2241,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                     fontWeight: 700,
                     textTransform: 'uppercase',
                     letterSpacing: '0.06em',
-                    color: 'var(--primary, #3366CC)',
+                    color: 'var(--primary, #C18553)',
                     marginBottom: '10px',
                     display: 'flex',
                     alignItems: 'center',
@@ -2088,7 +2300,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                     }}
                   >
                     <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Average Order Value</div>
-                    <div style={{ fontSize: '20px', fontWeight: 800, color: '#2563EB', marginTop: '4px' }}>
+                    <div style={{ fontSize: '20px', fontWeight: 800, color: '#C18553', marginTop: '4px' }}>
                       {formatMoney(averageOrderValue)}
                     </div>
                     <div style={{ fontSize: '10px', color: '#94A3B8', marginTop: '2px' }}>Per settled bill</div>
@@ -2250,7 +2462,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                     fontWeight: 700,
                     textTransform: 'uppercase',
                     letterSpacing: '0.06em',
-                    color: 'var(--primary, #3366CC)',
+                    color: 'var(--primary, #C18553)',
                     marginBottom: '10px',
                   }}
                 >
@@ -2339,7 +2551,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                       fontWeight: 700,
                       textTransform: 'uppercase',
                       letterSpacing: '0.06em',
-                      color: 'var(--primary, #3366CC)',
+                      color: 'var(--primary, #C18553)',
                     }}
                   >
                     5. Verified Transactions Ledger
@@ -2529,7 +2741,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                   padding: '8px 18px',
                   borderRadius: '8px',
                   border: 'none',
-                  backgroundColor: 'var(--primary, #3366CC)',
+                  backgroundColor: 'var(--primary, #C18553)',
                   color: '#FFFFFF',
                   fontSize: '13px',
                   fontWeight: 600,
@@ -2558,7 +2770,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     padding: 'clamp(16px, 2.5vw, 28px) clamp(12px, 2.5vw, 32px)',
     boxSizing: 'border-box',
     fontFamily: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
   },
   headerRow: {
     display: 'flex',
@@ -2576,7 +2788,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   mainTitle: {
     fontSize: '26px',
     fontWeight: '800',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     margin: 0,
     letterSpacing: '-0.5px',
   },
@@ -2585,7 +2797,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     alignItems: 'center',
     gap: '6px',
     backgroundColor: '#ECFDF5',
-    color: 'var(--primary, #3366CC)',
+    color: 'var(--primary, #C18553)',
     padding: '3px 9px',
     borderRadius: '12px',
     fontSize: '11px',
@@ -2595,7 +2807,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '6px',
     height: '6px',
     borderRadius: '50%',
-    backgroundColor: 'var(--primary, #3366CC)',
+    backgroundColor: 'var(--primary, #C18553)',
   },
   subTitle: {
     fontSize: '13px',
@@ -2622,7 +2834,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     outline: 'none',
     fontSize: '13px',
     fontWeight: '600',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     backgroundColor: 'transparent',
     cursor: 'pointer',
   },
@@ -2639,7 +2851,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     border: 'none',
     outline: 'none',
     fontSize: '12px',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     cursor: 'pointer',
     backgroundColor: 'transparent',
   },
@@ -2657,7 +2869,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     display: 'flex',
     alignItems: 'center',
     gap: '6px',
-    backgroundColor: 'var(--primary, #3366CC)',
+    backgroundColor: 'var(--primary, #C18553)',
     color: '#FFFFFF',
     border: 'none',
     padding: '8px 16px',
@@ -2700,7 +2912,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   kpiValue: {
     fontSize: '22px',
     fontWeight: '800',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     marginTop: '2px',
     letterSpacing: '-0.5px',
   },
@@ -2735,13 +2947,13 @@ const styles: { [key: string]: React.CSSProperties } = {
     transition: 'all 0.15s ease',
   },
   activeTabButton: {
-    backgroundColor: 'var(--primary, #3366CC)',
+    backgroundColor: 'var(--primary, #C18553)',
     color: '#FFFFFF',
     boxShadow: '0 2px 6px rgba(9, 51, 29, 0.25)',
   },
   inactiveTabButton: {
     backgroundColor: 'transparent',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
   },
   tabContentStack: {
     display: 'flex',
@@ -2779,7 +2991,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   cardTitle: {
     fontSize: '16px',
     fontWeight: '800',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     margin: 0,
   },
   cardSubtitle: {
@@ -2936,7 +3148,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     gap: '6px',
     background: 'none',
     border: 'none',
-    color: 'var(--primary, #3366CC)',
+    color: 'var(--primary, #C18553)',
     fontWeight: '750',
     fontSize: '0.86rem',
     cursor: 'pointer',
@@ -2976,7 +3188,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   td: {
     padding: '15px 16px',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     verticalAlign: 'middle',
     fontSize: '0.96rem',
   },
@@ -2998,7 +3210,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   tdItemName: {
     padding: '15px 16px',
     fontWeight: '750',
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--text-primary, #332218)',
     fontSize: '1rem',
     display: 'flex',
     alignItems: 'center',
@@ -3023,7 +3235,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   tdRevenue: {
     padding: '15px 16px',
     fontWeight: '800',
-    color: 'var(--primary, #3366CC)',
+    color: 'var(--primary, #C18553)',
     fontSize: '1.08rem',
     fontVariantNumeric: 'tabular-nums',
     verticalAlign: 'middle',
@@ -3124,7 +3336,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     display: 'flex',
     alignItems: 'center',
     gap: '6px',
-    backgroundColor: 'var(--primary, #3366CC)',
+    backgroundColor: 'var(--primary, #C18553)',
     color: '#FFFFFF',
     border: 'none',
     padding: '8px 16px',
@@ -3147,7 +3359,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   miniBar: {
     height: '100%',
-    backgroundColor: 'var(--primary, #3366CC)',
+    backgroundColor: 'var(--primary, #C18553)',
     borderRadius: '3px',
   },
   shareText: {

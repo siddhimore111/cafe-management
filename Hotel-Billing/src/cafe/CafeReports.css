@@ -1,4 +1,5 @@
 @import './cafeUI.css';
+@import './CafeDashboard.css';
 
 /**
  * ============================================================================
@@ -15,7 +16,7 @@
   max-width: 100%;
   box-sizing: border-box;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   font-variant-numeric: tabular-nums;
 }
 
@@ -29,14 +30,14 @@
   background: var(--apple-surface, #FFFFFF);
   padding: 16px 20px;
   border-radius: var(--radius-xl, 10px);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
 }
 
 .reports-header-title {
   font-size: 1.5rem;
   font-weight: 700;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   margin: 0;
   letter-spacing: -0.02em;
 }
@@ -51,7 +52,7 @@
 
 .reports-kpi-card {
   background: var(--apple-surface, #FFFFFF);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: var(--radius-lg, 8px);
   padding: 18px;
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
@@ -63,14 +64,14 @@
 .reports-kpi-value {
   font-size: 1.6rem;
   font-weight: 700;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   margin-top: 4px;
 }
 
 /* 3. Section Chart & Breakdown Cards */
 .reports-card-section {
   background: var(--apple-surface, #FFFFFF);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: var(--radius-xl, 10px);
   padding: 20px;
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
@@ -79,7 +80,7 @@
 .reports-card-title {
   font-size: 1.1rem;
   font-weight: 700;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   margin: 0 0 16px;
 }
 
@@ -92,7 +93,7 @@
   padding: 12px 18px;
   background: var(--apple-surface, #FFFFFF);
   border-radius: var(--radius-xl, 10px);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
   flex-wrap: wrap;
   gap: 12px;
@@ -104,7 +105,7 @@
   right: 0;
   width: 290px;
   background: #FFFFFF;
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: 12px;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12), 0 4px 10px rgba(0, 0, 0, 0.04);
   padding: 8px;
@@ -163,8 +164,8 @@
 }
 
 .reports-nav-popup-item.active {
-  background: #EFF6FF;
-  color: #2563EB;
+  background: #FAF0E4;
+  color: #C18553;
   font-weight: 650;
 }
 
@@ -180,7 +181,316 @@
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 999px;
-  background: #EFF6FF;
-  color: #2563EB;
-  border: 1px solid #DBEAFE;
+  background: #FAF0E4;
+  color: #C18553;
+  border: 1px solid #E8CFB8;
+}
+
+
+/* ==========================================================================
+   CAFE REPORTS OVERVIEW ANIMATION SUITE (APPLE HIG + WARM NOTION PRECISION)
+   Aligned with CafeDashboard animation design language
+   ========================================================================== */
+
+/* Keyframe Animations */
+@keyframes cafeFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cafeIconEntrance {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cafeSubtleAttentionPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes cafeBarGrowUp {
+  from {
+    transform: scaleY(0);
+    opacity: 0.2;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes cafeDonutRotate {
+  from {
+    opacity: 0;
+    transform: scale(0.92) rotate(-110deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(-90deg);
+  }
+}
+
+/* Header Live Pulse */
+.reports-live-dot {
+  position: relative;
+}
+
+.reports-live-dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background-color: rgba(51, 102, 204, 0.4);
+  animation: cafeSubtleAttentionPulse 2.4s ease-in-out infinite;
+}
+
+/* KPI Summary Cards Animation & Interactivity */
+.reports-overview-kpi-card {
+  animation: cafeFadeSlideUp 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.22s ease;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.reports-overview-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.03);
+  border-color: var(--apple-border-hover, #D3D3D0) !important;
+}
+
+.reports-overview-kpi-card:nth-child(1) { animation-delay: 0ms; }
+.reports-overview-kpi-card:nth-child(2) { animation-delay: 60ms; }
+.reports-overview-kpi-card:nth-child(3) { animation-delay: 120ms; }
+.reports-overview-kpi-card:nth-child(4) { animation-delay: 180ms; }
+.reports-overview-kpi-card:nth-child(5) { animation-delay: 240ms; }
+
+.reports-overview-kpi-card [style*="border-radius: 8px"],
+.reports-overview-kpi-card [style*="borderRadius: 8px"] {
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: cafeIconEntrance 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.reports-overview-kpi-card:hover [style*="border-radius: 8px"],
+.reports-overview-kpi-card:hover [style*="borderRadius: 8px"] {
+  transform: scale(1.08);
+}
+
+/* Overview Panels */
+.reports-analytics-panel,
+.cafe-analytics-panel {
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.22s ease;
+  animation: cafeFadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.reports-analytics-panel:hover,
+.cafe-analytics-panel:hover {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05), 0 2px 6px rgba(0, 0, 0, 0.02);
+  border-color: var(--apple-border-hover, #D3D3D0);
+}
+
+.reports-trend-panel,
+.cafe-overview-middle-grid .cafe-analytics-panel:nth-child(1) {
+  animation-delay: 160ms;
+}
+
+.reports-payment-panel,
+.cafe-overview-middle-grid .cafe-analytics-panel:nth-child(2) {
+  animation-delay: 220ms;
+}
+
+.reports-topitems-panel {
+  animation-delay: 280ms;
+}
+
+/* Sales Trend Bar Chart Animation */
+.reports-bar-col {
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: bottom center;
+}
+
+.reports-bar-col:hover {
+  transform: translateY(-4px);
+}
+
+.reports-bar-col:hover .reports-bar-val {
+  color: var(--apple-accent, #C18553);
+  font-weight: 750;
+  transform: scale(1.06);
+}
+
+.reports-bar-val {
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.reports-stacked-bar {
+  transform-origin: bottom center;
+  animation: cafeBarGrowUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: height 0.5s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.reports-bar-col:hover .reports-stacked-bar {
+  box-shadow: 0 4px 12px rgba(51, 102, 204, 0.22);
+  filter: brightness(1.06);
+}
+
+.reports-zero-bar {
+  transition: background-color 0.2s ease;
+}
+
+.reports-bar-col:hover .reports-zero-bar {
+  background-color: #CBD5E1;
+}
+
+.reports-bar-xlabel {
+  transition: color 0.18s ease;
+}
+
+.reports-bar-col:hover .reports-bar-xlabel {
+  color: var(--apple-text-primary, #332218);
+  font-weight: 650;
+}
+
+/* Payment Breakdown Donut Animation & Interactivity */
+.cafe-payment-breakdown-body .cafe-donut-svg {
+  animation: cafeDonutEntrance 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: center center;
+}
+
+@keyframes cafeDonutEntrance {
+  0% {
+    opacity: 0;
+    transform: rotate(-135deg) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-90deg) scale(1);
+  }
+}
+
+.cafe-donut-segment {
+  transition: stroke-width 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.22s ease;
+  cursor: pointer;
+}
+
+.cafe-donut-center-readout {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+
+.cafe-tender-row:nth-child(1) { animation: cafeFadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) 120ms both; }
+.cafe-tender-row:nth-child(2) { animation: cafeFadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) 170ms both; }
+.cafe-tender-row:nth-child(3) { animation: cafeFadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) 220ms both; }
+.cafe-tender-row:nth-child(4) { animation: cafeFadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) 270ms both; }
+.cafe-tender-row:nth-child(5) { animation: cafeFadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) 320ms both; }
+
+/* Top Selling Items Table Animations */
+.reports-topitems-table .cafe-table-row {
+  animation: cafeFadeSlideUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease;
+}
+
+.reports-topitems-table .cafe-table-row:hover {
+  transform: translateX(3px);
+  background-color: #F8FAFC !important;
+}
+
+.reports-topitems-table tbody tr:nth-child(1) { animation-delay: 60ms; }
+.reports-topitems-table tbody tr:nth-child(2) { animation-delay: 110ms; }
+.reports-topitems-table tbody tr:nth-child(3) { animation-delay: 160ms; }
+.reports-topitems-table tbody tr:nth-child(4) { animation-delay: 210ms; }
+.reports-topitems-table tbody tr:nth-child(5) { animation-delay: 260ms; }
+
+/* Rank Badges */
+.reports-topitem-rank {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 850;
+  transition: transform 0.2s ease;
+}
+
+.reports-topitem-rank--1 {
+  background: #FEF3C7;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
+
+.reports-topitem-rank--2 {
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid #CBD5E1;
+}
+
+.reports-topitem-rank--3 {
+  background: #FFEDD5;
+  color: #C2410C;
+  border: 1px solid #FED7AA;
+}
+
+.reports-topitem-rank--other {
+  background: #F3F4F6;
+  color: #6B7280;
+  border: 1px solid #E5E7EB;
+}
+
+.reports-topitem-track {
+  height: 5.5px;
+  background: #E5E7EB;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.reports-topitem-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #C18553 0%, #DEC3AA 100%);
+  border-radius: 3px;
+  transition: width 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Accessibility: Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .reports-overview-kpi-card,
+  .reports-analytics-panel,
+  .reports-stacked-bar,
+  .reports-donut-svg,
+  .reports-donut-segment,
+  .reports-topitems-table .cafe-table-row,
+  .reports-topitem-fill,
+  .reports-live-dot::after {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
 }

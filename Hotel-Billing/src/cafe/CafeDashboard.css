@@ -6,55 +6,55 @@
 
 :root {
     /* Canvas & Surfaces */
-    --apple-canvas: #FFFFFF;
+    --apple-canvas: #FFF8F0;
     --apple-surface: #FFFFFF;
     --apple-surface-translucent: rgba(255, 255, 255, 0.96);
-    --apple-surface-inset: #F1F1EF;
+    --apple-surface-inset: #FAF0E4;
     --apple-surface-secondary: #FAF9F8;
     --apple-surface-hover: rgba(55, 53, 47, 0.05);
 
     /* Borders */
-    --apple-border: #E9E9E7;
+    --apple-border: #EEDFCF;
     --apple-border-subtle: rgba(55, 53, 47, 0.08);
-    --apple-border-hover: #D3D3D0;
-    --apple-border-focus: #3366CC;
+    --apple-border-hover: #DEC3AA;
+    --apple-border-focus: #C18553;
 
     /* Text */
-    --apple-text-primary: #37352F;
-    --apple-text-secondary: #787774;
-    --apple-text-tertiary: #9B9A97;
+    --apple-text-primary: #332218;
+    --apple-text-secondary: #7B6252;
+    --apple-text-tertiary: #9E8575;
     --apple-text-inverted: #FFFFFF;
 
     /* Ink Foundation */
-    --apple-accent: #3366CC;
-    --apple-accent-hover: #2952A3;
-    --apple-accent-light: #EBF1FA;
-    --apple-primary-btn: #3366CC;
-    --apple-primary-btn-hover: #2952A3;
-    --apple-primary-btn-active: #21458A;
+    --apple-accent: #C18553;
+    --apple-accent-hover: #A5663D;
+    --apple-accent-light: #FAF0E4;
+    --apple-primary-btn: #C18553;
+    --apple-primary-btn-hover: #A5663D;
+    --apple-primary-btn-active: #8C5B3D;
 
     /* Cafe brand aliases */
-    --cafe-primary: #3366CC;
-    --cafe-secondary: #37352F;
+    --cafe-primary: #C18553;
+    --cafe-secondary: #8C5B3D;
     --cafe-highlight: #787774;
-    --cafe-espresso: #37352F;
-    --cafe-roast: #3366CC;
-    --cafe-mocha: #37352F;
+    --cafe-espresso: #332218;
+    --cafe-roast: #8C5B3D;
+    --cafe-mocha: #8C5B3D;
     --cafe-walnut: #4E4C47;
-    --cafe-caramel: #9B620C;
-    --cafe-caramel-hover: #7E4F0A;
-    --cafe-caramel-light: #FBEDD6;
-    --cafe-crema: #F7F6F3;
-    --cafe-crema-subtle: #F1F1EF;
+    --cafe-caramel: #C18553;
+    --cafe-caramel-hover: #A5663D;
+    --cafe-caramel-light: #FAF0E4;
+    --cafe-crema: #FFF8F0;
+    --cafe-crema-subtle: #FAF0E4;
     --cafe-surface: #FFFFFF;
     --cafe-surface-glass: rgba(255, 255, 255, 0.96);
-    --cafe-border: #E9E9E7;
+    --cafe-border: #EEDFCF;
     --cafe-border-light: rgba(55, 53, 47, 0.08);
-    --cafe-border-focus: #3366CC;
-    --cafe-text-dark: #37352F;
-    --cafe-text-body: #787774;
-    --cafe-text-muted: #787774;
-    --cafe-text-light: #9B9A97;
+    --cafe-border-focus: #C18553;
+    --cafe-text-dark: #332218;
+    --cafe-text-body: #7B6252;
+    --cafe-text-muted: #9E8575;
+    --cafe-text-light: #DEC3AA;
 
     /* Status surfaces (table + KOT + badges) */
     --apple-status-avail-bg: #EDF3EC;
@@ -347,7 +347,7 @@
 }
 
 .cafe-btn--pos {
-    background-color: var(--primary, #3366CC);
+    background-color: var(--primary, #C18553);
     color: #FAF9F7;
     font-weight: var(--font-weight-heading);
     border: 1px solid rgba(212, 175, 55, 0.35);
@@ -355,7 +355,7 @@
 }
 
 .cafe-btn--pos:hover {
-    background-color: var(--primary-hover, #2952A3);
+    background-color: var(--primary-hover, #A5663D);
     box-shadow: 0 4px 14px rgba(23, 16, 68, 0.35);
 }
 
@@ -666,7 +666,7 @@
 }
 
 .cafe-filter-pill--active {
-    background-color: var(--primary, #3366CC);
+    background-color: var(--primary, #C18553);
     color: #FFFFFF;
     box-shadow: 0 2px 4px rgba(9, 51, 29, 0.25);
     font-weight: var(--font-weight-heading);
@@ -1049,9 +1049,9 @@
 }
 
 .cafe-kot-status-badge--pending {
-    background-color: #EFF6FF;
-    color: #1D4ED8;
-    border: 1px solid rgba(29, 78, 216, 0.15);
+    background-color: #FAF0E4;
+    color: #8C5B3D;
+    border: 1px solid rgba(140, 91, 61, 0.25);
 }
 
 .cafe-kot-status-badge--prep,
@@ -1424,7 +1424,7 @@ input[type="number"].form-control {
 }
 
 .cafe-segmented-btn--active {
-    background: var(--primary, #3366CC);
+    background: var(--primary, #C18553);
     color: #FFFFFF;
     box-shadow: 0 2px 4px rgba(9, 51, 29, 0.25);
     font-weight: 750;
@@ -2197,9 +2197,9 @@ input[type="number"].form-control {
 }
 
 .cafe-badge-pill--info {
-    background-color: #EFF6FF;
-    color: #1D4ED8;
-    border: 1px solid #BFDBFE;
+    background-color: #FAF0E4;
+    color: #8C5B3D;
+    border: 1px solid #E8CFB8;
 }
 
 .cafe-badge-pill--danger {
@@ -2443,8 +2443,8 @@ input[type="number"].form-control {
 
 /* Icon Color Variants */
 .cafe-overview-kpi-icon--blue {
-    background-color: #EBF1FA;
-    color: #3366CC;
+    background-color: #FAF0E4;
+    color: #C18553;
 }
 
 .cafe-overview-kpi-icon--emerald {
@@ -2774,7 +2774,7 @@ input[type="number"].form-control {
 .cafe-donut-center-share {
     font-size: 11px;
     font-weight: 700;
-    color: #3366CC;
+    color: #C18553;
 }
 
 .cafe-tender-list {
@@ -2944,7 +2944,7 @@ input[type="number"].form-control {
 
 .cafe-topitem-fill {
     height: 100%;
-    background: linear-gradient(90deg, #3366CC 0%, #60A5FA 100%);
+    background: linear-gradient(90deg, #C18553 0%, #DEC3AA 100%);
     border-radius: 3px;
     transition: width 0.75s cubic-bezier(0.16, 1, 0.3, 1);
 }

@@ -17,7 +17,7 @@
   margin: 0 auto;
   box-sizing: border-box;
   font-family: var(--font-sans, 'Inter', system-ui, -apple-system, sans-serif);
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   font-variant-numeric: tabular-nums;
   padding-bottom: 40px;
 }
@@ -34,7 +34,7 @@
   background: var(--apple-surface, #FFFFFF);
   padding: 18px 24px;
   border-radius: var(--radius-xl, 12px);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
 }
 
@@ -48,7 +48,7 @@
 .payments-header-title {
   font-size: 1.65rem;
   font-weight: 750;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   margin: 0;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -67,7 +67,7 @@
 }
 
 .payments-header-subtitle {
-  color: var(--apple-text-secondary, #787774);
+  color: var(--apple-text-secondary, #7B6252);
   font-size: 0.85rem;
   margin: 4px 0 0 0;
   line-height: 1.4;
@@ -92,7 +92,7 @@
 
 .payments-kpi-card {
   background: var(--apple-surface, #FFFFFF);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: var(--radius-lg, 10px);
   padding: 18px 20px;
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
@@ -120,7 +120,7 @@
 }
 
 .payments-kpi-card--methods {
-  border-left: 4px solid var(--cafe-primary, #3366CC);
+  border-left: 4px solid var(--cafe-primary, #C18553);
 }
 
 .payments-kpi-card__top {
@@ -132,7 +132,7 @@
 .payments-kpi-card__label {
   font-size: 0.82rem;
   font-weight: 600;
-  color: var(--apple-text-secondary, #787774);
+  color: var(--apple-text-secondary, #7B6252);
   letter-spacing: 0.01em;
 }
 
@@ -157,14 +157,14 @@
 }
 
 .payments-kpi-card__icon-wrap--blue {
-  background: var(--cafe-primary-subtle, #EBF1FA);
-  color: var(--cafe-primary, #3366CC);
+  background: var(--cafe-primary-subtle, #FAF0E4);
+  color: var(--cafe-primary, #C18553);
 }
 
 .payments-kpi-card__value {
   font-size: 1.65rem;
   font-weight: 750;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
@@ -186,7 +186,7 @@
 }
 
 .payments-kpi-card__subtext--muted {
-  color: var(--apple-text-secondary, #787774);
+  color: var(--apple-text-secondary, #7B6252);
 }
 
 /* ==========================================================================
@@ -194,7 +194,7 @@
    ========================================================================== */
 .payments-queue-card {
   background: var(--apple-surface, #FFFFFF);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: var(--radius-xl, 12px);
   padding: 20px;
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
@@ -216,7 +216,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
 }
 
 .payments-queue-grid {
@@ -226,8 +226,8 @@
 }
 
 .payments-bill-tile {
-  background: var(--apple-surface-secondary, #FAF9F8);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  background: var(--apple-surface-secondary, #FDF9F3);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: var(--radius-lg, 10px);
   padding: 16px;
   display: flex;
@@ -253,7 +253,7 @@
 .payments-bill-tile__number {
   font-weight: 750;
   font-size: 0.95rem;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
 }
 
 .payments-bill-tile__badge {
@@ -268,14 +268,14 @@
 
 .payments-bill-tile__meta {
   font-size: 0.78rem;
-  color: var(--apple-text-secondary, #787774);
+  color: var(--apple-text-secondary, #7B6252);
   margin-top: 4px;
 }
 
 .payments-bill-tile__amount {
   font-size: 1.3rem;
   font-weight: 750;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   margin-top: 8px;
 }
 
@@ -290,7 +290,7 @@
    ========================================================================== */
 .payments-table-card {
   background: var(--apple-surface, #FFFFFF);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: var(--radius-xl, 12px);
   padding: 20px;
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
@@ -329,9 +329,9 @@
   padding-left: 36px;
   padding-right: 32px;
   font-size: 0.85rem;
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   background: #FFFFFF;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   border-radius: var(--radius-md, 8px);
   height: 38px;
   outline: none;
@@ -340,7 +340,7 @@
 }
 
 .payments-search-input:focus {
-  border-color: var(--cafe-primary, #3366CC);
+  border-color: var(--cafe-primary, #C18553);
   box-shadow: 0 0 0 2px var(--cafe-primary-ring, rgba(51, 102, 204, 0.2));
 }
 
@@ -360,7 +360,7 @@
 }
 
 .payments-search-clear:hover {
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
 }
 
 .payments-filter-group {
@@ -377,9 +377,9 @@
   gap: 8px;
   padding: 0 14px;
   border-radius: var(--radius-md, 8px);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   background: #FFFFFF;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
@@ -391,17 +391,17 @@
 
 .payments-filter-btn:hover {
   border-color: var(--apple-border-hover, #D3D3D0);
-  background: var(--apple-surface-secondary, #FAF9F8);
+  background: var(--apple-surface-secondary, #FDF9F3);
 }
 
 .payments-filter-btn--active {
-  border-color: var(--cafe-primary, #3366CC) !important;
-  background: var(--cafe-primary-subtle, #EBF1FA) !important;
-  color: var(--cafe-primary, #3366CC) !important;
+  border-color: var(--cafe-primary, #C18553) !important;
+  background: var(--cafe-primary-subtle, #FAF0E4) !important;
+  color: var(--cafe-primary, #C18553) !important;
 }
 
 .payments-filter-count-badge {
-  background: var(--cafe-primary, #3366CC);
+  background: var(--cafe-primary, #C18553);
   color: #FFFFFF;
   font-size: 0.70rem;
   font-weight: 700;
@@ -417,7 +417,7 @@
   z-index: 100;
   background-color: #FFFFFF;
   border-radius: var(--radius-md, 8px);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   box-shadow: 0 8px 24px rgba(15, 15, 15, 0.12);
   padding: 5px;
   display: flex;
@@ -436,7 +436,7 @@
   border-radius: var(--radius-sm, 6px);
   border: none;
   background: transparent;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   font-size: 0.84rem;
   font-weight: 500;
   cursor: pointer;
@@ -450,8 +450,8 @@
 }
 
 .payments-dropdown-item--selected {
-  background: var(--cafe-primary-subtle, #EBF1FA) !important;
-  color: var(--cafe-primary, #3366CC) !important;
+  background: var(--cafe-primary-subtle, #FAF0E4) !important;
+  color: var(--cafe-primary, #C18553) !important;
   font-weight: 600;
 }
 
@@ -462,11 +462,11 @@
   font-family: var(--font-mono, monospace);
   font-size: 0.82rem;
   font-weight: 700;
-  color: var(--cafe-primary, #3366CC);
-  background: var(--cafe-primary-subtle, #EBF1FA);
+  color: var(--cafe-primary, #C18553);
+  background: var(--cafe-primary-subtle, #FAF0E4);
   padding: 2px 6px;
   border-radius: 4px;
-  border: 1px solid var(--cafe-primary-border, #CCE0F5);
+  border: 1px solid var(--cafe-primary-border, #E8CFB8);
 }
 
 .cafe-badge-pill {
@@ -503,8 +503,8 @@
    6. SETTLEMENT MODAL (COLLECT PAYMENT)
    ========================================================================== */
 .payments-summary-banner {
-  background: var(--apple-surface-secondary, #FAF9F8);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  background: var(--apple-surface-secondary, #FDF9F3);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: var(--radius-lg, 10px);
   padding: 16px 18px;
 }
@@ -536,21 +536,21 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   background: #FFFFFF;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   user-select: none;
 }
 
 .payments-method-pill:hover {
-  border-color: var(--cafe-primary, #3366CC);
-  background: var(--apple-surface-secondary, #FAF9F8);
+  border-color: var(--cafe-primary, #C18553);
+  background: var(--apple-surface-secondary, #FDF9F3);
 }
 
 .payments-method-pill--selected {
-  border: 1.5px solid var(--cafe-primary, #3366CC) !important;
-  background: var(--cafe-primary-subtle, #EBF1FA) !important;
-  color: var(--cafe-primary, #3366CC) !important;
+  border: 1.5px solid var(--cafe-primary, #C18553) !important;
+  background: var(--cafe-primary-subtle, #FAF0E4) !important;
+  color: var(--cafe-primary, #C18553) !important;
   font-weight: 700;
   box-shadow: 0 1px 4px rgba(51, 102, 204, 0.18);
 }

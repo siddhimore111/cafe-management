@@ -15,7 +15,7 @@
   max-width: 100%;
   box-sizing: border-box;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   font-variant-numeric: tabular-nums;
 }
 
@@ -29,14 +29,14 @@
   background: var(--apple-surface, #FFFFFF);
   padding: 16px 20px;
   border-radius: var(--radius-xl, 10px);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
 }
 
 .menu-header-title {
   font-size: 1.5rem;
   font-weight: 700;
-  color: var(--apple-text-primary, #37352F);
+  color: var(--apple-text-primary, #332218);
   margin: 0;
   letter-spacing: -0.02em;
 }
@@ -57,9 +57,9 @@
   height: 34px;
   padding: 0 14px;
   border-radius: var(--radius-md, 6px);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   background: var(--apple-surface, #FFFFFF);
-  color: var(--apple-text-secondary, #787774);
+  color: var(--apple-text-secondary, #7B6252);
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
@@ -68,14 +68,14 @@
 }
 
 .menu-category-pill:hover {
-  background: rgba(55, 53, 47, 0.05);
-  color: var(--apple-text-primary, #37352F);
+  background: rgba(193, 133, 83, 0.08);
+  color: var(--apple-text-primary, #332218);
 }
 
 .menu-category-pill.active {
-  background: var(--primary, #3366CC);
+  background: var(--primary, #C18553);
   color: #FFFFFF;
-  border-color: var(--primary, #3366CC);
+  border-color: var(--primary, #C18553);
   font-weight: 600;
 }
 
@@ -84,7 +84,7 @@
 .menu-management-container .cafe-data-table,
 .menu-management-container .cafe-table-card {
   background: var(--apple-surface, #FFFFFF);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: var(--radius-xl, 10px);
   overflow: hidden;
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
@@ -111,7 +111,7 @@
 .menu-management-container .cafe-table-card:focus-within {
   transform: none !important;
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04)) !important;
-  border-color: var(--apple-border, #E9E9E7) !important;
+  border-color: var(--apple-border, #EEDFCF) !important;
   outline: none !important;
 }
 
@@ -152,7 +152,7 @@
 .menu-modal-tab-bar {
   display: flex;
   gap: 6px;
-  border-bottom: 1px solid var(--apple-border, #E9E9E7);
+  border-bottom: 1px solid var(--apple-border, #EEDFCF);
   padding-bottom: 12px;
   margin-bottom: 18px;
 }
@@ -165,7 +165,7 @@
   border-radius: var(--radius-md, 6px);
   border: none;
   background: transparent;
-  color: var(--apple-text-secondary, #787774);
+  color: var(--apple-text-secondary, #7B6252);
   font-size: 0.84rem;
   font-weight: 500;
   cursor: pointer;
@@ -173,19 +173,19 @@
 }
 
 .menu-modal-tab-btn:hover {
-  background: rgba(55, 53, 47, 0.05);
-  color: var(--apple-text-primary, #37352F);
+  background: rgba(193, 133, 83, 0.08);
+  color: var(--apple-text-primary, #332218);
 }
 
 .menu-modal-tab-btn.active {
-  background: var(--apple-surface-inset, #F1F1EF);
-  color: var(--apple-text-primary, #37352F);
+  background: var(--apple-surface-inset, #FAF0E4);
+  color: var(--apple-text-primary, #332218);
   font-weight: 600;
 }
 
 .menu-variant-card {
-  background: var(--apple-surface-secondary, #FAF9F8);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  background: var(--apple-surface-secondary, #FDF9F3);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: var(--radius-lg, 8px);
   padding: 14px;
   margin-bottom: 12px;
@@ -212,11 +212,11 @@
 }
 
 .cafe-custom-form-dropdown-item:hover {
-  background-color: #F1F5F9 !important;
-  color: #0F172A !important;
+  background-color: #FAF0E4 !important;
+  color: #332218 !important;
 }
 
 .cafe-custom-form-dropdown-item:focus-visible {
-  outline: 2px solid var(--primary, #3366CC);
+  outline: 2px solid var(--primary, #C18553);
   outline-offset: -1px;
 }

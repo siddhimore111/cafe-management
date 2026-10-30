@@ -12,6 +12,7 @@ import {
   CheckCircle,
   Clock,
   Printer,
+  Zap,
   Search,
   ArrowRight,
   TrendingUp,
@@ -31,6 +32,9 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import { useCafeLanguage } from './useCafeLanguage';
+import { printBillHardware } from '../services/hardwarePrintService';
+import { bluetoothPrinterService } from '../services/bluetoothPrinterService';
+import { printBillViaBluetooth } from '../services/bluetoothPrintSlipService';
 import { Pagination } from '../common/Pagination';
 import {
   CafeTable,
@@ -375,6 +379,25 @@ export const Payments: React.FC = () => {
       setIsCollectModalOpen(false);
       setSelectedBillToPay(null);
 
+            // Auto-print receipt directly to physical thermal printer if configured
+      if (settings?.printReceiptOnPayment && res.bill?.id) {
+        const paperWidth = (settings?.paperWidth as any) || (settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm');
+        const copies = settings?.receiptCopies ? parseInt(settings.receiptCopies.replace(/\D/g, '')) || 1 : 1;
+        printBillHardware(res.bill.id, {
+          printerName: settings?.receiptPrinter,
+          paperWidth,
+          copies,
+          cutPaper: settings?.cutPaper ?? true,
+          openCashDrawer: selectedMethod === 'CASH' && (settings?.openCashDrawer ?? false),
+        })
+          .then((printRes) => {
+            if (printRes?.success) {
+              showToast('success', `Receipt auto-printed on ${printRes.printerUsed || 'thermal printer'}`);
+            }
+          })
+          .catch((err) => console.warn('Payments auto-print error:', err));
+      }
+
       // Open receipt for printing / viewing
       setActiveReceiptBill(res.bill);
       setActiveReceiptPayment(res.payment);
@@ -405,11 +428,66 @@ export const Payments: React.FC = () => {
     setIsReceiptModalOpen(true);
   };
 
-  const handlePrintReceipt = () => {
+  const [isPrintingDirect, setIsPrintingDirect] = useState<boolean>(false);
+
+  const handleBrowserPrint = () => {
     const clearPrintState = () => document.body.classList.remove('printing-receipt');
     document.body.classList.add('printing-receipt');
     window.addEventListener('afterprint', clearPrintState, { once: true });
     window.print();
+  };
+
+  const handleDirectHardwarePrint = async () => {
+    if (!activeReceiptBill) return;
+    setIsPrintingDirect(true);
+
+    // 1. Try Bluetooth Thermal Printer first (shows browser pairing dialog)
+    if (bluetoothPrinterService.isSupported()) {
+      try {
+        const printerName = await printBillViaBluetooth(activeReceiptBill, activeReceiptPayment, settings);
+        showToast('success', `Receipt printed successfully via Bluetooth (${printerName})!`);
+        setIsPrintingDirect(false);
+        return;
+      } catch (btErr: any) {
+        console.warn('Bluetooth receipt print error/cancelled:', btErr);
+        if (btErr?.name === 'NotFoundError' || btErr?.message?.includes('User cancelled')) {
+          showToast('info', 'Bluetooth printer selection was cancelled.');
+          setIsPrintingDirect(false);
+          return;
+        }
+      }
+    }
+
+    // 2. Fallback to OS direct hardware printer spooler
+    try {
+      const res = await printBillHardware(activeReceiptBill.id, {
+        printerName: settings?.receiptPrinter,
+        paperWidth: (settings?.paperWidth as any) || (settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm'),
+        copies: settings?.receiptCopies ? parseInt(settings.receiptCopies.replace(/\D/g, '')) || 1 : 1,
+        cutPaper: settings?.cutPaper ?? true,
+        openCashDrawer: settings?.openCashDrawer ?? false,
+      });
+
+      if (res?.success) {
+        showToast('success', `Receipt printed on ${res.printerUsed || 'thermal printer'}!`);
+      } else {
+        showToast('error', res?.message || 'Printer failed to print. Opening browser dialog.');
+        handleBrowserPrint();
+      }
+    } catch (err: any) {
+      showToast('error', 'Hardware print error. Falling back to browser print.');
+      handleBrowserPrint();
+    } finally {
+      setIsPrintingDirect(false);
+    }
+  };
+
+  const handlePrintReceipt = () => {
+    if (settings?.directPrintEnabled !== false) {
+      handleDirectHardwarePrint();
+    } else {
+      handleBrowserPrint();
+    }
   };
 
   // Export All Over Payment Reports - CSV
@@ -577,7 +655,7 @@ export const Payments: React.FC = () => {
       letter-spacing: -0.01em;
     }
     .restaurant-sub {
-      color: #1E293B; font-weight: 600;
+      color: #332218; font-weight: 600;
       font-size: 10px;
       margin: 1px 0;
     }
@@ -591,7 +669,7 @@ export const Payments: React.FC = () => {
     }
     .report-meta {
       font-size: 10px;
-      color: #1E293B; font-weight: 600;
+      color: #332218; font-weight: 600;
       text-align: right;
     }
     .kpi-row {
@@ -609,7 +687,7 @@ export const Payments: React.FC = () => {
     .kpi-label {
       font-size: 9px;
       font-weight: 700;
-      color: #1E293B; font-weight: 600;
+      color: #332218; font-weight: 600;
       text-transform: uppercase;
       margin-bottom: 2px;
     }
@@ -667,7 +745,7 @@ export const Payments: React.FC = () => {
     }
     .status-CANCELLED {
       background: #E2E8F0; color: #000000; font-weight: 800;
-      color: #1E293B; font-weight: 600;
+      color: #332218; font-weight: 600;
     }
     .text-right {
       text-align: right;
@@ -1034,6 +1112,7 @@ export const Payments: React.FC = () => {
         subtitle={dict.payments.subtitle}
         actions={
           <>
+
             <button
               type="button"
               onClick={handleRefresh}
@@ -1058,7 +1137,7 @@ export const Payments: React.FC = () => {
                   fontSize: '0.84rem',
                   padding: '7px 12px',
                   background: '#FFFFFF',
-                  borderColor: showDateDropdown ? '#2563EB' : undefined,
+                  borderColor: showDateDropdown ? '#C18553' : undefined,
                 }}
                 title="Filter payments by date range"
               >
@@ -1120,8 +1199,8 @@ export const Payments: React.FC = () => {
                           padding: '7px 10px',
                           border: 'none',
                           borderRadius: '6px',
-                          background: isSelected ? '#EFF6FF' : 'transparent',
-                          color: isSelected ? '#2563EB' : '#1E293B',
+                          background: isSelected ? '#FAF0E4' : 'transparent',
+                          color: isSelected ? '#C18553' : '#332218',
                           fontSize: '0.82rem',
                           fontWeight: isSelected ? 600 : 500,
                           cursor: 'pointer',
@@ -1129,7 +1208,7 @@ export const Payments: React.FC = () => {
                         }}
                       >
                         <span>{opt.label}</span>
-                        {isSelected && <Check size={14} color="#2563EB" />}
+                        {isSelected && <Check size={14} color="#C18553" />}
                       </button>
                     );
                   })}
@@ -1726,9 +1805,23 @@ export const Payments: React.FC = () => {
                     max={discountType === 'PERCENT' ? 100 : selectedBillToPay.subtotal}
                     value={discountValue}
                     onChange={(e) => {
-                      const v = e.target.value === '' ? '' : Math.max(0, Number(e.target.value));
+                      const raw = e.target.value;
+                      const v = raw === '' ? '' : Math.max(0, Number(raw));
                       setDiscountValue(v);
-                      if (paymentFormErrors.discount) {
+                      if (v !== '') {
+                        const dNum = Number(v);
+                        if (discountType === 'PERCENT' && (dNum < 0 || dNum > 100)) {
+                          setPaymentFormErrors((prev) => ({ ...prev, discount: 'Discount percentage must be between 0% and 100%.' }));
+                        } else if (discountType === 'FLAT' && (dNum < 0 || dNum > selectedBillToPay.subtotal)) {
+                          setPaymentFormErrors((prev) => ({ ...prev, discount: `Flat discount cannot exceed subtotal (₹${selectedBillToPay.subtotal.toFixed(2)}).` }));
+                        } else {
+                          setPaymentFormErrors((prev) => {
+                            const c = { ...prev };
+                            delete c.discount;
+                            return c;
+                          });
+                        }
+                      } else {
                         setPaymentFormErrors((prev) => {
                           const c = { ...prev };
                           delete c.discount;
@@ -1929,7 +2022,7 @@ export const Payments: React.FC = () => {
         title="Official Cafe Tax Invoice & Receipt"
       >
         {activeReceiptBill && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', color: '#1E293B' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', color: '#332218' }}>
             {Array.from({ length: Math.max(1, parseInt(settings?.receiptCopies || '1', 10) || 1) }).map((_, copyIdx, arr) => (
               <div
                 key={copyIdx}
@@ -2201,24 +2294,47 @@ export const Payments: React.FC = () => {
             </div>
             ))}
 
-            <div className="modal-footer" style={{ position: 'sticky', bottom: '-20px', margin: '16px -20px -20px -20px', padding: '14px 20px', backgroundColor: 'var(--apple-surface-secondary)', borderTop: '1px solid var(--apple-border)', zIndex: 10, display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button
-                type="button"
-                onClick={handlePrintReceipt}
-                className="cafe-btn cafe-btn--outline"
-              >
-                <Printer size={15} />
-                <span>
-                  Print Official Receipt {settings?.receiptCopies === '2' ? '(2 Copies)' : ''}
-                </span>
-              </button>
+            <div className="modal-footer" style={{ position: 'sticky', bottom: '-20px', margin: '16px -20px -20px -20px', padding: '14px 20px', backgroundColor: 'var(--apple-surface-secondary)', borderTop: '1px solid var(--apple-border)', zIndex: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
               <button
                 type="button"
                 onClick={() => setIsReceiptModalOpen(false)}
-                className="cafe-btn cafe-btn--primary"
+                className="cafe-btn cafe-btn--outline"
               >
-                Done
+                Close
               </button>
+
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={handleBrowserPrint}
+                  className="cafe-btn cafe-btn--outline"
+                  title="Open standard browser print dialog"
+                >
+                  <Printer size={15} />
+                  <span>Browser Dialog</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDirectHardwarePrint}
+                  disabled={isPrintingDirect}
+                  className="cafe-btn cafe-btn--primary"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    background: '#16A34A',
+                    borderColor: '#16A34A',
+                    color: '#FFFFFF',
+                  }}
+                  title="Direct 1-Click print to physical thermal printer"
+                >
+                  <Zap size={15} />
+                  <span>
+                    {isPrintingDirect ? 'Printing...' : `Direct Thermal Print ${settings?.receiptCopies === '2' ? '(2 Copies)' : ''}`}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         )}

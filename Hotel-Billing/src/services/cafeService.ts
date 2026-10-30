@@ -140,6 +140,8 @@ export const DEFAULT_CAFE_SETTINGS: CafeSettingsConfig = {
   barcodeScanner: 'Disabled',
   receiptCopies: '1',
   kotCopies: '1',
+  paperWidth: '80mm',
+  kotSoundAlert: true,
 
   // Payment Methods
   cashEnabled: true,

@@ -15,24 +15,36 @@ export const api = axios.create({
   },
 });
 
-// Attach Authorization Bearer token if present
+// Attach Authorization Bearer token if present (skip public auth endpoints)
 api.interceptors.request.use((config) => {
   try {
-    if (typeof localStorage !== 'undefined') {
+    const url = config.url || '';
+    const isPublicAuth =
+      url.includes('/auth/login') ||
+      url.includes('/auth/register') ||
+      config.headers?.Authorization === '';
+
+    if (!isPublicAuth && typeof localStorage !== 'undefined') {
       const token = localStorage.getItem('ajalkar_token');
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
       }
+    } else if (isPublicAuth && config.headers) {
+      delete config.headers.Authorization;
     }
   } catch {}
   return config;
 });
 
-// Response interceptor: propagate genuine API responses and handle auth expiration faithfully
+// Response interceptor: propagate genuine API responses and handle auth expiration/403 faithfully
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error?.response?.status === 401) {
+    const status = error?.response?.status;
+    const url = error.config?.url || '';
+    const isPublicAuth = url.includes('/auth/login') || url.includes('/auth/register');
+
+    if ((status === 401 || status === 403) && !isPublicAuth) {
       // Clear expired or invalid token to prevent repeated failed requests
       try {
         if (typeof localStorage !== 'undefined') {

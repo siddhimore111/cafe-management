@@ -1,245 +1,331 @@
 /* ==========================================================================
-   Cafe Product Toast Notification System (React Product UI)
-   Aligned 1:1 with CafeDashboard.tsx (Notion Warm Neutral + Apple HIG)
+   Cafe Product Pill Toast Notification System (React Product UI)
+   - Matches the sleek Apple / Linear Pill UI exactly
+   - 100% Pure CSS Hardware-Accelerated Animations
+   - Stack Piling (collapsed) + Fan-out (hover/focus)
+   - Fixed Top-Right positioning with zero overflow / zero right-edge clipping
+   ========================================================================== */
+
+:root {
+  --cafe-toast-bg: #FFFFFF;
+  --cafe-toast-fg: #0f172a;
+  --cafe-toast-border: rgba(0, 0, 0, 0.08);
+  --cafe-toast-shadow: 
+    0 4px 16px -2px rgba(15, 23, 42, 0.08),
+    0 2px 6px -1px rgba(15, 23, 42, 0.04),
+    0 0 0 1px rgba(15, 23, 42, 0.04);
+  
+  --cafe-toast-success-color: #2563eb;
+  --cafe-toast-error-color: #dc2626;
+  --cafe-toast-warning-color: #d97706;
+  --cafe-toast-info-color: #2563eb;
+
+  --cafe-toast-spring: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark {
+  --cafe-toast-bg: #1e293b;
+  --cafe-toast-fg: #f8fafc;
+  --cafe-toast-border: rgba(255, 255, 255, 0.12);
+  --cafe-toast-shadow: 
+    0 6px 20px -2px rgba(0, 0, 0, 0.4),
+    0 2px 8px -1px rgba(0, 0, 0, 0.25),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* ==========================================================================
+   Viewport Container
+   - Anchored at Top-Right (24px from top, 24px from right)
+   - Highest global z-index
    ========================================================================== */
 
 .cafe-toast-viewport {
-  position: fixed;
-  top: 24px;
-  right: 24px;
-  z-index: 99999;
+  position: fixed !important;
+  top: 24px !important;
+  right: 24px !important;
+  z-index: 2147483647 !important;
+  pointer-events: none;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  pointer-events: none;
-  max-width: 420px;
-  width: calc(100vw - 32px);
+  align-items: flex-end;
 }
 
 @media (max-width: 640px) {
   .cafe-toast-viewport {
-    top: 16px;
-    right: 16px;
-    left: 16px;
-    width: auto;
-    align-items: center;
+    top: 16px !important;
+    left: 16px !important;
+    right: 16px !important;
+    align-items: center !important;
   }
 }
 
-/* Individual Toast Card — Apple / Notion Clean Surface */
+/* ==========================================================================
+   Deck Slot Wrapper
+   ========================================================================== */
+
+.cafe-toast-slot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+  transition: 
+    transform 0.32s var(--cafe-toast-spring),
+    opacity 0.24s ease;
+  will-change: transform, opacity;
+  transform-origin: top right;
+  transform: translate3d(0, var(--toast-y, 0px), 0) scale(var(--toast-scale, 1));
+}
+
+@media (max-width: 640px) {
+  .cafe-toast-slot {
+    left: 50%;
+    right: auto;
+    justify-content: center;
+    transform-origin: top center;
+    transform: translate3d(-50%, var(--toast-y, 0px), 0) scale(var(--toast-scale, 1));
+  }
+}
+
+/* ==========================================================================
+   Sleek Pill Card Component (Matches User Screenshots Exactly)
+   ========================================================================== */
+
 .cafe-toast-card {
   pointer-events: auto;
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px 12px 14px;
-  border-radius: 12px;
-  background: #FFFFFF;
-  color: #37352F;
-  border: 1px solid #E9E9E7;
-  box-shadow: 
-    0 10px 30px -4px rgba(15, 15, 15, 0.1),
-    0 4px 8px -2px rgba(15, 15, 15, 0.04);
-  backdrop-filter: blur(12px);
+  gap: 9px;
+  height: 38px;
+  padding: 0 14px 0 12px;
+  border-radius: 9999px;
+  background: var(--cafe-toast-bg);
+  color: var(--cafe-toast-fg);
+  border: 1px solid var(--cafe-toast-border);
+  box-shadow: var(--cafe-toast-shadow);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  font-size: 0.86rem;
-  line-height: 1.4;
-  overflow: hidden;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-  animation: cafeToastSlideDown 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  will-change: transform, opacity;
+  user-select: none;
+  cursor: pointer;
+  white-space: nowrap;
+  animation: cafeToastPillIn 0.28s var(--cafe-toast-spring) forwards;
+  transition: 
+    box-shadow 0.18s ease,
+    transform 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .cafe-toast-card:hover {
-  transform: translateY(-2px);
   box-shadow: 
-    0 14px 34px -4px rgba(15, 15, 15, 0.14),
-    0 6px 12px -2px rgba(15, 15, 15, 0.06);
-  border-color: #D3D3D0;
+    0 8px 24px -2px rgba(15, 23, 42, 0.12),
+    0 3px 8px -1px rgba(15, 23, 42, 0.06),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
 }
 
+.cafe-toast-card:active {
+  transform: scale(0.98);
+}
+
+/* Exit State */
 .cafe-toast-card--exiting {
-  animation: cafeToastSlideUp 0.3s cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: cafeToastPillOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards !important;
 }
 
-/* Variant Accents Aligned with CafeDashboard Colors */
+/* ==========================================================================
+   Glyphs / Status Icons (Exact match with images)
+   ========================================================================== */
 
-/* SUCCESS: #2A6836 / #EDF3EC */
-.cafe-toast-card--success {
-  border-left: 4px solid #2A6836;
-}
-
-.cafe-toast-card--success .cafe-toast-icon-wrap {
-  background: #EDF3EC;
-  color: #2A6836;
-  border: 1px solid #D3E5D2;
-}
-
-/* ERROR: #C43827 / #FFEAE7 */
-.cafe-toast-card--error {
-  border-left: 4px solid #C43827;
-}
-
-.cafe-toast-card--error .cafe-toast-icon-wrap {
-  background: #FFEAE7;
-  color: #C43827;
-  border: 1px solid #FFD2CC;
-}
-
-/* WARNING: #9B620C / #FBEDD6 */
-.cafe-toast-card--warning {
-  border-left: 4px solid #9B620C;
-}
-
-.cafe-toast-card--warning .cafe-toast-icon-wrap {
-  background: #FBEDD6;
-  color: #9B620C;
-  border: 1px solid #F3DCB4;
-}
-
-/* INFO / DEFAULT: #3366CC / #EBF1FA */
-.cafe-toast-card--info {
-  border-left: 4px solid #3366CC;
-}
-
-.cafe-toast-card--info .cafe-toast-icon-wrap {
-  background: #EBF1FA;
-  color: #3366CC;
-  border: 1px solid #CFE6F2;
-}
-
-/* Icon Container */
-.cafe-toast-icon-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  flex-shrink: 0;
-}
-
-/* Content */
-.cafe-toast-content {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.cafe-toast-title {
-  font-weight: 700;
-  font-size: 0.8rem;
-  letter-spacing: -0.01em;
-  color: #37352F;
-}
-
-.cafe-toast-message {
-  font-weight: 600;
-  font-size: 0.85rem;
-  color: #37352F;
-  word-break: break-word;
-}
-
-/* Deduplication Badge (e.g., ×2) */
-.cafe-toast-count-badge {
+.cafe-toast-glyph-wrap {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 1px 7px;
-  border-radius: 9999px;
-  background: #F1F1EF;
-  color: #37352F;
-  border: 1px solid #E9E9E7;
-  font-size: 0.72rem;
-  font-weight: 750;
-  margin-left: 6px;
-  letter-spacing: 0.02em;
+  flex-shrink: 0;
 }
 
-/* Close Button */
-.cafe-toast-close-btn {
-  display: flex;
+/* Success: Solid filled blue circle with white checkmark (Image 3) */
+.cafe-toast-icon--success {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+/* Error: Red outline circle with exclamation mark (Image 2) */
+.cafe-toast-icon--error {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #dc2626;
+  flex-shrink: 0;
+}
+
+/* Warning: Amber outline circle with exclamation mark */
+.cafe-toast-icon--warning {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #d97706;
+  flex-shrink: 0;
+}
+
+/* Info: Blue outline circle with 'i' mark (Image 1) */
+.cafe-toast-icon--info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+/* Spinner for pending/loading */
+.cafe-toast-icon--spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid #2563eb;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: cafeToastSpin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Pill Message & Duplicate Count Badge
+   ========================================================================== */
+
+.cafe-toast-message {
+  font-weight: 450;
+  font-size: 0.855rem;
+  color: var(--cafe-toast-fg);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.cafe-toast-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  margin-left: 4px;
+  border-radius: 9999px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--cafe-toast-fg);
+}
+
+.dark .cafe-toast-count-pill {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* Action button inside pill (if present) */
+.cafe-toast-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 10px;
   height: 24px;
+  margin-left: 4px;
+  border-radius: 9999px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.cafe-toast-action-btn:hover {
+  background: #1e293b;
+}
+
+.dark .cafe-toast-action-btn {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+/* Dismiss X button */
+.cafe-toast-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
   padding: 0;
+  margin-left: 2px;
   border: none;
   background: transparent;
-  color: #787774;
-  border-radius: 6px;
+  color: #94a3b8;
+  border-radius: 50%;
   cursor: pointer;
   flex-shrink: 0;
   transition: all 0.15s ease;
 }
 
 .cafe-toast-close-btn:hover {
-  background: #F1F1EF;
-  color: #37352F;
+  color: var(--cafe-toast-fg);
+  background: rgba(0, 0, 0, 0.06);
 }
 
-/* Progress Countdown Bar */
-.cafe-toast-progress-bar {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 2.5px;
-  width: 100%;
-  background: #F1F1EF;
+.dark .cafe-toast-close-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
 }
 
-.cafe-toast-progress-fill {
-  height: 100%;
-  animation: cafeToastProgress 1s linear forwards;
-}
+/* ==========================================================================
+   Pure CSS Animations
+   ========================================================================== */
 
-.cafe-toast-card--success .cafe-toast-progress-fill {
-  background: #2A6836;
-}
-
-.cafe-toast-card--error .cafe-toast-progress-fill {
-  background: #C43827;
-}
-
-.cafe-toast-card--warning .cafe-toast-progress-fill {
-  background: #9B620C;
-}
-
-.cafe-toast-card--info .cafe-toast-progress-fill {
-  background: #3366CC;
-}
-
-/* Animations */
-@keyframes cafeToastSlideDown {
+@keyframes cafeToastPillIn {
   0% {
     opacity: 0;
-    transform: translateY(-16px) scale(0.97);
+    transform: translate3d(0, -12px, 0) scale(0.94);
+    filter: blur(3px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
   }
 }
 
-@keyframes cafeToastSlideUp {
+@keyframes cafeToastPillOut {
   0% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translateY(-12px) scale(0.97);
+    transform: translate3d(0, -10px, 0) scale(0.92);
   }
 }
 
-@keyframes cafeToastProgress {
+@keyframes cafeToastSpin {
   0% {
-    width: 100%;
+    transform: rotate(0deg);
   }
   100% {
-    width: 0%;
+    transform: rotate(360deg);
+  }
+}
+
+/* Reduced Motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .cafe-toast-card,
+  .cafe-toast-slot,
+  .cafe-toast-card--exiting {
+    animation: none !important;
+    transition: opacity 0.15s ease !important;
   }
 }

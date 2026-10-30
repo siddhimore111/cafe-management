@@ -347,7 +347,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
       {/* Header Banner */}
       <div
         style={{
-          background: 'var(--primary, #3366CC)',
+          background: 'var(--primary, #C18553)',
           borderRadius: '16px',
           padding: '20px 24px',
           color: '#FFFFFF',
@@ -482,7 +482,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                         padding: '8px 12px',
                         borderRadius: '6px',
                         border: 'none',
-                        background: isSelected ? 'var(--primary, #3366CC)' : 'transparent',
+                        background: isSelected ? 'var(--primary, #C18553)' : 'transparent',
                         color: isSelected ? '#FFFFFF' : '#1C1917',
                         fontSize: '0.82rem',
                         fontWeight: isSelected ? 700 : 500,
@@ -494,7 +494,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                       onMouseEnter={(e) => {
                         if (!isSelected) {
                           e.currentTarget.style.background = '#F5EFE6';
-                          e.currentTarget.style.color = 'var(--primary, #3366CC)';
+                          e.currentTarget.style.color = 'var(--primary, #C18553)';
                         }
                       }}
                       onMouseLeave={(e) => {
@@ -564,7 +564,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
             className="btn btn-sm"
             style={{
               background: '#FFFFFF',
-              color: 'var(--primary, #3366CC)',
+              color: 'var(--primary, #C18553)',
               border: 'none',
               display: 'inline-flex',
               alignItems: 'center',
@@ -615,7 +615,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 borderRadius: '10px 10px 0 0',
                 border: isAct ? 'none' : '1px solid #E8E5DF',
                 borderBottom: 'none',
-                background: isAct ? 'var(--primary, #3366CC)' : 'var(--bg-secondary, #F7F7F5)',
+                background: isAct ? 'var(--primary, #C18553)' : 'var(--bg-secondary, #F7F7F5)',
                 color: isAct ? '#FFFFFF' : '#171044',
                 fontWeight: isAct ? 800 : 600,
                 fontSize: '0.84rem',
@@ -670,12 +670,12 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
               <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '2px' }}>{salesReport.totalInvoices} Invoices Issued</div>
             </div>
 
-            <div style={{ background: '#EFF6FF', padding: '14px', borderRadius: '12px', border: '1px solid #DBEAFE' }}>
-              <div style={{ fontSize: '0.74rem', color: '#1E40AF', fontWeight: 700, textTransform: 'uppercase' }}>Central GST (CGST)</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1E40AF', marginTop: '4px' }}>
+            <div style={{ background: '#FAF0E4', padding: '14px', borderRadius: '12px', border: '1px solid #E8CFB8' }}>
+              <div style={{ fontSize: '0.74rem', color: '#8C5B3D', fontWeight: 700, textTransform: 'uppercase' }}>Central GST (CGST)</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#8C5B3D', marginTop: '4px' }}>
                 ₹{Number(salesReport.totalCgst || 0).toFixed(2)}
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#3B82F6', marginTop: '2px' }}>Central share (50%)</div>
+              <div style={{ fontSize: '0.72rem', color: '#8C5B3D', marginTop: '2px' }}>Central share (50%)</div>
             </div>
 
             <div style={{ background: '#ECFDF5', padding: '14px', borderRadius: '12px', border: '1px solid #BBF7D0' }}>
@@ -733,7 +733,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   className="btn btn-sm"
                   style={{
                     background: '#FAF9F7',
-                    color: 'var(--text-primary, #37352F)',
+                    color: 'var(--text-primary, #332218)',
                     border: '1px solid #E8E5DF',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -754,7 +754,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   onClick={() => handlePrint('sales')}
                   className="btn btn-sm"
                   style={{
-                    background: 'var(--primary, #3366CC)',
+                    background: 'var(--primary, #C18553)',
                     color: '#FFFFFF',
                     border: 'none',
                     display: 'inline-flex',
@@ -842,7 +842,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   header: 'CGST',
                   align: 'right',
                   render: (inv) => (
-                    <span style={{ fontWeight: 600, color: '#1E40AF', fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ fontWeight: 600, color: '#8C5B3D', fontVariantNumeric: 'tabular-nums' }}>
                       ₹{Number(inv.cgst).toFixed(2)}
                     </span>
                   ),
@@ -872,7 +872,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   header: 'Total Amount',
                   align: 'right',
                   render: (inv) => (
-                    <span style={{ fontWeight: 700, color: 'var(--primary, #3366CC)', fontSize: '1.05rem', fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ fontWeight: 700, color: 'var(--primary, #C18553)', fontSize: '1.05rem', fontVariantNumeric: 'tabular-nums' }}>
                       ₹{Number(inv.invoiceTotal).toFixed(2)}
                     </span>
                   ),
@@ -954,7 +954,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   className="btn btn-sm"
                   style={{
                     background: '#FAF9F7',
-                    color: 'var(--text-primary, #37352F)',
+                    color: 'var(--text-primary, #332218)',
                     border: '1px solid #E8E5DF',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -975,7 +975,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   onClick={() => handlePrint('purchases')}
                   className="btn btn-sm"
                   style={{
-                    background: 'var(--primary, #3366CC)',
+                    background: 'var(--primary, #C18553)',
                     color: '#FFFFFF',
                     border: 'none',
                     display: 'inline-flex',
@@ -1025,7 +1025,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                     <div>
                       <div className="cafe-table-entity-name">{inv.supplierName}</div>
                       {inv.supplierGstin && (
-                        <div style={{ fontSize: '0.82rem', color: '#2563EB', fontWeight: 700, marginTop: '2px' }}>
+                        <div style={{ fontSize: '0.82rem', color: '#C18553', fontWeight: 700, marginTop: '2px' }}>
                           GSTIN: {inv.supplierGstin}
                         </div>
                       )}
@@ -1057,7 +1057,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   header: 'CGST',
                   align: 'right',
                   render: (inv) => (
-                    <span style={{ fontWeight: 600, color: '#1E40AF', fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ fontWeight: 600, color: '#8C5B3D', fontVariantNumeric: 'tabular-nums' }}>
                       ₹{Number(inv.cgst).toFixed(2)}
                     </span>
                   ),
@@ -1136,9 +1136,9 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 ₹{Number(hsnReport.totalTaxableValue || 0).toFixed(2)}
               </div>
             </div>
-            <div style={{ background: '#EFF6FF', padding: '14px', borderRadius: '12px', border: '1px solid #DBEAFE' }}>
-              <div style={{ fontSize: '0.74rem', color: '#1E40AF', fontWeight: 700, textTransform: 'uppercase' }}>Total CGST</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1E40AF', marginTop: '4px' }}>
+            <div style={{ background: '#FAF0E4', padding: '14px', borderRadius: '12px', border: '1px solid #E8CFB8' }}>
+              <div style={{ fontSize: '0.74rem', color: '#8C5B3D', fontWeight: 700, textTransform: 'uppercase' }}>Total CGST</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#8C5B3D', marginTop: '4px' }}>
                 ₹{Number(hsnReport.totalCgst || 0).toFixed(2)}
               </div>
             </div>
@@ -1176,7 +1176,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   className="btn btn-sm"
                   style={{
                     background: '#FAF9F7',
-                    color: 'var(--text-primary, #37352F)',
+                    color: 'var(--text-primary, #332218)',
                     border: '1px solid #E8E5DF',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -1197,7 +1197,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   onClick={() => handlePrint('hsn')}
                   className="btn btn-sm"
                   style={{
-                    background: 'var(--primary, #3366CC)',
+                    background: 'var(--primary, #C18553)',
                     color: '#FFFFFF',
                     border: 'none',
                     display: 'inline-flex',
@@ -1232,7 +1232,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   header: 'HSN / SAC',
                   width: '120px',
                   render: (row) => (
-                    <span className="cafe-table-ref-code" style={{ color: 'var(--primary, #3366CC)' }}>
+                    <span className="cafe-table-ref-code" style={{ color: 'var(--primary, #C18553)' }}>
                       {row.hsnCode}
                     </span>
                   ),
@@ -1278,7 +1278,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   header: 'Taxable Value',
                   align: 'right',
                   render: (row) => (
-                    <span style={{ fontWeight: 600, color: 'var(--primary, #3366CC)', fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--primary, #C18553)', fontVariantNumeric: 'tabular-nums' }}>
                       ₹{Number(row.taxableValue).toFixed(2)}
                     </span>
                   ),
@@ -1298,7 +1298,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   header: 'CGST',
                   align: 'right',
                   render: (row) => (
-                    <span style={{ fontWeight: 600, color: '#1E40AF', fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ fontWeight: 600, color: '#8C5B3D', fontVariantNumeric: 'tabular-nums' }}>
                       ₹{Number(row.cgstAmount).toFixed(2)}
                     </span>
                   ),
@@ -1347,7 +1347,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 className="btn btn-sm"
                 style={{
                   background: '#FAF9F7',
-                  color: 'var(--text-primary, #37352F)',
+                  color: 'var(--text-primary, #332218)',
                   border: '1px solid #E8E5DF',
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -1368,7 +1368,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 onClick={() => handlePrint('gstr1')}
                 className="btn btn-sm"
                 style={{
-                  background: 'var(--primary, #3366CC)',
+                  background: 'var(--primary, #C18553)',
                   color: '#FFFFFF',
                   border: 'none',
                   display: 'inline-flex',
@@ -1396,7 +1396,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#0F172A' }}>
                   Table 4: B2B Tax Invoices
                 </h4>
-                <span style={{ fontSize: '0.72rem', background: '#DBEAFE', color: '#1E40AF', padding: '3px 8px', borderRadius: '12px', fontWeight: 700 }}>
+                <span style={{ fontSize: '0.72rem', background: '#E8CFB8', color: '#8C5B3D', padding: '3px 8px', borderRadius: '12px', fontWeight: 700 }}>
                   {gstr1Report.b2bInvoiceCount} Invoices
                 </span>
               </div>
@@ -1407,7 +1407,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
                   <span>Central GST (CGST):</span>
-                  <span style={{ fontWeight: 700, color: '#1E40AF' }}>₹{Number(gstr1Report.b2bCgst || 0).toFixed(2)}</span>
+                  <span style={{ fontWeight: 700, color: '#8C5B3D' }}>₹{Number(gstr1Report.b2bCgst || 0).toFixed(2)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
                   <span>State GST (SGST):</span>
@@ -1437,7 +1437,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
                   <span>Central GST (CGST):</span>
-                  <span style={{ fontWeight: 700, color: '#1E40AF' }}>₹{Number(gstr1Report.b2csCgst || 0).toFixed(2)}</span>
+                  <span style={{ fontWeight: 700, color: '#8C5B3D' }}>₹{Number(gstr1Report.b2csCgst || 0).toFixed(2)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
                   <span>State GST (SGST):</span>
@@ -1530,9 +1530,9 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 ₹{Number(gstr2bReport.itcAvailableIn2B || 0).toFixed(2)}
               </div>
             </div>
-            <div style={{ background: '#EFF6FF', padding: '14px', borderRadius: '12px', border: '1px solid #DBEAFE' }}>
-              <div style={{ fontSize: '0.74rem', color: '#1E40AF', fontWeight: 700, textTransform: 'uppercase' }}>Reconciled Claimable ITC</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1E40AF', marginTop: '4px' }}>
+            <div style={{ background: '#FAF0E4', padding: '14px', borderRadius: '12px', border: '1px solid #E8CFB8' }}>
+              <div style={{ fontSize: '0.74rem', color: '#8C5B3D', fontWeight: 700, textTransform: 'uppercase' }}>Reconciled Claimable ITC</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#8C5B3D', marginTop: '4px' }}>
                 ₹{Number(gstr2bReport.reconciledItcAmount || 0).toFixed(2)}
               </div>
             </div>
@@ -1565,7 +1565,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   className="btn btn-sm"
                   style={{
                     background: '#FAF9F7',
-                    color: 'var(--text-primary, #37352F)',
+                    color: 'var(--text-primary, #332218)',
                     border: '1px solid #E8E5DF',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -1586,7 +1586,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   onClick={() => handlePrint('gstr2b')}
                   className="btn btn-sm"
                   style={{
-                    background: 'var(--primary, #3366CC)',
+                    background: 'var(--primary, #C18553)',
                     color: '#FFFFFF',
                     border: 'none',
                     display: 'inline-flex',
@@ -1650,7 +1650,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   header: 'Books ITC',
                   align: 'right',
                   render: (row) => (
-                    <span style={{ fontWeight: 600, color: 'var(--primary, #3366CC)', fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ fontWeight: 600, color: 'var(--primary, #C18553)', fontVariantNumeric: 'tabular-nums' }}>
                       ₹{Number(row.booksTotalTax).toFixed(2)}
                     </span>
                   ),
@@ -1660,7 +1660,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   header: '2B ITC',
                   align: 'right',
                   render: (row) => (
-                    <span style={{ fontWeight: 600, color: '#1E40AF', fontVariantNumeric: 'tabular-nums' }}>
+                    <span style={{ fontWeight: 600, color: '#8C5B3D', fontVariantNumeric: 'tabular-nums' }}>
                       ₹{Number(row.gstr2bTotalTax).toFixed(2)}
                     </span>
                   ),
@@ -1734,9 +1734,9 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
             </div>
 
             <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{ background: '#EFF6FF', padding: '10px 16px', borderRadius: '10px', textAlign: 'center' }}>
-                <div style={{ fontSize: '0.72rem', color: '#1E40AF', fontWeight: 700 }}>CGST Payable</div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 850, color: '#1E40AF' }}>₹{Number(gstr3bReport.netPayableCgst || 0).toFixed(2)}</div>
+              <div style={{ background: '#FAF0E4', padding: '10px 16px', borderRadius: '10px', textAlign: 'center' }}>
+                <div style={{ fontSize: '0.72rem', color: '#8C5B3D', fontWeight: 700 }}>CGST Payable</div>
+                <div style={{ fontSize: '1.1rem', fontWeight: 850, color: '#8C5B3D' }}>₹{Number(gstr3bReport.netPayableCgst || 0).toFixed(2)}</div>
               </div>
               <div style={{ background: '#ECFDF5', padding: '10px 16px', borderRadius: '10px', textAlign: 'center' }}>
                 <div style={{ fontSize: '0.72rem', color: '#15803D', fontWeight: 700 }}>SGST Payable</div>
@@ -1749,7 +1749,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   className="btn btn-sm"
                   style={{
                     background: '#FAF9F7',
-                    color: 'var(--text-primary, #37352F)',
+                    color: 'var(--text-primary, #332218)',
                     border: '1px solid #E8E5DF',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -1770,7 +1770,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   onClick={() => handlePrint('gstr3b')}
                   className="btn btn-sm"
                   style={{
-                    background: 'var(--primary, #3366CC)',
+                    background: 'var(--primary, #C18553)',
                     color: '#FFFFFF',
                     border: 'none',
                     display: 'inline-flex',
@@ -1803,7 +1803,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   <span style={{ color: '#475569' }}>Total Taxable Value (Food &amp; Services):</span>
                   <span style={{ fontWeight: 750 }}>₹{Number(gstr3bReport.outwardTaxableValue || 0).toFixed(2)}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#1E40AF' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C5B3D' }}>
                   <span>Central Tax (CGST):</span>
                   <span style={{ fontWeight: 750 }}>₹{Number(gstr3bReport.outwardCgst || 0).toFixed(2)}</span>
                 </div>
@@ -1836,7 +1836,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                   <span>Less: Ineligible ITC / Blocked (Sec 17(5)):</span>
                   <span style={{ fontWeight: 750 }}>&minus; ₹{Number(gstr3bReport.itcIneligibleTotal || 0).toFixed(2)}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#1E40AF' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C5B3D' }}>
                   <span>Net Eligible CGST:</span>
                   <span style={{ fontWeight: 750 }}>₹{Number(gstr3bReport.netItcCgst || 0).toFixed(2)}</span>
                 </div>

@@ -45,7 +45,7 @@ export const ResetModal: React.FC<ResetModalProps> = ({
           </div>
         </div>
 
-        <p style={{ color: 'var(--apple-text-secondary, #787774)', fontSize: '0.84rem', margin: 0 }}>
+        <p style={{ color: 'var(--apple-text-secondary, #7B6252)', fontSize: '0.84rem', margin: 0 }}>
           Are you sure you want to proceed with full cafe factory reset?
         </p>
 

@@ -50,6 +50,9 @@ export interface CafeAppDictionary {
     completed: string;
     pending: string;
     cancelled: string;
+    add?: string;
+    reset?: string;
+    totalItems?: string;
   };
   dashboard: {
     goodMorning: string;
@@ -97,6 +100,15 @@ export interface CafeAppDictionary {
     cleanCompleteBtn: string;
     orderNowBtn: string;
     settleBillBtn: string;
+    todaysSales?: string;
+    todaysOrders?: string;
+    averageOrderValue?: string;
+    pendingKots?: string;
+    salesTrend7Days?: string;
+    paymentTenderSplit?: string;
+    topSellingItems?: string;
+    tableOccupancyRate?: string;
+    tableTotal?: string;
   };
   pos: {
     dineIn: string;
@@ -132,6 +144,28 @@ export interface CafeAppDictionary {
     settleConfirmBtn: string;
     printBillBtn: string;
     officialTaxInvoice: string;
+    posTerminal?: string;
+    subtitle?: string;
+    inStock?: string;
+    soldOut?: string;
+    customizable?: string;
+    customize?: string;
+    sentToKitchen?: string;
+    newOrder?: string;
+    each?: string;
+    roundOff?: string;
+    activeOrder?: string;
+    reviewAndSettle?: string;
+    invoice?: string;
+    orderNumber?: string;
+    taxableBase?: string;
+    cashReceived?: string;
+    changeReturn?: string;
+    quickCashSettle?: string;
+    printCustomerBill?: string;
+    seats?: string;
+    currentOrder?: string;
+    allItems?: string;
   };
   tables: {
     title: string;
@@ -159,6 +193,8 @@ export interface CafeAppDictionary {
     settleTable: string;
     markClean: string;
     emptyTables: string;
+    outOfService?: string;
+    seats?: string;
   };
   pricing: {
     title: string;
@@ -334,6 +370,9 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       completed: 'Completed',
       pending: 'Pending',
       cancelled: 'Cancelled',
+      add: 'Add',
+      reset: 'Reset',
+      totalItems: 'Total Items',
     },
     dashboard: {
       goodMorning: 'Good Morning',
@@ -381,6 +420,15 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       cleanCompleteBtn: 'Mark Cleaned',
       orderNowBtn: 'Take Order',
       settleBillBtn: 'Settle Bill',
+      todaysSales: "Today's Sales",
+      todaysOrders: "Today's Orders",
+      averageOrderValue: "Average Bill Value",
+      pendingKots: "Pending KOTs",
+      salesTrend7Days: "7-Day Sales Trend",
+      paymentTenderSplit: "Payment Breakdown",
+      topSellingItems: "Top-Selling Items",
+      tableOccupancyRate: "Current Table Occupancy",
+      tableTotal: "Total Tables",
     },
     pos: {
       dineIn: 'Dine-In',
@@ -416,10 +464,32 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       settleConfirmBtn: 'Confirm & Settle Payment',
       printBillBtn: 'Print Tax Invoice',
       officialTaxInvoice: 'Official Tax Invoice',
+      posTerminal: 'Live Cafe POS',
+      subtitle: 'Fast order billing, instant KOT dispatch & settlements',
+      inStock: 'In Stock',
+      soldOut: 'Sold Out',
+      customizable: 'Customizable',
+      customize: 'Custom',
+      sentToKitchen: 'Sent to Kitchen',
+      newOrder: 'New Order',
+      each: 'each',
+      roundOff: 'Round Off',
+      activeOrder: 'Active Order',
+      reviewAndSettle: 'Review & Settle',
+      invoice: 'Invoice',
+      orderNumber: 'Order',
+      taxableBase: 'Net Taxable Base',
+      cashReceived: 'Cash Received',
+      changeReturn: 'Change Return',
+      quickCashSettle: 'Quick Cash Settle',
+      printCustomerBill: 'Print Customer Bill',
+      seats: 'Seats',
+      currentOrder: 'Order',
+      allItems: 'Menu Items',
     },
     tables: {
       title: 'Floor Plan & Table Management',
-      subtitle: 'Real-time floor grid, seating occupancy, and customer table sessions',
+      subtitle: 'Live floor plan, occupancy & table management',
       allTables: 'All Tables',
       allSections: 'All Sections',
       mainHall: 'Main Hall',
@@ -443,6 +513,8 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       settleTable: 'Settle Bill',
       markClean: 'Mark Clean',
       emptyTables: 'No tables found matching your filter criteria.',
+      outOfService: 'Out of Service',
+      seats: 'Seats',
     },
     pricing: {
       title: 'Hospitality Suite Subscription Plans',
@@ -515,7 +587,7 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
     },
     kitchen: {
       title: 'Kitchen Display System (KDS)',
-      subtitle: 'Live barista & chef order dispatch, elapsed timers, and fulfillment queue',
+      subtitle: 'Real-time kitchen order dispatch & preparation',
       soundOn: 'Chime Sound ON',
       soundOff: 'Chime Sound OFF',
       allOrders: 'All Channels',
@@ -537,7 +609,7 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
     },
     payments: {
       title: 'Payment Collections & Tender Hub',
-      subtitle: 'Settle guest bills, reconcile UPI/Card/Cash collections, and track credit ledger',
+      subtitle: 'Daily collections, tender reconciliation & billing ledger',
       tabAll: 'All Transactions',
       tabPending: 'Pending / Due',
       tabCompleted: 'Completed / Paid',
@@ -661,6 +733,9 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       completed: 'पूर्ण',
       pending: 'लंबित',
       cancelled: 'रद्द',
+      add: 'जोड़ें',
+      reset: 'रीसेट',
+      totalItems: 'कुल आइटम',
     },
     dashboard: {
       goodMorning: 'शुभ प्रभात',
@@ -708,6 +783,15 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       cleanCompleteBtn: 'सफाई पूर्ण',
       orderNowBtn: 'ऑर्डर लें',
       settleBillBtn: 'बिल निपटान',
+      todaysSales: 'आज की बिक्री',
+      todaysOrders: 'आज के ऑर्डर्स',
+      averageOrderValue: 'औसत बिल मूल्य',
+      pendingKots: 'लंबित KOTs',
+      salesTrend7Days: '7-दिवसीय बिक्री रुझान',
+      paymentTenderSplit: 'भुगतान विभाजन',
+      topSellingItems: 'सर्वाधिक बिकने वाले व्यंजन',
+      tableOccupancyRate: 'टेबल बैठक स्थिति',
+      tableTotal: 'कुल टेबल',
     },
     pos: {
       dineIn: 'डाइन-इन (हॉल)',
@@ -743,6 +827,28 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       settleConfirmBtn: 'भुगतान की पुष्टि एवं निपटान करें',
       printBillBtn: 'टैक्स इनवॉइस प्रिंट करें',
       officialTaxInvoice: 'आधिकारिक टैक्स इनवॉइस',
+      posTerminal: 'लाइव कैफे POS',
+      subtitle: 'एक चल रहे ऑर्डर में कई KOT और एक साझा बिल शामिल हो सकते हैं।',
+      inStock: 'उपलब्ध',
+      soldOut: 'समाप्त',
+      customizable: 'कस्टमाइज़ योग्य',
+      customize: 'कस्टम',
+      sentToKitchen: 'किचन में भेजा गया',
+      newOrder: 'नया ऑर्डर',
+      each: 'प्रति',
+      roundOff: 'राउंड ऑफ',
+      activeOrder: 'सक्रिय ऑर्डर',
+      reviewAndSettle: 'समीक्षा और भुगतान',
+      invoice: 'इनवॉइस',
+      orderNumber: 'ऑर्डर',
+      taxableBase: 'कर योग्य आधार',
+      cashReceived: 'प्राप्त नकद',
+      changeReturn: 'वापसी राशि',
+      quickCashSettle: 'त्वरित नकद निपटान',
+      printCustomerBill: 'ग्राहक बिल प्रिंट करें',
+      seats: 'सीटें',
+      currentOrder: 'ऑर्डर',
+      allItems: 'मेन्यू आइटम',
     },
     tables: {
       title: 'फ्लोर प्लान एवं टेबल प्रबंधन',
@@ -770,6 +876,8 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       settleTable: 'बिल भुगतान',
       markClean: 'सफाई पूर्ण करें',
       emptyTables: 'इस फ़िल्टर के तहत कोई टेबल नहीं मिला।',
+      outOfService: 'सेवा से बाहर',
+      seats: 'सीटें',
     },
     pricing: {
       title: 'हॉस्पिटैलिटी सुइट सब्सक्रिप्शन प्लान्स',
@@ -988,6 +1096,9 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       completed: 'पूर्ण',
       pending: 'प्रलंबित',
       cancelled: 'रद्द',
+      add: 'जोडा',
+      reset: 'रीसेट',
+      totalItems: 'एकूण आयटम',
     },
     dashboard: {
       goodMorning: 'शुभ सकाळ',
@@ -1035,6 +1146,15 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       cleanCompleteBtn: 'स्वच्छता पूर्ण',
       orderNowBtn: 'ऑर्डर घ्या',
       settleBillBtn: 'बिल पूर्ण करा',
+      todaysSales: 'आजची विक्री',
+      todaysOrders: 'आजच्या ऑर्डर्स',
+      averageOrderValue: 'सरासरी बिल मूल्य',
+      pendingKots: 'प्रलंबित KOTs',
+      salesTrend7Days: '7-दिवसांचा विक्री कल',
+      paymentTenderSplit: 'पेमेंट तपशील',
+      topSellingItems: 'सर्वाधिक खपाचे पदार्थ',
+      tableOccupancyRate: 'टेबल बैठक स्थिती',
+      tableTotal: 'एकूण टेबल',
     },
     pos: {
       dineIn: 'डाइन-इन (हॉल)',
@@ -1070,6 +1190,28 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       settleConfirmBtn: 'पेमेंटची खात्री करा व पूर्ण करा',
       printBillBtn: 'टॅक्स इनव्हॉइस प्रिंट करा',
       officialTaxInvoice: 'अधिकृत टॅक्स इनव्हॉइस',
+      posTerminal: 'लाईव्ह कॅफे POS',
+      subtitle: 'एका चालू ऑर्डरमध्ये अनेक KOT आणि एक सामायिक बिल समाविष्ट होऊ शकते.',
+      inStock: 'उपलब्ध',
+      soldOut: 'संपले',
+      customizable: 'सानुकूल करण्यायोग्य',
+      customize: 'कस्टम',
+      sentToKitchen: 'किचनला पाठवले',
+      newOrder: 'नवीन ऑर्डर',
+      each: 'प्रति',
+      roundOff: 'राउंड ऑफ',
+      activeOrder: 'सक्रिय ऑर्डर',
+      reviewAndSettle: 'तपासा आणि बिल करा',
+      invoice: 'इनव्हॉइस',
+      orderNumber: 'ऑर्डर',
+      taxableBase: 'करपात्र आधार',
+      cashReceived: 'रोख मिळाले',
+      changeReturn: 'परत द्यायची बाकी',
+      quickCashSettle: 'झटपट रोख पेमेंट',
+      printCustomerBill: 'ग्राहक बिल प्रिंट करा',
+      seats: 'जागा',
+      currentOrder: 'ऑर्डर',
+      allItems: 'मेनू आयटम',
     },
     tables: {
       title: 'फ्लोर प्लॅन आणि टेबल व्यवस्थापन',
@@ -1097,6 +1239,8 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       settleTable: 'बिल पेमेंट',
       markClean: 'स्वच्छता पूर्ण',
       emptyTables: 'या निकषांनुसार कोणतेही टेबल सापडले नाही.',
+      outOfService: 'सेवेबाहेर',
+      seats: 'जागा',
     },
     pricing: {
       title: 'हॉस्पिटॅलिटी सुइट सबस्क्रिप्शन प्लॅन्स',

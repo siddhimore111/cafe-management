@@ -57,13 +57,17 @@ public class SecurityConfig {
                 .accessDeniedHandler(accessDeniedHandler)
             )
             .authorizeHttpRequests(auth -> auth
+                // Allow all OPTIONS preflight requests unconditionally
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
                 // Public authentication and docs endpoints
-                .requestMatchers("/api/auth/login", "/api/auth/register").permitAll()
+                .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/login/**", "/api/auth/register/**").permitAll()
+                .requestMatchers("/auth/login", "/auth/register", "/auth/login/**", "/auth/register/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
 
                 // Explicit role authorizations
-                .requestMatchers(HttpMethod.GET, "/api/auth/users").hasAnyRole("ADMIN", "OWNER", "CAFE_ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/auth/users").hasAnyRole("ADMIN", "OWNER", "MANAGER", "CAFE_ADMIN", "CASHIER")
                 .requestMatchers("/api/cafe/reports/**").hasAnyRole("ADMIN", "OWNER", "MANAGER", "CAFE_ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/cafe/settings").hasAnyRole("ADMIN", "OWNER", "CAFE_ADMIN")
                 .requestMatchers("/api/cafe/purchase/**").hasAnyRole("ADMIN", "OWNER", "MANAGER", "CAFE_ADMIN")
@@ -96,10 +100,15 @@ public class SecurityConfig {
             }
         }
 
+        configuration.setAllowedOriginPatterns(Arrays.asList(
+                "http://localhost:*",
+                "http://127.0.0.1:*",
+                "*"
+        ));
         configuration.setAllowedOrigins(allowedOrigins);
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept"));
-        configuration.setExposedHeaders(Arrays.asList("Authorization"));
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"));
+        configuration.setAllowedHeaders(Arrays.asList("*"));
+        configuration.setExposedHeaders(Arrays.asList("Authorization", "Content-Disposition"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 

@@ -8,4 +8,5 @@ export * from './CafeFilterTabs';
 export * from './CafeAlertBanner';
 export * from './CafeEmptyState';
 export * from './CafeCard';
+export * from './CafeLanguageSelector';
 export { useToast, useCafeToast } from '../../context/ToastContext';

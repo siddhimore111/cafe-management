@@ -1263,3 +1263,125 @@ h1, h2, h3, h4, h5, h6 {
     z-index: auto !important;
   }
 }
+
+
+/* ==========================================================================
+   CAFE SUITE THEME (WARM ESPRESSO #332218, OAT CREAM #FFF8F0, CARAMEL #C18553, ROAST #8C5B3D)
+   1:1 Match with Uploaded Color Theme Palette & Reference UI
+   ========================================================================== */
+.app-container[data-industry='cafe'] {
+  --primary: #C18553;
+  --primary-hover: #A5663D;
+  --primary-active: #8C5B3D;
+  --primary-foreground: #FFFFFF;
+  --primary-subtle: #FAF0E4;
+  --primary-border: #E8CFB8;
+  --primary-ring: rgba(193, 133, 83, 0.25);
+
+  --cafe-primary: #C18553;
+  --cafe-primary-hover: #A5663D;
+  --cafe-primary-active: #8C5B3D;
+  --cafe-primary-subtle: #FAF0E4;
+  --cafe-primary-border: #E8CFB8;
+
+  --bg-page: #FFF8F0;
+  --bg-secondary: #FDF9F3;
+  --bg-muted: #FAF0E4;
+  --bg-subtle: #FAF2E8;
+  --bg-main: #FFF8F0;
+
+  --surface-card: #FFFFFF;
+  --surface-sidebar: #332218;
+  --surface-elevated: #FFFFFF;
+  --surface-inset: #FAF0E4;
+  --bg-card: #FFFFFF;
+  --bg-sidebar: #332218;
+  --bg-sidebar-hover: rgba(255, 255, 255, 0.08);
+  --bg-sidebar-active: #C18553;
+
+  --text-primary: #332218;
+  --text-secondary: #7B6252;
+  --text-muted: #9E8575;
+  --text-heading: #332218;
+  --text-body: #332218;
+  --text-main: #332218;
+
+  --border-default: #EEDFCF;
+  --border-subtle: #F6EDE2;
+  --border-focus: #C18553;
+  --border-slate: #EEDFCF;
+  --warm-gray-border: #EEDFCF;
+  --border-color: #EEDFCF;
+
+  --info: #8C5B3D;
+  --info-bg: #FAF0E4;
+  --info-border: #E8CFB8;
+  --info-text: #8C5B3D;
+
+  background-color: #FFF8F0;
+}
+
+/* Cafe Sidebar: Deep Espresso Palette matching reference UI */
+.app-container[data-industry='cafe'] .sidebar {
+  background-color: #332218 !important;
+  color: #FFF8F0 !important;
+  border-right: 1px solid #432E22 !important;
+}
+
+.app-container[data-industry='cafe'] .sidebar-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+.app-container[data-industry='cafe'] .sidebar-header h2 {
+  color: #FFFFFF !important;
+}
+
+.app-container[data-industry='cafe'] .sidebar-header span {
+  color: #DEC3AA !important;
+}
+
+.app-container[data-industry='cafe'] .sidebar .sidebar-section-title {
+  color: #A68D7E !important;
+}
+
+.app-container[data-industry='cafe'] .sidebar .nav-item {
+  color: #DEC3AA !important;
+}
+
+.app-container[data-industry='cafe'] .sidebar .nav-item svg {
+  color: #DEC3AA !important;
+}
+
+.app-container[data-industry='cafe'] .sidebar .nav-item:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  color: #FFFFFF !important;
+}
+
+.app-container[data-industry='cafe'] .sidebar .nav-item:hover svg {
+  color: #FFFFFF !important;
+}
+
+.app-container[data-industry='cafe'] .sidebar .nav-item.active {
+  background-color: #C18553 !important;
+  color: #FFFFFF !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 6px rgba(193, 133, 83, 0.35) !important;
+}
+
+.app-container[data-industry='cafe'] .sidebar .nav-item.active svg {
+  color: #FFFFFF !important;
+}
+
+/* Top Navbar & Canvas */
+.app-container[data-industry='cafe'] .top-navbar {
+  background-color: #FFF8F0 !important;
+  border-bottom: 1px solid #EEDFCF !important;
+}
+
+.app-container[data-industry='cafe'] .main-content {
+  background-color: #FFF8F0 !important;
+}
+
+.app-container[data-industry='cafe'] .page-content {
+  background-color: #FFF8F0 !important;
+}

@@ -39,7 +39,7 @@ export const CafeFilterTabs: React.FC<CafeFilterTabsProps> = ({
         style={{
           display: 'inline-flex',
           alignItems: 'center',
-          backgroundColor: 'var(--apple-surface-secondary, #F1F1EF)',
+          backgroundColor: 'var(--apple-surface-secondary, #FAF0E4)',
           padding: '3px',
           borderRadius: '8px',
           gap: '2px',
@@ -63,7 +63,7 @@ export const CafeFilterTabs: React.FC<CafeFilterTabsProps> = ({
                 borderRadius: '6px',
                 border: 'none',
                 backgroundColor: isActive ? 'var(--apple-surface, #FFFFFF)' : 'transparent',
-                color: isActive ? 'var(--apple-text-primary, #37352F)' : 'var(--apple-text-secondary, #787774)',
+                color: isActive ? 'var(--apple-text-primary, #332218)' : 'var(--apple-text-secondary, #7B6252)',
                 fontSize: isSmall ? '0.78rem' : '0.84rem',
                 fontWeight: isActive ? 700 : 500,
                 cursor: 'pointer',
@@ -80,8 +80,8 @@ export const CafeFilterTabs: React.FC<CafeFilterTabsProps> = ({
                     fontSize: '0.72rem',
                     padding: '1px 6px',
                     borderRadius: '9999px',
-                    backgroundColor: isActive ? 'var(--cafe-primary-subtle, #EBF1FA)' : 'rgba(0, 0, 0, 0.06)',
-                    color: isActive ? 'var(--cafe-primary, #3366CC)' : 'var(--apple-text-secondary, #787774)',
+                    backgroundColor: isActive ? 'var(--cafe-primary-subtle, #FAF0E4)' : 'rgba(0, 0, 0, 0.06)',
+                    color: isActive ? 'var(--cafe-primary, #C18553)' : 'var(--apple-text-secondary, #7B6252)',
                     fontWeight: 650,
                   }}
                 >
@@ -124,9 +124,9 @@ export const CafeFilterTabs: React.FC<CafeFilterTabsProps> = ({
               gap: '6px',
               padding: isSmall ? '4px 12px' : '6px 14px',
               borderRadius: '8px',
-              border: `1px solid ${isActive ? 'var(--cafe-primary, #3366CC)' : 'var(--apple-border, #E9E9E7)'}`,
-              backgroundColor: isActive ? 'var(--cafe-primary, #3366CC)' : 'var(--apple-surface, #FFFFFF)',
-              color: isActive ? '#FFFFFF' : 'var(--apple-text-primary, #37352F)',
+              border: `1px solid ${isActive ? 'var(--cafe-primary, #C18553)' : 'var(--apple-border, #EEDFCF)'}`,
+              backgroundColor: isActive ? 'var(--cafe-primary, #C18553)' : 'var(--apple-surface, #FFFFFF)',
+              color: isActive ? '#FFFFFF' : 'var(--apple-text-primary, #332218)',
               fontSize: isSmall ? '0.78rem' : '0.84rem',
               fontWeight: isActive ? 700 : 500,
               cursor: 'pointer',
@@ -148,7 +148,7 @@ export const CafeFilterTabs: React.FC<CafeFilterTabsProps> = ({
                   padding: '1px 6px',
                   borderRadius: '9999px',
                   backgroundColor: isActive ? 'rgba(255, 255, 255, 0.25)' : 'var(--apple-surface-secondary, #FAF9F8)',
-                  color: isActive ? '#FFFFFF' : 'var(--apple-text-secondary, #787774)',
+                  color: isActive ? '#FFFFFF' : 'var(--apple-text-secondary, #7B6252)',
                   fontWeight: 700,
                 }}
               >

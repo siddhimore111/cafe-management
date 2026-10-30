@@ -97,7 +97,7 @@ public class CafeOrder {
 
     private String billId;
 
-    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @Builder.Default
     private List<CafeOrderItem> items = new ArrayList<>();
 

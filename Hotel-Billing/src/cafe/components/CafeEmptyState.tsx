@@ -32,7 +32,7 @@ export const CafeEmptyState: React.FC<CafeEmptyStateProps> = ({
         padding: compact ? '32px 16px' : '52px 24px',
         backgroundColor: 'var(--apple-surface, #FFFFFF)',
         borderRadius: '12px',
-        border: '1px dashed var(--apple-border, #E9E9E7)',
+        border: '1px dashed var(--apple-border, #EEDFCF)',
         boxSizing: 'border-box',
         width: '100%',
         ...style,
@@ -43,12 +43,12 @@ export const CafeEmptyState: React.FC<CafeEmptyStateProps> = ({
           width: compact ? '40px' : '52px',
           height: compact ? '40px' : '52px',
           borderRadius: '50%',
-          backgroundColor: 'var(--cafe-primary-subtle, #EBF1FA)',
-          border: '1px solid var(--cafe-primary-border, #CCE0F5)',
+          backgroundColor: 'var(--cafe-primary-subtle, #FAF0E4)',
+          border: '1px solid var(--cafe-primary-border, #E8CFB8)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: 'var(--cafe-primary, #3366CC)',
+          color: 'var(--cafe-primary, #C18553)',
           marginBottom: compact ? '10px' : '14px',
           flexShrink: 0,
         }}
@@ -60,7 +60,7 @@ export const CafeEmptyState: React.FC<CafeEmptyStateProps> = ({
         style={{
           fontSize: compact ? '0.95rem' : '1.1rem',
           fontWeight: 750,
-          color: 'var(--apple-text-primary, #37352F)',
+          color: 'var(--apple-text-primary, #332218)',
           margin: '0 0 6px 0',
           letterSpacing: '-0.01em',
         }}
@@ -72,7 +72,7 @@ export const CafeEmptyState: React.FC<CafeEmptyStateProps> = ({
         <p
           style={{
             fontSize: '0.84rem',
-            color: 'var(--apple-text-secondary, #787774)',
+            color: 'var(--apple-text-secondary, #7B6252)',
             maxWidth: '420px',
             margin: '0 0 16px 0',
             lineHeight: 1.45,

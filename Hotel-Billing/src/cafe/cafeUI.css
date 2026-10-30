@@ -13,12 +13,12 @@
   --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
 
   /* Primary Cafe Brand & Bluish Precision System (#3366CC) */
-  --cafe-primary: #3366CC;
-  --cafe-primary-hover: #2952A3;
-  --cafe-primary-active: #21458A;
-  --cafe-primary-subtle: #EBF1FA;
-  --cafe-primary-border: #CCE0F5;
-  --cafe-primary-ring: rgba(51, 102, 204, 0.2);
+  --cafe-primary: #C18553;
+  --cafe-primary-hover: #A5663D;
+  --cafe-primary-active: #8C5B3D;
+  --cafe-primary-subtle: #FAF0E4;
+  --cafe-primary-border: #E8CFB8;
+  --cafe-primary-ring: rgba(193, 133, 83, 0.25);
 
   --primary: var(--cafe-primary);
   --primary-hover: var(--cafe-primary-hover);
@@ -29,63 +29,63 @@
   --primary-ring: var(--cafe-primary-ring);
 
   /* Cafe Semantic Identity */
-  --cafe-secondary: #2952A3;
+  --cafe-secondary: #8C5B3D;
   --cafe-highlight: #787774;
-  --cafe-accent: #F1F1EF;
-  --cafe-bg: #FFFFFF;
-  --cafe-border: #E9E9E7;
-  --cafe-border-hover: #D3D3D0;
-  --cafe-border-focus: #3366CC;
-  --cafe-border-light: rgba(55, 53, 47, 0.08);
-  --cafe-espresso: #37352F;
-  --cafe-walnut: #4E4C47;
-  --cafe-roast: #3366CC;
-  --cafe-mocha: #37352F;
-  --cafe-caramel: #9B620C;
-  --cafe-caramel-hover: #7E4F0A;
-  --cafe-caramel-light: #FBEDD6;
-  --cafe-crema: #F7F6F3;
-  --cafe-crema-subtle: #F1F1EF;
+  --cafe-accent: #FAF0E4;
+  --cafe-bg: #FFF8F0;
+  --cafe-border: #EEDFCF;
+  --cafe-border-hover: #DEC3AA;
+  --cafe-border-focus: #C18553;
+  --cafe-border-light: rgba(51, 34, 24, 0.08);
+  --cafe-espresso: #332218;
+  --cafe-walnut: #4B2D2B;
+  --cafe-roast: #8C5B3D;
+  --cafe-mocha: #8C5B3D;
+  --cafe-caramel: #C18553;
+  --cafe-caramel-hover: #A5663D;
+  --cafe-caramel-light: #FAF0E4;
+  --cafe-crema: #FFF8F0;
+  --cafe-crema-subtle: #FAF0E4;
   --cafe-surface: #FFFFFF;
-  --cafe-surface-glass: rgba(255, 255, 255, 0.96);
-  --cafe-text-dark: #37352F;
-  --cafe-text-body: #787774;
-  --cafe-text-muted: #787774;
-  --cafe-text-light: #9B9A97;
+  --cafe-surface-glass: rgba(255, 248, 240, 0.96);
+  --cafe-text-dark: #332218;
+  --cafe-text-body: #7B6252;
+  --cafe-text-muted: #9E8575;
+  --cafe-text-light: #DEC3AA;
 
   /* Apple HIG & Notion Canvas Surfaces */
-  --apple-canvas: #F7F6F3;
+  --apple-canvas: #FFF8F0;
   --apple-surface: #FFFFFF;
   --apple-surface-translucent: rgba(255, 255, 255, 0.96);
-  --apple-surface-inset: #F1F1EF;
-  --apple-surface-secondary: #FAF9F8;
-  --apple-surface-hover: rgba(55, 53, 47, 0.05);
+  --apple-surface-inset: #FAF0E4;
+  --apple-surface-secondary: #FDF9F3;
+  --apple-surface-hover: rgba(193, 133, 83, 0.06);
 
-  --apple-border: #E9E9E7;
-  --apple-border-subtle: rgba(55, 53, 47, 0.08);
-  --apple-border-hover: #D3D3D0;
-  --apple-border-focus: #3366CC;
+  --apple-border: #EEDFCF;
+  --apple-border-subtle: rgba(51, 34, 24, 0.08);
+  --apple-border-hover: #DEC3AA;
+  --apple-border-focus: #C18553;
 
-  --apple-text-primary: #37352F;
-  --apple-text-secondary: #787774;
-  --apple-text-tertiary: #9B9A97;
+  --apple-text-primary: #332218;
+  --apple-text-secondary: #7B6252;
+  --apple-text-tertiary: #9E8575;
   --apple-text-inverted: #FFFFFF;
 
-  --apple-accent: #3366CC;
-  --apple-accent-hover: #2952A3;
-  --apple-accent-light: #EBF1FA;
-  --apple-primary-btn: #3366CC;
-  --apple-primary-btn-hover: #2952A3;
-  --apple-primary-btn-active: #21458A;
+  --apple-accent: #C18553;
+  --apple-accent-hover: #A5663D;
+  --apple-accent-light: #FAF0E4;
+  --apple-primary-btn: #C18553;
+  --apple-primary-btn-hover: #A5663D;
+  --apple-primary-btn-active: #8C5B3D;
 
   /* Status Colors */
   --apple-status-avail-bg: #EDF3EC;
   --apple-status-avail-text: #2A6836;
   --apple-status-avail-border: #D3E5D2;
 
-  --apple-status-occ-bg: #FBEDD6;
-  --apple-status-occ-text: #9B620C;
-  --apple-status-occ-border: #F3DCB4;
+  --apple-status-occ-bg: #FAF0E4;
+  --apple-status-occ-text: #8C5B3D;
+  --apple-status-occ-border: #E8CFB8;
 
   --apple-status-billed-bg: #FFEAE7;
   --apple-status-billed-text: #C43827;
@@ -95,36 +95,36 @@
   --apple-status-clean-text: #5A5A58;
   --apple-status-clean-border: #E3E2E0;
 
-  --apple-status-res-bg: #E7F3F8;
-  --apple-status-res-text: #205E85;
-  --apple-status-res-border: #CFE6F2;
+  --apple-status-res-bg: #FAF0E4;
+  --apple-status-res-text: #C18553;
+  --apple-status-res-border: #E8CFB8;
 
   --apple-status-ready-bg: #FEF3C7;
   --apple-status-ready-text: #B45309;
   --apple-status-ready-border: #FDE68A;
 
   /* Surfaces & Canvas Fallbacks */
-  --bg-page: #FFFFFF;
-  --bg-secondary: #F7F7F5;
-  --bg-muted: #F1F1EF;
-  --bg-subtle: #F7F7F5;
+  --bg-page: #FFF8F0;
+  --bg-secondary: #FDF9F3;
+  --bg-muted: #FAF0E4;
+  --bg-subtle: #FAF2E8;
   --bg-main: var(--bg-page);
 
   --surface-card: #FFFFFF;
-  --surface-sidebar: #FBFBFA;
+  --surface-sidebar: #332218;
   --surface-elevated: #FFFFFF;
-  --surface-inset: #F1F1EF;
+  --surface-inset: #FAF0E4;
 
   /* Text Colors */
-  --text-primary: #37352F;
-  --text-secondary: #787774;
-  --text-muted: #9B9A97;
+  --text-primary: #332218;
+  --text-secondary: #7B6252;
+  --text-muted: #9E8575;
   --text-inverse: #FFFFFF;
 
   /* Hairlines & Borders */
-  --border-default: #E9E9E7;
-  --border-subtle: #F1F1EF;
-  --border-focus: #3366CC;
+  --border-default: #EEDFCF;
+  --border-subtle: #F6EDE2;
+  --border-focus: #C18553;
 
   /* Semantic Feedback */
   --success: #2A6836;
@@ -142,10 +142,10 @@
   --danger-border: #FFD2CC;
   --danger-text: #C43827;
 
-  --info: #3366CC;
-  --info-bg: #EBF1FA;
-  --info-border: #CCE0F5;
-  --info-text: #3366CC;
+  --info: #8C5B3D;
+  --info-bg: #FAF0E4;
+  --info-border: #E8CFB8;
+  --info-text: #8C5B3D;
 
   /* Shadows */
   --shadow-xs: 0 1px 2px rgba(15, 15, 15, 0.04);
@@ -279,13 +279,13 @@
 
 .btn-secondary:hover:not(:disabled),
 .cafe-btn--secondary:hover:not(:disabled) {
-  background-color: #DEE8F7;
+  background-color: #F2E0CD;
   color: var(--cafe-primary-hover);
 }
 
 .btn-secondary:active:not(:disabled),
 .cafe-btn--secondary:active:not(:disabled) {
-  background-color: #D3E0F4;
+  background-color: #E5CCB5;
 }
 
 /* Outline / Clean Neutral Button */
@@ -579,7 +579,7 @@
   line-height: 1.2;
 }
 
-.badge-cafe { background: #F7F5F0; color: #735D38; border: 1px solid #E5DDCB; }
+.badge-cafe { background: #FAF0E4; color: #8C5B3D; border: 1px solid #E8CFB8; }
 .badge-success { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-border); }
 .badge-warning { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-border); }
 .badge-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
@@ -755,7 +755,7 @@
   border-color: var(--cafe-primary) !important;
   background: var(--cafe-primary-subtle) !important;
   color: var(--cafe-primary) !important;
-  box-shadow: 0 1px 4px rgba(51, 102, 204, 0.15) !important;
+  box-shadow: 0 1px 4px rgba(193, 133, 83, 0.2) !important;
 }
 
 .payment-method-btn.selected svg {
@@ -838,13 +838,20 @@
    KOT & RECEIPT PRINT RULES (Isolated to Cafe)
    ========================================================================== */
 @media print {
-  body.printing-kot > *:not(#kot-print-root) {
+  body.printing-kot > *:not(#kot-print-root):not(.kot-print-overlay) {
     display: none !important;
   }
 
   body.printing-kot > #kot-print-root,
-  body.printing-kot > #kot-print-root * {
+  body.printing-kot > #kot-print-root *,
+  body.printing-kot > .kot-print-overlay,
+  body.printing-kot > .kot-print-overlay * {
     visibility: visible !important;
+  }
+
+  body.printing-kot .no-print,
+  body.printing-receipt .no-print {
+    display: none !important;
   }
 
   body.printing-receipt > *:not(.receipt-print-overlay) {

@@ -49,7 +49,7 @@ export const ReceiptTab: React.FC<ReceiptTabProps> = ({
             style={{
               padding: '18px',
               borderRadius: '12px',
-              border: '1px solid var(--apple-border, #E9E9E7)',
+              border: '1px solid var(--apple-border, #EEDFCF)',
               background: '#FFFFFF',
             }}
           >
@@ -88,7 +88,7 @@ export const ReceiptTab: React.FC<ReceiptTabProps> = ({
             style={{
               padding: '18px',
               borderRadius: '12px',
-              border: '1px solid var(--apple-border, #E9E9E7)',
+              border: '1px solid var(--apple-border, #EEDFCF)',
               background: '#FFFFFF',
             }}
           >
@@ -136,7 +136,7 @@ export const ReceiptTab: React.FC<ReceiptTabProps> = ({
             style={{
               padding: '18px',
               borderRadius: '12px',
-              border: '1px solid var(--apple-border, #E9E9E7)',
+              border: '1px solid var(--apple-border, #EEDFCF)',
               background: '#FFFFFF',
               display: 'flex',
               flexDirection: 'column',

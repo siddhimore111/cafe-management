@@ -13,6 +13,7 @@ import {
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { useCafeLanguage } from './useCafeLanguage';
+import { translateDbText } from './dbTranslate';
 import { Modal } from '../common/Modal';
 import {
   Coffee,
@@ -32,7 +33,7 @@ import {
   Banknote,
   Wallet,
   Calendar,
-  CheckCircle2,
+  CheckCircle2, AlertCircle,
 } from 'lucide-react';
 import { CafePageHeader, CafeStatCard, CafeStatGrid } from './components';
 import './CafeDashboard.css';
@@ -124,6 +125,57 @@ export const CafeDashboard: React.FC = () => {
     time: '19:30',
     specialRequest: '',
   });
+  const [reserveErrors, setReserveErrors] = useState<{ [key: string]: string }>({});
+  const [reserveTouched, setReserveTouched] = useState<{ [key: string]: boolean }>({});
+
+  const validateReserveField = (field: string, value: any) => {
+    let error = '';
+    if (field === 'guestName') {
+      const name = (value || '').trim();
+      if (!name) {
+        error = 'Guest name is required.';
+      } else if (name.length < 2) {
+        error = 'Guest name must be at least 2 characters.';
+      } else if (name.length > 60) {
+        error = 'Guest name cannot exceed 60 characters.';
+      }
+    } else if (field === 'guestPhone') {
+      const phone = (value || '').trim().replace(/\D/g, '');
+      if (!phone) {
+        error = 'Contact phone number is required.';
+      } else if (phone.length !== 10 || !/^[6-9]\d{9}$/.test(phone)) {
+        error = 'Enter a valid 10-digit mobile number (starts with 6-9).';
+      }
+    } else if (field === 'tableNumber') {
+      if (!value) error = 'Please select a table.';
+    } else if (field === 'time') {
+      if (!value) error = 'Reservation time is required.';
+    }
+    setReserveErrors((prev) => {
+      const updated = { ...prev };
+      if (error) updated[field] = error;
+      else delete updated[field];
+      return updated;
+    });
+    return error;
+  };
+
+  const validateAllReserveFields = () => {
+    const errors: Record<string, string> = {};
+    const name = reserveForm.guestName.trim();
+    if (!name) errors.guestName = 'Guest name is required.';
+    else if (name.length < 2) errors.guestName = 'Guest name must be at least 2 characters.';
+
+    const phone = reserveForm.guestPhone.trim().replace(/\D/g, '');
+    if (!phone) errors.guestPhone = 'Contact phone number is required.';
+    else if (phone.length !== 10 || !/^[6-9]\d{9}$/.test(phone)) errors.guestPhone = 'Enter a valid 10-digit mobile number (starts with 6-9).';
+
+    if (!reserveForm.tableNumber) errors.tableNumber = 'Please select a table.';
+    if (!reserveForm.time) errors.time = 'Reservation time is required.';
+
+    setReserveErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
   // Load shared data from cafeService strictly without dummy fallbacks
   const loadData = async (includeStatic = true) => {
@@ -514,7 +566,7 @@ export const CafeDashboard: React.FC = () => {
         label: 'UPI / QR',
         amount: upiTotal,
         percent: total > 0 ? (upiTotal / total) * 100 : 0,
-        color: '#3366CC',
+        color: '#C18553',
         icon: QrCode,
       },
       {
@@ -575,6 +627,16 @@ export const CafeDashboard: React.FC = () => {
   // Handlers connected to cafeService
   const handleReserveTable = async (e: React.FormEvent) => {
     e.preventDefault();
+    setReserveTouched({
+      tableNumber: true,
+      guestName: true,
+      guestPhone: true,
+      time: true,
+    });
+    if (!validateAllReserveFields()) {
+      showToast('error', 'Please resolve highlighted errors before reserving table.');
+      return;
+    }
     try {
       await cafeService.updateTableStatus(reserveForm.tableNumber, 'RESERVED', {
         note: reserveForm.specialRequest || `Reserved for ${reserveForm.guestName} at ${reserveForm.time}`,
@@ -582,6 +644,8 @@ export const CafeDashboard: React.FC = () => {
       });
       showToast('success', `Table ${reserveForm.tableNumber} reserved for ${reserveForm.guestName} at ${reserveForm.time}!`);
       setIsReserveModalOpen(false);
+      setReserveErrors({});
+      setReserveTouched({});
       await loadData();
     } catch (err: any) {
       showToast('error', err?.message || 'Failed to reserve table');
@@ -659,6 +723,7 @@ export const CafeDashboard: React.FC = () => {
         title={`${greeting}, ${displayName}`}
         actions={
           <>
+
             <button
               type="button"
               onClick={handleRefresh}
@@ -708,7 +773,7 @@ export const CafeDashboard: React.FC = () => {
       <CafeStatGrid minWidth="240px">
         {/* KPI 1: Today's Sales */}
         <CafeStatCard
-          label="Today's Sales"
+          label={dict.dashboard.todaysSales || "Today's Sales"}
           value={`₹${animatedTodaySales.toLocaleString()}`}
           variant="blue"
           icon={<TrendingUp size={20} />}
@@ -718,7 +783,7 @@ export const CafeDashboard: React.FC = () => {
           footer={
             <>
               <span>{todayPayments.length} Settled Payment{todayPayments.length === 1 ? '' : 's'}</span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#3366CC', fontWeight: 650 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#C18553', fontWeight: 650 }}>
                 <span>View Z-Report</span>
                 <ArrowRight size={12} />
               </span>
@@ -728,7 +793,7 @@ export const CafeDashboard: React.FC = () => {
 
         {/* KPI 2: Today's Orders */}
         <CafeStatCard
-          label="Today's Orders"
+          label={dict.dashboard.todaysOrders || "Today's Orders"}
           value={animatedTodayOrders.toLocaleString()}
           variant="green"
           icon={<ShoppingBag size={20} />}
@@ -739,7 +804,7 @@ export const CafeDashboard: React.FC = () => {
             <>
               <span>{todayCompletedOrdersCount} Completed • {todayActiveOrdersCount} Active</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#059669', fontWeight: 650 }}>
-                <span>Open POS</span>
+                <span>{dict.dashboard.openLivePosBtn || 'Open POS'}</span>
                 <ArrowRight size={12} />
               </span>
             </>
@@ -748,7 +813,7 @@ export const CafeDashboard: React.FC = () => {
 
         {/* KPI 3: Average Bill Value */}
         <CafeStatCard
-          label="Average Bill Value"
+          label={dict.dashboard.averageOrderValue || "Average Bill Value"}
           value={`₹${animatedAvgBill.toLocaleString()}`}
           variant="purple"
           icon={<Receipt size={20} />}
@@ -762,7 +827,7 @@ export const CafeDashboard: React.FC = () => {
 
         {/* KPI 4: Pending KOTs */}
         <CafeStatCard
-          label="Pending KOTs"
+          label={dict.dashboard.pendingKots || "Pending KOTs"}
           value={animatedPendingKOTs.toLocaleString()}
           variant="amber"
           icon={<Flame size={20} />}
@@ -779,7 +844,7 @@ export const CafeDashboard: React.FC = () => {
             <>
               <span>{activeKOTCount} Active Kitchen Ticket{activeKOTCount === 1 ? '' : 's'}</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#D97706', fontWeight: 650 }}>
-                <span>Kitchen Queue</span>
+                <span>{dict.dashboard.viewAllKotsLink || 'Kitchen Queue'}</span>
                 <ArrowRight size={12} />
               </span>
             </>
@@ -795,8 +860,8 @@ export const CafeDashboard: React.FC = () => {
         <div className="cafe-analytics-panel">
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
-              <Calendar size={18} color="#3366CC" />
-              <h3 className="cafe-analytics-panel__title">7-Day Sales Trend</h3>
+              <Calendar size={18} color="#C18553" />
+              <h3 className="cafe-analytics-panel__title">{dict.dashboard.salesTrend7Days || "7-Day Sales Trend"}</h3>
             </div>
             <span className="cafe-analytics-panel__tag">
               7-Day Total: ₹{sevenDayTotalRevenue.toLocaleString()}
@@ -811,9 +876,9 @@ export const CafeDashboard: React.FC = () => {
             >
               <defs>
                 <linearGradient id="cafeSalesAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#3366CC" stopOpacity="0.28" />
-                  <stop offset="90%" stopColor="#3366CC" stopOpacity="0.02" />
-                  <stop offset="100%" stopColor="#3366CC" stopOpacity="0.0" />
+                  <stop offset="0%" stopColor="#C18553" stopOpacity="0.28" />
+                  <stop offset="90%" stopColor="#C18553" stopOpacity="0.02" />
+                  <stop offset="100%" stopColor="#C18553" stopOpacity="0.0" />
                 </linearGradient>
               </defs>
 
@@ -826,7 +891,7 @@ export const CafeDashboard: React.FC = () => {
                 stroke="rgba(55, 53, 47, 0.08)"
                 strokeDasharray="3 3"
               />
-              <text x={chartMath.plotLeft - 8} y={chartMath.plotTop + 4} textAnchor="end" fontSize="10.5" fill="#787774" fontWeight="600">
+              <text x={chartMath.plotLeft - 8} y={chartMath.plotTop + 4} textAnchor="end" fontSize="10.5" fill="#7B6252" fontWeight="600">
                 ₹{chartMath.maxSales >= 1000 ? `${Math.round(chartMath.maxSales / 1000)}k` : chartMath.maxSales}
               </text>
 
@@ -838,7 +903,7 @@ export const CafeDashboard: React.FC = () => {
                 stroke="rgba(55, 53, 47, 0.08)"
                 strokeDasharray="3 3"
               />
-              <text x={chartMath.plotLeft - 8} y={chartMath.plotTop + (chartMath.plotBottom - chartMath.plotTop) / 2 + 4} textAnchor="end" fontSize="10.5" fill="#787774" fontWeight="600">
+              <text x={chartMath.plotLeft - 8} y={chartMath.plotTop + (chartMath.plotBottom - chartMath.plotTop) / 2 + 4} textAnchor="end" fontSize="10.5" fill="#7B6252" fontWeight="600">
                 ₹{Math.round(chartMath.maxSales / 2) >= 1000 ? `${(chartMath.maxSales / 2000).toFixed(1)}k` : Math.round(chartMath.maxSales / 2)}
               </text>
 
@@ -849,7 +914,7 @@ export const CafeDashboard: React.FC = () => {
                 y2={chartMath.plotBottom}
                 stroke="rgba(55, 53, 47, 0.12)"
               />
-              <text x={chartMath.plotLeft - 8} y={chartMath.plotBottom + 4} textAnchor="end" fontSize="10.5" fill="#787774" fontWeight="600">
+              <text x={chartMath.plotLeft - 8} y={chartMath.plotBottom + 4} textAnchor="end" fontSize="10.5" fill="#7B6252" fontWeight="600">
                 ₹0
               </text>
 
@@ -864,7 +929,7 @@ export const CafeDashboard: React.FC = () => {
               <path
                 d={chartMath.curveD}
                 fill="none"
-                stroke="#3366CC"
+                stroke="#C18553"
                 strokeWidth="2.8"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -878,7 +943,7 @@ export const CafeDashboard: React.FC = () => {
                   y1={chartMath.plotTop}
                   x2={chartMath.points[hoveredDayIdx].x}
                   y2={chartMath.plotBottom}
-                  stroke="#3366CC"
+                  stroke="#C18553"
                   strokeWidth="1.5"
                   strokeDasharray="3 3"
                 />
@@ -901,8 +966,8 @@ export const CafeDashboard: React.FC = () => {
                       cx={p.x}
                       cy={p.y}
                       r={isHovered ? 5.5 : 4}
-                      fill={isHovered ? '#3366CC' : '#FFFFFF'}
-                      stroke="#3366CC"
+                      fill={isHovered ? '#C18553' : '#FFFFFF'}
+                      stroke="#C18553"
                       strokeWidth={isHovered ? 2.5 : 2.2}
                       className="cafe-trend-point"
                     />
@@ -912,7 +977,7 @@ export const CafeDashboard: React.FC = () => {
                       textAnchor="middle"
                       fontSize={p.day.dayLabel === 'Today' ? '11.5' : '10.5'}
                       fontWeight={p.day.dayLabel === 'Today' ? '800' : '550'}
-                      fill={p.day.dayLabel === 'Today' ? '#3366CC' : '#787774'}
+                      fill={p.day.dayLabel === 'Today' ? '#C18553' : '#7B6252'}
                     >
                       {p.day.dayLabel}
                     </text>
@@ -961,8 +1026,8 @@ export const CafeDashboard: React.FC = () => {
         <div className="cafe-analytics-panel">
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
-              <CreditCard size={18} color="#3366CC" />
-              <h3 className="cafe-analytics-panel__title">Payment Breakdown</h3>
+              <CreditCard size={18} color="#C18553" />
+              <h3 className="cafe-analytics-panel__title">{dict.dashboard.paymentTenderSplit || "Payment Breakdown"}</h3>
             </div>
             <span className="cafe-analytics-panel__tag">
               Total: ₹{paymentBreakdown.total.toLocaleString()}
@@ -979,7 +1044,7 @@ export const CafeDashboard: React.FC = () => {
                   cy="85"
                   r={donutMath.radius}
                   fill="none"
-                  stroke="#F1F1EF"
+                  stroke="#FAF0E4"
                   strokeWidth="14"
                 />
 
@@ -1088,8 +1153,8 @@ export const CafeDashboard: React.FC = () => {
         <div className="cafe-analytics-panel">
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
-              <Coffee size={18} color="#3366CC" />
-              <h3 className="cafe-analytics-panel__title">Top-Selling Items</h3>
+              <Coffee size={18} color="#C18553" />
+              <h3 className="cafe-analytics-panel__title">{dict.dashboard.topSellingItems || "Top-Selling Items"}</h3>
             </div>
             <span className="cafe-analytics-panel__tag">
               By Units Sold
@@ -1113,8 +1178,8 @@ export const CafeDashboard: React.FC = () => {
 
                     <div className="cafe-topitem-main">
                       <div className="cafe-topitem-meta">
-                        <span className="cafe-topitem-name">{item.name}</span>
-                        <span className="cafe-topitem-category">{item.category}</span>
+                        <span className="cafe-topitem-name">{translateDbText(item.name, language)}</span>
+                        <span className="cafe-topitem-category">{translateDbText(item.category, language)}</span>
                       </div>
                       <div className="cafe-topitem-track">
                         <div
@@ -1139,8 +1204,8 @@ export const CafeDashboard: React.FC = () => {
         <div className="cafe-analytics-panel">
           <div className="cafe-analytics-panel__header">
             <div className="cafe-analytics-panel__title-wrap">
-              <Grid size={18} color="#3366CC" />
-              <h3 className="cafe-analytics-panel__title">Current Table Occupancy</h3>
+              <Grid size={18} color="#C18553" />
+              <h3 className="cafe-analytics-panel__title">{dict.dashboard.tableOccupancyRate || "Current Table Occupancy"}</h3>
             </div>
             <span
               className="cafe-analytics-panel__tag"
@@ -1185,7 +1250,7 @@ export const CafeDashboard: React.FC = () => {
               <div className="cafe-occupancy-pill">
                 <div className="cafe-occupancy-pill__label">
                   <span className="cafe-occupancy-pill__dot" style={{ backgroundColor: '#D97706' }} />
-                  <span>Occupied Tables</span>
+                  <span>{dict.dashboard.tableOccupied || 'Occupied Tables'}</span>
                 </div>
                 <div className="cafe-occupancy-pill__val" style={{ color: '#D97706' }}>
                   {occupiedTables}
@@ -1195,7 +1260,7 @@ export const CafeDashboard: React.FC = () => {
               <div className="cafe-occupancy-pill">
                 <div className="cafe-occupancy-pill__label">
                   <span className="cafe-occupancy-pill__dot" style={{ backgroundColor: '#10B981' }} />
-                  <span>Available Tables</span>
+                  <span>{dict.dashboard.tableAvailable || 'Available Tables'}</span>
                 </div>
                 <div className="cafe-occupancy-pill__val" style={{ color: '#047857' }}>
                   {availableTables}
@@ -1204,8 +1269,8 @@ export const CafeDashboard: React.FC = () => {
 
               <div className="cafe-occupancy-pill">
                 <div className="cafe-occupancy-pill__label">
-                  <span className="cafe-occupancy-pill__dot" style={{ backgroundColor: '#3366CC' }} />
-                  <span>Total Tables</span>
+                  <span className="cafe-occupancy-pill__dot" style={{ backgroundColor: '#C18553' }} />
+                  <span>{dict.dashboard.tableTotal || "Total Tables"}</span>
                 </div>
                 <div className="cafe-occupancy-pill__val">
                   {totalTables}
@@ -1243,16 +1308,34 @@ export const CafeDashboard: React.FC = () => {
       {/* ========================================================================= */}
       <Modal
         isOpen={isReserveModalOpen}
-        onClose={() => setIsReserveModalOpen(false)}
+        onClose={() => {
+          setIsReserveModalOpen(false);
+          setReserveErrors({});
+          setReserveTouched({});
+        }}
         title="Reserve Cafe Dining Table"
       >
-        <form onSubmit={handleReserveTable} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <form onSubmit={handleReserveTable} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">Select Table</label>
+            <label className="form-label">
+              Select Table <span style={{ color: '#DC2626' }}>*</span>
+            </label>
             <select
               className="form-control"
               value={reserveForm.tableNumber}
-              onChange={(e) => setReserveForm({ ...reserveForm, tableNumber: e.target.value })}
+              onChange={(e) => {
+                const val = e.target.value;
+                setReserveForm({ ...reserveForm, tableNumber: val });
+                if (reserveTouched.tableNumber) validateReserveField('tableNumber', val);
+              }}
+              onBlur={() => {
+                setReserveTouched((prev) => ({ ...prev, tableNumber: true }));
+                validateReserveField('tableNumber', reserveForm.tableNumber);
+              }}
+              style={{
+                borderColor: reserveTouched.tableNumber && reserveErrors.tableNumber ? '#DC2626' : undefined,
+                boxShadow: reserveTouched.tableNumber && reserveErrors.tableNumber ? '0 0 0 1px #DC2626' : undefined,
+              }}
             >
               {tables.map((t) => (
                 <option key={t.id} value={t.tableNumber}>
@@ -1260,48 +1343,118 @@ export const CafeDashboard: React.FC = () => {
                 </option>
               ))}
             </select>
+            {reserveTouched.tableNumber && reserveErrors.tableNumber && (
+              <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <AlertCircle size={12} /> {reserveErrors.tableNumber}
+              </span>
+            )}
           </div>
 
           <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">Guest Name</label>
+            <label className="form-label">
+              Guest Name <span style={{ color: '#DC2626' }}>*</span>
+            </label>
             <input
               type="text"
               required
               className="form-control"
               placeholder="e.g. Priya Sharma"
               value={reserveForm.guestName}
-              onChange={(e) => setReserveForm({ ...reserveForm, guestName: e.target.value })}
+              onChange={(e) => {
+                const val = e.target.value;
+                setReserveForm({ ...reserveForm, guestName: val });
+                if (reserveTouched.guestName) validateReserveField('guestName', val);
+              }}
+              onBlur={() => {
+                setReserveTouched((prev) => ({ ...prev, guestName: true }));
+                validateReserveField('guestName', reserveForm.guestName);
+              }}
+              aria-invalid={!!(reserveTouched.guestName && reserveErrors.guestName)}
+              style={{
+                borderColor: reserveTouched.guestName && reserveErrors.guestName ? '#DC2626' : undefined,
+                boxShadow: reserveTouched.guestName && reserveErrors.guestName ? '0 0 0 1px #DC2626' : undefined,
+              }}
             />
+            {reserveTouched.guestName && reserveErrors.guestName && (
+              <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <AlertCircle size={12} /> {reserveErrors.guestName}
+              </span>
+            )}
           </div>
 
           <div className="cafe-form-grid-2col">
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Contact Number</label>
+              <label className="form-label">
+                Contact Number <span style={{ color: '#DC2626' }}>*</span>
+              </label>
               <input
                 type="text"
                 required
                 className="form-control"
                 placeholder="e.g. 9876543210"
                 value={reserveForm.guestPhone}
-                onChange={(e) => setReserveForm({ ...reserveForm, guestPhone: e.target.value })}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                  setReserveForm({ ...reserveForm, guestPhone: digits });
+                  if (reserveTouched.guestPhone) validateReserveField('guestPhone', digits);
+                }}
+                onBlur={() => {
+                  setReserveTouched((prev) => ({ ...prev, guestPhone: true }));
+                  validateReserveField('guestPhone', reserveForm.guestPhone);
+                }}
+                aria-invalid={!!(reserveTouched.guestPhone && reserveErrors.guestPhone)}
+                style={{
+                  borderColor: reserveTouched.guestPhone && reserveErrors.guestPhone ? '#DC2626' : undefined,
+                  boxShadow: reserveTouched.guestPhone && reserveErrors.guestPhone ? '0 0 0 1px #DC2626' : undefined,
+                }}
               />
+              {reserveTouched.guestPhone && reserveErrors.guestPhone && (
+                <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <AlertCircle size={12} /> {reserveErrors.guestPhone}
+                </span>
+              )}
             </div>
 
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Reservation Time</label>
+              <label className="form-label">
+                Reservation Time <span style={{ color: '#DC2626' }}>*</span>
+              </label>
               <input
                 type="time"
+                required
                 className="form-control"
                 value={reserveForm.time}
-                onChange={(e) => setReserveForm({ ...reserveForm, time: e.target.value })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setReserveForm({ ...reserveForm, time: val });
+                  if (reserveTouched.time) validateReserveField('time', val);
+                }}
+                onBlur={() => {
+                  setReserveTouched((prev) => ({ ...prev, time: true }));
+                  validateReserveField('time', reserveForm.time);
+                }}
+                aria-invalid={!!(reserveTouched.time && reserveErrors.time)}
+                style={{
+                  borderColor: reserveTouched.time && reserveErrors.time ? '#DC2626' : undefined,
+                  boxShadow: reserveTouched.time && reserveErrors.time ? '0 0 0 1px #DC2626' : undefined,
+                }}
               />
+              {reserveTouched.time && reserveErrors.time && (
+                <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <AlertCircle size={12} /> {reserveErrors.time}
+                </span>
+              )}
             </div>
           </div>
 
           <div style={{ display: 'flex', gap: '10px', marginTop: '12px' }}>
             <button
               type="button"
-              onClick={() => setIsReserveModalOpen(false)}
+              onClick={() => {
+                setIsReserveModalOpen(false);
+                setReserveErrors({});
+                setReserveTouched({});
+              }}
               className="cafe-btn cafe-btn--outline"
               style={{ flex: 1 }}
             >
@@ -1480,14 +1633,14 @@ export const CafeDashboard: React.FC = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <div className="cafe-zreport-row">
                   <span style={{ color: 'var(--cafe-text-body)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <QrCode size={14} color="#3366CC" />
+                    <QrCode size={14} color="#C18553" />
                     <span>UPI Instant QR</span>
                   </span>
                   <strong>₹{upiTotal > 0 ? upiTotal.toLocaleString() : '0.00'}</strong>
                 </div>
                 <div className="cafe-zreport-row">
                   <span style={{ color: 'var(--cafe-text-body)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <CreditCard size={14} color="#3366CC" />
+                    <CreditCard size={14} color="#C18553" />
                     <span>Card Terminal (POS)</span>
                   </span>
                   <strong>₹{cardTotal > 0 ? cardTotal.toLocaleString() : '0.00'}</strong>

@@ -106,9 +106,15 @@ public class CafeSettingServiceImpl implements CafeSettingService {
         // Printer
         if (request.getReceiptPrinter() != null) setting.setReceiptPrinter(request.getReceiptPrinter());
         if (request.getKotPrinter() != null) setting.setKotPrinter(request.getKotPrinter());
+        if (request.getKotPrinterDevice() != null) setting.setKotPrinterDevice(request.getKotPrinterDevice());
         if (request.getBarcodeScanner() != null) setting.setBarcodeScanner(request.getBarcodeScanner());
         if (request.getReceiptCopies() != null) setting.setReceiptCopies(request.getReceiptCopies());
         if (request.getKotCopies() != null) setting.setKotCopies(request.getKotCopies());
+        if (request.getPaperWidth() != null) setting.setPaperWidth(request.getPaperWidth());
+        if (request.getDirectPrintEnabled() != null) setting.setDirectPrintEnabled(request.getDirectPrintEnabled());
+        if (request.getCutPaper() != null) setting.setCutPaper(request.getCutPaper());
+        if (request.getOpenCashDrawer() != null) setting.setOpenCashDrawer(request.getOpenCashDrawer());
+        if (request.getKotSoundAlert() != null) setting.setKotSoundAlert(request.getKotSoundAlert());
 
         // Payments
         if (request.getCashEnabled() != null) setting.setCashEnabled(request.getCashEnabled());
@@ -186,6 +192,11 @@ public class CafeSettingServiceImpl implements CafeSettingService {
                 .kotPrinter(true)
                 .receiptCopies("1")
                 .kotCopies("1")
+                .paperWidth("80mm")
+                .directPrintEnabled(true)
+                .cutPaper(true)
+                .openCashDrawer(false)
+                .kotSoundAlert(true)
                 .cashEnabled(true)
                 .upiEnabled(true)
                 .cardEnabled(true)

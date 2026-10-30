@@ -9,7 +9,7 @@ import './CafeSettings.css';
 
 // Modular Settings Subcomponents
 import { SettingsTab, getCategorizedTabItems } from './settings/constants';
-import { BusinessTab } from './settings/BusinessTab';
+import { BusinessTab } from './settings/BusinessTab'; 
 import { TaxTab } from './settings/TaxTab';
 import { PaymentsTab } from './settings/PaymentsTab';
 import { ReceiptTab } from './settings/ReceiptTab';
@@ -107,9 +107,41 @@ export const CafeSettings: React.FC = () => {
     return JSON.stringify(form) !== JSON.stringify(savedForm);
   }, [form, savedForm]);
 
-  // Form Field Update Helper
+  // Real-time Field Validation Helper
+  const validateBusinessField = (field: string, val: string) => {
+    let err = '';
+    const trimmed = (val || '').trim();
+    if (field === 'restaurantName') {
+      if (!trimmed) err = 'Cafe display name is required';
+      else if (trimmed.length < 2) err = 'Cafe display name must be at least 2 characters';
+    } else if (field === 'phone') {
+      const digits = trimmed.replace(/\D/g, '');
+      if (!digits) err = 'Contact phone number is required';
+      else if (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits)) {
+        err = 'Enter a valid 10-digit mobile number';
+      }
+    } else if (field === 'email') {
+      if (trimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+        err = 'Enter a valid email address';
+      }
+    }
+    setFieldErrors((prev) => {
+      const c = { ...prev };
+      if (err) c[field] = err;
+      else delete c[field];
+      return c;
+    });
+    return err;
+  };
+
+  // Form Field Update Helper with Real-time Validation
   const handleFormChange = (updates: Partial<CafeSettingsConfig>) => {
     setForm((prev) => ({ ...prev, ...updates }));
+    for (const key of Object.keys(updates)) {
+      if (['restaurantName', 'phone', 'email'].includes(key)) {
+        validateBusinessField(key, (updates as any)[key]);
+      }
+    }
   };
 
   // Language Switch Handler
@@ -141,11 +173,21 @@ export const CafeSettings: React.FC = () => {
   // Form Validation
   const validateForm = (): boolean => {
     const errors: Record<string, string> = {};
-    if (!form.restaurantName?.trim()) {
+    const name = form.restaurantName?.trim();
+    if (!name) {
       errors.restaurantName = 'Cafe Name is required';
+    } else if (name.length < 2) {
+      errors.restaurantName = 'Cafe display name must be at least 2 characters';
     }
-    if (!form.phone?.trim()) {
+    const phone = (form.phone || '').trim().replace(/\D/g, '');
+    if (!phone) {
       errors.phone = 'Contact Phone is required';
+    } else if (phone.length !== 10 || !/^[6-9]\d{9}$/.test(phone)) {
+      errors.phone = 'Enter a valid 10-digit mobile number';
+    }
+    const email = (form.email || '').trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      errors.email = 'Enter a valid email address';
     }
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
@@ -261,8 +303,8 @@ export const CafeSettings: React.FC = () => {
   if (loading) {
     return (
       <div className="settings-container" style={{ padding: '40px', alignItems: 'center', justifyContent: 'center' }}>
-        <RefreshCw size={28} className="animate-spin" color="var(--apple-text-secondary, #787774)" />
-        <span style={{ marginTop: '12px', fontSize: '0.9rem', color: 'var(--apple-text-secondary, #787774)' }}>
+        <RefreshCw size={28} className="animate-spin" color="var(--apple-text-secondary, #7B6252)" />
+        <span style={{ marginTop: '12px', fontSize: '0.9rem', color: 'var(--apple-text-secondary, #7B6252)' }}>
           Loading Cafe Configuration...
         </span>
       </div>
@@ -314,9 +356,7 @@ export const CafeSettings: React.FC = () => {
               </span>
             )}
           </div>
-          <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--apple-text-secondary, #787774)' }}>
-            Configure POS billing parameters, tax schemes, thermal printing, floor layout, and system preferences.
-          </p>
+         
         </div>
 
         {/* Global Save / Discard Actions & Navigation Popup Trigger */}
@@ -333,7 +373,7 @@ export const CafeSettings: React.FC = () => {
                 gap: '8px',
                 padding: '8px 14px',
                 background: '#FFFFFF',
-                border: '1px solid var(--apple-border, #E9E9E7)',
+                border: '1px solid var(--apple-border, #EEDFCF)',
                 boxShadow: '0 1px 2px rgba(15,15,15,0.04)',
                 fontWeight: 650,
               }}
@@ -376,7 +416,7 @@ export const CafeSettings: React.FC = () => {
                             <span style={{ fontWeight: active ? 700 : 500 }}>{tab.label}</span>
                           </div>
                           {tab.badge && <span className="settings-nav-pill-badge">{tab.badge}</span>}
-                          {active && <Check size={14} color="#2563EB" strokeWidth={2.5} />}
+                          {active && <Check size={14} color="#C18553" strokeWidth={2.5} />}
                         </button>
                       );
                     })}
@@ -500,7 +540,6 @@ export const CafeSettings: React.FC = () => {
               currentLang={currentLang}
               onSelectLanguage={handleLanguageSelect}
               t={t}
-              showToast={showToast}
             />
           )}
 
