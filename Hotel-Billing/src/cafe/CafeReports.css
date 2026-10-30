@@ -1,5 +1,4 @@
 @import './cafeUI.css';
-@import './CafeDashboard.css';
 
 /**
  * ============================================================================
@@ -16,7 +15,7 @@
   max-width: 100%;
   box-sizing: border-box;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  color: var(--apple-text-primary, #332218);
+  color: var(--apple-text-primary, #37352F);
   font-variant-numeric: tabular-nums;
 }
 
@@ -30,14 +29,14 @@
   background: var(--apple-surface, #FFFFFF);
   padding: 16px 20px;
   border-radius: var(--radius-xl, 10px);
-  border: 1px solid var(--apple-border, #EEDFCF);
+  border: 1px solid var(--apple-border, #E9E9E7);
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
 }
 
 .reports-header-title {
   font-size: 1.5rem;
   font-weight: 700;
-  color: var(--apple-text-primary, #332218);
+  color: var(--apple-text-primary, #37352F);
   margin: 0;
   letter-spacing: -0.02em;
 }
@@ -52,7 +51,7 @@
 
 .reports-kpi-card {
   background: var(--apple-surface, #FFFFFF);
-  border: 1px solid var(--apple-border, #EEDFCF);
+  border: 1px solid var(--apple-border, #E9E9E7);
   border-radius: var(--radius-lg, 8px);
   padding: 18px;
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
@@ -64,14 +63,14 @@
 .reports-kpi-value {
   font-size: 1.6rem;
   font-weight: 700;
-  color: var(--apple-text-primary, #332218);
+  color: var(--apple-text-primary, #37352F);
   margin-top: 4px;
 }
 
 /* 3. Section Chart & Breakdown Cards */
 .reports-card-section {
   background: var(--apple-surface, #FFFFFF);
-  border: 1px solid var(--apple-border, #EEDFCF);
+  border: 1px solid var(--apple-border, #E9E9E7);
   border-radius: var(--radius-xl, 10px);
   padding: 20px;
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
@@ -80,7 +79,7 @@
 .reports-card-title {
   font-size: 1.1rem;
   font-weight: 700;
-  color: var(--apple-text-primary, #332218);
+  color: var(--apple-text-primary, #37352F);
   margin: 0 0 16px;
 }
 
@@ -93,7 +92,7 @@
   padding: 12px 18px;
   background: var(--apple-surface, #FFFFFF);
   border-radius: var(--radius-xl, 10px);
-  border: 1px solid var(--apple-border, #EEDFCF);
+  border: 1px solid var(--apple-border, #E9E9E7);
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
   flex-wrap: wrap;
   gap: 12px;
@@ -105,7 +104,7 @@
   right: 0;
   width: 290px;
   background: #FFFFFF;
-  border: 1px solid var(--apple-border, #EEDFCF);
+  border: 1px solid var(--apple-border, #E9E9E7);
   border-radius: 12px;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12), 0 4px 10px rgba(0, 0, 0, 0.04);
   padding: 8px;
@@ -164,8 +163,8 @@
 }
 
 .reports-nav-popup-item.active {
-  background: #FAF0E4;
-  color: #C18553;
+  background: #EFF6FF;
+  color: #2563EB;
   font-weight: 650;
 }
 
@@ -181,9 +180,9 @@
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 999px;
-  background: #FAF0E4;
-  color: #C18553;
-  border: 1px solid #E8CFB8;
+  background: #EFF6FF;
+  color: #2563EB;
+  border: 1px solid #DBEAFE;
 }
 
 
@@ -301,27 +300,27 @@
 }
 
 /* Overview Panels */
-.reports-analytics-panel,
-.cafe-analytics-panel {
+.reports-analytics-panel {
+  background: var(--apple-surface, #FFFFFF);
+  border-radius: var(--radius-xl, 12px);
+  border: 1px solid var(--apple-border, #E9E9E7);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03), 0 1px 2px rgba(0, 0, 0, 0.02);
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
               box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.22s ease;
   animation: cafeFadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.reports-analytics-panel:hover,
-.cafe-analytics-panel:hover {
+.reports-analytics-panel:hover {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05), 0 2px 6px rgba(0, 0, 0, 0.02);
   border-color: var(--apple-border-hover, #D3D3D0);
 }
 
-.reports-trend-panel,
-.cafe-overview-middle-grid .cafe-analytics-panel:nth-child(1) {
+.reports-trend-panel {
   animation-delay: 160ms;
 }
 
-.reports-payment-panel,
-.cafe-overview-middle-grid .cafe-analytics-panel:nth-child(2) {
+.reports-payment-panel {
   animation-delay: 220ms;
 }
 
@@ -341,7 +340,7 @@
 }
 
 .reports-bar-col:hover .reports-bar-val {
-  color: var(--apple-accent, #C18553);
+  color: var(--apple-accent, #3366CC);
   font-weight: 750;
   transform: scale(1.06);
 }
@@ -374,42 +373,51 @@
 }
 
 .reports-bar-col:hover .reports-bar-xlabel {
-  color: var(--apple-text-primary, #332218);
+  color: var(--apple-text-primary, #37352F);
   font-weight: 650;
 }
 
 /* Payment Breakdown Donut Animation & Interactivity */
-.cafe-payment-breakdown-body .cafe-donut-svg {
-  animation: cafeDonutEntrance 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
-  transform-origin: center center;
+.reports-donut-wrapper {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  flex-shrink: 0;
 }
 
-@keyframes cafeDonutEntrance {
-  0% {
-    opacity: 0;
-    transform: rotate(-135deg) scale(0.9);
-  }
-  100% {
-    opacity: 1;
-    transform: rotate(-90deg) scale(1);
-  }
+.reports-donut-svg {
+  width: 100%;
+  height: 100%;
+  animation: cafeDonutRotate 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.cafe-donut-segment {
+.reports-donut-segment {
   transition: stroke-width 0.22s cubic-bezier(0.16, 1, 0.3, 1),
               opacity 0.22s ease;
   cursor: pointer;
 }
 
-.cafe-donut-center-readout {
+.reports-donut-center {
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+  pointer-events: none;
 }
 
-.cafe-tender-row:nth-child(1) { animation: cafeFadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) 120ms both; }
-.cafe-tender-row:nth-child(2) { animation: cafeFadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) 170ms both; }
-.cafe-tender-row:nth-child(3) { animation: cafeFadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) 220ms both; }
-.cafe-tender-row:nth-child(4) { animation: cafeFadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) 270ms both; }
-.cafe-tender-row:nth-child(5) { animation: cafeFadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) 320ms both; }
+.reports-payment-row {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #FAF9F8;
+  border: 1px solid var(--apple-border-subtle, rgba(55, 53, 47, 0.06));
+  transition: all 0.18s ease;
+  cursor: pointer;
+}
+
+.reports-payment-row:hover,
+.reports-payment-row--active {
+  background: #FFFFFF !important;
+  border-color: var(--apple-border-hover, #D3D3D0) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  transform: translateX(3px);
+}
 
 /* Top Selling Items Table Animations */
 .reports-topitems-table .cafe-table-row {
@@ -474,7 +482,7 @@
 
 .reports-topitem-fill {
   height: 100%;
-  background: linear-gradient(90deg, #C18553 0%, #DEC3AA 100%);
+  background: linear-gradient(90deg, #3366CC 0%, #60A5FA 100%);
   border-radius: 3px;
   transition: width 0.75s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -493,42 +501,4 @@
     transition: none !important;
     transform: none !important;
   }
-}
-
-
-.reports-screen-dashboard {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4, 16px);
-  width: 100%;
-}
-
-
-/* ANIMATIONS: REPORTS SUITE */
-.reports-tab-pane,
-.reports-overview-tab-content {
-  animation: cafeFadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.reports-kpi-card:nth-child(1) { animation-delay: 0ms; }
-.reports-kpi-card:nth-child(2) { animation-delay: 60ms; }
-.reports-kpi-card:nth-child(3) { animation-delay: 120ms; }
-.reports-kpi-card:nth-child(4) { animation-delay: 180ms; }
-
-.cafe-analytics-panel {
-  animation: cafeFadeSlideUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.reports-sales-card,
-.reports-method-card,
-.cafe-reports-type-card {
-  animation: cafeFadeSlideUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease !important;
-}
-
-.reports-sales-card:hover,
-.reports-method-card:hover,
-.cafe-reports-type-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(51, 34, 24, 0.08) !important;
 }

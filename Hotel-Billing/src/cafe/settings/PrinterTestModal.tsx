@@ -2,13 +2,8 @@ import React, { useState } from 'react';
 import { Modal } from '../../common/Modal';
 import { CafeSettingsConfig } from '../../types';
 import { ReceiptPreview } from './ReceiptPreview';
-<<<<<<< HEAD
-import { Printer, Receipt, Zap, CheckCircle2, AlertCircle, Flame } from 'lucide-react';
+import { Printer, ReceiptIndianRupee, Zap, CheckCircle2, AlertCircle, Flame, CreditCard } from 'lucide-react';
 import { triggerHardwareTestPrint, kickCashDrawerHardware } from '../../services/hardwarePrintService';
-import { CreditCard } from 'lucide-react';
-=======
-import { Printer, ReceiptIndianRupee } from 'lucide-react';
->>>>>>> feature/report-analytics-module
 
 interface PrinterTestModalProps {
   isOpen: boolean;
@@ -129,13 +124,8 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
               gap: '6px',
             }}
           >
-<<<<<<< HEAD
-            <Receipt size={14} />
-            <span>Sample Bill</span>
-=======
             <ReceiptIndianRupee size={14} />
             <span>Customer Sample Bill</span>
->>>>>>> feature/report-analytics-module
           </button>
 
           <button
@@ -294,8 +284,6 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
           <button type="button" onClick={onClose} className="btn btn-secondary btn-sm">
             Close
           </button>
-<<<<<<< HEAD
-
           <div style={{ display: 'flex', gap: '8px' }}>
             <button
               type="button"
@@ -318,17 +306,6 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
               <span>{isSendingHardware ? 'Printing...' : 'Direct Thermal Test'}</span>
             </button>
           </div>
-=======
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="btn btn-cafe no-print"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-          >
-            <Printer size={14} />
-            <span>Print {testMode === 'receipt' ? 'ReceiptIndianRupee' : 'Diagnostic'}</span>
-          </button>
->>>>>>> feature/report-analytics-module
         </div>
       </div>
     </Modal>

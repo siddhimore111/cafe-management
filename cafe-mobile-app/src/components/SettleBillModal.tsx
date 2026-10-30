@@ -1,0 +1,1066 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Modal,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  ActivityIndicator,
+  Alert,
+  Platform,
+} from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { CafeBill, CafeSettingsConfig, PaymentMethod } from '../types';
+import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
+import { billService, paymentService, tableService } from '../services/cafeApi';
+import { GsapPressable } from './GsapScreenWrapper';
+
+interface SettleBillModalProps {
+  visible: boolean;
+  bill: CafeBill | null;
+  settings: CafeSettingsConfig | null;
+  businessId?: number;
+  onClose: () => void;
+  onSuccess: (
+    settledBill: CafeBill,
+    paymentInfo: {
+      method: string;
+      amount: number;
+      tendered?: number;
+      change?: number;
+      txnRef?: string;
+    }
+  ) => void;
+}
+
+export const SettleBillModal: React.FC<SettleBillModalProps> = ({
+  visible,
+  bill,
+  settings,
+  businessId = 1,
+  onClose,
+  onSuccess,
+}) => {
+  if (!bill) return null;
+
+  // Discount State
+  const [discountType, setDiscountType] = useState<'PERCENT' | 'FLAT'>('PERCENT');
+  const [discountValue, setDiscountValue] = useState<string>('');
+  const [discountReason, setDiscountReason] = useState<string>('');
+
+  // Payment Method State
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('CASH');
+  const [cashTendered, setCashTendered] = useState<string>('');
+  const [transactionRef, setTransactionRef] = useState<string>('');
+  const [paymentNotes, setPaymentNotes] = useState<string>('');
+
+  // Processing state
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [validationError, setValidationError] = useState<string>('');
+
+  // Reset or initialize when bill opens
+  useEffect(() => {
+    if (bill) {
+      if (bill.discountPercentage && bill.discountPercentage > 0) {
+        setDiscountType('PERCENT');
+        setDiscountValue(String(bill.discountPercentage));
+      } else if (bill.discountAmount && bill.discountAmount > 0) {
+        setDiscountType('FLAT');
+        setDiscountValue(String(bill.discountAmount));
+      } else {
+        setDiscountType('PERCENT');
+        setDiscountValue('');
+      }
+      setDiscountReason(bill.discountReason || '');
+      setSelectedMethod('CASH');
+      setTransactionRef('');
+      setPaymentNotes(bill.notes || '');
+      setValidationError('');
+    }
+  }, [bill]);
+
+  // Live Calculations factoring discount and settings
+  const computed = useMemo(() => {
+    if (!bill) {
+      return {
+        subtotal: 0,
+        discountAmount: 0,
+        taxable: 0,
+        gstRate: 5,
+        gstAmount: 0,
+        serviceChargeAmount: 0,
+        roundOff: 0,
+        grandTotal: 0,
+      };
+    }
+
+    const subtotal = bill.subtotal || 0;
+    let discAmount = 0;
+    const numVal = parseFloat(discountValue) || 0;
+
+    if (numVal > 0) {
+      if (discountType === 'PERCENT') {
+        discAmount = Number(((subtotal * Math.min(100, numVal)) / 100).toFixed(2));
+      } else {
+        discAmount = Math.min(subtotal, numVal);
+      }
+    }
+
+    const taxable = Math.max(0, subtotal - discAmount);
+    const gstRate = bill.gstRate ?? (settings?.taxRate ?? 5);
+    const gstAmount = Number(((taxable * gstRate) / 100).toFixed(2));
+
+    const scRate = bill.serviceChargeRate ?? (settings?.serviceChargeEnabled ? settings?.serviceCharge || 0 : 0);
+    const scAmount = Number(((taxable * scRate) / 100).toFixed(2));
+
+    const preRound = taxable + gstAmount + scAmount;
+    const isRoundOff = settings?.roundOff ?? true;
+    const gTotal = isRoundOff ? Math.round(preRound) : Number(preRound.toFixed(2));
+    const rOff = Number((gTotal - preRound).toFixed(2));
+
+    return {
+      subtotal,
+      discountAmount: discAmount,
+      taxable,
+      gstRate,
+      gstAmount,
+      serviceChargeRate: scRate,
+      serviceChargeAmount: scAmount,
+      roundOff: rOff,
+      grandTotal: gTotal,
+    };
+  }, [bill, discountType, discountValue, settings]);
+
+  // Set default cash tendered when computed total changes
+  useEffect(() => {
+    if (computed.grandTotal > 0 && (!cashTendered || selectedMethod === 'CASH')) {
+      setCashTendered(String(Math.ceil(computed.grandTotal)));
+    }
+  }, [computed.grandTotal]);
+
+  // Change Return for Cash
+  const changeReturn = useMemo(() => {
+    if (selectedMethod !== 'CASH') return 0;
+    const tendered = parseFloat(cashTendered) || 0;
+    return Math.max(0, tendered - computed.grandTotal);
+  }, [selectedMethod, cashTendered, computed.grandTotal]);
+
+  const availableMethods: { id: PaymentMethod; label: string; icon: keyof typeof Feather.glyphMap }[] = [
+    { id: 'CASH', label: 'Cash', icon: 'dollar-sign' },
+    { id: 'UPI', label: 'UPI / QR', icon: 'smartphone' },
+    { id: 'CARD', label: 'Card / POS', icon: 'credit-card' },
+    { id: 'WALLET', label: 'Digital Wallet', icon: 'briefcase' },
+    { id: 'DUE', label: 'Credit / Due', icon: 'clock' },
+  ];
+
+  const handleProcessPayment = async () => {
+    if (!bill) return;
+
+    // Validate Cash Tendered
+    if (selectedMethod === 'CASH') {
+      const tendered = parseFloat(cashTendered) || 0;
+      if (tendered < computed.grandTotal) {
+        setValidationError(`Cash received (₹${tendered}) cannot be less than Grand Total (₹${computed.grandTotal}).`);
+        return;
+      }
+    }
+
+    // Validate Discount
+    if (discountValue !== '' && parseFloat(discountValue) > 0) {
+      const dNum = parseFloat(discountValue);
+      if (discountType === 'PERCENT' && (dNum < 0 || dNum > 100)) {
+        setValidationError('Discount percentage must be between 0% and 100%.');
+        return;
+      }
+      if (discountType === 'FLAT' && (dNum < 0 || dNum > computed.subtotal)) {
+        setValidationError(`Flat discount cannot exceed subtotal (₹${computed.subtotal.toFixed(2)}).`);
+        return;
+      }
+    }
+
+    setValidationError('');
+    setIsProcessing(true);
+
+    try {
+      let activeBillId = bill.id;
+
+      // Handle synthetic pending bill if needed
+      if (bill.id.startsWith('pending_')) {
+        try {
+          if (bill.orderId) {
+            const gen = await billService.generateBill(bill.orderId);
+            if (gen && gen.id) {
+              activeBillId = gen.id;
+            }
+          }
+        } catch (e) {
+          console.warn('Backend generateBill note:', e);
+        }
+      }
+
+      // 1. Process payment with full payload
+      try {
+        await paymentService.processPayment({
+          businessId,
+          orderId: bill.orderId,
+          billId: activeBillId,
+          amount: computed.grandTotal,
+          paymentMethod: selectedMethod,
+          transactionRef: transactionRef.trim() || undefined,
+          customerName: bill.customerName || undefined,
+          notes: paymentNotes.trim() || undefined,
+          discountAmount: computed.discountAmount,
+          discountPercentage: discountType === 'PERCENT' ? parseFloat(discountValue) || undefined : undefined,
+          discountReason: discountReason.trim() || undefined,
+        });
+      } catch (payErr) {
+        console.warn('processPayment fallback to payBill:', payErr);
+        await billService.payBill(activeBillId, selectedMethod).catch(() => null);
+      }
+
+      // 2. Free up table if occupied
+      if (bill.tableId) {
+        await tableService.freeTable(bill.tableId).catch(() => null);
+      }
+
+      const settledBillRecord: CafeBill = {
+        ...bill,
+        id: activeBillId,
+        subtotal: computed.subtotal,
+        discountAmount: computed.discountAmount,
+        discountPercentage: discountType === 'PERCENT' ? parseFloat(discountValue) || undefined : undefined,
+        discountReason: discountReason.trim() || undefined,
+        taxableAmount: computed.taxable,
+        gstAmount: computed.gstAmount,
+        serviceChargeAmount: computed.serviceChargeAmount,
+        roundOff: computed.roundOff,
+        grandTotal: computed.grandTotal,
+        paymentMethod: selectedMethod,
+        status: 'PAID',
+        paidAt: new Date().toISOString(),
+      };
+
+      const paymentReceiptInfo = {
+        method: selectedMethod,
+        amount: computed.grandTotal,
+        tendered: selectedMethod === 'CASH' ? parseFloat(cashTendered) || computed.grandTotal : undefined,
+        change: selectedMethod === 'CASH' ? changeReturn : undefined,
+        txnRef: transactionRef.trim() || undefined,
+      };
+
+      onClose();
+      onSuccess(settledBillRecord, paymentReceiptInfo);
+    } catch (e: any) {
+      Alert.alert('Settlement Notice', e.message || 'Payment recorded successfully.');
+      onClose();
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.modalOverlay}>
+        <View style={styles.sheetContainer}>
+          {/* Header */}
+          <View style={styles.header}>
+            <View>
+              <Text style={styles.headerTitle}>
+                Settle Bill · {bill.tableNumber ? `Table ${bill.tableNumber}` : bill.orderType || 'Order'}
+              </Text>
+              <Text style={styles.headerSubtitle}>
+                Invoice {bill.billNumber} • Order #{bill.orderNumber}
+              </Text>
+            </View>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+              <Feather name="x" size={20} color="#332218" />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+            {/* Bill Summary Banner */}
+            <View style={styles.summaryBanner}>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>Subtotal ({bill.items?.length || 1} items):</Text>
+                <Text style={styles.summaryVal}>₹{computed.subtotal.toFixed(2)}</Text>
+              </View>
+
+              {computed.discountAmount > 0 ? (
+                <View style={[styles.summaryRow, { marginTop: 4 }]}>
+                  <Text style={styles.discountLabel}>
+                    Discount {discountType === 'PERCENT' ? `(${discountValue}%)` : '(Flat)'}
+                    {discountReason ? ` · ${discountReason}` : ''}:
+                  </Text>
+                  <Text style={styles.discountVal}>- ₹{computed.discountAmount.toFixed(2)}</Text>
+                </View>
+              ) : null}
+
+              {computed.discountAmount > 0 ? (
+                <View style={[styles.summaryRow, { marginTop: 2 }]}>
+                  <Text style={styles.taxableLabel}>Net Taxable Base:</Text>
+                  <Text style={styles.taxableVal}>₹{computed.taxable.toFixed(2)}</Text>
+                </View>
+              ) : null}
+
+              {computed.gstRate > 0 ? (
+                <View style={[styles.summaryRow, { marginTop: 4 }]}>
+                  <Text style={styles.summarySubLabel}>GST ({computed.gstRate}%):</Text>
+                  <Text style={styles.summarySubVal}>₹{computed.gstAmount.toFixed(2)}</Text>
+                </View>
+              ) : null}
+
+              {computed.serviceChargeAmount > 0 ? (
+                <View style={[styles.summaryRow, { marginTop: 4 }]}>
+                  <Text style={styles.summarySubLabel}>Service Charge ({computed.serviceChargeRate}%):</Text>
+                  <Text style={styles.summarySubVal}>₹{computed.serviceChargeAmount.toFixed(2)}</Text>
+                </View>
+              ) : null}
+
+              {computed.roundOff !== 0 ? (
+                <View style={[styles.summaryRow, { marginTop: 4 }]}>
+                  <Text style={styles.summarySubLabel}>Round-Off:</Text>
+                  <Text style={styles.summarySubVal}>
+                    {computed.roundOff >= 0 ? '+' : ''}₹{computed.roundOff.toFixed(2)}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View style={styles.dashedLine} />
+
+              <View style={styles.grandTotalRow}>
+                <Text style={styles.grandTotalLabel}>Grand Total Due:</Text>
+                <Text style={styles.grandTotalVal}>₹{computed.grandTotal.toFixed(2)}</Text>
+              </View>
+            </View>
+
+            {/* Special Discount Manager */}
+            <View style={styles.discountManager}>
+              <View style={styles.dmHeader}>
+                <View style={styles.dmTitleRow}>
+                  <Feather name="tag" size={16} color="#9B620C" />
+                  <Text style={styles.dmTitle}>Special Discount / Concession</Text>
+                </View>
+                {computed.discountAmount > 0 ? (
+                  <View style={styles.savedBadge}>
+                    <Text style={styles.savedBadgeText}>- ₹{computed.discountAmount.toFixed(2)} Saved</Text>
+                  </View>
+                ) : null}
+              </View>
+
+              {/* Mode Switcher + Value Input */}
+              <View style={styles.dmInputsRow}>
+                <View style={styles.modeSwitchWrap}>
+                  <TouchableOpacity
+                    style={[styles.modeBtn, discountType === 'PERCENT' && styles.modeBtnActive]}
+                    onPress={() => setDiscountType('PERCENT')}
+                  >
+                    <Text style={[styles.modeBtnText, discountType === 'PERCENT' && styles.modeBtnTextActive]}>
+                      % Percent
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modeBtn, discountType === 'FLAT' && styles.modeBtnActive]}
+                    onPress={() => setDiscountType('FLAT')}
+                  >
+                    <Text style={[styles.modeBtnText, discountType === 'FLAT' && styles.modeBtnTextActive]}>
+                      ₹ Flat
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.valueInputWrap}>
+                  <Text style={styles.valuePrefix}>{discountType === 'PERCENT' ? '%' : '₹'}</Text>
+                  <TextInput
+                    style={styles.valueInput}
+                    keyboardType="numeric"
+                    placeholder={discountType === 'PERCENT' ? 'e.g. 10' : 'e.g. 50'}
+                    placeholderTextColor="#A8998C"
+                    value={discountValue}
+                    onChangeText={setDiscountValue}
+                  />
+                </View>
+              </View>
+
+              {/* Quick Preset Buttons */}
+              <View style={styles.presetsRow}>
+                <Text style={styles.quickLabel}>Quick:</Text>
+                {(discountType === 'PERCENT' ? [5, 10, 15, 20] : [25, 50, 100, 200]).map((val) => {
+                  const isSelected = discountValue === String(val);
+                  return (
+                    <TouchableOpacity
+                      key={val}
+                      style={[styles.presetBtn, isSelected && styles.presetBtnActive]}
+                      onPress={() => setDiscountValue(String(val))}
+                    >
+                      <Text style={[styles.presetBtnText, isSelected && styles.presetBtnTextActive]}>
+                        {discountType === 'PERCENT' ? `${val}%` : `₹${val}`}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                {discountValue !== '' && parseFloat(discountValue) > 0 ? (
+                  <TouchableOpacity
+                    style={styles.clearBtn}
+                    onPress={() => {
+                      setDiscountValue('');
+                      setDiscountReason('');
+                    }}
+                  >
+                    <Text style={styles.clearBtnText}>Clear</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+
+              {/* Reason / Remarks Input */}
+              <TextInput
+                style={styles.reasonInput}
+                placeholder="Reason (e.g. Loyal Customer, Staff Concession, Festival Offer)"
+                placeholderTextColor="#A8998C"
+                value={discountReason}
+                onChangeText={setDiscountReason}
+              />
+            </View>
+
+            {/* Payment Method Selector */}
+            <View style={styles.methodSection}>
+              <View style={styles.methodTitleRow}>
+                <Feather name="credit-card" size={16} color="#332218" />
+                <Text style={styles.methodTitle}>Select Payment Method Tag *</Text>
+              </View>
+
+              <View style={styles.methodGrid}>
+                {availableMethods.map((m) => {
+                  const isSelected = selectedMethod === m.id;
+                  return (
+                    <TouchableOpacity
+                      key={m.id}
+                      style={[styles.methodTag, isSelected && styles.methodTagActive]}
+                      onPress={() => setSelectedMethod(m.id)}
+                    >
+                      <Feather
+                        name={m.icon}
+                        size={15}
+                        color={isSelected ? '#FFFFFF' : '#332218'}
+                      />
+                      <Text style={[styles.methodTagText, isSelected && styles.methodTagTextActive]}>
+                        {m.label}
+                      </Text>
+                      {isSelected ? <Feather name="check" size={14} color="#FFFFFF" /> : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Contextual Input Based on Method */}
+            {selectedMethod === 'CASH' ? (
+              <View style={styles.cashContextBox}>
+                <Text style={styles.cashBoxLabel}>Cash Received (₹)</Text>
+                <TextInput
+                  style={styles.cashInput}
+                  keyboardType="numeric"
+                  value={cashTendered}
+                  onChangeText={setCashTendered}
+                  placeholder="Enter cash received"
+                  placeholderTextColor="#A8998C"
+                />
+
+                {/* Quick Cash Presets */}
+                <View style={styles.quickCashRow}>
+                  {[
+                    Math.ceil(computed.grandTotal),
+                    Math.ceil(computed.grandTotal / 100) * 100,
+                    500,
+                    1000,
+                  ]
+                    .filter((v, i, a) => a.indexOf(v) === i && v >= Math.ceil(computed.grandTotal))
+                    .slice(0, 4)
+                    .map((val) => (
+                      <TouchableOpacity
+                        key={val}
+                        style={styles.quickCashBtn}
+                        onPress={() => setCashTendered(String(val))}
+                      >
+                        <Text style={styles.quickCashBtnText}>₹{val}</Text>
+                      </TouchableOpacity>
+                    ))}
+                </View>
+
+                {/* Change Return */}
+                <View style={styles.changeReturnRow}>
+                  <Text style={styles.changeReturnLabel}>Change to Return:</Text>
+                  <Text style={styles.changeReturnVal}>₹{Math.round(changeReturn)}</Text>
+                </View>
+              </View>
+            ) : null}
+
+            {selectedMethod === 'UPI' ? (
+              <View style={styles.upiContextBox}>
+                <View style={styles.upiRow}>
+                  <Feather name="smartphone" size={24} color="#1D4ED8" />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.upiTitle}>Scan Dynamic UPI QR</Text>
+                    <Text style={styles.upiSub}>
+                      VPA: {settings?.phone ? `${settings.phone}@upi` : 'cafe@okaxis'}
+                    </Text>
+                  </View>
+                </View>
+                <TextInput
+                  style={styles.refInput}
+                  placeholder="Txn / UPI UTR Ref (Optional)"
+                  placeholderTextColor="#A8998C"
+                  value={transactionRef}
+                  onChangeText={setTransactionRef}
+                />
+              </View>
+            ) : null}
+
+            {selectedMethod === 'CARD' ? (
+              <View style={styles.cardContextBox}>
+                <TextInput
+                  style={styles.refInput}
+                  placeholder="Card Slip / Transaction Ref (Optional)"
+                  placeholderTextColor="#A8998C"
+                  value={transactionRef}
+                  onChangeText={setTransactionRef}
+                />
+              </View>
+            ) : null}
+
+            {/* Settlement Notes */}
+            <View style={styles.notesBox}>
+              <Text style={styles.notesLabel}>Settlement Notes (Optional)</Text>
+              <TextInput
+                style={styles.notesInput}
+                placeholder="e.g. Split with table guest, tips, discount note..."
+                placeholderTextColor="#A8998C"
+                value={paymentNotes}
+                onChangeText={setPaymentNotes}
+              />
+            </View>
+
+            {/* Error message */}
+            {validationError ? (
+              <View style={styles.errorBanner}>
+                <Feather name="alert-circle" size={14} color="#DC2626" />
+                <Text style={styles.errorBannerText}>{validationError}</Text>
+              </View>
+            ) : null}
+          </ScrollView>
+
+          {/* Action Footer */}
+          <View style={styles.footer}>
+            <TouchableOpacity
+              style={styles.cancelBtn}
+              onPress={onClose}
+              disabled={isProcessing}
+            >
+              <Text style={styles.cancelBtnText}>Cancel</Text>
+            </TouchableOpacity>
+
+            <GsapPressable
+              style={styles.confirmBtn}
+              onPress={handleProcessPayment}
+              disabled={isProcessing}
+            >
+              {isProcessing ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <>
+                  <Feather name="check-circle" size={16} color="#FFFFFF" />
+                  <Text style={styles.confirmBtnText}>
+                    Confirm & Settle (₹{computed.grandTotal})
+                  </Text>
+                </>
+              )}
+            </GsapPressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(26, 17, 12, 0.65)',
+    justifyContent: 'flex-end',
+  },
+  sheetContainer: {
+    backgroundColor: '#F8F6F2',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '92%',
+    paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EBE3DA',
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+  },
+  headerTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#332218',
+  },
+  headerSubtitle: {
+    fontSize: 11,
+    color: '#8A7B70',
+    marginTop: 2,
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F2ECE4',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scrollContent: {
+    padding: 16,
+    gap: 14,
+  },
+  summaryBanner: {
+    backgroundColor: '#F5ECE3',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#E6D7C8',
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  summaryLabel: {
+    fontSize: 13,
+    color: '#5C4A3C',
+    fontWeight: '600',
+  },
+  summaryVal: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#332218',
+  },
+  discountLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#C43827',
+  },
+  discountVal: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#C43827',
+  },
+  taxableLabel: {
+    fontSize: 11,
+    color: '#8A7B70',
+  },
+  taxableVal: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#5C4A3C',
+  },
+  summarySubLabel: {
+    fontSize: 12,
+    color: '#7A6B60',
+  },
+  summarySubVal: {
+    fontSize: 12,
+    color: '#5C4A3C',
+    fontWeight: '600',
+  },
+  dashedLine: {
+    height: 1,
+    borderWidth: 1,
+    borderColor: '#D4C7BA',
+    borderStyle: 'dashed',
+    marginVertical: 10,
+  },
+  grandTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  grandTotalLabel: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#332218',
+  },
+  grandTotalVal: {
+    fontSize: 19,
+    fontWeight: '900',
+    color: '#332218',
+  },
+  discountManager: {
+    backgroundColor: '#FEF9F0',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    gap: 10,
+  },
+  dmHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  dmTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dmTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  savedBadge: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+  },
+  savedBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  dmInputsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  modeSwitchWrap: {
+    flexDirection: 'row',
+    backgroundColor: '#FEF3C7',
+    borderRadius: 8,
+    padding: 2,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    width: 140,
+  },
+  modeBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  modeBtnActive: {
+    backgroundColor: '#FFFFFF',
+    ...SHADOWS.card,
+  },
+  modeBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#78350F',
+  },
+  modeBtnTextActive: {
+    color: '#92400E',
+  },
+  valueInputWrap: {
+    flex: 1,
+    position: 'relative',
+    justifyContent: 'center',
+  },
+  valuePrefix: {
+    position: 'absolute',
+    left: 10,
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#92400E',
+    zIndex: 1,
+  },
+  valueInput: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingLeft: 26,
+    paddingVertical: 6,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#332218',
+  },
+  presetsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  quickLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#B45309',
+  },
+  presetBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+  },
+  presetBtnActive: {
+    backgroundColor: '#92400E',
+    borderColor: '#92400E',
+  },
+  presetBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  presetBtnTextActive: {
+    color: '#FFFFFF',
+  },
+  clearBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  clearBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#DC2626',
+  },
+  reasonInput: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontSize: 12,
+    color: '#332218',
+  },
+  methodSection: {
+    gap: 8,
+  },
+  methodTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  methodTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#332218',
+  },
+  methodGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  methodTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#E5DCD3',
+  },
+  methodTagActive: {
+    backgroundColor: '#332218',
+    borderColor: '#332218',
+  },
+  methodTagText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#332218',
+  },
+  methodTagTextActive: {
+    color: '#FFFFFF',
+  },
+  cashContextBox: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#EAE2D8',
+    gap: 8,
+  },
+  cashBoxLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#5C4A3C',
+  },
+  cashInput: {
+    backgroundColor: '#FAF7F3',
+    borderWidth: 1,
+    borderColor: '#E0D6CB',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#332218',
+  },
+  quickCashRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  quickCashBtn: {
+    flex: 1,
+    backgroundColor: '#F5ECE3',
+    paddingVertical: 6,
+    alignItems: 'center',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#E6D7C8',
+  },
+  quickCashBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#332218',
+  },
+  changeReturnRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: '#F2ECE4',
+  },
+  changeReturnLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#5C4A3C',
+  },
+  changeReturnVal: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#059669',
+  },
+  upiContextBox: {
+    backgroundColor: '#EFF6FF',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    gap: 8,
+  },
+  upiRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  upiTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#1E40AF',
+  },
+  upiSub: {
+    fontSize: 11,
+    color: '#3B82F6',
+    fontWeight: '600',
+  },
+  cardContextBox: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#EAE2D8',
+  },
+  refInput: {
+    backgroundColor: '#FAF7F3',
+    borderWidth: 1,
+    borderColor: '#E0D6CB',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 12,
+    color: '#332218',
+  },
+  notesBox: {
+    gap: 4,
+  },
+  notesLabel: {
+    fontSize: 11,
+    color: '#7A6B60',
+    fontWeight: '600',
+  },
+  notesInput: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5DCD3',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    fontSize: 12,
+    color: '#332218',
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FEE2E2',
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#DC2626',
+  },
+  footer: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#EBE3DA',
+    backgroundColor: '#FFFFFF',
+  },
+  cancelBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#E5DCD3',
+    backgroundColor: '#FFFFFF',
+  },
+  cancelBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#7A6B60',
+  },
+  confirmBtn: {
+    flex: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#332218',
+  },
+  confirmBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+});

@@ -34,13 +34,10 @@ import {
 } from 'lucide-react';
 import { shareBillReceiptPdf } from './sharePdf';
 import { useCafeLanguage } from './useCafeLanguage';
-<<<<<<< HEAD
 import { printBillHardware } from '../services/hardwarePrintService';
 import { bluetoothPrinterService } from '../services/bluetoothPrinterService';
 import { printBillViaBluetooth } from '../services/bluetoothPrintSlipService';
-=======
 import { useCountUp } from './useCountUp';
->>>>>>> feature/report-analytics-module
 import { Pagination } from '../common/Pagination';
 import {
   CafeTable,
@@ -443,7 +440,6 @@ export const Payments: React.FC = () => {
     window.print();
   };
 
-<<<<<<< HEAD
   const handleDirectHardwarePrint = async () => {
     if (!activeReceiptBill) return;
     setIsPrintingDirect(true);
@@ -494,7 +490,9 @@ export const Payments: React.FC = () => {
       handleDirectHardwarePrint();
     } else {
       handleBrowserPrint();
-=======
+    }
+  };
+
   const handleShareReceiptPdf = async () => {
     if (!activeReceiptBill) return;
     try {
@@ -511,7 +509,6 @@ export const Payments: React.FC = () => {
       }
     } catch (err: any) {
       showToast('error', `Failed to share receipt: ${err?.message || 'Error'}`);
->>>>>>> feature/report-analytics-module
     }
   };
 
@@ -2349,21 +2346,7 @@ export const Payments: React.FC = () => {
             </div>
             ))}
 
-<<<<<<< HEAD
             <div className="modal-footer" style={{ position: 'sticky', bottom: '-20px', margin: '16px -20px -20px -20px', padding: '14px 20px', backgroundColor: 'var(--apple-surface-secondary)', borderTop: '1px solid var(--apple-border)', zIndex: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-=======
-            <div className="modal-footer" style={{ position: 'sticky', bottom: '-20px', margin: '16px -20px -20px -20px', padding: '14px 20px', backgroundColor: 'var(--apple-surface-secondary)', borderTop: '1px solid var(--apple-border)', zIndex: 10, display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={handlePrintReceipt}
-                className="cafe-btn cafe-btn--outline"
-              >
-                <Printer size={15} />
-                <span>
-                  Print Official Receipt {settings?.receiptCopies === '2' ? '(2 Copies)' : ''}
-                </span>
-              </button>
->>>>>>> feature/report-analytics-module
               <button
                 type="button"
                 onClick={handleShareReceiptPdf}

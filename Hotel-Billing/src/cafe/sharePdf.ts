@@ -107,36 +107,18 @@ export function createPurchaseOrderShareText(
   const supplierName = supplier?.name || order.supplier || 'Supplier';
   const cafeName = settings?.restaurantName || 'AJALKAR CAFE & BISTRO';
   const total = Number(order.totalAmount || 0).toFixed(2);
-  const date = order.orderDate ? order.orderDate.slice(0, 10) : new Date().toISOString().slice(0, 10);
   const poNum = order.poNumber || `PO-${order.id}`;
-
-  const items = Array.isArray(order.items) ? order.items.filter((i) => i.name && i.name.trim()) : [];
-  const itemsList = items
-    .map(
-      (item) =>
-        `• ${item.name}: ${item.qty} ${item.unit || ''} (₹${Number(
-          item.amount || (Number(item.qty) || 0) * (Number(item.rate) || 0),
-        ).toFixed(2)})`,
-    )
-    .slice(0, 20)
-    .join('\n');
+  const validItems = Array.isArray(order.items) ? order.items.filter((i) => i.name && i.name.trim()) : [];
+  const itemCount = validItems.length;
 
   return [
-    `*PURCHASE ORDER: ${poNum}*`,
+    `*Purchase Order: ${poNum}*`,
     `*${cafeName}*`,
-    '',
     `Hello ${supplierName},`,
-    `Please find our purchase order details below:`,
+    `💰 Total: ₹${total} (${itemCount} item${itemCount === 1 ? '' : 's'})`,
+    order.expectedDelivery ? `🚚 Expected Delivery: ${order.expectedDelivery.slice(0, 10)}` : '',
     '',
-    `📄 *PO Number:* ${poNum}`,
-    `📅 *Order Date:* ${date}`,
-    order.expectedDelivery ? `🚚 *Expected Delivery:* ${order.expectedDelivery.slice(0, 10)}` : '',
-    `💰 *Total Amount:* ₹${total}`,
-    items.length > 0 ? `\n*Items Ordered (${items.length}):*\n${itemsList}` : '',
-    order.notes ? `\n📝 *Notes:* ${order.notes}` : '',
-    '',
-    `📎 *Official PDF Document:* Purchase-Order-${poNum}.pdf`,
-    `Kindly confirm this order and dispatch. Thank you!`,
+    `📎 Attached is official Purchase Order PDF. Kindly confirm and dispatch. Thank you!`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -607,6 +589,55 @@ export function downloadPurchaseReceiptPdf(
 }
 
 /**
+ * Direct file sharing via Web Share: Attaches the actual PDF file directly into WhatsApp
+ */
+export async function sharePurchaseOrderFileToWhatsApp(
+  order: CafePurchaseOrder,
+  supplierPhone?: string,
+  supplier?: CafeSupplier,
+  settings?: CafeSettingsConfig | null,
+): Promise<{ success: boolean; method: string; error?: string }> {
+  const doc = generatePurchaseReceiptPdf(order, supplier, settings);
+  const filename = `Purchase-Order-${order.poNumber || 'order'}.pdf`;
+  const blob = doc.output('blob');
+  const pdfFile = new File([blob], filename, { type: 'application/pdf' });
+  const messageText = createPurchaseOrderShareText(order, supplier, settings);
+  const phoneToUse = supplierPhone || supplier?.phone || (order as any).supplierPhone || '';
+  const cleanPhone = formatWhatsAppPhone(phoneToUse);
+
+  // 1. Try Native Web Share with ACTUAL PDF File attached (Attaches the real PDF directly into WhatsApp)
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [pdfFile] })) {
+        await navigator.share({
+          title: `Purchase Order ${order.poNumber}`,
+          text: messageText,
+          files: [pdfFile],
+        });
+        return { success: true, method: 'native-share-pdf' };
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        return { success: false, method: 'cancelled' };
+      }
+      console.warn('Native share with PDF file failed, continuing to direct WhatsApp chat:', err);
+    }
+  }
+
+  // 2. Fallback: if browser cannot attach file, open WhatsApp chat and download PDF
+  if (cleanPhone) {
+    const opened = openSupplierWhatsAppChat(cleanPhone, messageText);
+    setTimeout(() => {
+      downloadPdfBlob(blob, filename);
+    }, 250);
+    return { success: opened, method: 'whatsapp-chat-and-pdf' };
+  }
+
+  downloadPdfBlob(blob, filename);
+  return { success: true, method: 'download-pdf' };
+}
+
+/**
  * Direct shortcut: download PDF and open WhatsApp in the selected supplier's chat
  */
 export function sendPurchaseOrderViaWhatsApp(
@@ -653,7 +684,14 @@ export async function shareOrSendPurchaseOrder(
   const pdfFile = new File([blob], filename, { type: 'application/pdf' });
   const messageText = createPurchaseOrderShareText(order, supplier, settings);
 
-  // 1. Try Native Web Share with ACTUAL PDF File attached (Supported by Android, iOS, Windows)
+  // If a valid supplier phone number is provided, ALWAYS address directly to that supplier's WhatsApp!
+  // Web Share API (navigator.share) does not support recipient phone numbers and drops the contact.
+  if (cleanPhone) {
+    const res = sendPurchaseOrderViaWhatsApp(order, cleanPhone, supplier, settings);
+    return { success: res.success, method: 'whatsapp-chat-and-pdf', error: res.error };
+  }
+
+  // 1. Try Native Web Share only when NO specific phone number was provided
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
       if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [pdfFile] })) {
@@ -668,20 +706,11 @@ export async function shareOrSendPurchaseOrder(
       if (err?.name === 'AbortError') {
         return { success: false, method: 'cancelled' };
       }
-      console.warn('Native share with PDF failed, continuing with direct WhatsApp:', err);
+      console.warn('Native share with PDF failed, continuing with direct download:', err);
     }
   }
 
-  // 2. Direct WhatsApp chat to supplier's number + PDF download
-  if (cleanPhone) {
-    const opened = openSupplierWhatsAppChat(cleanPhone, messageText);
-    setTimeout(() => {
-      downloadPdfBlob(blob, filename);
-    }, 250);
-    return { success: opened, method: 'whatsapp-chat-and-pdf' };
-  }
-
-  // 3. Fallback: download PDF
+  // 2. Fallback: download PDF
   downloadPdfBlob(blob, filename);
   return { success: true, method: 'download-pdf' };
 }

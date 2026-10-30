@@ -33,12 +33,9 @@ import {
   ArrowLeft,
   ChevronDown,
   UtensilsCrossed,
-<<<<<<< HEAD
   Flame,
   ChefHat,
-=======
   Share2,
->>>>>>> feature/report-analytics-module
 } from 'lucide-react';
 import { shareBillReceiptPdf } from './sharePdf';
 import { ItemCustomizationModal } from './ItemCustomizationModal';
@@ -1015,8 +1012,7 @@ export const LivePOS: React.FC = () => {
     window.print();
   };
 
-<<<<<<< HEAD
-  const handleDirectHardwarePrint = async () => {
+const handleDirectHardwarePrint = async () => {
     if (!settledBill) return;
     setIsPrintingDirect(true);
 
@@ -1125,7 +1121,9 @@ export const LivePOS: React.FC = () => {
       handleDirectHardwarePrint();
     } else {
       handleBrowserPrint();
-=======
+    }
+  };
+
   const handleShareReceiptPdf = async () => {
     if (!settledBill) return;
     try {
@@ -1142,7 +1140,6 @@ export const LivePOS: React.FC = () => {
       }
     } catch (err: any) {
       showToast('error', `Failed to share receipt: ${err?.message || 'Error'}`);
->>>>>>> feature/report-analytics-module
     }
   };
 
@@ -1828,7 +1825,7 @@ export const LivePOS: React.FC = () => {
                   background: runningOrder ? '#F0FDF4' : undefined,
                 }}
               >
-                <Receipt size={15} /> {dict.pos.settleBillBtn}
+                <ReceiptIndianRupee size={15} /> {dict.pos.settleBillBtn}
               </button>
             </div>
 
@@ -1914,234 +1911,8 @@ export const LivePOS: React.FC = () => {
                   </button>
                 </div>
               </div>
-<<<<<<< HEAD
             )}
           </>
-=======
-              <b style={{ color: 'var(--text-primary, #332218)' }}>{money(i.totalPrice)}</b>
-            </div>
-          ))}
-
-          {/* Newly added items in cart */}
-          {cart.map((x) => (
-            <div
-              key={x.id}
-              className={recentlyAddedId === x.item.id ? 'livepos-row-new' : ''}
-              style={{ padding: '10px 0', borderBottom: '1px solid #eef2f7', borderRadius: '4px' }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div style={{ flex: 1, paddingRight: 8 }}>
-                  <div style={{ fontWeight: 750, fontSize: '0.92rem', color: '#1E293B' }}>
-                    {translateDbText(x.item.itemName, language)}
-                  </div>
-
-                  {x.customizations && x.customizations.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 3 }}>
-                      {x.customizations.map((c, cIdx) => (
-                        <span
-                          key={cIdx}
-                          style={{
-                            fontSize: '0.72rem',
-                            backgroundColor: '#F7F6F3',
-                            border: '1px solid #E2E8F0',
-                            color: 'var(--text-primary, #332218)',
-                            padding: '1px 6px',
-                            borderRadius: 4,
-                            fontWeight: 600,
-                          }}
-                        >
-                          {c.optionName} {c.price > 0 ? `(+${money(c.price)})` : ''}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {x.notes && (
-                    <div style={{ fontSize: 11, color: '#D97706', fontStyle: 'italic', marginTop: 3 }}>
-                      Note: {x.notes}
-                    </div>
-                  )}
-
-                  <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: 2 }}>
-                    {money(x.unitPrice)} each
-                  </div>
-                </div>
-
-                <b style={{ color: 'var(--text-primary, #332218)', fontSize: '0.95rem', whiteSpace: 'nowrap' }}>
-                  {money(x.unitPrice * x.quantity)}
-                </b>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline cafe-pos-stepper-btn"
-                  onClick={() => changeQty(x.id, -1)}
-                  aria-label={`Decrease quantity of ${x.item.itemName}`}
-                >
-                  <Minus size={13} />
-                </button>
-                <span style={{ fontWeight: 700, minWidth: 24, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
-                  {x.quantity}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline cafe-pos-stepper-btn"
-                  onClick={() => changeQty(x.id, 1)}
-                  aria-label={`Increase quantity of ${x.item.itemName}`}
-                >
-                  <Plus size={13} />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline cafe-pos-stepper-btn"
-                  onClick={() => remove(x.id)}
-                  aria-label={`Remove ${x.item.itemName} from order`}
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
-            </div>
-          ))}
-
-          {!currentItems.length && (
-            <div style={{ textAlign: 'center', color: '#94a3b8', padding: '40px 16px' }}>
-              {dict.pos.cartEmpty}
-            </div>
-          )}
-        </div>
-
-        {/* Notes Input */}
-        <div className="form-group" style={{ marginTop: '12px', marginBottom: '12px' }}>
-          <label className="form-label" style={{ fontSize: '12px' }}>
-            {dict.pos.baristaNotes}
-          </label>
-          <input
-            className="input"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Optional note"
-          />
-        </div>
-
-        {/* Billing Breakdown */}
-        <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
-            <span>{dict.pos.subtotal}</span>
-            <b style={{ fontVariantNumeric: 'tabular-nums' }}>{money(subtotal)}</b>
-          </div>
-          {settings?.gstEnabled !== false && (
-            <>
-              {settings?.splitGst !== false ? (
-                <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#475569', marginBottom: '2px' }}>
-                    <span>CGST ({(gstRate / 2).toFixed(1)}%)</span>
-                    <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(gst / 2)}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#475569', marginBottom: '4px' }}>
-                    <span>SGST ({(gstRate / 2).toFixed(1)}%)</span>
-                    <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(gst / 2)}</span>
-                  </div>
-                </>
-              ) : (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
-                  <span>IGST ({gstRate}%)</span>
-                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(gst)}</span>
-                </div>
-              )}
-            </>
-          )}
-          {serviceRate > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
-              <span>Service Charge ({serviceRate}%)</span>
-              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(service)}</span>
-            </div>
-          )}
-          {settings?.roundOff && roundOff !== 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#64748b', marginBottom: '4px' }}>
-              <span>Round Off</span>
-              <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(roundOff)}</span>
-            </div>
-          )}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: '18px',
-              fontWeight: 800,
-              marginTop: '8px',
-            }}
-          >
-            <span>{dict.pos.grandTotal}</span>
-            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{money(total)}</span>
-          </div>
-        </div>
-
-        {/* Action Buttons: Send to Kitchen & Final Bill */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px' }}>
-          <button
-            type="button"
-            className="btn btn-cafe"
-            onClick={sendKOT}
-            disabled={busy || !cart.length}
-            title={cart.length ? dict.pos.sendKotBtn : 'Add items from menu first'}
-            style={{
-              height: '38px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              fontSize: '0.84rem',
-              fontWeight: 700,
-              borderRadius: '8px',
-              pointerEvents: busy || !cart.length ? 'none' : 'auto',
-              opacity: busy || !cart.length ? 0.6 : 1,
-            }}
-          >
-            <Send size={15} /> {busy ? dict.pos.sendingKot : dict.pos.sendKotBtn}
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={requestBill}
-            disabled={busy || !runningOrder}
-            title={runningOrder ? dict.pos.settleBillBtn : 'Send order to kitchen first'}
-            style={{
-              height: '38px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              fontSize: '0.84rem',
-              fontWeight: 700,
-              borderRadius: '8px',
-              pointerEvents: busy || !runningOrder ? 'none' : 'auto',
-              opacity: busy || !runningOrder ? 0.6 : 1,
-              borderColor: runningOrder ? 'var(--primary, #C18553)' : undefined,
-              color: runningOrder ? 'var(--primary, #C18553)' : undefined,
-              background: runningOrder ? '#F0FDF4' : undefined,
-            }}
-          >
-            <ReceiptIndianRupee size={15} /> {dict.pos.settleBillBtn}
-          </button>
-        </div>
-
-        {/* Dispatched KOT Banner */}
-        {lastKot && (
-          <div
-            style={{
-              marginTop: 10,
-              padding: 10,
-              borderRadius: 9,
-              background: '#f0fdf4',
-              border: '1px solid #bbf7d0',
-              fontSize: 13,
-              color: '#166534',
-            }}
-          >
-            <b>{lastKot.kotNumber}</b> created for Order {lastKot.orderNumber}. It is linked to the same running order/bill.
-          </div>
->>>>>>> feature/report-analytics-module
         )}
       </div>
     );
@@ -2175,21 +1946,12 @@ export const LivePOS: React.FC = () => {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-main)', margin: 0, letterSpacing: '-0.02em' }}>
-<<<<<<< HEAD
-              {dict.pos.posTerminal || 'Live Cafe POS'}
-            </h1>
-           
-          </div>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: '3px', margin: 0, fontWeight: 450 }}>
-            {dict.pos.subtitle || 'Fast order billing, instant KOT dispatch & settlements'}
-=======
-              {dict.pos.liveCafePos || 'Live Cafe POS'}
+              {dict.pos.liveCafePos || dict.pos.posTerminal || 'Live Cafe POS'}
             </h1>
            
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.84rem', marginTop: '4px', margin: 0, fontWeight: 400 }}>
-            {dict.pos.livePosSubtitle || 'One running order can receive multiple KOTs and one shared bill.'}
->>>>>>> feature/report-analytics-module
+            {dict.pos.livePosSubtitle || dict.pos.subtitle || 'One running order can receive multiple KOTs and one shared bill.'}
           </p>
         </div>
 
@@ -3087,13 +2849,9 @@ export const LivePOS: React.FC = () => {
               <ShoppingBag size={18} color="#C18553" className={isCartBumping ? 'livepos-cart-bump' : ''} />
             </div>
             <div>
-<<<<<<< HEAD
-              <div style={{ fontSize: '0.76rem', color: '#94A3B8', fontWeight: 600 }}>
+              <div style={{ fontSize: '0.76rem', color: '#DEC3AA', fontWeight: 600 }}>
                 {dict.pos.activeOrder || 'Active Order'}
               </div>
-=======
-              <div style={{ fontSize: '0.76rem', color: '#DEC3AA', fontWeight: 600 }}>Active Order</div>
->>>>>>> feature/report-analytics-module
               <div style={{ fontSize: '1.02rem', fontWeight: 800 }}>
                 {currentItems.length} {dict.common?.items || 'items'} · {money(total)}
               </div>
@@ -4151,11 +3909,7 @@ export const LivePOS: React.FC = () => {
             </div>
 
             {/* Receipt Modal Actions */}
-<<<<<<< HEAD
-            <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', flexWrap: 'wrap', gap: '8px' }}>
-=======
             <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', gap: '8px', flexWrap: 'wrap' }}>
->>>>>>> feature/report-analytics-module
               <button
                 type="button"
                 onClick={() => setIsReceiptModalOpen(false)}
@@ -4165,17 +3919,7 @@ export const LivePOS: React.FC = () => {
                 Close & Take Next Order
               </button>
 
-<<<<<<< HEAD
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <button
-                  type="button"
-                  onClick={handleBrowserPrint}
-                  className="btn btn-secondary"
-                  style={{
-                    fontSize: '0.84rem',
-                    fontWeight: 600,
-=======
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   onClick={handleShareReceiptPdf}
@@ -4183,40 +3927,44 @@ export const LivePOS: React.FC = () => {
                   style={{
                     fontSize: '0.84rem',
                     fontWeight: 650,
->>>>>>> feature/report-analytics-module
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px',
                   }}
-<<<<<<< HEAD
-                  title="Open standard browser print dialog"
-                >
-                  <Printer size={15} />
-                  <span>Browser Dialog</span>
-=======
                   title="Share Receipt as PDF via WhatsApp / System Share"
                 >
                   <Share2 size={16} />
                   <span>Share PDF</span>
->>>>>>> feature/report-analytics-module
                 </button>
 
                 <button
                   type="button"
-<<<<<<< HEAD
-                  onClick={handleDirectHardwarePrint}
-                  disabled={isPrintingDirect}
-=======
-                  onClick={handlePrintReceipt}
->>>>>>> feature/report-analytics-module
-                  className="btn btn-cafe"
+                  onClick={handleBrowserPrint}
+                  className="btn btn-secondary"
                   style={{
                     fontSize: '0.84rem',
-                    fontWeight: 750,
+                    fontWeight: 600,
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '6px',
-<<<<<<< HEAD
+                  }}
+                  title="Open standard browser print dialog"
+                >
+                  <Printer size={15} />
+                  <span>Browser Dialog</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDirectHardwarePrint}
+                  disabled={isPrintingDirect}
+                  className="btn btn-primary"
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
                     background: '#16A34A',
                     borderColor: '#16A34A',
                     color: '#FFFFFF',
@@ -4225,12 +3973,6 @@ export const LivePOS: React.FC = () => {
                 >
                   <Zap size={15} />
                   <span>{isPrintingDirect ? 'Printing...' : 'Direct Thermal Print'}</span>
-=======
-                  }}
-                >
-                  <Printer size={16} />
-                  <span>Print Receipt</span>
->>>>>>> feature/report-analytics-module
                 </button>
               </div>
             </div>

@@ -15,19 +15,6 @@ export const api = axios.create({
   },
 });
 
-<<<<<<< HEAD
-// Attach Authorization Bearer token if present (skip public auth endpoints)
-api.interceptors.request.use((config) => {
-  try {
-    const url = config.url || '';
-    const isPublicAuth =
-      url.includes('/auth/login') ||
-      url.includes('/auth/register') ||
-      config.headers?.Authorization === '';
-
-    if (!isPublicAuth && typeof localStorage !== 'undefined') {
-      const token = localStorage.getItem('ajalkar_token');
-=======
 let authInFlight: Promise<string | null> | null = null;
 
 /**
@@ -87,29 +74,14 @@ api.interceptors.request.use(async (config) => {
       if (!token && !config.url?.includes('/auth/login') && !config.url?.includes('/auth/register')) {
         token = await ensureAuthToken();
       }
->>>>>>> feature/report-analytics-module
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
       }
-    } else if (isPublicAuth && config.headers) {
-      delete config.headers.Authorization;
     }
   } catch {}
   return config;
 });
 
-<<<<<<< HEAD
-// Response interceptor: propagate genuine API responses and handle auth expiration/403 faithfully
-api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    const status = error?.response?.status;
-    const url = error.config?.url || '';
-    const isPublicAuth = url.includes('/auth/login') || url.includes('/auth/register');
-
-    if ((status === 401 || status === 403) && !isPublicAuth) {
-      // Clear expired or invalid token to prevent repeated failed requests
-=======
 let isRefreshing = false;
 let failedQueue: Array<{ resolve: (token: string | null) => void; reject: (err: any) => void }> = [];
 
@@ -151,7 +123,6 @@ api.interceptors.response.use(
       originalRequest._retry = true;
       isRefreshing = true;
 
->>>>>>> feature/report-analytics-module
       try {
         if (typeof localStorage !== 'undefined') {
           localStorage.removeItem('ajalkar_token');

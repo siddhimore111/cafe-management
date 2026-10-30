@@ -8,6 +8,7 @@ C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\m
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeBillController.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeDashboardController.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeGstController.java
+C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeHardwarePrinterController.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeKOTController.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeMenuItemController.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\controller\CafeOrderController.java
@@ -33,6 +34,7 @@ C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\m
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeOrderRequestDto.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeOrderResponseDto.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafePaymentResponseDto.java
+C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafePrinterDeviceDto.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafePurchaseSummaryDto.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeReceiptItemDto.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\CafeReceiptPreviewDto.java
@@ -43,6 +45,8 @@ C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\m
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\Gstr1PreparationDto.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\Gstr2bReconciliationDto.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\Gstr3bSummaryDto.java
+C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\HardwarePrintRequestDto.java
+C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\HardwarePrintResponseDto.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\HourlyTrendDto.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\HsnSummaryReportDto.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\LoginRequestDto.java
@@ -118,6 +122,7 @@ C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\m
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeBillingCalculationService.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeBillService.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeDashboardService.java
+C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeHardwarePrintService.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeKOTService.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeMenuItemService.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\CafeOrderService.java
@@ -131,6 +136,7 @@ C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\m
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeBillingCalculationServiceImpl.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeBillServiceImpl.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeDashboardServiceImpl.java
+C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeHardwarePrintServiceImpl.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeKOTServiceImpl.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeMenuItemServiceImpl.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\service\impl\CafeOrderServiceImpl.java
