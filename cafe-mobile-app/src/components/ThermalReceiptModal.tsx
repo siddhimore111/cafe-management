@@ -15,12 +15,13 @@ import { Feather } from '@expo/vector-icons';
 import { CafeBill, CafeSettingsConfig } from '../types';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { GsapPressable } from './GsapScreenWrapper';
+import { printBillHardware } from '../services/hardwarePrintService';
 import {
   bluetoothThermalService,
   BluetoothPrinterDevice,
   requestBluetoothPermissions,
 } from '../services/bluetoothThermalPrinterService';
-import { BluetoothPrinterModal, PrintTarget } from './BluetoothPrinterModal';
+import { BluetoothPrinterModal } from './BluetoothPrinterModal';
 
 interface ThermalReceiptModalProps {
   visible: boolean;
@@ -45,10 +46,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 }) => {
   const [isPrinting, setIsPrinting] = useState(false);
   const [btModalVisible, setBtModalVisible] = useState(false);
-  const [btPrintTarget, setBtPrintTarget] = useState<PrintTarget | null>(null);
-  const [connectedPrinter, setConnectedPrinter] = useState(
-    bluetoothThermalService.getConnectedPrinter()
-  );
+  const [connectedPrinter, setConnectedPrinter] = useState<BluetoothPrinterDevice | null>(null);
 
   useEffect(() => {
     if (visible) {
@@ -153,58 +151,93 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     }
   };
 
-  const handleOpenBtModal = async () => {
-    const hasPerm = await requestBluetoothPermissions();
-    if (!hasPerm) {
-      Alert.alert(
-        'Bluetooth Permission Required',
-        'Please grant Bluetooth permissions to discover and print on your thermal printer.'
+  const handlePrintBluetoothReceipt = async () => {
+    if (!bill) return;
+
+    setIsPrinting(true);
+    try {
+      // 1. Direct native Android Bluetooth & Location permission prompt
+      const hasPerm = await requestBluetoothPermissions();
+      if (!hasPerm) {
+        Alert.alert(
+          'Bluetooth Permission Needed',
+          'Please allow Bluetooth access in settings to discover and print to your Bluetooth thermal printer.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Try Again', onPress: () => handlePrintBluetoothReceipt() },
+          ]
+        );
+        return;
+      }
+
+      // 2. Check if a Bluetooth thermal printer is selected/connected
+      const currentPrinter = bluetoothThermalService.getConnectedPrinter();
+      if (!currentPrinter) {
+        // Open Bluetooth modal to select and pair thermal printer
+        setBtModalVisible(true);
+        return;
+      }
+
+      // 3. Dispatch print job to Bluetooth thermal printer
+      const res = await bluetoothThermalService.printBill(
+        bill,
+        paymentInfo,
+        settings
       );
-      return;
+
+      if (res?.success) {
+        Alert.alert(
+          'Receipt Printed 🖨️',
+          `Invoice #${bill.billNumber} dispatched to ${res.printerName}!`,
+          [{ text: 'OK', onPress: onClose }]
+        );
+      }
+    } catch (err: any) {
+      console.warn('Bluetooth print error:', err);
+      Alert.alert('Print Error', err?.message || 'Failed to print thermal receipt.');
+    } finally {
+      setIsPrinting(false);
     }
-    setBtPrintTarget({ type: 'BILL', bill, paymentInfo, settings });
-    setBtModalVisible(true);
   };
 
   const handlePrintHardware = async () => {
     if (!bill) return;
 
-    // Check runtime Bluetooth permissions first
-    const hasPerm = await requestBluetoothPermissions();
-    if (!hasPerm) {
-      Alert.alert(
-        'Bluetooth Permission Required',
-        'Please grant Bluetooth permissions to discover and print on your thermal printer.'
-      );
-      return;
-    }
-
-    // Check if printer is already paired and connected
-    const currentPrinter = bluetoothThermalService.getConnectedPrinter();
-    if (!currentPrinter) {
-      // Prompt user to select thermal device, then print immediately
-      setBtPrintTarget({ type: 'BILL', bill, paymentInfo, settings });
-      setBtModalVisible(true);
-      return;
-    }
-
     setIsPrinting(true);
     try {
-      const res = await bluetoothThermalService.printBill(bill, paymentInfo, settings);
-      Alert.alert(
-        'Receipt Printed 🖨️',
-        `Tax Invoice #${bill.billNumber} sent to ${res.printerName} (${res.copies} ${res.copies > 1 ? 'copies' : 'copy'}).`,
-        [{ text: 'OK', onPress: onClose }]
+      const printerName = settings?.receiptPrinter;
+      const paperWidth = settings?.paperWidth || (printerName?.includes('58mm') ? '58mm' : '80mm');
+      const copies = settings?.receiptCopies === '2' ? 2 : 1;
+
+      const res = await printBillHardware(
+        bill.id,
+        {
+          printerName,
+          paperWidth,
+          copies,
+          cutPaper: settings?.cutPaper ?? true,
+          openCashDrawer: settings?.openCashDrawer ?? false,
+        },
+        bill.businessId || 1
       );
+
+      if (res?.success) {
+        Alert.alert(
+          'Receipt Printed on PC 🖨️',
+          `Tax Invoice #${bill.billNumber} printed on ${res.printerUsed || 'host printer'}!`,
+          [{ text: 'OK', onPress: onClose }]
+        );
+      } else {
+        Alert.alert(
+          'PC Printer Offline / Warning',
+          res?.message || 'Thermal printer did not respond. Check printer connection with host computer.'
+        );
+      }
     } catch (e: any) {
-      setBtPrintTarget({ type: 'BILL', bill, paymentInfo, settings });
+      console.warn('Hardware print error:', e);
       Alert.alert(
-        'Bluetooth Printer',
-        `Cannot reach printer: ${e?.message || 'Device disconnected'}. Select printer to reconnect & print receipt.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Select Printer', onPress: () => setBtModalVisible(true) },
-        ]
+        'PC Print Error',
+        e?.message || 'Failed to dispatch print job. Ensure the billing PC server is reachable.'
       );
     } finally {
       setIsPrinting(false);
@@ -231,23 +264,29 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
-            {/* Bluetooth Printer Setup Pill */}
+            {/* Bluetooth Thermal Printer Pill */}
             <TouchableOpacity
-              style={styles.btPillWrap}
-              onPress={handleOpenBtModal}
-              activeOpacity={0.75}
+              style={[styles.btPillWrap, connectedPrinter ? styles.btPillConnected : styles.btPillDisconnected]}
+              onPress={() => setBtModalVisible(true)}
+              activeOpacity={0.7}
             >
               <View style={styles.btPillLeft}>
-                <Feather
-                  name="bluetooth"
-                  size={14}
-                  color={connectedPrinter ? '#218653' : '#C18553'}
-                />
-                <Text style={[styles.btPillText, connectedPrinter && { color: '#218653', fontWeight: '800' }]}>
-                  {connectedPrinter ? `Bluetooth: ${connectedPrinter.name}` : 'Connect Bluetooth Thermal Printer'}
-                </Text>
+                <Feather name="bluetooth" size={15} color={connectedPrinter ? '#218653' : '#C18553'} />
+                <View>
+                  <Text style={[styles.btPillText, { color: connectedPrinter ? '#218653' : '#8C5A2C' }]}>
+                    {connectedPrinter ? `Bluetooth: ${connectedPrinter.name}` : 'Connect Bluetooth Thermal Printer'}
+                  </Text>
+                  <Text style={styles.btPillSub}>
+                    {connectedPrinter ? 'Ready for mobile print • Tap to change' : 'Tap to scan and connect printer'}
+                  </Text>
+                </View>
               </View>
-              <Feather name="chevron-right" size={14} color="#8A7B70" />
+              <View style={styles.btPillRight}>
+                <Text style={[styles.btPillAction, { color: connectedPrinter ? '#218653' : '#C18553' }]}>
+                  {connectedPrinter ? 'Change' : 'Connect'}
+                </Text>
+                <Feather name="chevron-right" size={14} color={connectedPrinter ? '#218653' : '#C18553'} />
+              </View>
             </TouchableOpacity>
 
             <View style={styles.paperBody}>
@@ -428,43 +467,61 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
           </ScrollView>
 
           {/* Action Bar */}
-          <View style={styles.bottomBar}>
-            <GsapPressable
-              style={styles.shareBtn}
-              onPress={handleShareReceipt}
-            >
-              <Feather name="share-2" size={16} color="#332218" />
-              <Text style={styles.shareBtnText}>Share Receipt</Text>
-            </GsapPressable>
+          <View style={styles.bottomBarContainer}>
+            <View style={styles.bottomBar}>
+              <GsapPressable
+                style={styles.shareBtn}
+                onPress={handleShareReceipt}
+              >
+                <Feather name="share-2" size={16} color="#332218" />
+                <Text style={styles.shareBtnText}>Share</Text>
+              </GsapPressable>
 
-            <GsapPressable
-              style={styles.printBtn}
+              <GsapPressable
+                style={styles.printBtn}
+                onPress={handlePrintBluetoothReceipt}
+                disabled={isPrinting}
+              >
+                {isPrinting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Feather name="printer" size={16} color="#FFFFFF" />
+                    <Text style={styles.printBtnText}>Print Receipt (BT)</Text>
+                  </>
+                )}
+              </GsapPressable>
+            </View>
+
+            {/* Optional Fallback to Laptop Spooler */}
+            <TouchableOpacity
               onPress={handlePrintHardware}
+              style={styles.pcFallbackBtn}
               disabled={isPrinting}
             >
-              {isPrinting ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Feather name="printer" size={16} color="#FFFFFF" />
-                  <Text style={styles.printBtnText}>Bluetooth Print</Text>
-                </>
-              )}
-            </GsapPressable>
+              <Feather name="monitor" size={12} color="#7C6757" />
+              <Text style={styles.pcFallbackText}>
+                Or print via Laptop Spooler ({settings?.receiptPrinter || 'PC Default'})
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
       </View>
 
-      {/* Bluetooth Thermal Printer Setup Modal */}
+      {/* Bluetooth Printer Connection & Pairing Modal */}
       <BluetoothPrinterModal
         visible={btModalVisible}
-        printTarget={btPrintTarget}
         onClose={() => {
           setBtModalVisible(false);
-          setBtPrintTarget(null);
           setConnectedPrinter(bluetoothThermalService.getConnectedPrinter());
         }}
-        onPrinterConnected={(p) => setConnectedPrinter(p)}
+        onPrinterConnected={(dev) => setConnectedPrinter(dev)}
+        printTarget={{
+          type: 'BILL',
+          bill,
+          paymentInfo,
+          settings,
+        }}
       />
     </Modal>
   );
@@ -521,22 +578,63 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FAF0E4',
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingVertical: 10,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#EEDFCF',
+  },
+  btPillConnected: {
+    backgroundColor: '#EDF5EE',
+    borderColor: '#CCE6D1',
+  },
+  btPillDisconnected: {
+    backgroundColor: '#FAF0E4',
+    borderColor: '#E8CFB8',
   },
   btPillLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+    flex: 1,
   },
   btPillText: {
     fontSize: 12,
-    fontWeight: '700',
-    color: '#332218',
+    fontWeight: '800',
+  },
+  btPillSub: {
+    fontSize: 10,
+    color: '#8A7B70',
+    marginTop: 1,
+  },
+  btPillRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingLeft: 8,
+  },
+  btPillAction: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  bottomBarContainer: {
+    borderTopWidth: 1,
+    borderTopColor: '#EBE3DA',
+    backgroundColor: '#FFFFFF',
+    paddingBottom: 6,
+  },
+  pcFallbackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    marginTop: 2,
+  },
+  pcFallbackText: {
+    fontSize: 11,
+    color: '#8A7B70',
+    textDecorationLine: 'underline',
   },
   paperBody: {
     backgroundColor: '#FFFFFF',
