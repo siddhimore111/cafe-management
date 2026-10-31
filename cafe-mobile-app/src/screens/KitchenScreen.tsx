@@ -16,15 +16,23 @@ import { CafeKOT, CafeSettingsConfig } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { useDynamicTranslate } from '../services/dynamicTranslateService';
+import { useNavigation } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable, GsapPulse } from '../components/GsapScreenWrapper';
+import { printKotHardware } from '../services/hardwarePrintService';
 import {
   bluetoothThermalService,
+  BluetoothPrinterDevice,
   requestBluetoothPermissions,
 } from '../services/bluetoothThermalPrinterService';
-import { BluetoothPrinterModal, PrintTarget } from '../components/BluetoothPrinterModal';
+import { BluetoothPrinterModal } from '../components/BluetoothPrinterModal';
 
 export const KitchenScreen: React.FC = () => {
+  const navigation = useNavigation<any>();
   const { businessId, token } = useAuth();
+  const { t } = useTranslation();
+  const { dt } = useDynamicTranslate();
   const [kots, setKots] = useState<CafeKOT[]>([]);
   const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
   const [loading, setLoading] = useState(true);
@@ -32,12 +40,9 @@ export const KitchenScreen: React.FC = () => {
 
   // Printing modal state
   const [printingKot, setPrintingKot] = useState<CafeKOT | null>(null);
-  const [btModalVisible, setBtModalVisible] = useState(false);
-  const [btPrintTarget, setBtPrintTarget] = useState<PrintTarget | null>(null);
   const [isSendingPrint, setIsSendingPrint] = useState(false);
-  const [connectedPrinter, setConnectedPrinter] = useState(
-    bluetoothThermalService.getConnectedPrinter()
-  );
+  const [btModalVisible, setBtModalVisible] = useState(false);
+  const [connectedPrinter, setConnectedPrinter] = useState<BluetoothPrinterDevice | null>(null);
 
   useEffect(() => {
     setConnectedPrinter(bluetoothThermalService.getConnectedPrinter());
@@ -75,66 +80,87 @@ export const KitchenScreen: React.FC = () => {
     setPrintingKot(kot);
   };
 
-  const handleHeaderBtPress = async () => {
-    const hasPerm = await requestBluetoothPermissions();
-    if (!hasPerm) {
-      Alert.alert(
-        'Bluetooth Permission Required',
-        'Please grant Bluetooth permissions to scan for your kitchen thermal printer.'
-      );
-      return;
-    }
-    setBtPrintTarget(null);
-    setBtModalVisible(true);
-  };
-
   const handleConfirmPrint = async () => {
     if (!printingKot) return;
 
-    // Check runtime Bluetooth permissions first
-    const hasPerm = await requestBluetoothPermissions();
-    if (!hasPerm) {
-      Alert.alert(
-        'Bluetooth Permission Required',
-        'Please grant Bluetooth permissions to print kitchen order tickets.'
-      );
-      return;
-    }
+    setIsSendingPrint(true);
+    try {
+      // 1. Direct runtime Android Bluetooth permission prompt
+      const hasPerm = await requestBluetoothPermissions();
+      if (!hasPerm) {
+        Alert.alert(
+          'Bluetooth Permission Needed',
+          'Please allow Bluetooth access in settings to discover and print to your Bluetooth kitchen printer.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Try Again', onPress: () => handleConfirmPrint() },
+          ]
+        );
+        return;
+      }
 
-    const currentPrinter = bluetoothThermalService.getConnectedPrinter();
-    if (!currentPrinter) {
-      // No printer paired: Open printer modal with KOT target to select and print immediately
-      setBtPrintTarget({ type: 'KOT', kot: printingKot, settings });
-      setPrintingKot(null);
-      setBtModalVisible(true);
-      return;
+      // 2. Check if a Bluetooth thermal printer is selected/connected
+      const currentPrinter = bluetoothThermalService.getConnectedPrinter();
+      if (!currentPrinter) {
+        // Open Bluetooth modal to connect and dispatch
+        setBtModalVisible(true);
+        return;
+      }
+
+      // 3. Dispatch to Bluetooth thermal printer
+      const res = await bluetoothThermalService.printKot(printingKot, settings);
+      const ticketNum = printingKot.kotNumber || printingKot.orderNumber || `KOT #${printingKot.id}`;
+
+      if (res?.success) {
+        Alert.alert(
+          'KOT Printed 🖨️',
+          `Ticket ${ticketNum} dispatched to ${res.printerName}!`,
+          [{ text: 'OK', onPress: () => setPrintingKot(null) }]
+        );
+      }
+    } catch (err: any) {
+      console.warn('Bluetooth KOT print error:', err);
+      Alert.alert('Print Notice', err?.message || 'Failed to print KOT.');
+    } finally {
+      setIsSendingPrint(false);
     }
+  };
+
+  const handleConfirmPrintHardware = async () => {
+    if (!printingKot) return;
 
     setIsSendingPrint(true);
     try {
-      const res = await bluetoothThermalService.printKot(printingKot, settings);
+      const orderIdToPrint = printingKot.orderId || Number(printingKot.id);
+      const res = await printKotHardware(
+        orderIdToPrint,
+        {
+          printerName: settings?.kotPrinterDevice || settings?.receiptPrinter,
+          paperWidth: settings?.paperWidth || '80mm',
+          copies: settings?.kotCopies ? parseInt(settings.kotCopies.replace(/\D/g, '')) || 1 : 1,
+          cutPaper: settings?.cutPaper ?? true,
+          kotId: printingKot.id,
+          kotNumber: printingKot.kotNumber || printingKot.orderNumber || printingKot.id,
+        },
+        businessId
+      );
+
       const ticketNum = printingKot.orderNumber || `KOT #${printingKot.id}`;
-      Alert.alert(
-        'KOT Printed 🖨️',
-        `Ticket for ${ticketNum} sent to ${res.printerName} (${res.copies} copy).`,
-        [{ text: 'OK', onPress: () => setPrintingKot(null) }]
-      );
+      if (res?.success) {
+        Alert.alert(
+          'KOT Printed on PC 🖨️',
+          `Ticket for ${ticketNum} printed on ${res.printerUsed || 'kitchen printer'}!`,
+          [{ text: 'OK', onPress: () => setPrintingKot(null) }]
+        );
+      } else {
+        Alert.alert(
+          'Printer Offline / Warning',
+          res?.message || 'Kitchen printer failed to respond. Check printer connection with host PC.'
+        );
+      }
     } catch (e: any) {
-      setBtPrintTarget({ type: 'KOT', kot: printingKot, settings });
-      Alert.alert(
-        'Bluetooth Thermal Printer',
-        `Cannot reach printer: ${e?.message || 'Device disconnected'}. Select printer to reconnect & print KOT.`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Select Printer',
-            onPress: () => {
-              setPrintingKot(null);
-              setBtModalVisible(true);
-            },
-          },
-        ]
-      );
+      console.warn('Hardware KOT print error:', e);
+      Alert.alert('Print Error', e?.message || 'Failed to dispatch KOT print to kitchen printer.');
     } finally {
       setIsSendingPrint(false);
     }
@@ -143,27 +169,18 @@ export const KitchenScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <CafeHeader
-        title="Kitchen Order Tickets (KOT)"
-        subtitle={`${kots.length} Active Tickets in Queue`}
+        title="Kitchen Orders (KOT)"
+        subtitle={`${kots.length} Active Tickets`}
         rightAction={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <TouchableOpacity
-              onPress={handleHeaderBtPress}
+              onPress={() => setBtModalVisible(true)}
               style={styles.btHeaderBtn}
-              activeOpacity={0.75}
+              activeOpacity={0.7}
             >
-              <Feather
-                name="bluetooth"
-                size={15}
-                color={connectedPrinter ? COLORS.success : COLORS.primary}
-              />
-              <Text
-                style={[
-                  styles.btHeaderText,
-                  connectedPrinter && { color: COLORS.success },
-                ]}
-              >
-                {connectedPrinter ? 'Printer Ready' : 'Pair Printer'}
+              <Feather name="bluetooth" size={14} color={connectedPrinter ? COLORS.success : '#C18553'} />
+              <Text style={[styles.btHeaderText, { color: connectedPrinter ? COLORS.success : '#C18553' }]}>
+                {connectedPrinter ? connectedPrinter.name : 'BT Printer'}
               </Text>
             </TouchableOpacity>
 
@@ -178,7 +195,7 @@ export const KitchenScreen: React.FC = () => {
         {loading && !refreshing ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>Syncing kitchen queue...</Text>
+          <Text style={styles.loadingText}>Loading kitchen orders...</Text>
         </View>
       ) : (
         <FlatList
@@ -193,8 +210,8 @@ export const KitchenScreen: React.FC = () => {
               <View style={styles.emptyIconWrap}>
                 <Feather name="check-circle" size={42} color={COLORS.success} />
               </View>
-              <Text style={styles.emptyTitle}>Kitchen is Clear!</Text>
-              <Text style={styles.emptySubtitle}>All incoming customer orders have been prepared.</Text>
+              <Text style={styles.emptyTitle}>Kitchen is Clear</Text>
+              <Text style={styles.emptySubtitle}>No pending food or beverage orders.</Text>
             </View>
           }
           renderItem={({ item, index }) => {
@@ -244,7 +261,7 @@ export const KitchenScreen: React.FC = () => {
                           <Text style={styles.itemQtyText}>{it.quantity}x</Text>
                         </View>
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.itemName}>{it.itemName}</Text>
+                          <Text style={styles.itemName}>{dt(it.itemName)}</Text>
                           {it.specialInstructions ? (
                             <Text style={styles.itemNote}>Note: {it.specialInstructions}</Text>
                           ) : null}
@@ -253,14 +270,14 @@ export const KitchenScreen: React.FC = () => {
                     ))}
                   </View>
 
-                  {/* Print Receipt Action ONLY */}
+                  {/* Print KOT Action */}
                   <View style={styles.cardActions}>
                     <GsapPressable
                       style={styles.btnPrintReceipt}
                       onPress={() => handlePrintReceipt(item)}
                     >
                       <Feather name="printer" size={17} color={COLORS.textOnPrimary} />
-                      <Text style={styles.btnPrintReceiptText}>Print Receipt</Text>
+                      <Text style={styles.btnPrintReceiptText}>Print KOT</Text>
                     </GsapPressable>
                   </View>
                 </View>
@@ -283,7 +300,7 @@ export const KitchenScreen: React.FC = () => {
             <View style={styles.receiptHeader}>
               <Feather name="printer" size={28} color={COLORS.primary} style={{ alignSelf: 'center' }} />
               <Text style={styles.receiptCafeTitle}>{settings?.restaurantName || 'CAFE MANAGEMENT'}</Text>
-              <Text style={styles.receiptSub}>KITCHEN ORDER TICKET (KOT)</Text>
+              <Text style={styles.receiptSub}>KITCHEN ORDER TICKET</Text>
               <View style={styles.dashedDivider} />
             </View>
 
@@ -325,7 +342,7 @@ export const KitchenScreen: React.FC = () => {
                 {printingKot.items?.map((it, idx) => (
                   <View key={idx} style={styles.receiptItemRow}>
                     <View style={{ flex: 1, paddingRight: 6 }}>
-                      <Text style={styles.receiptItemName}>{it.itemName}</Text>
+                      <Text style={styles.receiptItemName}>{dt(it.itemName)}</Text>
                       {it.specialInstructions ? (
                         <Text style={styles.receiptItemNote}>* {it.specialInstructions}</Text>
                       ) : null}
@@ -340,42 +357,61 @@ export const KitchenScreen: React.FC = () => {
             )}
 
             {/* Modal Actions */}
-            <View style={styles.receiptActions}>
+            <View style={{ gap: 8, marginTop: SPACING.md }}>
+              <View style={styles.receiptActions}>
+                <TouchableOpacity
+                  style={styles.btnCancelReceipt}
+                  onPress={() => setPrintingKot(null)}
+                >
+                  <Text style={styles.btnCancelReceiptText}>Close</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.btnConfirmPrint}
+                  onPress={handleConfirmPrint}
+                  disabled={isSendingPrint}
+                >
+                  {isSendingPrint ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <View style={styles.btnConfirmPrintInner}>
+                      <Feather name="printer" size={16} color={COLORS.textOnPrimary} />
+                      <Text style={styles.btnConfirmPrintText}>Print KOT (BT)</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              </View>
+
               <TouchableOpacity
-                style={styles.btnCancelReceipt}
-                onPress={() => setPrintingKot(null)}
-              >
-                <Text style={styles.btnCancelReceiptText}>Close</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.btnConfirmPrint}
-                onPress={handleConfirmPrint}
+                onPress={handleConfirmPrintHardware}
+                style={{ alignSelf: 'center', paddingVertical: 4 }}
                 disabled={isSendingPrint}
               >
-                {isSendingPrint ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Feather name="printer" size={16} color={COLORS.textOnPrimary} />
-                    <Text style={styles.btnConfirmPrintText}>Bluetooth Print KOT</Text>
-                  </>
-                )}
+                <Text style={{ fontSize: 11, color: '#8A7B70', textDecorationLine: 'underline' }}>
+                  Or print via Laptop Spooler ({settings?.kotPrinterDevice || settings?.receiptPrinter || 'PC Default'})
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
 
-      {/* Bluetooth Printer Setup Modal */}
+      {/* Bluetooth Printer Selection & Connection Modal */}
       <BluetoothPrinterModal
         visible={btModalVisible}
-        printTarget={btPrintTarget}
         onClose={() => {
           setBtModalVisible(false);
-          setBtPrintTarget(null);
           setConnectedPrinter(bluetoothThermalService.getConnectedPrinter());
         }}
-        onPrinterConnected={(p) => setConnectedPrinter(p)}
+        onPrinterConnected={(dev) => setConnectedPrinter(dev)}
+        printTarget={
+          printingKot
+            ? {
+                type: 'KOT',
+                kot: printingKot,
+                settings,
+              }
+            : null
+        }
       />
     </View>
   );
@@ -684,6 +720,11 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnConfirmPrintInner: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,

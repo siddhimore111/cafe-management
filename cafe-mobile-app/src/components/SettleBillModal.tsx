@@ -16,6 +16,8 @@ import { CafeBill, CafeSettingsConfig, PaymentMethod } from '../types';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { billService, paymentService, tableService } from '../services/cafeApi';
 import { GsapPressable } from './GsapScreenWrapper';
+import { printBillHardware } from '../services/hardwarePrintService';
+import { bluetoothThermalService } from '../services/bluetoothThermalPrinterService';
 
 interface SettleBillModalProps {
   visible: boolean;
@@ -33,6 +35,16 @@ interface SettleBillModalProps {
       txnRef?: string;
     }
   ) => void;
+  onPrint?: (
+    bill: CafeBill,
+    paymentInfo: {
+      method: string;
+      amount: number;
+      tendered?: number;
+      change?: number;
+      txnRef?: string;
+    }
+  ) => void;
 }
 
 export const SettleBillModal: React.FC<SettleBillModalProps> = ({
@@ -42,9 +54,8 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
   businessId = 1,
   onClose,
   onSuccess,
+  onPrint,
 }) => {
-  if (!bill) return null;
-
   // Discount State
   const [discountType, setDiscountType] = useState<'PERCENT' | 'FLAT'>('PERCENT');
   const [discountValue, setDiscountValue] = useState<string>('');
@@ -59,6 +70,9 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
   // Processing state
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [validationError, setValidationError] = useState<string>('');
+
+  // Printing state
+  const [isPrinting, setIsPrinting] = useState<boolean>(false);
 
   // Reset or initialize when bill opens
   useEffect(() => {
@@ -147,13 +161,45 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
     return Math.max(0, tendered - computed.grandTotal);
   }, [selectedMethod, cashTendered, computed.grandTotal]);
 
-  const availableMethods: { id: PaymentMethod; label: string; icon: keyof typeof Feather.glyphMap }[] = [
-    { id: 'CASH', label: 'Cash', icon: 'dollar-sign' },
-    { id: 'UPI', label: 'UPI / QR', icon: 'smartphone' },
-    { id: 'CARD', label: 'Card / POS', icon: 'credit-card' },
-    { id: 'WALLET', label: 'Digital Wallet', icon: 'briefcase' },
-    { id: 'DUE', label: 'Credit / Due', icon: 'clock' },
-  ];
+  const availableMethods = useMemo(() => {
+    if (Array.isArray(settings?.paymentMethodItems) && settings.paymentMethodItems.length > 0) {
+      const active = settings.paymentMethodItems.filter((m) => m.enabled);
+      if (active.length > 0) {
+        return active.map((m) => {
+          const lower = m.name.toLowerCase();
+          let icon: keyof typeof Feather.glyphMap = 'tag';
+          let methodId: PaymentMethod = 'CASH';
+          if (lower.includes('cash')) {
+            icon = 'dollar-sign';
+            methodId = 'CASH';
+          } else if (lower.includes('upi') || lower.includes('qr')) {
+            icon = 'smartphone';
+            methodId = 'UPI';
+          } else if (lower.includes('card') || lower.includes('pos')) {
+            icon = 'credit-card';
+            methodId = 'CARD';
+          } else if (lower.includes('wallet')) {
+            icon = 'briefcase';
+            methodId = 'WALLET';
+          } else if (lower.includes('due') || lower.includes('khata')) {
+            icon = 'clock';
+            methodId = 'DUE';
+          } else {
+            icon = 'tag';
+            methodId = (m.name.toUpperCase().replace(/\s+/g, '_') as PaymentMethod);
+          }
+          return { id: methodId, label: m.name, icon };
+        });
+      }
+    }
+    return [
+      { id: 'CASH' as PaymentMethod, label: 'Cash', icon: 'dollar-sign' as const },
+      { id: 'UPI' as PaymentMethod, label: 'UPI / QR', icon: 'smartphone' as const },
+      { id: 'CARD' as PaymentMethod, label: 'Card / POS', icon: 'credit-card' as const },
+      { id: 'WALLET' as PaymentMethod, label: 'Digital Wallet', icon: 'briefcase' as const },
+      { id: 'DUE' as PaymentMethod, label: 'Credit / Due', icon: 'clock' as const },
+    ];
+  }, [settings?.paymentMethodItems]);
 
   const handleProcessPayment = async () => {
     if (!bill) return;
@@ -250,6 +296,15 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
         txnRef: transactionRef.trim() || undefined,
       };
 
+      // Auto-dispatch customer receipt to Bluetooth thermal printer if enabled and connected
+      if (settings?.printReceiptOnPayment && settledBillRecord?.id) {
+        if (bluetoothThermalService.isPrinterConnected()) {
+          bluetoothThermalService.printBill(settledBillRecord, paymentReceiptInfo, settings).catch((err) => {
+            console.warn('Auto print receipt on Bluetooth failed:', err);
+          });
+        }
+      }
+
       onClose();
       onSuccess(settledBillRecord, paymentReceiptInfo);
     } catch (e: any) {
@@ -260,8 +315,74 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
     }
   };
 
+  const handlePrintBill = async () => {
+    if (!bill) return;
+
+    const currentPayInfo = {
+      method: selectedMethod,
+      amount: computed.grandTotal,
+      tendered: selectedMethod === 'CASH' && cashTendered ? parseFloat(cashTendered) : undefined,
+      change: selectedMethod === 'CASH' ? changeReturn : undefined,
+      txnRef: transactionRef.trim() || undefined,
+    };
+
+    const billToPrint: CafeBill = {
+      ...bill,
+      subtotal: computed.subtotal,
+      discountAmount: computed.discountAmount,
+      discountPercentage: discountType === 'PERCENT' ? parseFloat(discountValue) || undefined : undefined,
+      discountReason: discountReason.trim() || undefined,
+      taxableAmount: computed.taxable,
+      gstAmount: computed.gstAmount,
+      serviceChargeAmount: computed.serviceChargeAmount,
+      roundOff: computed.roundOff,
+      grandTotal: computed.grandTotal,
+      paymentMethod: selectedMethod,
+    };
+
+    if (onPrint) {
+      onPrint(billToPrint, currentPayInfo);
+      return;
+    }
+
+    setIsPrinting(true);
+    try {
+      const printerName = settings?.receiptPrinter;
+      const paperWidth = settings?.paperWidth || (printerName?.includes('58mm') ? '58mm' : '80mm');
+      const copies = settings?.receiptCopies === '2' ? 2 : 1;
+
+      const res = await printBillHardware(
+        bill.id,
+        {
+          printerName,
+          paperWidth,
+          copies,
+          cutPaper: settings?.cutPaper ?? true,
+          openCashDrawer: settings?.openCashDrawer ?? false,
+        },
+        bill.businessId || businessId || 1
+      );
+
+      if (res?.success) {
+        Alert.alert(
+          'Receipt Printed 🖨️',
+          `Invoice #${bill.billNumber} printed on ${res.printerUsed || 'thermal printer'}!`
+        );
+      } else {
+        Alert.alert('Printer Offline / Warning', res?.message || 'Printer failed to respond.');
+      }
+    } catch (e: any) {
+      console.warn('Hardware print error:', e);
+      Alert.alert('Print Error', e?.message || 'Could not connect to counter hardware printer.');
+    } finally {
+      setIsPrinting(false);
+    }
+  };
+
+  if (!bill) return null;
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={Boolean(visible && bill)} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
         <View style={styles.sheetContainer}>
           {/* Header */}
@@ -553,11 +674,19 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
           {/* Action Footer */}
           <View style={styles.footer}>
             <TouchableOpacity
-              style={styles.cancelBtn}
-              onPress={onClose}
-              disabled={isProcessing}
+              style={styles.printBtn}
+              onPress={handlePrintBill}
+              disabled={isProcessing || isPrinting}
+              activeOpacity={0.8}
             >
-              <Text style={styles.cancelBtnText}>Cancel</Text>
+              {isPrinting ? (
+                <ActivityIndicator size="small" color="#332218" />
+              ) : (
+                <>
+                  <Feather name="printer" size={16} color="#332218" />
+                  <Text style={styles.printBtnText}>Print</Text>
+                </>
+              )}
             </TouchableOpacity>
 
             <GsapPressable
@@ -1033,20 +1162,22 @@ const styles = StyleSheet.create({
     borderTopColor: '#EBE3DA',
     backgroundColor: '#FFFFFF',
   },
-  cancelBtn: {
+  printBtn: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
     paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#E5DCD3',
     backgroundColor: '#FFFFFF',
   },
-  cancelBtnText: {
+  printBtnText: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#7A6B60',
+    fontWeight: '800',
+    color: '#332218',
   },
   confirmBtn: {
     flex: 2,

@@ -39,16 +39,8 @@ export const CafeHeader: React.FC<HeaderProps> = ({
     // outside route context
   }
 
-  // Show top header payment button strictly on Live POS and KOT (Kitchen) screens only
-  const isPosOrKotScreen =
-    currentRouteName === 'POS' ||
-    currentRouteName === 'Kitchen' ||
-    title.toLowerCase().includes('pos') ||
-    title.toLowerCase().includes('kot');
-
-  const shouldShowPayment = showPaymentBtn !== undefined
-    ? showPaymentBtn
-    : isPosOrKotScreen;
+  // Only show top payment button when explicitly requested
+  const shouldShowPayment = !!showPaymentBtn;
 
   const handlePaymentPress = () => {
     if (onPaymentPress) {

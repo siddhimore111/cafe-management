@@ -19,12 +19,16 @@ import { CafeTable, TableStatus } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING, TABLE_STATUS_COLOR } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { useDynamicTranslate } from '../services/dynamicTranslateService';
 import { useNavigation } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable, GsapPulse, GsapModalContent } from '../components/GsapScreenWrapper';
 
 export const TablesScreen: React.FC = () => {
   const { businessId, token } = useAuth();
   const navigation = useNavigation<any>();
+  const { t } = useTranslation();
+  const { dt } = useDynamicTranslate();
 
   const [tables, setTables] = useState<CafeTable[]>([]);
   const [loading, setLoading] = useState(true);
@@ -137,7 +141,7 @@ export const TablesScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <CafeHeader
-        title="Floor & Table Layout"
+        title="Table Layout"
         subtitle={`${tables.length} Tables • ${counts.occupied} Occupied • ${counts.available} Available`}
         rightAction={
           <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
@@ -162,7 +166,7 @@ export const TablesScreen: React.FC = () => {
               onPress={() => setSelectedSection(sec)}
             >
               <Text style={[styles.secPillText, selectedSection === sec && styles.secPillTextActive]}>
-                {sec}
+                {sec === 'ALL' ? t('common.all') : dt(sec)}
               </Text>
             </GsapPressable>
           ))}
@@ -173,7 +177,7 @@ export const TablesScreen: React.FC = () => {
       {loading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>Syncing table layout...</Text>
+          <Text style={styles.loadingText}>Loading tables...</Text>
         </View>
       ) : filteredTables.length === 0 ? (
         <View style={styles.centerContainer}>
@@ -210,7 +214,7 @@ export const TablesScreen: React.FC = () => {
                     <Text style={styles.tableNumText}>{item.tableNumber}</Text>
                     <GsapPulse active={isOccupied}>
                       <View style={[styles.badgePill, { backgroundColor: meta.bg }]}>
-                        <Text style={[styles.badgePillText, { color: meta.text }]}>{item.status}</Text>
+                        <Text style={[styles.badgePillText, { color: meta.text }]}>{dt(item.status)}</Text>
                       </View>
                     </GsapPulse>
                   </View>
@@ -222,7 +226,7 @@ export const TablesScreen: React.FC = () => {
                     </View>
                     <View style={styles.metaRow}>
                       <Feather name="map-pin" size={13} color={COLORS.textSecondary} />
-                      <Text style={styles.metaText}>{item.section || 'Hall'}</Text>
+                      <Text style={styles.metaText}>{dt(item.section || 'Main Hall')}</Text>
                     </View>
                   </View>
 
@@ -300,7 +304,7 @@ export const TablesScreen: React.FC = () => {
                               },
                             ]}
                           >
-                            {activeActionTable.status}
+                            {dt(activeActionTable.status)}
                           </Text>
                         </View>
                       </View>
@@ -338,7 +342,7 @@ export const TablesScreen: React.FC = () => {
                     <View style={styles.sheetInfoBox}>
                       <Feather name="check-circle" size={16} color={COLORS.success} />
                       <Text style={styles.sheetInfoText}>
-                        Table is vacant and ready. Take an immediate order or reserve for incoming guests.
+                        Table is vacant and ready for guests.
                       </Text>
                     </View>
 
@@ -382,7 +386,7 @@ export const TablesScreen: React.FC = () => {
                             : 'Active Dining Order'}
                         </Text>
                         <Text style={styles.sheetInfoText}>
-                          Customers seated • {activeActionTable.guests || 'Dining'} guests
+                          {activeActionTable.guests ? `${activeActionTable.guests} guests seated` : 'Dine-in order active'}
                         </Text>
                       </View>
                     </View>
@@ -481,7 +485,7 @@ export const TablesScreen: React.FC = () => {
                     <View style={styles.sheetInfoBox}>
                       <Feather name="alert-circle" size={16} color="#6B7280" />
                       <Text style={styles.sheetInfoText}>
-                        Table is currently undergoing turnover & sanitation.
+                        Table is being cleaned and prepared.
                       </Text>
                     </View>
 

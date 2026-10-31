@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,16 +9,37 @@ import {
   ActivityIndicator,
   Modal,
   Dimensions,
+  Platform,
 } from 'react-native';
+import { BlurView, BlurTargetView } from 'expo-blur';
 import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle } from 'react-native-svg';
 import { useAuth } from '../context/AuthContext';
-import { tableService, orderService, kotService, paymentService, settingsService, billService } from '../services/cafeApi';
-import { CafeTable, CafeOrder, CafeKOT, CafePayment, CafeSettingsConfig, CafeBill, CafeMenuItem } from '../types';
-import { menuService } from '../services/cafeApi';
+import {
+  tableService,
+  orderService,
+  kotService,
+  paymentService,
+  settingsService,
+  billService,
+  menuService,
+  purchaseService,
+  dashboardService,
+} from '../services/cafeApi';
+import {
+  CafeTable,
+  CafeOrder,
+  CafeKOT,
+  CafePayment,
+  CafeSettingsConfig,
+  CafeBill,
+  CafeMenuItem,
+  CafePurchaseOrder,
+} from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { CafeStatCard } from '../components/CafeStatCard';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING, TABLE_STATUS_COLOR } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable } from '../components/GsapScreenWrapper';
 
@@ -34,6 +55,7 @@ const getLocalDateKey = (d: Date): string => {
 export const DashboardScreen: React.FC = () => {
   const { businessId, user, token } = useAuth();
   const navigation = useNavigation<any>();
+  const { t } = useTranslation();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -43,14 +65,20 @@ export const DashboardScreen: React.FC = () => {
   const [bills, setBills] = useState<CafeBill[]>([]);
   const [payments, setPayments] = useState<CafePayment[]>([]);
   const [menuItems, setMenuItems] = useState<CafeMenuItem[]>([]);
+  const [purchases, setPurchases] = useState<CafePurchaseOrder[]>([]);
   const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
 
   // Z-Report Modal
   const [zReportModalVisible, setZReportModalVisible] = useState(false);
 
+  // Privacy Mode Toggle & Blur Target Ref
+  const [isPrivacyMode, setIsPrivacyMode] = useState(false);
+  const blurTargetRef = useRef<any>(null);
+  const [serverMetrics, setServerMetrics] = useState<any>(null);
+
   const loadData = useCallback(async () => {
     try {
-      const [tData, oData, kData, bData, pData, mData, sData] = await Promise.all([
+      const [tData, oData, kData, bData, pData, mData, sData, poData, dMetrics] = await Promise.all([
         tableService.getTables(businessId).catch(() => []),
         orderService.getOrders(businessId).catch(() => []),
         kotService.getKOTs(businessId).catch(() => []),
@@ -58,6 +86,8 @@ export const DashboardScreen: React.FC = () => {
         paymentService.getPayments(businessId).catch(() => []),
         menuService.getMenuItems(businessId).catch(() => []),
         settingsService.getSettings(businessId).catch(() => null),
+        purchaseService.getPurchaseOrders(businessId).catch(() => []),
+        dashboardService.getMetrics(businessId).catch(() => null),
       ]);
       setTables(tData);
       setOrders(oData);
@@ -66,6 +96,8 @@ export const DashboardScreen: React.FC = () => {
       setPayments(pData);
       setMenuItems(mData);
       setSettings(sData);
+      setPurchases(poData);
+      if (dMetrics) setServerMetrics(dMetrics);
     } catch (e) {
       console.warn('Dashboard data fetch error', e);
     } finally {
@@ -280,7 +312,7 @@ export const DashboardScreen: React.FC = () => {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Syncing Cafe Dashboard...</Text>
+        <Text style={styles.loadingText}>Loading dashboard...</Text>
       </View>
     );
   }
@@ -288,32 +320,53 @@ export const DashboardScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <CafeHeader
-        title={`${greeting}, ${user?.fullName || settings?.restaurantName || 'Manager'}`}
-        subtitle={`${settings?.restaurantName || 'Cafe Management'} • Live Analytics`}
+        title={`${greeting}, ${user?.fullName || 'Manager'}`}
+        subtitle="Live Sales & Floor Overview"
         rightAction={
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TouchableOpacity onPress={() => setZReportModalVisible(true)} style={styles.headerIconBtn}>
-              <Feather name="file-text" size={17} color={COLORS.primary} />
+          <View style={styles.headerRightActions}>
+            {/* Privacy Mode Toggle Button (Left of Avatar) */}
+            <TouchableOpacity
+              onPress={() => setIsPrivacyMode((prev) => !prev)}
+              style={[styles.headerIconBtn, isPrivacyMode && styles.headerIconBtnActive]}
+              activeOpacity={0.7}
+            >
+              <Feather
+                name={isPrivacyMode ? 'eye-off' : 'eye'}
+                size={17}
+                color={isPrivacyMode ? COLORS.textOnPrimary : COLORS.primary}
+              />
             </TouchableOpacity>
-            <TouchableOpacity onPress={onRefresh} style={styles.headerIconBtn}>
-              <Feather name="refresh-cw" size={17} color={COLORS.primary} />
+
+            {/* Profile Avatar (Right) */}
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Settings')}
+              style={styles.avatarBtn}
+              activeOpacity={0.8}
+            >
+              <View style={styles.avatarCircle}>
+                <Text style={styles.avatarInitial}>
+                  {user?.fullName?.charAt(0).toUpperCase() || 'M'}
+                </Text>
+              </View>
             </TouchableOpacity>
           </View>
         }
       />
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
-      >
-        <GsapScreenWrapper duration={0.4} slideDistance={14}>
+      <View style={styles.dashboardBodyWrap}>
+        <BlurTargetView ref={blurTargetRef} style={styles.blurTargetWrap}>
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
+          >
+          <GsapScreenWrapper duration={0.4} slideDistance={14}>
         {/* ========================================================================= */}
         {/* 1. TOP 4 STAT KPI CARDS                                                    */}
         {/* ========================================================================= */}
         <GsapAnimatedItem index={0}>
           <View style={styles.statGrid}>
             <CafeStatCard
-              label="TODAY'S SALES"
+              label={t('dashboard.todaySales')}
               value={`₹${todaySales.toLocaleString('en-IN')}`}
               iconName="trending-up"
               subtitle={`${todayPayments.length} Settled Payments`}
@@ -321,7 +374,7 @@ export const DashboardScreen: React.FC = () => {
               onPress={() => setZReportModalVisible(true)}
             />
             <CafeStatCard
-              label="TODAY'S ORDERS"
+              label={t('dashboard.completedOrders')}
               value={todayOrdersCount}
               iconName="shopping-bag"
               subtitle={`${orders.length} Total orders`}
@@ -332,14 +385,14 @@ export const DashboardScreen: React.FC = () => {
 
           <View style={styles.statGrid}>
             <CafeStatCard
-              label="AVG. BILL VALUE"
+              label={t('reports.avgBill')}
               value={`₹${averageBillValue.toLocaleString('en-IN')}`}
               iconName="credit-card"
               subtitle="Per customer order"
               variant="info"
             />
             <CafeStatCard
-              label="PENDING KOTS"
+              label={t('dashboard.pendingKots')}
               value={pendingKOTCount}
               iconName="clock"
               subtitle="Live kitchen queue"
@@ -369,19 +422,19 @@ export const DashboardScreen: React.FC = () => {
             </GsapPressable>
           </View>
 
-          {/* Cafe Management Operations Hub */}
+          {/* Quick Operations Hub */}
           <View style={styles.hubContainer}>
-            <Text style={styles.hubTitle}>Operations & Management Hub</Text>
+            <Text style={styles.hubTitle}>{t('dashboard.quickActions')}</Text>
             <View style={styles.hubGrid}>
               <GsapPressable
                 style={[styles.hubCard, SHADOWS.card]}
-                onPress={() => navigation.navigate('Payments')}
+                onPress={() => navigation.navigate('Purchases')}
               >
-                <View style={[styles.hubIconWrap, { backgroundColor: COLORS.successBg }]}>
-                  <Feather name="credit-card" size={20} color={COLORS.success} />
+                <View style={[styles.hubIconWrap, { backgroundColor: '#FFF7ED' }]}>
+                  <Feather name="shopping-cart" size={20} color="#EA580C" />
                 </View>
-                <Text style={styles.hubCardTitle}>Billing & Settle</Text>
-                <Text style={styles.hubCardSub}>{bills.length} bills • Settle</Text>
+                <Text style={styles.hubCardTitle}>{t('nav.purchases')}</Text>
+                <Text style={styles.hubCardSub}>{purchases.length} orders</Text>
               </GsapPressable>
 
               <GsapPressable
@@ -391,8 +444,8 @@ export const DashboardScreen: React.FC = () => {
                 <View style={[styles.hubIconWrap, { backgroundColor: COLORS.subtle }]}>
                   <Feather name="coffee" size={20} color={COLORS.primary} />
                 </View>
-                <Text style={styles.hubCardTitle}>Menu Catalog</Text>
-                <Text style={styles.hubCardSub}>{menuItems.length} items • In-Stock</Text>
+                <Text style={styles.hubCardTitle}>{t('nav.menu')}</Text>
+                <Text style={styles.hubCardSub}>{menuItems.length} items</Text>
               </GsapPressable>
 
               <GsapPressable
@@ -402,8 +455,8 @@ export const DashboardScreen: React.FC = () => {
                 <View style={[styles.hubIconWrap, { backgroundColor: COLORS.infoBg }]}>
                   <Feather name="bar-chart-2" size={20} color={COLORS.info} />
                 </View>
-                <Text style={styles.hubCardTitle}>GST & Reports</Text>
-                <Text style={styles.hubCardSub}>GSTR-1 & Sales</Text>
+                <Text style={styles.hubCardTitle}>{t('nav.reports')}</Text>
+                <Text style={styles.hubCardSub}>GST & Sales</Text>
               </GsapPressable>
             </View>
           </View>
@@ -418,7 +471,7 @@ export const DashboardScreen: React.FC = () => {
               <Feather name="calendar" size={16} color={COLORS.primary} />
               <Text style={styles.panelTitle}>7-Day Sales Trend</Text>
             </View>
-            <Text style={styles.panelTag}>7-Day: ₹{sevenDayTotalRevenue.toLocaleString('en-IN')}</Text>
+            <Text style={styles.panelTag}>₹{sevenDayTotalRevenue.toLocaleString('en-IN')}</Text>
           </View>
 
           <View style={styles.chartWrap}>
@@ -512,7 +565,7 @@ export const DashboardScreen: React.FC = () => {
           {topSellingItems.length === 0 ? (
             <View style={styles.emptyItemsBox}>
               <Feather name="coffee" size={32} color={COLORS.textPlaceholder} />
-              <Text style={styles.emptyItemsText}>No items sold yet today. Placed orders will reflect here automatically.</Text>
+              <Text style={styles.emptyItemsText}>No items sold today yet.</Text>
             </View>
           ) : (
             topSellingItems.map((item, idx) => {
@@ -605,6 +658,35 @@ export const DashboardScreen: React.FC = () => {
         </View>
         </GsapScreenWrapper>
       </ScrollView>
+    </BlurTargetView>
+
+      {/* Privacy Blurry Overlay (Matches preview design 1:1) */}
+      {isPrivacyMode && (
+        <TouchableOpacity
+          activeOpacity={1}
+          style={styles.privacyOverlayContainer}
+          onPress={() => setIsPrivacyMode(false)}
+        >
+          <BlurView
+            blurTarget={blurTargetRef}
+            blurMethod="dimezisBlurView"
+            blurReductionFactor={1}
+            intensity={100}
+            tint="light"
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.privacyFrostedVeil} />
+
+          <View style={styles.privacyCenterContent}>
+            <Feather name="eye-off" size={105} color="#B0BCCD" style={styles.privacyCenterIcon} />
+            <Text style={styles.privacyCenterTitle}>PRIVACY MODE ON</Text>
+            <View style={styles.privacyPillBadge}>
+              <Text style={styles.privacyPillText}>Click anywhere here to reveal</Text>
+            </View>
+          </View>
+        </TouchableOpacity>
+      )}
+    </View>
 
       {/* ========================================================================= */}
       {/* 6. DAY-END Z-REPORT MODAL (Direct 1:1 with Vite Z-Report)                   */}
@@ -701,10 +783,96 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     paddingBottom: 100,
   },
+  dashboardBodyWrap: {
+    flex: 1,
+    position: 'relative',
+  },
+  blurTargetWrap: {
+    flex: 1,
+  },
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   headerIconBtn: {
-    padding: SPACING.sm,
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: COLORS.subtle,
     borderRadius: RADIUS.pill,
+  },
+  headerIconBtnActive: {
+    backgroundColor: COLORS.primary,
+  },
+  avatarBtn: {
+    borderRadius: RADIUS.pill,
+  },
+  avatarCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    ...SHADOWS.card,
+  },
+  avatarInitial: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.textOnPrimary,
+  },
+  privacyOverlayContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 99,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  privacyFrostedVeil: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+  },
+  privacyCenterContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.xl,
+  },
+  privacyCenterIcon: {
+    marginBottom: 20,
+    opacity: 0.9,
+  },
+  privacyCenterTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#94A3B8',
+    letterSpacing: 2.5,
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  privacyPillBadge: {
+    backgroundColor: 'rgba(226, 232, 240, 0.55)',
+    paddingHorizontal: 22,
+    paddingVertical: 9,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  privacyPillText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#94A3B8',
   },
   statGrid: {
     flexDirection: 'row',

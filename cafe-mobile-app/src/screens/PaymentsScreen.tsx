@@ -258,9 +258,10 @@ export const PaymentsScreen: React.FC = () => {
 
   const handleSettlementSuccess = (settledBill: CafeBill, payInfo: any) => {
     setSelectedBillToPay(null);
-    setReceiptBill(settledBill);
+    setReceiptBill(null);
     setPaymentInfo(payInfo);
     loadData();
+    Alert.alert('Payment Collected', `Bill ${settledBill.billNumber || settledBill.orderNumber || ''} settled successfully.`);
   };
 
   const handleViewReceipt = (bill: CafeBill) => {
@@ -276,7 +277,6 @@ export const PaymentsScreen: React.FC = () => {
       <CafeHeader
         title="Billing & Payments"
         subtitle={`Total Collected: ₹${Math.round(metrics.totalCollected).toLocaleString()} • ${metrics.pendingCount} Pending`}
-        onBack={() => navigation.goBack()}
         showPaymentBtn={false}
         rightAction={
           <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
@@ -343,7 +343,7 @@ export const PaymentsScreen: React.FC = () => {
       {loading && !refreshing ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>Loading billing ledger...</Text>
+          <Text style={styles.loadingText}>Loading bills...</Text>
         </View>
       ) : (
         <FlatList
@@ -357,7 +357,7 @@ export const PaymentsScreen: React.FC = () => {
             <View style={styles.emptyContainer}>
               <Feather name="file-text" size={44} color={COLORS.textPlaceholder} />
               <Text style={styles.emptyTitle}>No Bills Found</Text>
-              <Text style={styles.emptySubtitle}>No matching transaction or settlement records.</Text>
+              <Text style={styles.emptySubtitle}>No matching billing records.</Text>
             </View>
           }
           renderItem={({ item, index }) => {
@@ -382,7 +382,7 @@ export const PaymentsScreen: React.FC = () => {
                               { color: isPaid ? COLORS.success : COLORS.warning },
                             ]}
                           >
-                            {isPaid ? 'PAID' : item.tableNumber ? `Table ${item.tableNumber} • PENDING` : 'PENDING'}
+                            {isPaid ? 'PAID' : 'PENDING'}
                           </Text>
                         </View>
                       </View>
@@ -439,23 +439,27 @@ export const PaymentsScreen: React.FC = () => {
       </GsapScreenWrapper>
 
       {/* Settle Bill Modal */}
-      <SettleBillModal
-        visible={!!selectedBillToPay}
-        bill={selectedBillToPay}
-        settings={settings}
-        businessId={businessId}
-        onClose={() => setSelectedBillToPay(null)}
-        onSuccess={handleSettlementSuccess}
-      />
+      {selectedBillToPay ? (
+        <SettleBillModal
+          visible={!!selectedBillToPay}
+          bill={selectedBillToPay}
+          settings={settings}
+          businessId={businessId}
+          onClose={() => setSelectedBillToPay(null)}
+          onSuccess={handleSettlementSuccess}
+        />
+      ) : null}
 
       {/* Official Thermal Receipt & Tax Invoice Modal */}
-      <ThermalReceiptModal
-        visible={!!receiptBill}
-        bill={receiptBill}
-        settings={settings}
-        paymentInfo={paymentInfo}
-        onClose={() => setReceiptBill(null)}
-      />
+      {receiptBill ? (
+        <ThermalReceiptModal
+          visible={!!receiptBill}
+          bill={receiptBill}
+          settings={settings}
+          paymentInfo={paymentInfo}
+          onClose={() => setReceiptBill(null)}
+        />
+      ) : null}
     </View>
   );
 };

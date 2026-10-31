@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Platform, Animated } from 're
 import { createBottomTabNavigator, BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { gsap } from 'gsap';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import { TablesScreen } from '../screens/TablesScreen';
@@ -203,48 +204,68 @@ const AnimatedTabItem: React.FC<{
 
 const CustomFloatingTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) => {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const bottomOffset = Math.max(insets.bottom, SPACING.md);
+
+  const getTabLabel = (name: string, fallback: string) => {
+    switch (name) {
+      case 'Dashboard':
+        return t('tabs.dashboard');
+      case 'Tables':
+        return t('tabs.tables');
+      case 'POS':
+        return t('tabs.pos');
+      case 'Payments':
+        return t('tabs.payments');
+      case 'Settings':
+        return t('tabs.settings');
+      default:
+        return fallback;
+    }
+  };
+
+  // Render the primary navigation tabs in the floating bar
+  const visibleRoutes = state.routes.filter((route) => TAB_CONFIG[route.name]);
 
   return (
     <View style={[styles.floatingWrapper, { bottom: bottomOffset }]}>
-        <View style={styles.pillContainer}>
-          <BlurView
-            intensity={Platform.OS === 'ios' ? 40 : 20}
-            tint="dark"
-            style={StyleSheet.absoluteFill}
-          />
-          {state.routes.map((route, index) => {
-            const isFocused = state.index === index;
-            const meta = TAB_CONFIG[route.name] || {
-              name: route.name,
-              label: route.name,
-              icon: 'circle' as keyof typeof Feather.glyphMap,
-            };
+      <View style={styles.pillContainer}>
+        <BlurView
+          intensity={Platform.OS === 'ios' ? 40 : 20}
+          tint="dark"
+          style={StyleSheet.absoluteFill}
+        />
+        {visibleRoutes.map((route) => {
+          const isFocused = state.routes[state.index]?.name === route.name;
+          const baseMeta = TAB_CONFIG[route.name];
+          const meta = baseMeta
+            ? { ...baseMeta, label: getTabLabel(route.name, baseMeta.label) }
+            : baseMeta;
 
-            const onPress = () => {
-              const event = navigation.emit({
-                type: 'tabPress',
-                target: route.key,
-                canPreventDefault: true,
-              });
+          const onPress = () => {
+            const event = navigation.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
 
-              if (!isFocused && !event.defaultPrevented) {
-                navigation.navigate(route.name);
-              }
-            };
+            if (!isFocused && !event.defaultPrevented) {
+              navigation.navigate(route.name);
+            }
+          };
 
-            return (
-              <AnimatedTabItem
-                key={route.key}
-                route={route}
-                isFocused={isFocused}
-                onPress={onPress}
-                meta={meta}
-              />
-            );
-          })}
-        </View>
+          return (
+            <AnimatedTabItem
+              key={route.key}
+              route={route}
+              isFocused={isFocused}
+              onPress={onPress}
+              meta={meta}
+            />
+          );
+        })}
       </View>
+    </View>
   );
 };
 
@@ -261,6 +282,10 @@ const MainTabNavigator: React.FC = () => {
       <Tab.Screen name="POS" component={POSScreen} />
       <Tab.Screen name="Payments" component={PaymentsScreen} />
       <Tab.Screen name="Settings" component={SettingsScreen} />
+      <Tab.Screen name="Purchases" component={PurchaseScreen} />
+      <Tab.Screen name="MenuManagement" component={MenuManagementScreen} />
+      <Tab.Screen name="Reports" component={ReportsScreen} />
+      <Tab.Screen name="Kitchen" component={KitchenScreen} />
     </Tab.Navigator>
   );
 };

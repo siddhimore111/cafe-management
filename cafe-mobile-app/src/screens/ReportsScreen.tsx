@@ -503,7 +503,6 @@ Good Food, Better Mood • Bistro POS Pro`;
       <CafeHeader
         title="Reports & Analytics"
         subtitle={`Revenue: ₹${Math.round(metrics.revenue).toLocaleString()} • ${metrics.totalOrders} Orders`}
-        onBack={() => navigation.goBack()}
         rightAction={
           <View style={styles.headerActionRow}>
             <TouchableOpacity onPress={() => setAuditModalVisible(true)} style={styles.headerBtn}>
@@ -570,7 +569,7 @@ Good Food, Better Mood • Bistro POS Pro`;
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color={COLORS.primary} />
-            <Text style={styles.loadingText}>Compiling cafe analytics & reports...</Text>
+            <Text style={styles.loadingText}>Loading reports...</Text>
           </View>
         ) : (
           <ScrollView
@@ -587,7 +586,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                   <Feather name="trending-up" size={15} color={COLORS.primary} />
                 </View>
                 <Text style={styles.kpiVal}>₹{Math.round(metrics.revenue).toLocaleString()}</Text>
-                <Text style={styles.kpiSub}>Settled & completed bills</Text>
+                <Text style={styles.kpiSub}>Settled bills</Text>
               </View>
 
               <View style={[styles.kpiCard, SHADOWS.card]}>
@@ -596,7 +595,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                   <Feather name="shopping-bag" size={15} color="#2563EB" />
                 </View>
                 <Text style={styles.kpiVal}>{metrics.totalOrders}</Text>
-                <Text style={styles.kpiSub}>Dine-in, parcel & delivery</Text>
+                <Text style={styles.kpiSub}>All channels</Text>
               </View>
 
               <View style={[styles.kpiCard, SHADOWS.card]}>
@@ -605,7 +604,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                   <Feather name="target" size={15} color="#16A34A" />
                 </View>
                 <Text style={styles.kpiVal}>₹{metrics.aov}</Text>
-                <Text style={styles.kpiSub}>Average ticket size</Text>
+                <Text style={styles.kpiSub}>Average ticket</Text>
               </View>
 
               <View style={[styles.kpiCard, SHADOWS.card]}>
@@ -614,7 +613,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                   <Feather name="shield" size={15} color="#D97706" />
                 </View>
                 <Text style={[styles.kpiVal, { color: COLORS.primary }]}>₹{Math.round(metrics.totalGst).toLocaleString()}</Text>
-                <Text style={styles.kpiSub}>5% Food GST liability</Text>
+                <Text style={styles.kpiSub}>5% GST liability</Text>
               </View>
             </View>
 
@@ -628,7 +627,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                       <Text style={styles.sectionTitle}>Sales Volume Trend</Text>
                       <Text style={styles.sectionSubtitle}>
                         {dateFilter === 'Today' || dateFilter === 'Yesterday'
-                          ? 'Hour-wise cafe revenue peak distribution'
+                          ? 'Hourly sales distribution'
                           : 'Daily sales comparison across period'}
                       </Text>
                     </View>
@@ -751,14 +750,6 @@ Good Food, Better Mood • Bistro POS Pro`;
                       </View>
                     </View>
                   ))}
-                </View>
-
-                {/* Fulfillment Status Banner */}
-                <View style={[styles.sectionCard, SHADOWS.card]}>
-                  <Text style={styles.sectionTitle}>Channel Performance Insights</Text>
-                  <Text style={styles.sectionSubtitle}>
-                    Dine-in represents the primary cafe footfall, while Takeaway & Delivery drive off-peak ticket volume.
-                  </Text>
                 </View>
               </View>
             )}
@@ -948,11 +939,11 @@ Good Food, Better Mood • Bistro POS Pro`;
               </View>
             )}
 
-            {/* Bottom Tagline matching Web Cafe UI */}
+            {/* Verified Footer */}
             <View style={styles.taglineFooter}>
               <Feather name="check-circle" size={14} color="#16A34A" />
               <Text style={styles.taglineText}>
-                Data verified from billing records • "Good Food, Better Mood"
+                Data verified from billing records
               </Text>
             </View>
           </ScrollView>

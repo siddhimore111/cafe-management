@@ -19,8 +19,17 @@ import { CafeMenuItem } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
+import { useDynamicTranslate } from '../services/dynamicTranslateService';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable } from '../components/GsapScreenWrapper';
+import {
+  CustomizationGroup,
+  CustomizationOption,
+  getDefaultPresetsForCategory,
+  getItemCustomizations,
+  saveItemCustomizations,
+} from '../config/customizationConfig';
 
 const STANDARD_CATEGORIES = [
   'ALL',
@@ -37,6 +46,8 @@ const STANDARD_CATEGORIES = [
 export const MenuManagementScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { businessId, token } = useAuth();
+  const { t } = useTranslation();
+  const { dt } = useDynamicTranslate();
   const [items, setItems] = useState<CafeMenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -59,6 +70,14 @@ export const MenuManagementScreen: React.FC = () => {
   const [formPrepTime, setFormPrepTime] = useState('5');
   const [formDesc, setFormDesc] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Customization Form State
+  const [formHasCustomizations, setFormHasCustomizations] = useState(false);
+  const [customizationGroups, setCustomizationGroups] = useState<CustomizationGroup[]>([]);
+  const [addingGroup, setAddingGroup] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupType, setNewGroupType] = useState<'single' | 'multiple'>('single');
+  const [newOptionInputs, setNewOptionInputs] = useState<Record<string, { name: string; price: string }>>({});
 
   const loadMenu = useCallback(async () => {
     try {
@@ -120,6 +139,12 @@ export const MenuManagementScreen: React.FC = () => {
     setFormTaxRate('5');
     setFormPrepTime('5');
     setFormDesc('');
+    setFormHasCustomizations(false);
+    setCustomizationGroups([]);
+    setAddingGroup(false);
+    setNewGroupName('');
+    setNewGroupType('single');
+    setNewOptionInputs({});
     setModalVisible(true);
   };
 
@@ -133,7 +158,123 @@ export const MenuManagementScreen: React.FC = () => {
     setFormTaxRate(String(item.taxRate || 5));
     setFormPrepTime(String(item.preparationTimeMins || 5));
     setFormDesc(item.description || '');
+
+    // Check customizations
+    const rawCust = item.customizations?.trim();
+    const isExplicitlyDisabled = !rawCust || rawCust === '[]' || rawCust === 'none' || rawCust === 'disabled';
+    const parsedGroups = getItemCustomizations(item);
+
+    if (!isExplicitlyDisabled && parsedGroups.length > 0) {
+      setFormHasCustomizations(true);
+      setCustomizationGroups(parsedGroups);
+    } else {
+      setFormHasCustomizations(false);
+      setCustomizationGroups([]);
+    }
+
+    setAddingGroup(false);
+    setNewGroupName('');
+    setNewGroupType('single');
+    setNewOptionInputs({});
     setModalVisible(true);
+  };
+
+  const handleCategorySelect = (cat: string) => {
+    setFormCategory(cat);
+    if (formHasCustomizations && customizationGroups.length === 0) {
+      setCustomizationGroups(getDefaultPresetsForCategory(cat));
+    }
+  };
+
+  const handleToggleCustomizations = (enabled: boolean) => {
+    setFormHasCustomizations(enabled);
+    if (enabled && customizationGroups.length === 0) {
+      const presets = getDefaultPresetsForCategory(formCategory);
+      setCustomizationGroups(presets);
+    }
+  };
+
+  const handleLoadCategoryPresets = () => {
+    const presets = getDefaultPresetsForCategory(formCategory);
+    setCustomizationGroups(presets);
+    Alert.alert('Presets Loaded', `Loaded standard options for ${formCategory}.`);
+  };
+
+  const handleToggleGroupType = (groupIndex: number) => {
+    setCustomizationGroups((prev) =>
+      prev.map((grp, idx) =>
+        idx === groupIndex
+          ? { ...grp, type: grp.type === 'single' ? 'multiple' : 'single' }
+          : grp
+      )
+    );
+  };
+
+  const handleRemoveGroup = (groupIndex: number) => {
+    setCustomizationGroups((prev) => prev.filter((_, idx) => idx !== groupIndex));
+  };
+
+  const handleConfirmAddGroup = () => {
+    const trimmed = newGroupName.trim();
+    if (!trimmed) {
+      Alert.alert('Validation Error', 'Please enter a group title (e.g. Size, Milk, Add-ons).');
+      return;
+    }
+    const newGrp: CustomizationGroup = {
+      id: `grp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      name: trimmed,
+      type: newGroupType,
+      options: [],
+    };
+    setCustomizationGroups((prev) => [...prev, newGrp]);
+    setNewGroupName('');
+    setAddingGroup(false);
+  };
+
+  const handleOptionInputChange = (groupId: string, field: 'name' | 'price', val: string) => {
+    setNewOptionInputs((prev) => ({
+      ...prev,
+      [groupId]: {
+        name: field === 'name' ? val : prev[groupId]?.name || '',
+        price: field === 'price' ? val : prev[groupId]?.price || '',
+      },
+    }));
+  };
+
+  const handleAddOption = (groupIndex: number, groupId: string) => {
+    const currentInput = newOptionInputs[groupId] || { name: '', price: '' };
+    const optName = currentInput.name.trim();
+    if (!optName) {
+      Alert.alert('Validation Error', 'Please enter an option name (e.g. Oat Milk, Extra Cheese).');
+      return;
+    }
+    const optPrice = parseFloat(currentInput.price) || 0;
+    const newOption: CustomizationOption = {
+      id: `opt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      name: optName,
+      price: optPrice,
+    };
+
+    setCustomizationGroups((prev) =>
+      prev.map((grp, idx) =>
+        idx === groupIndex ? { ...grp, options: [...grp.options, newOption] } : grp
+      )
+    );
+
+    setNewOptionInputs((prev) => ({
+      ...prev,
+      [groupId]: { name: '', price: '' },
+    }));
+  };
+
+  const handleRemoveOption = (groupIndex: number, optionIndex: number) => {
+    setCustomizationGroups((prev) =>
+      prev.map((grp, idx) =>
+        idx === groupIndex
+          ? { ...grp, options: grp.options.filter((_, oIdx) => oIdx !== optionIndex) }
+          : grp
+      )
+    );
   };
 
   const handleDelete = (item: CafeMenuItem) => {
@@ -172,6 +313,8 @@ export const MenuManagementScreen: React.FC = () => {
 
     setSaving(true);
     try {
+      const serializedCustomizations = formHasCustomizations ? JSON.stringify(customizationGroups) : '[]';
+
       const payload: Partial<CafeMenuItem> = {
         businessId,
         itemName: formName.trim(),
@@ -183,15 +326,31 @@ export const MenuManagementScreen: React.FC = () => {
         preparationTimeMins: parseInt(formPrepTime) || 5,
         description: formDesc.trim(),
         available: editingItem ? editingItem.available : true,
+        customizations: serializedCustomizations,
       };
 
       if (editingItem) {
         const updated = await menuService.updateMenuItem(editingItem.id, payload);
-        setItems((prev) => prev.map((it) => (it.id === editingItem.id ? updated : it)));
+        const resolvedUpdated: CafeMenuItem = {
+          ...editingItem,
+          ...payload,
+          ...(updated || {}),
+          customizations: serializedCustomizations,
+        } as CafeMenuItem;
+        await saveItemCustomizations(editingItem.id, formHasCustomizations ? customizationGroups : []);
+        setItems((prev) => prev.map((it) => (it.id === editingItem.id ? resolvedUpdated : it)));
         Alert.alert('Success', 'Menu item updated successfully.');
       } else {
         const created = await menuService.createMenuItem(payload);
-        setItems((prev) => [created, ...prev]);
+        const resolvedCreated: CafeMenuItem = {
+          ...payload,
+          ...(created || {}),
+          customizations: serializedCustomizations,
+        } as CafeMenuItem;
+        if (created?.id) {
+          await saveItemCustomizations(created.id, formHasCustomizations ? customizationGroups : []);
+        }
+        setItems((prev) => [resolvedCreated, ...prev]);
         Alert.alert('Success', 'New dish added to menu.');
       }
       setModalVisible(false);
@@ -223,9 +382,8 @@ export const MenuManagementScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <CafeHeader
-        title="Menu & Item Catalog"
-        subtitle={`${items.length} Total Items • ${availableCount} In-Stock`}
-        onBack={() => navigation.goBack()}
+        title="Menu Management"
+        subtitle={`${items.length} items • ${availableCount} in stock`}
         rightAction={
           <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
             <Feather name="refresh-cw" size={18} color={COLORS.primary} />
@@ -240,7 +398,7 @@ export const MenuManagementScreen: React.FC = () => {
           <Feather name="search" size={16} color={COLORS.textPlaceholder} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search dish, beverage, coffee..."
+            placeholder="Search dish, drink..."
             placeholderTextColor={COLORS.textPlaceholder}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -273,7 +431,7 @@ export const MenuManagementScreen: React.FC = () => {
                   selectedCategory === cat && styles.categoryPillTextActive,
                 ]}
               >
-                {cat}
+                {cat === 'ALL' ? t('common.all') : dt(cat)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -284,7 +442,7 @@ export const MenuManagementScreen: React.FC = () => {
       {loading && !refreshing ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>Loading menu catalog...</Text>
+          <Text style={styles.loadingText}>Loading menu...</Text>
         </View>
       ) : (
         <FlatList
@@ -298,71 +456,86 @@ export const MenuManagementScreen: React.FC = () => {
             <View style={styles.emptyContainer}>
               <Feather name="coffee" size={44} color={COLORS.textPlaceholder} />
               <Text style={styles.emptyTitle}>No Items Found</Text>
-              <Text style={styles.emptySubtitle}>No dishes or drinks match your filter.</Text>
+              <Text style={styles.emptySubtitle}>No menu items found.</Text>
             </View>
           }
-          renderItem={({ item, index }) => (
-            <GsapAnimatedItem index={index}>
-              <View style={[styles.itemCard, SHADOWS.card]}>
-                <View style={styles.itemMainRow}>
-                  {/* Veg/Non-Veg Dot */}
-                  <View
-                    style={[
-                      styles.vegDot,
-                      { backgroundColor: item.vegetarian ? COLORS.success : COLORS.error },
-                    ]}
-                  />
+          renderItem={({ item, index }) => {
+            const rawCust = item.customizations?.trim();
+            const isExplicitlyDisabled = !rawCust || rawCust === '[]' || rawCust === 'none' || rawCust === 'disabled';
+            const custGroups = getItemCustomizations(item);
+            const isCustomizable = !isExplicitlyDisabled && custGroups.length > 0;
 
-                  <View style={{ flex: 1, marginLeft: 8 }}>
-                    <Text style={styles.itemName}>{item.itemName}</Text>
-                    <Text style={styles.itemMeta}>
-                      {item.categoryName} • HSN: {item.hsnCode || '996331'} • Tax: {item.taxRate || 5}%
-                    </Text>
-                    {item.description ? (
-                      <Text style={styles.itemDesc} numberOfLines={1}>
-                        {item.description}
-                      </Text>
-                    ) : null}
-                  </View>
+            return (
+              <GsapAnimatedItem index={index}>
+                <View style={[styles.itemCard, SHADOWS.card]}>
+                  <View style={styles.itemMainRow}>
+                    {/* Veg/Non-Veg Dot */}
+                    <View
+                      style={[
+                        styles.vegDot,
+                        { backgroundColor: item.vegetarian ? COLORS.success : COLORS.error },
+                      ]}
+                    />
 
-                  <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
-                    <Text style={styles.itemPrice}>₹{item.price}</Text>
-                    {/* Availability Toggle Switch */}
-                    <View style={styles.switchWrap}>
-                      <Text style={[styles.switchLabel, { color: item.available ? COLORS.success : COLORS.error }]}>
-                        {item.available ? 'In Stock' : 'Sold Out'}
+                    <View style={{ flex: 1, marginLeft: 8 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <Text style={styles.itemName}>{dt(item.itemName)}</Text>
+                        {isCustomizable && (
+                          <View style={styles.customBadge}>
+                            <Feather name="sliders" size={10} color={COLORS.primary} />
+                            <Text style={styles.customBadgeText}>Customizable</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.itemMeta}>
+                        {item.categoryName} • {item.preparationTimeMins || 5}m prep
                       </Text>
-                      <Switch
-                        value={item.available}
-                        onValueChange={() => handleToggleAvailability(item)}
-                        trackColor={{ false: '#E2E8F0', true: COLORS.successBg }}
-                        thumbColor={item.available ? COLORS.success : '#94A3B8'}
-                      />
+                      {item.description ? (
+                        <Text style={styles.itemDesc} numberOfLines={1}>
+                          {item.description}
+                        </Text>
+                      ) : null}
+                    </View>
+
+                    <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
+                      <Text style={styles.itemPrice}>₹{item.price}</Text>
+                      {/* Availability Toggle Switch */}
+                      <View style={styles.switchWrap}>
+                        <Text style={[styles.switchLabel, { color: item.available ? COLORS.success : COLORS.error }]}>
+                          {item.available ? 'In Stock' : 'Sold Out'}
+                        </Text>
+                        <Switch
+                          value={item.available}
+                          onValueChange={() => handleToggleAvailability(item)}
+                          trackColor={{ false: '#E2E8F0', true: COLORS.successBg }}
+                          thumbColor={item.available ? COLORS.success : '#94A3B8'}
+                        />
+                      </View>
                     </View>
                   </View>
-                </View>
 
-                {/* Action Buttons */}
-                <View style={styles.itemActions}>
-                  <GsapPressable
-                    style={styles.actionBtnEdit}
-                    onPress={() => handleOpenEdit(item)}
-                  >
-                    <Feather name="edit-2" size={14} color={COLORS.primary} />
-                    <Text style={styles.actionBtnEditText}>Edit</Text>
-                  </GsapPressable>
+                  {/* Action Buttons */}
+                  <View style={styles.itemActions}>
+                    <GsapPressable
+                      style={styles.actionBtnEdit}
+                      onPress={() => handleOpenEdit(item)}
+                    >
+                      <Feather name="edit-2" size={14} color={COLORS.primary} />
+                      <Text style={styles.actionBtnEditText}>Edit</Text>
+                    </GsapPressable>
 
-                  <GsapPressable
-                    style={styles.actionBtnDelete}
-                    onPress={() => handleDelete(item)}
-                  >
-                    <Feather name="trash-2" size={14} color={COLORS.error} />
-                    <Text style={styles.actionBtnDeleteText}>Delete</Text>
-                  </GsapPressable>
+                    <GsapPressable
+                      style={styles.actionBtnDelete}
+                      onPress={() => handleDelete(item)}
+                    >
+                      <Feather name="trash-2" size={14} color={COLORS.error} />
+                      <Text style={styles.actionBtnDeleteText}>Delete</Text>
+                    </GsapPressable>
+                  </View>
                 </View>
-              </View>
-            </GsapAnimatedItem>
-          )}
+              </GsapAnimatedItem>
+            );
+          }}
         />
       )}
       </GsapScreenWrapper>
@@ -402,7 +575,7 @@ export const MenuManagementScreen: React.FC = () => {
                       styles.catSelectPill,
                       formCategory === cat && styles.catSelectPillActive,
                     ]}
-                    onPress={() => setFormCategory(cat)}
+                    onPress={() => handleCategorySelect(cat)}
                   >
                     <Text
                       style={[
@@ -410,7 +583,7 @@ export const MenuManagementScreen: React.FC = () => {
                         formCategory === cat && styles.catSelectTextActive,
                       ]}
                     >
-                      {cat}
+                      {cat === 'ALL' ? t('common.all') : dt(cat)}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -478,6 +651,206 @@ export const MenuManagementScreen: React.FC = () => {
                   thumbColor={formVeg ? COLORS.success : '#64748B'}
                 />
               </View>
+
+              {/* Customization Toggle */}
+              <View style={styles.customizationToggleRow}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Feather name="sliders" size={15} color={COLORS.primary} />
+                    <Text style={styles.customizationToggleTitle}>Item Customizations</Text>
+                  </View>
+                  <Text style={styles.customizationToggleSub}>
+                    Configure modifiers, sizes, milk types, or add-ons
+                  </Text>
+                </View>
+                <Switch
+                  value={formHasCustomizations}
+                  onValueChange={handleToggleCustomizations}
+                  trackColor={{ false: '#CBD5E1', true: '#FED7AA' }}
+                  thumbColor={formHasCustomizations ? COLORS.primary : '#64748B'}
+                />
+              </View>
+
+              {/* Collapsible Customization Form */}
+              {formHasCustomizations && (
+                <View style={styles.customizationContainer}>
+                  <View style={styles.customizationHeaderBar}>
+                    <Text style={styles.customizationSectionTitle}>
+                      Modifier Groups ({customizationGroups.length})
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.btnPresetLoad}
+                      onPress={handleLoadCategoryPresets}
+                    >
+                      <Feather name="rotate-ccw" size={11} color={COLORS.primary} />
+                      <Text style={styles.btnPresetLoadText}>Load Presets</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {customizationGroups.length === 0 ? (
+                    <View style={styles.emptyGroupsBox}>
+                      <Text style={styles.emptyGroupsText}>No modifier groups added yet.</Text>
+                      <TouchableOpacity
+                        style={styles.btnQuickPresets}
+                        onPress={handleLoadCategoryPresets}
+                      >
+                        <Text style={styles.btnQuickPresetsText}>Load standard {formCategory} presets</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    customizationGroups.map((group, gIdx) => {
+                      const inputVal = newOptionInputs[group.id] || { name: '', price: '' };
+                      return (
+                        <View key={group.id} style={styles.groupCard}>
+                          {/* Group Header */}
+                          <View style={styles.groupCardHeader}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.groupNameText}>{group.name}</Text>
+                              <TouchableOpacity
+                                style={styles.groupTypeToggle}
+                                onPress={() => handleToggleGroupType(gIdx)}
+                              >
+                                <Text style={styles.groupTypeToggleText}>
+                                  {group.type === 'single' ? 'Single Choice (Radio)' : 'Multiple Choices (Checkbox)'}
+                                </Text>
+                                <Feather name="refresh-cw" size={10} color={COLORS.textSecondary} />
+                              </TouchableOpacity>
+                            </View>
+                            <TouchableOpacity
+                              style={styles.btnDeleteGroup}
+                              onPress={() => handleRemoveGroup(gIdx)}
+                            >
+                              <Feather name="trash-2" size={14} color={COLORS.error} />
+                            </TouchableOpacity>
+                          </View>
+
+                          {/* Options List */}
+                          <View style={styles.optionsWrap}>
+                            {group.options.length === 0 ? (
+                              <Text style={styles.noOptionsText}>No options in this group yet.</Text>
+                            ) : (
+                              group.options.map((opt, oIdx) => (
+                                <View key={opt.id} style={styles.optionChip}>
+                                  <Text style={styles.optionChipName}>{opt.name}</Text>
+                                  <Text style={styles.optionChipPrice}>
+                                    {opt.price > 0 ? `+₹${opt.price}` : 'Free'}
+                                  </Text>
+                                  <TouchableOpacity
+                                    style={styles.optionChipRemove}
+                                    onPress={() => handleRemoveOption(gIdx, oIdx)}
+                                  >
+                                    <Feather name="x" size={12} color={COLORS.textSecondary} />
+                                  </TouchableOpacity>
+                                </View>
+                              ))
+                            )}
+                          </View>
+
+                          {/* Inline Add Option */}
+                          <View style={styles.addOptionRow}>
+                            <TextInput
+                              style={[styles.optionInput, { flex: 2 }]}
+                              placeholder="Option (e.g. Oat Milk)"
+                              placeholderTextColor={COLORS.textPlaceholder}
+                              value={inputVal.name}
+                              onChangeText={(val) => handleOptionInputChange(group.id, 'name', val)}
+                            />
+                            <TextInput
+                              style={[styles.optionInput, { flex: 1 }]}
+                              placeholder="+₹ price"
+                              placeholderTextColor={COLORS.textPlaceholder}
+                              keyboardType="numeric"
+                              value={inputVal.price}
+                              onChangeText={(val) => handleOptionInputChange(group.id, 'price', val)}
+                            />
+                            <TouchableOpacity
+                              style={styles.btnAddOption}
+                              onPress={() => handleAddOption(gIdx, group.id)}
+                            >
+                              <Feather name="plus" size={13} color={COLORS.textOnPrimary} />
+                              <Text style={styles.btnAddOptionText}>Add</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      );
+                    })
+                  )}
+
+                  {/* Add Group Section */}
+                  {addingGroup ? (
+                    <View style={styles.newGroupCard}>
+                      <Text style={styles.newGroupTitle}>New Modifier Group</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Size, Crust, Extras"
+                        placeholderTextColor={COLORS.textPlaceholder}
+                        value={newGroupName}
+                        onChangeText={setNewGroupName}
+                      />
+                      <View style={styles.groupTypeSelectRow}>
+                        <TouchableOpacity
+                          style={[
+                            styles.groupTypeSelectPill,
+                            newGroupType === 'single' && styles.groupTypeSelectPillActive,
+                          ]}
+                          onPress={() => setNewGroupType('single')}
+                        >
+                          <Text
+                            style={[
+                              styles.groupTypeSelectText,
+                              newGroupType === 'single' && styles.groupTypeSelectTextActive,
+                            ]}
+                          >
+                            Single Choice
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[
+                            styles.groupTypeSelectPill,
+                            newGroupType === 'multiple' && styles.groupTypeSelectPillActive,
+                          ]}
+                          onPress={() => setNewGroupType('multiple')}
+                        >
+                          <Text
+                            style={[
+                              styles.groupTypeSelectText,
+                              newGroupType === 'multiple' && styles.groupTypeSelectTextActive,
+                            ]}
+                          >
+                            Multiple Choices
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+
+                      <View style={styles.newGroupBtnRow}>
+                        <TouchableOpacity
+                          style={styles.btnCancelNewGroup}
+                          onPress={() => {
+                            setAddingGroup(false);
+                            setNewGroupName('');
+                          }}
+                        >
+                          <Text style={styles.btnCancelNewGroupText}>Cancel</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.btnConfirmNewGroup}
+                          onPress={handleConfirmAddGroup}
+                        >
+                          <Text style={styles.btnConfirmNewGroupText}>Save Group</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      style={styles.btnOpenAddGroup}
+                      onPress={() => setAddingGroup(true)}
+                    >
+                      <Feather name="plus-circle" size={15} color={COLORS.primary} />
+                      <Text style={styles.btnOpenAddGroupText}>Add Custom Modifier Group</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
 
               <Text style={styles.fieldLabel}>Description (Optional)</Text>
               <TextInput
@@ -735,7 +1108,297 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
   },
   modalBody: {
-    maxHeight: 400,
+    maxHeight: 480,
+  },
+  customBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.subtle,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+  },
+  customBadgeText: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  customizationToggleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: COLORS.subtle,
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+  },
+  customizationToggleTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  customizationToggleSub: {
+    fontSize: 10,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  customizationContainer: {
+    backgroundColor: COLORS.canvas,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: SPACING.sm,
+    marginBottom: 10,
+  },
+  customizationHeaderBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+    paddingBottom: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle,
+  },
+  customizationSectionTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  btnPresetLoad: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.subtle,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+  },
+  btnPresetLoadText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  emptyGroupsBox: {
+    padding: SPACING.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderStyle: 'dashed',
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    borderRadius: RADIUS.sm,
+    marginVertical: 4,
+  },
+  emptyGroupsText: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    marginBottom: 6,
+  },
+  btnQuickPresets: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.sm,
+  },
+  btnQuickPresetsText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.textOnPrimary,
+  },
+  groupCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.sm,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    marginBottom: 8,
+  },
+  groupCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 6,
+  },
+  groupNameText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  groupTypeToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+  },
+  groupTypeToggleText: {
+    fontSize: 9,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  btnDeleteGroup: {
+    padding: 5,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.errorBg,
+  },
+  optionsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 8,
+  },
+  noOptionsText: {
+    fontSize: 10,
+    color: COLORS.textPlaceholder,
+    fontStyle: 'italic',
+    paddingVertical: 2,
+  },
+  optionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.subtle,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+  },
+  optionChipName: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  optionChipPrice: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
+  optionChipRemove: {
+    padding: 2,
+    marginLeft: 2,
+  },
+  addOptionRow: {
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  optionInput: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    fontSize: 11,
+    color: COLORS.textPrimary,
+    backgroundColor: COLORS.canvas,
+    height: 32,
+  },
+  btnAddOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 10,
+    height: 32,
+    borderRadius: RADIUS.sm,
+    justifyContent: 'center',
+  },
+  btnAddOptionText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.textOnPrimary,
+  },
+  newGroupCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.sm,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    marginTop: 4,
+  },
+  newGroupTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.primary,
+    marginBottom: 6,
+  },
+  groupTypeSelectRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
+  groupTypeSelectPill: {
+    flex: 1,
+    paddingVertical: 6,
+    alignItems: 'center',
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.subtle,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+  },
+  groupTypeSelectPillActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  groupTypeSelectText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  groupTypeSelectTextActive: {
+    color: COLORS.textOnPrimary,
+  },
+  newGroupBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+    justifyContent: 'flex-end',
+  },
+  btnCancelNewGroup: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.subtle,
+  },
+  btnCancelNewGroupText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  btnConfirmNewGroup: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.primary,
+  },
+  btnConfirmNewGroupText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.textOnPrimary,
+  },
+  btnOpenAddGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderStyle: 'dashed',
+    backgroundColor: COLORS.surface,
+    marginTop: 4,
+  },
+  btnOpenAddGroupText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.primary,
   },
   fieldLabel: {
     fontSize: 11,

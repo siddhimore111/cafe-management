@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { gsap } from 'gsap';
 import { useDrawer } from '../context/DrawerContext';
 import { useAuth } from '../context/AuthContext';
@@ -47,6 +48,7 @@ export const CafeSidebarDrawer: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { isOpen, closeDrawer } = useDrawer();
   const { user, logout } = useAuth();
+  const { t } = useTranslation();
 
   const [visible, setVisible] = useState(false);
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
@@ -127,10 +129,10 @@ export const CafeSidebarDrawer: React.FC = () => {
   const handleLogout = () => {
     closeDrawer();
     setTimeout(() => {
-      Alert.alert('Sign Out', 'Are you sure you want to log out of Cafe Terminal?', [
-        { text: 'Cancel', style: 'cancel' },
+      Alert.alert(t('nav.logout'), t('nav.logoutConfirm'), [
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Log Out',
+          text: t('nav.logout'),
           style: 'destructive',
           onPress: async () => {
             await logout();
@@ -157,71 +159,74 @@ export const CafeSidebarDrawer: React.FC = () => {
     );
   };
 
-  const NAV_ITEMS: NavItem[] = [
-    {
-      id: 'dashboard',
-      label: 'Cafe Overview',
-      icon: 'grid',
-      target: 'Dashboard',
-      isTab: true,
-    },
-    {
-      id: 'tables',
-      label: 'Floor Table Layout',
-      icon: 'layout',
-      target: 'Tables',
-      isTab: true,
-    },
-    {
-      id: 'pos',
-      label: 'Live POS Billing',
-      icon: 'shopping-bag',
-      target: 'POS',
-      isTab: true,
-    },
-    {
-      id: 'menu',
-      label: 'Menu & Pricing',
-      icon: 'coffee',
-      target: 'MenuManagement',
-      isTab: false,
-    },
-    {
-      id: 'kitchen',
-      label: 'Kitchen / KOT',
-      icon: 'zap',
-      target: 'Kitchen',
-      isTab: true,
-    },
-    {
-      id: 'payments',
-      label: 'Payments',
-      icon: 'credit-card',
-      target: 'Payments',
-      isTab: false,
-    },
-    {
-      id: 'purchases',
-      label: 'Purchases & Orders',
-      icon: 'shopping-cart',
-      target: 'Purchases',
-      isTab: false,
-    },
-    {
-      id: 'reports',
-      label: 'Reports & Analytics',
-      icon: 'bar-chart-2',
-      target: 'Reports',
-      isTab: false,
-    },
-    {
-      id: 'settings',
-      label: 'Settings',
-      icon: 'settings',
-      target: 'Settings',
-      isTab: true,
-    },
-  ];
+  const NAV_ITEMS: NavItem[] = useMemo(
+    () => [
+      {
+        id: 'dashboard',
+        label: t('nav.dashboard'),
+        icon: 'grid',
+        target: 'Dashboard',
+        isTab: true,
+      },
+      {
+        id: 'tables',
+        label: t('nav.tables'),
+        icon: 'layout',
+        target: 'Tables',
+        isTab: true,
+      },
+      {
+        id: 'pos',
+        label: t('nav.pos'),
+        icon: 'shopping-bag',
+        target: 'POS',
+        isTab: true,
+      },
+      {
+        id: 'menu',
+        label: t('nav.menu'),
+        icon: 'coffee',
+        target: 'MenuManagement',
+        isTab: true,
+      },
+      {
+        id: 'kitchen',
+        label: t('nav.kitchen'),
+        icon: 'zap',
+        target: 'Kitchen',
+        isTab: true,
+      },
+      {
+        id: 'payments',
+        label: t('nav.payments'),
+        icon: 'credit-card',
+        target: 'Payments',
+        isTab: true,
+      },
+      {
+        id: 'purchases',
+        label: t('nav.purchases'),
+        icon: 'shopping-cart',
+        target: 'Purchases',
+        isTab: true,
+      },
+      {
+        id: 'reports',
+        label: t('nav.reports'),
+        icon: 'bar-chart-2',
+        target: 'Reports',
+        isTab: true,
+      },
+      {
+        id: 'settings',
+        label: t('nav.settings'),
+        icon: 'settings',
+        target: 'Settings',
+        isTab: true,
+      },
+    ],
+    [t]
+  );
 
   if (!visible && !isOpen) {
     return null;
