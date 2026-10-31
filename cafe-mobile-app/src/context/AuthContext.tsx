@@ -44,9 +44,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const res = await authService.login('admin', 'admin');
       if (res?.token) {
         setToken(res.token);
-        setUser(res.user);
+        const resolvedRole = (res.user as any)?.role || (res.user as any)?.roles?.[0] || 'ADMIN';
+        const userObj: AuthUser = {
+          id: res.user.id || 1,
+          username: res.user.username || 'admin',
+          fullName: res.user.fullName || 'Admin User',
+          role: resolvedRole,
+          businessId: res.user.businessId || 1,
+        };
+        setUser(userObj);
         await AsyncStorage.setItem(APP_STORAGE_KEYS.TOKEN, res.token);
-        await AsyncStorage.setItem(APP_STORAGE_KEYS.USER, JSON.stringify(res.user));
+        await AsyncStorage.setItem(APP_STORAGE_KEYS.USER, JSON.stringify(userObj));
       }
     } catch (e) {
       console.warn('Backend login attempt failed', e);
@@ -71,9 +79,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const data = await authService.login(username, password);
       setToken(data.token);
-      setUser(data.user);
+      const resolvedRole = (data.user as any)?.role || (data.user as any)?.roles?.[0] || 'ADMIN';
+      const userObj: AuthUser = {
+        id: data.user.id || 1,
+        username: data.user.username || username,
+        fullName: data.user.fullName || username,
+        role: resolvedRole,
+        businessId: data.user.businessId || 1,
+      };
+      setUser(userObj);
       await AsyncStorage.setItem(APP_STORAGE_KEYS.TOKEN, data.token);
-      await AsyncStorage.setItem(APP_STORAGE_KEYS.USER, JSON.stringify(data.user));
+      await AsyncStorage.setItem(APP_STORAGE_KEYS.USER, JSON.stringify(userObj));
       return true;
     } catch (err) {
       console.error('Login error', err);

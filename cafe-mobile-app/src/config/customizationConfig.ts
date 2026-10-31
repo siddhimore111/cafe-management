@@ -204,11 +204,14 @@ export const saveItemCustomizations = async (itemId: number, groups: Customizati
 export const getItemCustomizations = (item: CafeMenuItem): CustomizationGroup[] => {
   if (!item) return [];
 
-  if (item.customizations) {
+  if (item.customizations !== undefined && item.customizations !== null) {
+    if (item.customizations === 'none' || item.customizations === 'disabled') {
+      return [];
+    }
     if (Array.isArray(item.customizations)) return item.customizations;
     try {
       const parsed = typeof item.customizations === 'string' ? JSON.parse(item.customizations) : item.customizations;
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed)) return parsed;
     } catch {}
   }
 

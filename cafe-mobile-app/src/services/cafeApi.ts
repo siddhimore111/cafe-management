@@ -54,6 +54,19 @@ export const tableService = {
     const res = await apiClient.put(`/cafe/tables/${tableId}/status`, { status: 'AVAILABLE' });
     return res.data;
   },
+  createTable: async (table: Partial<CafeTable>): Promise<CafeTable> => {
+    const res = await apiClient.post('/cafe/tables', table);
+    return res.data;
+  },
+  deleteTable: async (tableId: number): Promise<void> => {
+    await apiClient.delete(`/cafe/tables/${tableId}`);
+  },
+  syncTablesCount: async (businessId = 1, targetCount: number, prefix = 'T'): Promise<CafeTable[]> => {
+    const res = await apiClient.post('/cafe/tables/sync-count', null, {
+      params: { businessId, targetCount, prefix },
+    });
+    return res.data;
+  },
 };
 
 export const menuService = {
@@ -124,6 +137,18 @@ export const orderService = {
     const res = await apiClient.put(`/cafe/orders/${orderId}/status`, { status });
     return res.data;
   },
+  getOrderByTable: async (tableId?: number, tableNumber?: string): Promise<CafeOrder | null> => {
+    const res = await apiClient.get('/cafe/orders/by-table', { params: { tableId, tableNumber } });
+    return res.data;
+  },
+  addRound: async (orderId: number, items: any[]): Promise<CafeOrder> => {
+    const res = await apiClient.post(`/cafe/orders/${orderId}/rounds`, { items });
+    return res.data;
+  },
+  cancelOrder: async (orderId: number): Promise<CafeOrder> => {
+    const res = await apiClient.put(`/cafe/orders/${orderId}/cancel`);
+    return res.data;
+  },
 };
 
 export const kotService = {
@@ -137,17 +162,40 @@ export const kotService = {
   },
 };
 
+export const dashboardService = {
+  getMetrics: async (businessId = 1): Promise<any> => {
+    const res = await apiClient.get('/cafe/dashboard', { params: { businessId } });
+    return res.data;
+  },
+};
+
 export const billService = {
   getBills: async (businessId = 1, status?: string): Promise<CafeBill[]> => {
     const res = await apiClient.get('/cafe/bills', { params: { businessId, status } });
+    return res.data;
+  },
+  getBillById: async (id: string): Promise<CafeBill> => {
+    const res = await apiClient.get(`/cafe/bills/${id}`);
+    return res.data;
+  },
+  getBillByOrderId: async (orderId: number): Promise<CafeBill> => {
+    const res = await apiClient.get(`/cafe/bills/order/${orderId}`);
     return res.data;
   },
   generateBill: async (orderId: number): Promise<CafeBill> => {
     const res = await apiClient.post('/cafe/bills/generate', { orderId });
     return res.data;
   },
+  applyDiscount: async (billId: string, discountAmount: number, discountReason?: string): Promise<CafeBill> => {
+    const res = await apiClient.post(`/cafe/bills/${billId}/discount`, { discountAmount, discountReason });
+    return res.data;
+  },
   payBill: async (billId: string, paymentMethod: string): Promise<CafeBill> => {
     const res = await apiClient.post(`/cafe/bills/${billId}/pay`, { paymentMethod });
+    return res.data;
+  },
+  getReceiptPreview: async (billId: string, paperWidth = '80mm') => {
+    const res = await apiClient.get(`/cafe/bills/${billId}/receipt`, { params: { paperWidth } });
     return res.data;
   },
 };
@@ -187,12 +235,55 @@ export const settingsService = {
 };
 
 export const reportsService = {
-  getAnalytics: async (businessId = 1, dateFilter = 'Today') => {
-    const res = await apiClient.get('/cafe/reports/analytics', { params: { businessId, dateFilter } });
+  getAnalytics: async (businessId = 1, dateFilter = 'Today', startDate?: string, endDate?: string) => {
+    const res = await apiClient.get('/cafe/reports/analytics', { params: { businessId, dateFilter, startDate, endDate } });
+    return res.data;
+  },
+  getSummary: async (businessId = 1, dateFilter = 'Today', startDate?: string, endDate?: string) => {
+    const res = await apiClient.get('/cafe/reports/summary', { params: { businessId, dateFilter, startDate, endDate } });
     return res.data;
   },
   getZReport: async (businessId = 1, date?: string) => {
     const res = await apiClient.get('/cafe/reports/z-report', { params: { businessId, date } });
+    return res.data;
+  },
+  getSalesGstReport: async (businessId = 1, dateFilter = 'Today', startDate?: string, endDate?: string) => {
+    const res = await apiClient.get('/cafe/reports/gst/sales', { params: { businessId, dateFilter, startDate, endDate } });
+    return res.data;
+  },
+  getPurchaseGstReport: async (businessId = 1, dateFilter = 'Today', startDate?: string, endDate?: string) => {
+    const res = await apiClient.get('/cafe/reports/gst/purchases', { params: { businessId, dateFilter, startDate, endDate } });
+    return res.data;
+  },
+  getHsnSummary: async (businessId = 1, dateFilter = 'Today', startDate?: string, endDate?: string) => {
+    const res = await apiClient.get('/cafe/reports/gst/hsn-summary', { params: { businessId, dateFilter, startDate, endDate } });
+    return res.data;
+  },
+  getGstr1: async (businessId = 1, dateFilter = 'Today', startDate?: string, endDate?: string) => {
+    const res = await apiClient.get('/cafe/reports/gst/gstr1', { params: { businessId, dateFilter, startDate, endDate } });
+    return res.data;
+  },
+  getGstr3b: async (businessId = 1, dateFilter = 'Today', startDate?: string, endDate?: string) => {
+    const res = await apiClient.get('/cafe/reports/gst/gstr3b', { params: { businessId, dateFilter, startDate, endDate } });
+    return res.data;
+  },
+};
+
+export const hardwarePrinterService = {
+  getPrinters: async () => {
+    const res = await apiClient.get('/cafe/hardware/printers');
+    return res.data;
+  },
+  testPrint: async (businessId = 1, req?: any) => {
+    const res = await apiClient.post('/cafe/hardware/test-print', req, { params: { businessId } });
+    return res.data;
+  },
+  printBill: async (billId: string, businessId = 1, req?: any) => {
+    const res = await apiClient.post(`/cafe/hardware/print/bill/${billId}`, req, { params: { businessId } });
+    return res.data;
+  },
+  printKOT: async (orderId: number, businessId = 1, req?: any) => {
+    const res = await apiClient.post(`/cafe/hardware/print/kot/${orderId}`, req, { params: { businessId } });
     return res.data;
   },
 };

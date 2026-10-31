@@ -132,8 +132,12 @@ export interface CafeKOT {
   businessId: number;
   orderId?: number | null;
   orderNumber?: string | null;
+  kotNumber?: string | null;
   tableId?: number | null;
   tableNumber?: string | null;
+  tableName?: string | null;
+  customerName?: string | null;
+  specialInstructions?: string | null;
   orderType?: OrderType | null;
   status: KOTStatus;
   station?: string | null;
@@ -194,6 +198,13 @@ export interface CafePayment {
   completedAt?: string | null;
 }
 
+export interface CafePaymentMethodConfig {
+  id: string;
+  name: string;
+  enabled: boolean;
+  isCustom?: boolean;
+}
+
 export interface CafeSettingsConfig {
   restaurantName: string;
   tagline?: string;
@@ -214,6 +225,9 @@ export interface CafeSettingsConfig {
   serviceCharge: number;
   serviceChargeEnabled: boolean;
   roundOff: boolean;
+  paymentMethodItems?: CafePaymentMethodConfig[];
+  paymentMethods?: string[];
+  onlinePaymentMethods?: string[];
   enableCash: boolean;
   enableUPI: boolean;
   enableCard: boolean;
@@ -235,6 +249,62 @@ export interface CafeSettingsConfig {
   kotStation: 'KITCHEN' | 'BAR' | 'ALL';
   language: 'English' | 'Hindi' | 'Marathi';
   currency: string;
+  fssaiNumber?: string;
+  upiId?: string;
+  registrationType?: 'REGULAR' | 'COMPOSITION';
+  compositionRate?: number;
+  splitGst?: boolean;
+  nextInvoice?: number;
+  showAddressContact?: boolean;
+  showTaxBreakdown?: boolean;
+  hsnSummaryOnInvoice?: boolean;
+  gstDeclaration?: string;
+  defaultTableCapacity?: number;
+  dineInEnabled?: boolean;
+  takeawayEnabled?: boolean;
+  deliveryEnabled?: boolean;
+  orderPrefix?: string;
+  kitchenSoundEnabled?: boolean;
+  orderDelayThresholdMins?: number;
+  terminalPin?: string;
+  // Printer & Hardware Configuration
+  receiptPrinter?: string;
+  kotPrinter?: boolean;
+  kotPrinterDevice?: string;
+  directPrintEnabled?: boolean;
+  cutPaper?: boolean;
+  openCashDrawer?: boolean;
+  receiptCopies?: string;
+  kotCopies?: string;
+  printReceiptOnPayment?: boolean;
+  printKotWhenSent?: boolean;
+}
+
+export interface CafePrinterDevice {
+  name: string;
+  isDefault: boolean;
+  status: 'READY' | 'ONLINE' | 'OFFLINE' | string;
+  portName?: string;
+  description?: string;
+  isThermalCandidate?: boolean;
+}
+
+export interface HardwarePrintOptions {
+  printerName?: string;
+  copies?: number;
+  paperWidth?: '80mm' | '58mm';
+  cutPaper?: boolean;
+  openCashDrawer?: boolean;
+  kotId?: string;
+  kotNumber?: string;
+}
+
+export interface HardwarePrintResponse {
+  success: boolean;
+  printerUsed: string;
+  message: string;
+  jobId?: string;
+  timestamp?: string;
 }
 
 export interface AuthUser {
