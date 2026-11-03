@@ -343,6 +343,7 @@ export interface CafeBill {
   subtotal: number;
   taxableAmount?: number;
   gstRate: number;
+  taxRate?: number;
   gstAmount: number;
   cgstRate?: number;
   cgstAmount?: number;
@@ -496,6 +497,7 @@ export interface CafeSettingsConfig {
   // Tax & Charges
   gstEnabled?: boolean;
   gstRate: number;
+  taxRate?: number;
   cgstRate?: number;
   sgstRate?: number;
   igstRate?: number;

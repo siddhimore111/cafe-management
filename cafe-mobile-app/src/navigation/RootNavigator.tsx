@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Platform, Animated } from 're
 import { createBottomTabNavigator, BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTranslation } from 'react-i18next';
+import { useAppTranslation } from '../i18n';
 import { gsap } from 'gsap';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import { TablesScreen } from '../screens/TablesScreen';
@@ -13,7 +13,6 @@ import { SettingsScreen } from '../screens/SettingsScreen';
 import { PaymentsScreen } from '../screens/PaymentsScreen';
 import { MenuManagementScreen } from '../screens/MenuManagementScreen';
 import { ReportsScreen } from '../screens/ReportsScreen';
-import { PurchaseScreen } from '../screens/PurchaseScreen';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
@@ -204,7 +203,7 @@ const AnimatedTabItem: React.FC<{
 
 const CustomFloatingTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) => {
   const insets = useSafeAreaInsets();
-  const { t } = useTranslation();
+  const { t } = useAppTranslation();
   const bottomOffset = Math.max(insets.bottom, SPACING.md);
 
   const getTabLabel = (name: string, fallback: string) => {
@@ -282,7 +281,7 @@ const MainTabNavigator: React.FC = () => {
       <Tab.Screen name="POS" component={POSScreen} />
       <Tab.Screen name="Payments" component={PaymentsScreen} />
       <Tab.Screen name="Settings" component={SettingsScreen} />
-      <Tab.Screen name="Purchases" component={PurchaseScreen} />
+      <Tab.Screen name="Purchases" component={KitchenScreen} />
       <Tab.Screen name="MenuManagement" component={MenuManagementScreen} />
       <Tab.Screen name="Reports" component={ReportsScreen} />
       <Tab.Screen name="Kitchen" component={KitchenScreen} />
@@ -298,7 +297,7 @@ export const RootNavigator: React.FC = () => {
       <Stack.Screen name="Kitchen" component={KitchenScreen} />
       <Stack.Screen name="MenuManagement" component={MenuManagementScreen} />
       <Stack.Screen name="Reports" component={ReportsScreen} />
-      <Stack.Screen name="Purchases" component={PurchaseScreen} />
+      <Stack.Screen name="Purchases" component={KitchenScreen} />
     </Stack.Navigator>
   );
 };

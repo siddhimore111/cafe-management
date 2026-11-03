@@ -2166,3 +2166,253 @@
   border-color: #DC2626 !important;
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2) !important;
 }
+
+
+/* ========================================================
+   DAILY EXPENSE MANAGEMENT STYLES
+   ======================================================== */
+.cp-expense-stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.cp-expense-kpi-card {
+  cursor: default;
+}
+
+.cp-expense-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.cp-expense-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 300px;
+}
+
+.cp-expense-filters-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cp-filter-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #FAF0E4;
+  border: 1px solid #E8CFB8;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.cp-filter-select {
+  border: none;
+  background: transparent;
+  color: #1E293B;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.cp-expense-custom-dates {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cp-expense-date-input {
+  border: 1px solid #E8CFB8;
+  background: #FAF0E4;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: #1E293B;
+  outline: none;
+  font-family: inherit;
+}
+
+.cp-search-clear-btn {
+  border: none;
+  background: transparent;
+  color: #9E8575;
+  cursor: pointer;
+  padding: 2px 4px;
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+}
+
+.cp-search-clear-btn:hover {
+  color: #1E293B;
+}
+
+.cp-expense-table-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.cp-expense-id-badge {
+  background: #FAF0E4;
+  color: #C18553;
+  border: 1px solid #E8CFB8;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: monospace;
+  display: inline-block;
+}
+
+.cp-expense-category-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.cp-badge-payment {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cp-badge-payment--cash {
+  background: #DCFCE7;
+  color: #15803D;
+}
+
+.cp-badge-payment--upi {
+  background: #F3E8FF;
+  color: #7E22CE;
+}
+
+.cp-badge-payment--card {
+  background: #DBEAFE;
+  color: #1D4ED8;
+}
+
+.cp-badge-payment--banktransfer {
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+.cp-expense-recon-card {
+  background: #FAF0E4;
+  border: 1px solid #E8CFB8;
+  border-radius: 12px;
+  padding: 18px 22px;
+}
+
+.cp-expense-recon-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.cp-expense-recon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.cp-expense-recon-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cp-expense-recon-item-label {
+  font-size: 12px;
+  color: #7B6252;
+  font-weight: 600;
+}
+
+.cp-expense-recon-item-val {
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-view-expense-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px;
+  background: #FAF0E4;
+  border-radius: 12px;
+  border: 1px solid #E8CFB8;
+  margin-bottom: 20px;
+}
+
+.cp-view-expense-amount {
+  font-size: 26px;
+  font-weight: 800;
+  color: #1E293B;
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-view-expense-hero-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cp-view-expense-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px 18px;
+}
+
+.cp-view-expense-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cp-cell--full {
+  grid-column: 1 / -1;
+}
+
+.cp-cell-label {
+  font-size: 11.5px;
+  color: #7B6252;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.cp-cell-val {
+  font-size: 13.5px;
+  color: #1E293B;
+  word-break: break-word;
+}

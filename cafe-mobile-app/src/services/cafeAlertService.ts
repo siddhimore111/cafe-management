@@ -1,4 +1,5 @@
 import { Alert } from 'react-native';
+import { toast } from './cafeToastService';
 
 export type AlertType = 'success' | 'error' | 'warning' | 'info';
 
@@ -41,6 +42,29 @@ class CafeAlertService {
   ) {
     // Detect type intelligently if not explicitly given
     const detectedType = options?.type || this.detectType(title, message, buttons);
+
+    // Route simple single-action success or save notifications to non-blocking toast
+    const isSingleAction = !buttons || buttons.length <= 1;
+    if (detectedType === 'success' && isSingleAction) {
+      const text = message ? `${message}` : title;
+      toast.saved(text);
+      if (buttons && buttons[0]?.onPress) {
+        buttons[0].onPress();
+      }
+      return;
+    }
+
+    if (
+      isSingleAction &&
+      (title.toLowerCase().includes('deleted') || (message && message.toLowerCase().includes('deleted')))
+    ) {
+      const text = message || title;
+      toast.deleted(text);
+      if (buttons && buttons[0]?.onPress) {
+        buttons[0].onPress();
+      }
+      return;
+    }
 
     const payload: CafeAlertPayload = {
       id: `alert_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,

@@ -37,6 +37,8 @@ import {
   Sparkles,
   RotateCw,
   RotateCcw,
+  Filter,
+  Tag,
 } from 'lucide-react';
 import { scanPurchasePhoto, rotateImage, parseOcrTextToItems } from './purchaseOcrParser';
 import { cafeService } from '../services/cafeService';
@@ -69,7 +71,130 @@ import {
 import { ensureAuthToken } from '../services/api';
 import './CafePurchaseDashboard.css';
 
-type PurchaseTab = 'overview' | 'orders' | 'history' | 'grn' | 'invoices' | 'returns' | 'suppliers';
+export interface CafeExpense {
+  id: string; // e.g. "EXP-001"
+  date: string; // "YYYY-MM-DD" e.g. "2026-11-02"
+  category: string;
+  name: string;
+  description?: string;
+  amount: number;
+  paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Bank Transfer';
+  paidTo?: string;
+  notes?: string;
+  createdAt?: string;
+}
+
+export const EXPENSE_CATEGORIES = [
+  'Rent',
+  'Electricity',
+  'Salary',
+  'Maintenance',
+  'Transport',
+  'Cleaning',
+  'Internet',
+  'Marketing',
+  'Miscellaneous',
+] as const;
+
+export const EXPENSE_PAYMENT_METHODS: ('Cash' | 'UPI' | 'Card' | 'Bank Transfer')[] = [
+  'Cash',
+  'UPI',
+  'Card',
+  'Bank Transfer',
+];
+
+export const INITIAL_EXPENSES: CafeExpense[] = [
+  {
+    id: 'EXP-001',
+    date: '2026-11-02',
+    category: 'Electricity',
+    name: 'Light Bill',
+    amount: 2500,
+    paymentMethod: 'UPI',
+    paidTo: 'MSEDCL',
+    description: 'Cafe monthly power charges',
+    notes: 'Paid via GPay',
+    createdAt: '2026-11-02T10:00:00.000Z',
+  },
+  {
+    id: 'EXP-002',
+    date: '2026-11-02',
+    category: 'Salary',
+    name: 'Staff Salary',
+    amount: 8000,
+    paymentMethod: 'Cash',
+    paidTo: 'Ramesh Chef',
+    description: 'Kitchen helper salary advance',
+    notes: 'Cash voucher #401',
+    createdAt: '2026-11-02T11:30:00.000Z',
+  },
+  {
+    id: 'EXP-003',
+    date: '2026-11-01',
+    category: 'Maintenance',
+    name: 'Fridge Repair',
+    amount: 1200,
+    paymentMethod: 'Cash',
+    paidTo: 'CoolTech Services',
+    description: 'Display chiller repair & coolant',
+    notes: '3 months service warranty',
+    createdAt: '2026-11-01T14:15:00.000Z',
+  },
+  {
+    id: 'EXP-004',
+    date: '2026-10-31',
+    category: 'Internet',
+    name: 'Broadband Bill',
+    amount: 1499,
+    paymentMethod: 'Bank Transfer',
+    paidTo: 'Airtel Fiber',
+    description: 'Cafe optical fiber wifi plan',
+    notes: 'Autopay debit',
+    createdAt: '2026-10-31T09:00:00.000Z',
+  },
+  {
+    id: 'EXP-005',
+    date: '2026-10-28',
+    category: 'Cleaning',
+    name: 'Cleaning Supplies',
+    amount: 1850,
+    paymentMethod: 'UPI',
+    paidTo: 'CleanMart Traders',
+    description: 'Detergents, floor wash, mops & wipes',
+    notes: 'Delivered at back entrance',
+    createdAt: '2026-10-28T16:00:00.000Z',
+  },
+];
+
+export const generateNextExpenseId = (list: CafeExpense[]): string => {
+  let maxIdNum = 0;
+  for (const item of list) {
+    const match = (item.id || '').match(/EXP-(\d+)/i);
+    if (match && match[1]) {
+      const num = parseInt(match[1], 10);
+      if (!isNaN(num) && num > maxIdNum) {
+        maxIdNum = num;
+      }
+    }
+  }
+  return `EXP-${String(maxIdNum + 1).padStart(3, '0')}`;
+};
+
+export const getExpenseCategoryColor = (category: string): string => {
+  switch (category) {
+    case 'Rent': return '#7C3AED';
+    case 'Electricity': return '#D97706';
+    case 'Salary': return '#2563EB';
+    case 'Maintenance': return '#EA580C';
+    case 'Transport': return '#0891B2';
+    case 'Cleaning': return '#059669';
+    case 'Internet': return '#4F46E5';
+    case 'Marketing': return '#DB2777';
+    default: return '#6B7280';
+  }
+};
+
+type PurchaseTab = 'overview' | 'orders' | 'history' | 'grn' | 'invoices' | 'returns' | 'suppliers' | 'expenses';
 
 type SupplierDraft = Omit<Partial<CafeSupplier>, 'businessId'> & {
   name: string;
@@ -200,6 +325,341 @@ export function PurchaseDashboard() {
   const [invoiceDraft, setInvoiceDraft] = useState<InvoiceDraft | null>(null);
   const [returnDraft, setReturnDraft] = useState<ReturnDraft | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Daily Expenses State & Persistence
+  const [expenses, setExpenses] = useState<CafeExpense[]>([]);
+  const [expenseSearchQuery, setExpenseSearchQuery] = useState('');
+  const [expenseCategoryFilter, setExpenseCategoryFilter] = useState('ALL');
+  const [expensePaymentFilter, setExpensePaymentFilter] = useState('ALL');
+  const [expenseDateFilter, setExpenseDateFilter] = useState<'All' | 'Today' | 'This Week' | 'This Month' | 'Custom'>('All');
+  const [expenseCustomStartDate, setExpenseCustomStartDate] = useState('');
+  const [expenseCustomEndDate, setExpenseCustomEndDate] = useState('');
+  const [expensePage, setExpensePage] = useState(1);
+  const EXPENSES_PER_PAGE = 8;
+
+  // Add / Edit Expense Modal State
+  const [expenseModalVisible, setExpenseModalVisible] = useState(false);
+  const [expenseModalMode, setExpenseModalMode] = useState<'ADD' | 'EDIT'>('ADD');
+  const [formExpenseId, setFormExpenseId] = useState('');
+  const [formExpenseDate, setFormExpenseDate] = useState('');
+  const [formExpenseCategory, setFormExpenseCategory] = useState<string>('Electricity');
+  const [formExpenseCustomCategory, setFormExpenseCustomCategory] = useState('');
+  const [formExpenseName, setFormExpenseName] = useState('');
+  const [formExpenseAmount, setFormExpenseAmount] = useState('');
+  const [formExpensePaymentMethod, setFormExpensePaymentMethod] = useState<'Cash' | 'UPI' | 'Card' | 'Bank Transfer'>('Cash');
+  const [formExpensePaidTo, setFormExpensePaidTo] = useState('');
+  const [formExpenseDescription, setFormExpenseDescription] = useState('');
+  const [formExpenseNotes, setFormExpenseNotes] = useState('');
+
+  // View & Delete Modal State
+  const [viewExpenseModalVisible, setViewExpenseModalVisible] = useState(false);
+  const [selectedExpense, setSelectedExpense] = useState<CafeExpense | null>(null);
+  const [deleteExpenseConfirm, setDeleteExpenseConfirm] = useState<CafeExpense | null>(null);
+
+  const expenseStorageKey = useMemo(() => {
+    return `cafe_expenses_${businessId || 'default'}`;
+  }, [businessId]);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(expenseStorageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setExpenses(parsed);
+          return;
+        }
+      }
+      setExpenses(INITIAL_EXPENSES);
+      localStorage.setItem(expenseStorageKey, JSON.stringify(INITIAL_EXPENSES));
+    } catch (err) {
+      console.warn('Failed to load expenses from localStorage:', err);
+      setExpenses(INITIAL_EXPENSES);
+    }
+  }, [expenseStorageKey]);
+
+  const saveExpenses = useCallback((newExpenses: CafeExpense[]) => {
+    setExpenses(newExpenses);
+    try {
+      localStorage.setItem(expenseStorageKey, JSON.stringify(newExpenses));
+    } catch (err) {
+      console.warn('Failed to save expenses to localStorage:', err);
+    }
+  }, [expenseStorageKey]);
+
+  // Dynamic Expense Metrics (Requirement 6: Display ONLY two summary cards: Today's Expenses & Monthly Expenses)
+  const expenseMetrics = useMemo(() => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const currentMonthPrefix = todayStr.substring(0, 7); // "YYYY-MM"
+
+    let todayTotal = 0;
+    let monthlyTotal = 0;
+
+    for (const exp of expenses) {
+      const amt = Number(exp.amount) || 0;
+      if (exp.date === todayStr) {
+        todayTotal += amt;
+      }
+      if (exp.date && exp.date.startsWith(currentMonthPrefix)) {
+        monthlyTotal += amt;
+      }
+    }
+
+    return { todayTotal, monthlyTotal };
+  }, [expenses]);
+
+  const filteredExpenses = useMemo(() => {
+    const q = expenseSearchQuery.trim().toLowerCase();
+    const now = new Date();
+    const todayStr = now.toISOString().split('T')[0];
+    const oneWeekAgo = new Date(now.getTime() - 7 * 86400000).toISOString().split('T')[0];
+    const currentMonthPrefix = todayStr.substring(0, 7);
+
+    return expenses.filter((exp) => {
+      // 1. Search filter: ID, Name, Category, or Paid To
+      if (q) {
+        const idMatch = (exp.id || '').toLowerCase().includes(q);
+        const nameMatch = (exp.name || '').toLowerCase().includes(q);
+        const catMatch = (exp.category || '').toLowerCase().includes(q);
+        const paidToMatch = (exp.paidTo || '').toLowerCase().includes(q);
+        const descMatch = (exp.description || '').toLowerCase().includes(q);
+        if (!idMatch && !nameMatch && !catMatch && !paidToMatch && !descMatch) return false;
+      }
+
+      // 2. Category filter
+      if (expenseCategoryFilter !== 'ALL' && exp.category !== expenseCategoryFilter) {
+        return false;
+      }
+
+      // 3. Payment Method filter
+      if (expensePaymentFilter !== 'ALL' && exp.paymentMethod !== expensePaymentFilter) {
+        return false;
+      }
+
+      // 4. Date Range filter
+      if (expenseDateFilter === 'Today') {
+        if (exp.date !== todayStr) return false;
+      } else if (expenseDateFilter === 'This Week') {
+        if (!exp.date || exp.date < oneWeekAgo || exp.date > todayStr) return false;
+      } else if (expenseDateFilter === 'This Month') {
+        if (!exp.date || !exp.date.startsWith(currentMonthPrefix)) return false;
+      } else if (expenseDateFilter === 'Custom') {
+        if (expenseCustomStartDate && exp.date < expenseCustomStartDate) return false;
+        if (expenseCustomEndDate && exp.date > expenseCustomEndDate) return false;
+      }
+
+      return true;
+    });
+  }, [expenses, expenseSearchQuery, expenseCategoryFilter, expensePaymentFilter, expenseDateFilter, expenseCustomStartDate, expenseCustomEndDate]);
+
+  const totalExpensePages = Math.max(1, Math.ceil(filteredExpenses.length / EXPENSES_PER_PAGE));
+  const paginatedExpenses = useMemo(() => {
+    const startIdx = (expensePage - 1) * EXPENSES_PER_PAGE;
+    return filteredExpenses.slice(startIdx, startIdx + EXPENSES_PER_PAGE);
+  }, [filteredExpenses, expensePage]);
+
+  const totalFilteredExpenseAmount = useMemo(() => {
+    return filteredExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  }, [filteredExpenses]);
+
+  // All available categories including user custom ones
+  const allAvailableExpenseCategories = useMemo(() => {
+    const set = new Set<string>(EXPENSE_CATEGORIES);
+    expenses.forEach((e) => {
+      if (e.category) set.add(e.category);
+    });
+    return Array.from(set);
+  }, [expenses]);
+
+  const handleOpenAddExpense = () => {
+    const nextId = generateNextExpenseId(expenses);
+    setExpenseModalMode('ADD');
+    setFormExpenseId(nextId);
+    setFormExpenseDate(new Date().toISOString().split('T')[0]);
+    setFormExpenseCategory('Electricity');
+    setFormExpenseCustomCategory('');
+    setFormExpenseName('');
+    setFormExpenseAmount('');
+    setFormExpensePaymentMethod('Cash');
+    setFormExpensePaidTo('');
+    setFormExpenseDescription('');
+    setFormExpenseNotes('');
+    setExpenseModalVisible(true);
+  };
+
+  const handleOpenEditExpense = (exp: CafeExpense) => {
+    setExpenseModalMode('EDIT');
+    setFormExpenseId(exp.id);
+    setFormExpenseDate(exp.date);
+    const isPredefined = (EXPENSE_CATEGORIES as readonly string[]).includes(exp.category as any);
+    if (isPredefined) {
+      setFormExpenseCategory(exp.category);
+      setFormExpenseCustomCategory('');
+    } else {
+      setFormExpenseCategory('Custom');
+      setFormExpenseCustomCategory(exp.category);
+    }
+    setFormExpenseName(exp.name);
+    setFormExpenseAmount(String(exp.amount));
+    setFormExpensePaymentMethod(exp.paymentMethod || 'Cash');
+    setFormExpensePaidTo(exp.paidTo || '');
+    setFormExpenseDescription(exp.description || '');
+    setFormExpenseNotes(exp.notes || '');
+    setViewExpenseModalVisible(false);
+    setExpenseModalVisible(true);
+  };
+
+  const handleSaveExpense = (e?: FormEvent) => {
+    if (e) e.preventDefault();
+    const cleanDate = formExpenseDate.trim();
+    if (!cleanDate) {
+      showToast('error', 'Expense Date is mandatory.');
+      return;
+    }
+    const amt = parseFloat(formExpenseAmount);
+    if (isNaN(amt) || amt <= 0) {
+      showToast('error', 'Amount must be greater than zero.');
+      return;
+    }
+
+    const finalCategory =
+      formExpenseCategory === 'Custom'
+        ? formExpenseCustomCategory.trim() || 'Miscellaneous'
+        : formExpenseCategory;
+
+    // Expense Name is optional; if left empty, defaults to category name
+    const finalName = formExpenseName.trim() || finalCategory || 'General Expense';
+
+    if (expenseModalMode === 'ADD') {
+      const newExp: CafeExpense = {
+        id: formExpenseId || generateNextExpenseId(expenses),
+        date: cleanDate,
+        category: finalCategory,
+        name: finalName,
+        amount: Math.round(amt),
+        paymentMethod: formExpensePaymentMethod,
+        paidTo: formExpensePaidTo.trim() || undefined,
+        description: formExpenseDescription.trim() || undefined,
+        notes: formExpenseNotes.trim() || undefined,
+        createdAt: new Date().toISOString(),
+      };
+      const updated = [newExp, ...expenses];
+      saveExpenses(updated);
+      showToast('success', `Expense ${newExp.id} added successfully.`);
+    } else {
+      const updated = expenses.map((exp) => {
+        if (exp.id === formExpenseId) {
+          return {
+            ...exp,
+            date: cleanDate,
+            category: finalCategory,
+            name: finalName,
+            amount: Math.round(amt),
+            paymentMethod: formExpensePaymentMethod,
+            paidTo: formExpensePaidTo.trim() || undefined,
+            description: formExpenseDescription.trim() || undefined,
+            notes: formExpenseNotes.trim() || undefined,
+          };
+        }
+        return exp;
+      });
+      saveExpenses(updated);
+      showToast('success', `Expense ${formExpenseId} updated successfully.`);
+    }
+    setExpenseModalVisible(false);
+  };
+
+  const handleDeleteExpense = (exp: CafeExpense) => {
+    setDeleteExpenseConfirm(exp);
+  };
+
+  const confirmDeleteExpense = () => {
+    if (!deleteExpenseConfirm) return;
+    const updated = expenses.filter((e) => e.id !== deleteExpenseConfirm.id);
+    saveExpenses(updated);
+    if (selectedExpense?.id === deleteExpenseConfirm.id) {
+      setViewExpenseModalVisible(false);
+      setSelectedExpense(null);
+    }
+    showToast('success', `Expense ${deleteExpenseConfirm.id} deleted.`);
+    setDeleteExpenseConfirm(null);
+  };
+
+  const handleOpenViewExpense = (exp: CafeExpense) => {
+    setSelectedExpense(exp);
+    setViewExpenseModalVisible(true);
+  };
+
+  const handleExportExpenseCsv = () => {
+    if (filteredExpenses.length === 0) {
+      showToast('error', 'No expense records to export.');
+      return;
+    }
+    const headers = ['Expense ID', 'Date', 'Category', 'Expense Name', 'Paid To', 'Payment Method', 'Amount (INR)', 'Description', 'Notes'];
+    const rows = filteredExpenses.map((exp) => [
+      `"${exp.id}"`,
+      `"${exp.date}"`,
+      `"${exp.category}"`,
+      `"${(exp.name || '').replace(/"/g, '""')}"`,
+      `"${(exp.paidTo || '').replace(/"/g, '""')}"`,
+      `"${exp.paymentMethod}"`,
+      exp.amount,
+      `"${(exp.description || '').replace(/"/g, '""')}"`,
+      `"${(exp.notes || '').replace(/"/g, '""')}"`,
+    ]);
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `Cafe_Expenses_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast('success', 'Expense CSV report downloaded.');
+  };
+
+  const handleExportExpensePdf = () => {
+    if (filteredExpenses.length === 0) {
+      showToast('error', 'No expense records to export.');
+      return;
+    }
+    const doc = new jsPDF();
+    const brandName = cafeSettings?.restaurantName || 'AJALKAR CAFE & BISTRO';
+    const brandAddress = cafeSettings?.address || 'Cafe Operating Expense Statement';
+
+    doc.setFontSize(16);
+    doc.setTextColor(193, 133, 83);
+    doc.text(brandName, 14, 18);
+
+    doc.setFontSize(10);
+    doc.setTextColor(100, 100, 100);
+    doc.text(brandAddress, 14, 24);
+    doc.text(`Generated on: ${new Date().toLocaleDateString('en-IN')} ${new Date().toLocaleTimeString('en-IN')}`, 14, 30);
+    doc.text(`Filter Period: ${expenseDateFilter}${expenseDateFilter === 'Custom' ? ` (${expenseCustomStartDate || 'Start'} to ${expenseCustomEndDate || 'End'})` : ''}`, 14, 36);
+
+    const totalAmt = filteredExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+    autoTable(doc, {
+      startY: 42,
+      head: [['ID', 'Date', 'Category', 'Expense Name', 'Paid To', 'Method', 'Amount (Rs.)']],
+      body: filteredExpenses.map((e) => [
+        e.id,
+        e.date,
+        e.category,
+        e.name,
+        e.paidTo || '-',
+        e.paymentMethod,
+        Number(e.amount).toLocaleString('en-IN'),
+      ]),
+      foot: [['', '', '', 'Total Period Expenses', '', '', `Rs. ${totalAmt.toLocaleString('en-IN')}`]],
+      theme: 'striped',
+      headStyles: { fillColor: [193, 133, 83], textColor: 255, fontStyle: 'bold' },
+      footStyles: { fillColor: [245, 235, 224], textColor: [55, 53, 47], fontStyle: 'bold' },
+    });
+
+    doc.save(`Cafe_Expenses_${new Date().toISOString().split('T')[0]}.pdf`);
+    showToast('success', 'Expense PDF report downloaded.');
+  };
 
   // Supplier category dropdown state
   const [isSupplierCategoryOpen, setIsSupplierCategoryOpen] = useState(false);
@@ -1690,6 +2150,66 @@ Badam - 200 g 500 ₹`
             </div>
           ) : (
             <>
+              {/* TOP NAVIGATION TABS */}
+              <nav className="cafe-purchase__tabs" aria-label="Purchase navigation">
+                <button
+                  type="button"
+                  className={activeTab === 'overview' ? 'is-active' : ''}
+                  onClick={() => setActiveTab('overview')}
+                >
+                  Overview Hub
+                </button>
+                <button
+                  type="button"
+                  className={activeTab === 'orders' ? 'is-active' : ''}
+                  onClick={() => setActiveTab('orders')}
+                >
+                  Purchase Orders
+                </button>
+                <button
+                  type="button"
+                  className={activeTab === 'expenses' ? 'is-active' : ''}
+                  onClick={() => setActiveTab('expenses')}
+                >
+                  Daily Expenses
+                </button>
+                <button
+                  type="button"
+                  className={activeTab === 'history' ? 'is-active' : ''}
+                  onClick={() => setActiveTab('history')}
+                >
+                  History &amp; Receipts
+                </button>
+                <button
+                  type="button"
+                  className={activeTab === 'grn' ? 'is-active' : ''}
+                  onClick={() => setActiveTab('grn')}
+                >
+                  Goods Inward (GRN)
+                </button>
+                <button
+                  type="button"
+                  className={activeTab === 'invoices' ? 'is-active' : ''}
+                  onClick={() => setActiveTab('invoices')}
+                >
+                  Vendor Invoices
+                </button>
+                <button
+                  type="button"
+                  className={activeTab === 'returns' ? 'is-active' : ''}
+                  onClick={() => setActiveTab('returns')}
+                >
+                  Purchase Returns
+                </button>
+                <button
+                  type="button"
+                  className={activeTab === 'suppliers' ? 'is-active' : ''}
+                  onClick={() => setActiveTab('suppliers')}
+                >
+                  Suppliers
+                </button>
+              </nav>
+
               {activeTab === 'overview' && (
             <div className="cp-hub">
               {/* 1. Header (Title + Subtitle) */}
@@ -1825,6 +2345,26 @@ Badam - 200 g 500 ₹`
                     onClick={() => setActiveTab('history')}
                   >
                     {t.purchase.viewBtn || 'View'}
+                  </button>
+                </div>
+
+                {/* Action Card 4: Daily Expense Management */}
+                <div className="cp-action-card cp-action-card--orange">
+                  <div className="cp-action-card-left">
+                    <div className="cp-action-card-icon" style={{ backgroundColor: "#FEE2E2" }}>
+                      <ReceiptIndianRupee size={22} color="#DC2626" />
+                    </div>
+                    <div>
+                      <div className="cp-action-card-title">Expense Management</div>
+                      <div className="cp-action-card-desc">Daily expenses, bills &amp; reconciliation</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="cp-action-btn cp-action-btn--orange"
+                    onClick={() => setActiveTab('expenses')}
+                  >
+                    Manage
                   </button>
                 </div>
               </div>
@@ -1983,6 +2523,438 @@ Badam - 200 g 500 ₹`
                   onShare={shareOrder}
                   onPrint={printOrder}
                 />
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'expenses' && (
+            <div className="cp-inside-section">
+              {/* 1. Header */}
+              <div className="cp-inside-header">
+                <div>
+                  <h1 className="cp-inside-title">Daily Expense Management</h1>
+                  <p className="cp-inside-subtitle">
+                    Record, track, and manage daily cafe operating expenses and payment records
+                  </p>
+                </div>
+                <div className="cp-inside-header-actions">
+                  <button
+                    type="button"
+                    className="cp-btn-orange-solid"
+                    onClick={handleOpenAddExpense}
+                  >
+                    <Plus size={15} />
+                    <span>+ Add Expense</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="cp-btn-back"
+                    onClick={() => setActiveTab('overview')}
+                  >
+                    <ArrowLeft size={15} />
+                    <span>Back</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 2. Top Summary KPI Cards (Requirement 6: Display ONLY two summary cards at top) */}
+              <div className="cp-stat-row cp-expense-stat-row">
+                {/* Today's Expenses Card */}
+                <div className="cp-stat-card cp-expense-kpi-card">
+                  <div className="cp-stat-info">
+                    <span className="cp-stat-label">Today&apos;s Expenses</span>
+                    <span className="cp-stat-value" style={{ color: '#DC2626' }}>
+                      ₹{Math.round(expenseMetrics.todayTotal).toLocaleString('en-IN')}
+                    </span>
+                    <span className="cp-stat-sub">Total expenses recorded for the current day</span>
+                  </div>
+                  <div className="cp-stat-icon-wrap" style={{ backgroundColor: '#FEE2E2' }}>
+                    <ReceiptIndianRupee size={22} color="#DC2626" />
+                  </div>
+                </div>
+
+                {/* Monthly Expenses Card */}
+                <div className="cp-stat-card cp-expense-kpi-card">
+                  <div className="cp-stat-info">
+                    <span className="cp-stat-label">Monthly Expenses</span>
+                    <span className="cp-stat-value" style={{ color: '#D97706' }}>
+                      ₹{Math.round(expenseMetrics.monthlyTotal).toLocaleString('en-IN')}
+                    </span>
+                    <span className="cp-stat-sub">Total expenses recorded for current month</span>
+                  </div>
+                  <div className="cp-stat-icon-wrap" style={{ backgroundColor: '#FEF3C7' }}>
+                    <ReceiptIndianRupee size={22} color="#D97706" />
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Search and Filters Bar with [+ Add Expense] beside search bar */}
+              <div className="cp-supplier-table-card">
+                <div className="cp-expense-toolbar">
+                  {/* Left: Search Bar + Side Add Button */}
+                  <div className="cp-expense-search-wrap">
+                    <div className="cp-hub-search-box" style={{ flex: 1, minWidth: '220px' }}>
+                      <Search size={15} color="#9E8575" className="cp-hub-search-icon" />
+                      <input
+                        type="text"
+                        className="cp-hub-search-input"
+                        placeholder="Search ID, Expense Name, or Vendor..."
+                        value={expenseSearchQuery}
+                        onChange={(e) => {
+                          setExpenseSearchQuery(e.target.value);
+                          setExpensePage(1);
+                        }}
+                      />
+                      {expenseSearchQuery && (
+                        <button
+                          type="button"
+                          className="cp-search-clear-btn"
+                          onClick={() => {
+                            setExpenseSearchQuery('');
+                            setExpensePage(1);
+                          }}
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="cp-btn-orange-solid"
+                      style={{ whiteSpace: 'nowrap' }}
+                      onClick={handleOpenAddExpense}
+                    >
+                      <Plus size={15} />
+                      <span>+ Add Expense</span>
+                    </button>
+                  </div>
+
+                  {/* Right: Dual Dropdowns & Date Filters */}
+                  <div className="cp-expense-filters-group">
+                    {/* Category Filter */}
+                    <div className="cp-filter-select-wrap">
+                      <Tag size={13} color="#9E8575" />
+                      <select
+                        className="cp-filter-select"
+                        value={expenseCategoryFilter}
+                        onChange={(e) => {
+                          setExpenseCategoryFilter(e.target.value);
+                          setExpensePage(1);
+                        }}
+                      >
+                        <option value="ALL">All Categories</option>
+                        {allAvailableExpenseCategories.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Payment Method Filter */}
+                    <div className="cp-filter-select-wrap">
+                      <ReceiptIndianRupee size={13} color="#9E8575" />
+                      <select
+                        className="cp-filter-select"
+                        value={expensePaymentFilter}
+                        onChange={(e) => {
+                          setExpensePaymentFilter(e.target.value);
+                          setExpensePage(1);
+                        }}
+                      >
+                        <option value="ALL">All Payment Methods</option>
+                        {EXPENSE_PAYMENT_METHODS.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Date Range Preset Filter */}
+                    <div className="cp-filter-select-wrap">
+                      <Filter size={13} color="#9E8575" />
+                      <select
+                        className="cp-filter-select"
+                        value={expenseDateFilter}
+                        onChange={(e) => {
+                          setExpenseDateFilter(e.target.value as any);
+                          setExpensePage(1);
+                        }}
+                      >
+                        <option value="All">All Dates</option>
+                        <option value="Today">Today</option>
+                        <option value="This Week">This Week</option>
+                        <option value="This Month">This Month</option>
+                        <option value="Custom">Custom Date Range</option>
+                      </select>
+                    </div>
+
+                    {/* Custom Date Inputs if Custom selected */}
+                    {expenseDateFilter === 'Custom' && (
+                      <div className="cp-expense-custom-dates">
+                        <input
+                          type="date"
+                          className="cp-expense-date-input"
+                          value={expenseCustomStartDate}
+                          onChange={(e) => {
+                            setExpenseCustomStartDate(e.target.value);
+                            setExpensePage(1);
+                          }}
+                          title="Start Date"
+                        />
+                        <span style={{ color: '#9E8575' }}>to</span>
+                        <input
+                          type="date"
+                          className="cp-expense-date-input"
+                          value={expenseCustomEndDate}
+                          onChange={(e) => {
+                            setExpenseCustomEndDate(e.target.value);
+                            setExpensePage(1);
+                          }}
+                          title="End Date"
+                        />
+                      </div>
+                    )}
+
+                    {/* Clear Filters Button */}
+                    {(expenseSearchQuery || expenseCategoryFilter !== 'ALL' || expensePaymentFilter !== 'ALL' || expenseDateFilter !== 'All') && (
+                      <button
+                        type="button"
+                        className="cp-btn-back"
+                        style={{ padding: '6px 12px', fontSize: '12px' }}
+                        onClick={() => {
+                          setExpenseSearchQuery('');
+                          setExpenseCategoryFilter('ALL');
+                          setExpensePaymentFilter('ALL');
+                          setExpenseDateFilter('All');
+                          setExpenseCustomStartDate('');
+                          setExpenseCustomEndDate('');
+                          setExpensePage(1);
+                        }}
+                      >
+                        Reset Filters
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* 4. Expense History Table */}
+                <div className="cp-table-container-card" style={{ marginTop: '16px' }}>
+                  <div className="cp-expense-table-header-row">
+                    <div>
+                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: '#1E293B' }}>
+                        Expense History
+                      </h3>
+                      <p style={{ margin: '3px 0 0', fontSize: '12.5px', color: '#7B6252' }}>
+                        {filteredExpenses.length} records recorded
+                      </p>
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button
+                        type="button"
+                        className="cp-btn-order-soft"
+                        onClick={handleExportExpenseCsv}
+                        title="Download CSV report"
+                      >
+                        <Download size={13} style={{ marginRight: 4 }} />
+                        <span>Export CSV</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="cp-btn-order-soft"
+                        onClick={handleExportExpensePdf}
+                        title="Download PDF report"
+                      >
+                        <Printer size={13} style={{ marginRight: 4 }} />
+                        <span>Print PDF</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="cp-table-wrap">
+                    <table className="cp-order-directory-table">
+                      <thead>
+                        <tr>
+                          <th>Expense ID</th>
+                          <th>Date</th>
+                          <th>Category</th>
+                          <th>Expense Name</th>
+                          <th>Paid To</th>
+                          <th>Payment Method</th>
+                          <th style={{ textAlign: 'right' }}>Amount</th>
+                          <th style={{ textAlign: 'center' }}>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredExpenses.length === 0 ? (
+                          <tr>
+                            <td colSpan={8} style={{ textAlign: 'center', padding: '42px 16px' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                                <FileText size={38} color="#9E8575" />
+                                <div style={{ fontSize: '15px', fontWeight: 700, color: '#1E293B' }}>
+                                  No Expenses Found
+                                </div>
+                                <div style={{ fontSize: '12.5px', color: '#7B6252', maxWidth: '380px' }}>
+                                  No expense records match the search query and filters. Click below to add a new expense.
+                                </div>
+                                <button
+                                  type="button"
+                                  className="cp-btn-orange-solid"
+                                  style={{ marginTop: '8px' }}
+                                  onClick={handleOpenAddExpense}
+                                >
+                                  <Plus size={14} />
+                                  <span>+ Add Expense</span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ) : (
+                          paginatedExpenses.map((exp) => (
+                            <tr key={exp.id}>
+                              <td>
+                                <span className="cp-expense-id-badge">{exp.id}</span>
+                              </td>
+                              <td style={{ color: '#475569', fontSize: '13px', whiteSpace: 'nowrap' }}>
+                                {exp.date}
+                              </td>
+                              <td>
+                                <span
+                                  className="cp-expense-category-pill"
+                                  style={{
+                                    backgroundColor: `${getExpenseCategoryColor(exp.category)}16`,
+                                    color: getExpenseCategoryColor(exp.category),
+                                    borderColor: `${getExpenseCategoryColor(exp.category)}40`,
+                                  }}
+                                >
+                                  {exp.category}
+                                </span>
+                              </td>
+                              <td>
+                                <div style={{ fontWeight: 650, color: '#1E293B', fontSize: '13.5px' }}>
+                                  {exp.name}
+                                </div>
+                                {exp.description && (
+                                  <div style={{ fontSize: '11.5px', color: '#7B6252', marginTop: '2px' }}>
+                                    {exp.description}
+                                  </div>
+                                )}
+                              </td>
+                              <td style={{ color: '#475569', fontSize: '13px' }}>
+                                {exp.paidTo || '—'}
+                              </td>
+                              <td>
+                                <span className={`cp-badge-payment cp-badge-payment--${exp.paymentMethod.toLowerCase().replace(/\s+/g, '')}`}>
+                                  {exp.paymentMethod}
+                                </span>
+                              </td>
+                              <td style={{ textAlign: 'right', fontWeight: 750, color: '#1E293B', fontSize: '14px', fontVariantNumeric: 'tabular-nums' }}>
+                                ₹{Number(exp.amount).toLocaleString('en-IN')}
+                              </td>
+                              <td>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                                  <button
+                                    type="button"
+                                    className="cp-icon-action-btn cp-icon-action-btn--blue"
+                                    title="View Details"
+                                    onClick={() => handleOpenViewExpense(exp)}
+                                  >
+                                    <Eye size={14} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="cp-icon-action-btn cp-icon-action-btn--green"
+                                    title="Edit Expense"
+                                    onClick={() => handleOpenEditExpense(exp)}
+                                  >
+                                    <Pencil size={14} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="cp-icon-action-btn cp-icon-action-btn--red"
+                                    title="Delete Expense"
+                                    onClick={() => handleDeleteExpense(exp)}
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Pagination Footer */}
+                  {totalExpensePages > 1 && (
+                    <div className="cp-table-footer-flex" style={{ padding: '14px 18px', borderTop: '1px solid #F1F5F9' }}>
+                      <span style={{ fontSize: '12.5px', color: '#7B6252' }}>
+                        Showing {paginatedExpenses.length} of {filteredExpenses.length} records (Page {expensePage} of {totalExpensePages})
+                      </span>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button
+                          type="button"
+                          className="cp-btn-back"
+                          style={{ padding: '5px 12px', fontSize: '12px' }}
+                          disabled={expensePage <= 1}
+                          onClick={() => setExpensePage((p) => Math.max(1, p - 1))}
+                        >
+                          Previous
+                        </button>
+                        <button
+                          type="button"
+                          className="cp-btn-back"
+                          style={{ padding: '5px 12px', fontSize: '12px' }}
+                          disabled={expensePage >= totalExpensePages}
+                          onClick={() => setExpensePage((p) => Math.min(totalExpensePages, p + 1))}
+                        >
+                          Next
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 5. Expense Reconciliation Card */}
+                <div className="cp-expense-recon-card" style={{ marginTop: '20px' }}>
+                  <div className="cp-expense-recon-header">
+                    <div>
+                      <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#1E293B' }}>
+                        Operating Expense Reconciliation
+                      </h4>
+                      <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#7B6252' }}>
+                        Summary of filtered operating expenses and reconciliation status
+                      </p>
+                    </div>
+                    <span className="cp-badge-active" style={{ fontSize: '12px', padding: '4px 12px' }}>
+                      <Check size={12} style={{ display: 'inline', marginRight: 4, verticalAlign: '-1px' }} />
+                      Recorded &amp; Logged
+                    </span>
+                  </div>
+                  <div className="cp-expense-recon-grid">
+                    <div className="cp-expense-recon-item">
+                      <span className="cp-expense-recon-item-label">Total Filtered Expenses</span>
+                      <span className="cp-expense-recon-item-val" style={{ color: '#DC2626' }}>
+                        ₹{Math.round(totalFilteredExpenseAmount).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <div className="cp-expense-recon-item">
+                      <span className="cp-expense-recon-item-label">Total Transactions</span>
+                      <span className="cp-expense-recon-item-val" style={{ color: '#1E293B' }}>
+                        {filteredExpenses.length} entries
+                      </span>
+                    </div>
+                    <div className="cp-expense-recon-item">
+                      <span className="cp-expense-recon-item-label">Active Filter Scope</span>
+                      <span className="cp-expense-recon-item-val" style={{ color: '#C18553', fontSize: '13px' }}>
+                        {expenseDateFilter === 'Custom' ? `${expenseCustomStartDate || 'Start'} to ${expenseCustomEndDate || 'End'}` : expenseDateFilter}
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -3127,6 +4099,310 @@ Badam - 200 g 500 ₹`
           autoOpenedWhatsApp={shareModalOrder.autoOpenedWhatsApp}
           onSupplierUpdated={() => void refreshData()}
         />
+      )}
+
+      {/* Add / Edit Expense Modal */}
+      {expenseModalVisible && (
+        <Modal
+          title={expenseModalMode === 'ADD' ? '+ Add New Expense' : `Edit Expense (${formExpenseId})`}
+          onClose={() => setExpenseModalVisible(false)}
+        >
+          <form onSubmit={handleSaveExpense} className="cp-expense-form">
+            <div className="cp-fields-grid">
+              {/* Expense ID */}
+              <div className="cp-field">
+                <label>Expense ID</label>
+                <input
+                  type="text"
+                  value={formExpenseId}
+                  disabled
+                  style={{ backgroundColor: '#F8FAFC', color: '#64748B', fontWeight: 600 }}
+                />
+              </div>
+
+              {/* Expense Date * */}
+              <div className="cp-field">
+                <label>Expense Date *</label>
+                <input
+                  type="date"
+                  value={formExpenseDate}
+                  onChange={(e) => setFormExpenseDate(e.target.value)}
+                  required
+                />
+              </div>
+
+              {/* Expense Category * */}
+              <div className="cp-field">
+                <label>Expense Category *</label>
+                <select
+                  value={formExpenseCategory}
+                  onChange={(e) => setFormExpenseCategory(e.target.value)}
+                  required
+                >
+                  {EXPENSE_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                  <option value="Custom">+ Custom Category</option>
+                </select>
+              </div>
+
+              {/* Custom Category Input (if chosen) */}
+              {formExpenseCategory === 'Custom' && (
+                <div className="cp-field">
+                  <label>Custom Category Name *</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Licensing, Uniform, Printing"
+                    value={formExpenseCustomCategory}
+                    onChange={(e) => setFormExpenseCustomCategory(e.target.value)}
+                    required
+                  />
+                </div>
+              )}
+
+              {/* Expense Name (Optional) */}
+              <div className="cp-field">
+                <label>
+                  Expense Name <span style={{ color: '#9E8575', fontWeight: 400 }}>(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Light Bill, Staff Advance (defaults to category)"
+                  value={formExpenseName}
+                  onChange={(e) => setFormExpenseName(e.target.value)}
+                />
+              </div>
+
+              {/* Amount * */}
+              <div className="cp-field">
+                <label>Amount (₹) *</label>
+                <input
+                  type="number"
+                  min="1"
+                  step="any"
+                  placeholder="e.g. 2500"
+                  value={formExpenseAmount}
+                  onChange={(e) => setFormExpenseAmount(e.target.value)}
+                  required
+                />
+              </div>
+
+              {/* Payment Method * */}
+              <div className="cp-field">
+                <label>Payment Method *</label>
+                <select
+                  value={formExpensePaymentMethod}
+                  onChange={(e) => setFormExpensePaymentMethod(e.target.value as any)}
+                  required
+                >
+                  {EXPENSE_PAYMENT_METHODS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Paid To */}
+              <div className="cp-field">
+                <label>
+                  Paid To <span style={{ color: '#9E8575', fontWeight: 400 }}>(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. MSEDCL, CoolTech, Ramesh Chef"
+                  value={formExpensePaidTo}
+                  onChange={(e) => setFormExpensePaidTo(e.target.value)}
+                />
+              </div>
+
+              {/* Description */}
+              <div className="cp-field cp-field--full">
+                <label>
+                  Description <span style={{ color: '#9E8575', fontWeight: 400 }}>(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Cafe monthly power charges, chiller repair"
+                  value={formExpenseDescription}
+                  onChange={(e) => setFormExpenseDescription(e.target.value)}
+                />
+              </div>
+
+              {/* Notes */}
+              <div className="cp-field cp-field--full">
+                <label>
+                  Notes <span style={{ color: '#9E8575', fontWeight: 400 }}>(Optional)</span>
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Additional remarks, voucher numbers, warranty info..."
+                  value={formExpenseNotes}
+                  onChange={(e) => setFormExpenseNotes(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="cp-modal__actions" style={{ marginTop: '20px' }}>
+              <button
+                type="button"
+                className="cp-button cp-button--secondary"
+                onClick={() => setExpenseModalVisible(false)}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="cp-button">
+                <Save size={16} />
+                <span>{expenseModalMode === 'ADD' ? 'Save Expense' : 'Update Expense'}</span>
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* View Expense Details Modal */}
+      {viewExpenseModalVisible && selectedExpense && (
+        <Modal
+          title={`Expense Details — ${selectedExpense.id}`}
+          onClose={() => setViewExpenseModalVisible(false)}
+        >
+          <div className="cp-view-expense-body">
+            {/* Amount Banner */}
+            <div className="cp-view-expense-hero">
+              <span className="cp-view-expense-amount">
+                ₹{Number(selectedExpense.amount).toLocaleString('en-IN')}
+              </span>
+              <div className="cp-view-expense-hero-tags">
+                <span
+                  className="cp-expense-category-pill"
+                  style={{
+                    backgroundColor: `${getExpenseCategoryColor(selectedExpense.category)}16`,
+                    color: getExpenseCategoryColor(selectedExpense.category),
+                    borderColor: `${getExpenseCategoryColor(selectedExpense.category)}40`,
+                  }}
+                >
+                  {selectedExpense.category}
+                </span>
+                <span className="cp-badge-active">
+                  Paid via {selectedExpense.paymentMethod}
+                </span>
+              </div>
+            </div>
+
+            {/* Details Grid */}
+            <div className="cp-view-expense-grid">
+              <div className="cp-view-expense-cell">
+                <span className="cp-cell-label">Expense ID</span>
+                <span className="cp-cell-val cp-expense-id-badge">{selectedExpense.id}</span>
+              </div>
+              <div className="cp-view-expense-cell">
+                <span className="cp-cell-label">Date</span>
+                <span className="cp-cell-val">{selectedExpense.date}</span>
+              </div>
+              <div className="cp-view-expense-cell">
+                <span className="cp-cell-label">Expense Name</span>
+                <span className="cp-cell-val" style={{ fontWeight: 650 }}>{selectedExpense.name}</span>
+              </div>
+              <div className="cp-view-expense-cell">
+                <span className="cp-cell-label">Paid To</span>
+                <span className="cp-cell-val">{selectedExpense.paidTo || '—'}</span>
+              </div>
+              <div className="cp-view-expense-cell">
+                <span className="cp-cell-label">Payment Method</span>
+                <span className="cp-cell-val">{selectedExpense.paymentMethod}</span>
+              </div>
+              <div className="cp-view-expense-cell">
+                <span className="cp-cell-label">Recorded Date</span>
+                <span className="cp-cell-val">
+                  {selectedExpense.createdAt
+                    ? new Date(selectedExpense.createdAt).toLocaleDateString('en-IN')
+                    : selectedExpense.date}
+                </span>
+              </div>
+              {selectedExpense.description && (
+                <div className="cp-view-expense-cell cp-cell--full">
+                  <span className="cp-cell-label">Description</span>
+                  <span className="cp-cell-val">{selectedExpense.description}</span>
+                </div>
+              )}
+              {selectedExpense.notes && (
+                <div className="cp-view-expense-cell cp-cell--full">
+                  <span className="cp-cell-label">Notes</span>
+                  <span className="cp-cell-val">{selectedExpense.notes}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Footer Actions */}
+            <div className="cp-modal__actions" style={{ marginTop: '20px' }}>
+              <button
+                type="button"
+                className="cp-button cp-button--secondary"
+                onClick={() => setViewExpenseModalVisible(false)}
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                className="cp-button cp-button--secondary"
+                style={{ color: '#DC2626', borderColor: '#FCA5A5' }}
+                onClick={() => {
+                  setViewExpenseModalVisible(false);
+                  handleDeleteExpense(selectedExpense);
+                }}
+              >
+                <Trash2 size={15} />
+                <span>Delete</span>
+              </button>
+              <button
+                type="button"
+                className="cp-button"
+                onClick={() => handleOpenEditExpense(selectedExpense)}
+              >
+                <Pencil size={15} />
+                <span>Edit Expense</span>
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteExpenseConfirm && (
+        <Modal
+          title="Confirm Delete Expense"
+          onClose={() => setDeleteExpenseConfirm(null)}
+        >
+          <div style={{ padding: '8px 0' }}>
+            <p style={{ fontSize: '14px', color: '#37352f', lineHeight: 1.5 }}>
+              Are you sure you want to permanently delete expense{' '}
+              <strong>{deleteExpenseConfirm.id} — {deleteExpenseConfirm.name}</strong> (₹{Number(deleteExpenseConfirm.amount).toLocaleString('en-IN')})?
+            </p>
+            <p style={{ fontSize: '12px', color: '#DC2626', marginTop: '6px' }}>
+              This action cannot be undone.
+            </p>
+            <div className="cp-modal__actions" style={{ marginTop: '20px' }}>
+              <button
+                type="button"
+                className="cp-button cp-button--secondary"
+                onClick={() => setDeleteExpenseConfirm(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="cp-button"
+                style={{ backgroundColor: '#DC2626', borderColor: '#DC2626', color: '#fff' }}
+                onClick={confirmDeleteExpense}
+              >
+                <Trash2 size={15} />
+                <span>Delete Permanently</span>
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </main>
   );

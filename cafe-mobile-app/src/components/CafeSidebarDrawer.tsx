@@ -1,3 +1,4 @@
+import { useAppTranslation } from '../i18n';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {
   View,
@@ -12,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
+
 import { gsap } from 'gsap';
 import { useDrawer } from '../context/DrawerContext';
 import { useAuth } from '../context/AuthContext';
@@ -48,7 +49,7 @@ export const CafeSidebarDrawer: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { isOpen, closeDrawer } = useDrawer();
   const { user, logout } = useAuth();
-  const { t } = useTranslation();
+  const { t } = useAppTranslation();
 
   const [visible, setVisible] = useState(false);
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
@@ -67,7 +68,7 @@ export const CafeSidebarDrawer: React.FC = () => {
       else if (route === 'Payments') setActiveItemId('payments');
       else if (route === 'MenuManagement') setActiveItemId('menu');
       else if (route === 'Reports') setActiveItemId('reports');
-      else if (route === 'Purchases') setActiveItemId('purchases');
+      else if (route === 'Purchases' || route === 'Kitchen') setActiveItemId('kitchen');
       else if (route === 'Settings') setActiveItemId('settings');
     }
   }, [isOpen]);
@@ -204,13 +205,6 @@ export const CafeSidebarDrawer: React.FC = () => {
         isTab: true,
       },
       {
-        id: 'purchases',
-        label: t('nav.purchases'),
-        icon: 'shopping-cart',
-        target: 'Purchases',
-        isTab: true,
-      },
-      {
         id: 'reports',
         label: t('nav.reports'),
         icon: 'bar-chart-2',
@@ -274,7 +268,7 @@ export const CafeSidebarDrawer: React.FC = () => {
               <Feather name="coffee" size={17} color="#FFFFFF" />
             </View>
             <View style={styles.brandTextWrap}>
-              <Text style={styles.brandTitle}>AJALKAR</Text>
+              <Text style={styles.brandTitle}>{t("AJALKAR")}</Text>
               <Text style={styles.brandSubtitle}>BOUTIQUE CAFÉ</Text>
             </View>
           </View>
@@ -327,9 +321,9 @@ export const CafeSidebarDrawer: React.FC = () => {
             <View style={styles.planCard}>
               <View style={styles.planHeader}>
                 <Feather name="award" size={16} color={THEME.accent} />
-                <Text style={styles.planTitle}>Bistro POS Pro Plan</Text>
+                <Text style={styles.planTitle}>{t("Bistro POS Pro Plan")}</Text>
               </View>
-              <Text style={styles.planValidity}>Valid Till : 31 Dec 2026</Text>
+              <Text style={styles.planValidity}>{t("Valid Till : 31 Dec 2026")}</Text>
               <TouchableOpacity
                 style={styles.planUpgradeBtn}
                 activeOpacity={0.85}
@@ -344,7 +338,7 @@ export const CafeSidebarDrawer: React.FC = () => {
                   }, 200);
                 }}
               >
-                <Text style={styles.planUpgradeText}>Upgrade Plan</Text>
+                <Text style={styles.planUpgradeText}>{t("Upgrade Plan")}</Text>
               </TouchableOpacity>
             </View>
 
@@ -354,7 +348,7 @@ export const CafeSidebarDrawer: React.FC = () => {
             <TouchableOpacity onPress={handleLogout} style={styles.signOutBtn} activeOpacity={0.75}>
               <Feather name="log-out" size={16} color="#FF8A80" />
               <Text style={styles.signOutText}>
-                Sign Out ({user?.username || 'admin'})
+                {t('Sign Out')} ({user?.username || 'admin'})
               </Text>
             </TouchableOpacity>
           </View>

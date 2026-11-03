@@ -1,3 +1,4 @@
+import { useAppTranslation } from '../i18n';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -11,14 +12,14 @@ import {
   Alert,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { kotService, settingsService } from '../services/cafeApi';
+import { kotService, settingsService, addSettingsChangeListener } from '../services/cafeApi';
 import { CafeKOT, CafeSettingsConfig } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
+
 import { useDynamicTranslate } from '../services/dynamicTranslateService';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable, GsapPulse } from '../components/GsapScreenWrapper';
 import { printKotHardware } from '../services/hardwarePrintService';
 import {
@@ -27,11 +28,12 @@ import {
   requestBluetoothPermissions,
 } from '../services/bluetoothThermalPrinterService';
 import { BluetoothPrinterModal } from '../components/BluetoothPrinterModal';
+import { KitchenSkeleton } from '../components/CafeSkeleton';
 
 export const KitchenScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { businessId, token } = useAuth();
-  const { t } = useTranslation();
+  const { t } = useAppTranslation();
   const { dt } = useDynamicTranslate();
   const [kots, setKots] = useState<CafeKOT[]>([]);
   const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
@@ -70,6 +72,19 @@ export const KitchenScreen: React.FC = () => {
     const interval = setInterval(loadData, 10000);
     return () => clearInterval(interval);
   }, [loadData, token]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
+
+  useEffect(() => {
+    const unsub = addSettingsChangeListener((newCfg) => {
+      setSettings(newCfg);
+    });
+    return unsub;
+  }, []);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -193,11 +208,8 @@ export const KitchenScreen: React.FC = () => {
 
       <GsapScreenWrapper duration={0.4} slideDistance={14}>
         {loading && !refreshing ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>Loading kitchen orders...</Text>
-        </View>
-      ) : (
+          <KitchenSkeleton />
+        ) : (
         <FlatList
           data={kots}
           keyExtractor={(item) => String(item.id)}
@@ -210,8 +222,8 @@ export const KitchenScreen: React.FC = () => {
               <View style={styles.emptyIconWrap}>
                 <Feather name="check-circle" size={42} color={COLORS.success} />
               </View>
-              <Text style={styles.emptyTitle}>Kitchen is Clear</Text>
-              <Text style={styles.emptySubtitle}>No pending food or beverage orders.</Text>
+              <Text style={styles.emptyTitle}>{t("Kitchen is Clear")}</Text>
+              <Text style={styles.emptySubtitle}>{t("No pending food or beverage orders.")}</Text>
             </View>
           }
           renderItem={({ item, index }) => {
@@ -277,7 +289,7 @@ export const KitchenScreen: React.FC = () => {
                       onPress={() => handlePrintReceipt(item)}
                     >
                       <Feather name="printer" size={17} color={COLORS.textOnPrimary} />
-                      <Text style={styles.btnPrintReceiptText}>Print KOT</Text>
+                      <Text style={styles.btnPrintReceiptText}>{t("Print KOT")}</Text>
                     </GsapPressable>
                   </View>
                 </View>
@@ -300,32 +312,32 @@ export const KitchenScreen: React.FC = () => {
             <View style={styles.receiptHeader}>
               <Feather name="printer" size={28} color={COLORS.primary} style={{ alignSelf: 'center' }} />
               <Text style={styles.receiptCafeTitle}>{settings?.restaurantName || 'CAFE MANAGEMENT'}</Text>
-              <Text style={styles.receiptSub}>KITCHEN ORDER TICKET</Text>
+              <Text style={styles.receiptSub}>{t("KITCHEN ORDER TICKET")}</Text>
               <View style={styles.dashedDivider} />
             </View>
 
             {printingKot && (
               <View style={styles.receiptBody}>
                 <View style={styles.receiptMetaRow}>
-                  <Text style={styles.receiptMetaLabel}>Ticket / Order:</Text>
+                  <Text style={styles.receiptMetaLabel}>{t("Ticket / Order:")}</Text>
                   <Text style={styles.receiptMetaValue}>
                     {printingKot.orderNumber || `KOT #${printingKot.id}`}
                   </Text>
                 </View>
                 <View style={styles.receiptMetaRow}>
-                  <Text style={styles.receiptMetaLabel}>Table / Type:</Text>
+                  <Text style={styles.receiptMetaLabel}>{t("Table / Type:")}</Text>
                   <Text style={styles.receiptMetaValue}>
                     {printingKot.tableNumber ? `Table ${printingKot.tableNumber}` : printingKot.orderType}
                   </Text>
                 </View>
                 <View style={styles.receiptMetaRow}>
-                  <Text style={styles.receiptMetaLabel}>Time:</Text>
+                  <Text style={styles.receiptMetaLabel}>{t("Time:")}</Text>
                   <Text style={styles.receiptMetaValue}>
                     {new Date(printingKot.createdAt).toLocaleString()}
                   </Text>
                 </View>
                 <View style={styles.receiptMetaRow}>
-                  <Text style={styles.receiptMetaLabel}>Station:</Text>
+                  <Text style={styles.receiptMetaLabel}>{t("Station:")}</Text>
                   <Text style={styles.receiptMetaValue}>{printingKot.station || 'KITCHEN'}</Text>
                 </View>
 
@@ -333,8 +345,8 @@ export const KitchenScreen: React.FC = () => {
 
                 {/* Table Header */}
                 <View style={styles.receiptTableHeader}>
-                  <Text style={[styles.receiptTableHCol, { flex: 1 }]}>ITEM</Text>
-                  <Text style={[styles.receiptTableHCol, { width: 45, textAlign: 'right' }]}>QTY</Text>
+                  <Text style={[styles.receiptTableHCol, { flex: 1 }]}>{t("ITEM")}</Text>
+                  <Text style={[styles.receiptTableHCol, { width: 45, textAlign: 'right' }]}>{t("QTY")}</Text>
                 </View>
                 <View style={styles.solidDivider} />
 
@@ -352,7 +364,7 @@ export const KitchenScreen: React.FC = () => {
                 ))}
 
                 <View style={styles.dashedDivider} />
-                <Text style={styles.receiptFooterText}>--- END OF TICKET ---</Text>
+                <Text style={styles.receiptFooterText}>{t("--- END OF TICKET ---")}</Text>
               </View>
             )}
 
@@ -363,7 +375,7 @@ export const KitchenScreen: React.FC = () => {
                   style={styles.btnCancelReceipt}
                   onPress={() => setPrintingKot(null)}
                 >
-                  <Text style={styles.btnCancelReceiptText}>Close</Text>
+                  <Text style={styles.btnCancelReceiptText}>{t("Close")}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.btnConfirmPrint}
@@ -375,7 +387,7 @@ export const KitchenScreen: React.FC = () => {
                   ) : (
                     <View style={styles.btnConfirmPrintInner}>
                       <Feather name="printer" size={16} color={COLORS.textOnPrimary} />
-                      <Text style={styles.btnConfirmPrintText}>Print KOT (BT)</Text>
+                      <Text style={styles.btnConfirmPrintText}>{t("Print KOT (BT)")}</Text>
                     </View>
                   )}
                 </TouchableOpacity>

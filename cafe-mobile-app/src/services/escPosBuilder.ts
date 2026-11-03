@@ -342,8 +342,9 @@ export function buildBillEscPos(
 
   // Payment Status
   const payMethod = payment?.method || bill.paymentMethod || 'CASH';
+  const isCashPay = payMethod.toUpperCase().includes('CASH');
   builder.twoColumn(`PAID VIA: ${payMethod}`, '[SUCCESS]');
-  if (payment?.tendered && payMethod === 'CASH') {
+  if (payment?.tendered && isCashPay) {
     builder.twoColumn('Cash Tendered:', `Rs.${payment.tendered.toFixed(2)}`);
     builder.twoColumn('Change Returned:', `Rs.${(payment.change || 0).toFixed(2)}`);
   }
@@ -358,7 +359,7 @@ export function buildBillEscPos(
   builder.textLine('Powered by Ajalkar Cafe POS');
 
   builder.feed(3);
-  if (payMethod === 'CASH') {
+  if (isCashPay) {
     builder.kickCashDrawer();
   }
   builder.cut();

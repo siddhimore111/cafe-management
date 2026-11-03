@@ -10,6 +10,7 @@ interface AuthContextType {
   loading: boolean;
   businessId: number;
   login: (u: string, p: string) => Promise<boolean>;
+  setSession: (u: AuthUser, token: string) => Promise<void>;
   logout: () => Promise<void>;
   retryAuth: () => Promise<void>;
 }
@@ -20,6 +21,7 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   businessId: 1,
   login: async () => false,
+  setSession: async () => {},
   logout: async () => {},
   retryAuth: async () => {},
 });
@@ -97,6 +99,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const setSession = async (userObj: AuthUser, authToken: string) => {
+    setUser(userObj);
+    setToken(authToken);
+    await AsyncStorage.setItem(APP_STORAGE_KEYS.TOKEN, authToken);
+    await AsyncStorage.setItem(APP_STORAGE_KEYS.USER, JSON.stringify(userObj));
+  };
+
   const logout = async () => {
     setUser(null);
     setToken(null);
@@ -112,6 +121,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         businessId: user?.businessId || 1,
         login,
+        setSession,
         logout,
         retryAuth: authenticateWithBackend,
       }}

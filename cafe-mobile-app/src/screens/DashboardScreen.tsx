@@ -1,3 +1,4 @@
+import { useAppTranslation } from '../i18n';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
@@ -12,7 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { BlurView, BlurTargetView } from 'expo-blur';
-import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle } from 'react-native-svg';
+import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle, Rect, Text as SvgText } from 'react-native-svg';
 import { useAuth } from '../context/AuthContext';
 import {
   tableService,
@@ -22,8 +23,8 @@ import {
   settingsService,
   billService,
   menuService,
-  purchaseService,
   dashboardService,
+  addSettingsChangeListener,
 } from '../services/cafeApi';
 import {
   CafeTable,
@@ -33,15 +34,16 @@ import {
   CafeSettingsConfig,
   CafeBill,
   CafeMenuItem,
-  CafePurchaseOrder,
 } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
+import { DashboardSkeleton } from '../components/CafeSkeleton';
 import { CafeStatCard } from '../components/CafeStatCard';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING, TABLE_STATUS_COLOR } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
+
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable } from '../components/GsapScreenWrapper';
+import { gsap } from 'gsap';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -55,7 +57,7 @@ const getLocalDateKey = (d: Date): string => {
 export const DashboardScreen: React.FC = () => {
   const { businessId, user, token } = useAuth();
   const navigation = useNavigation<any>();
-  const { t } = useTranslation();
+  const { t } = useAppTranslation();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -65,7 +67,6 @@ export const DashboardScreen: React.FC = () => {
   const [bills, setBills] = useState<CafeBill[]>([]);
   const [payments, setPayments] = useState<CafePayment[]>([]);
   const [menuItems, setMenuItems] = useState<CafeMenuItem[]>([]);
-  const [purchases, setPurchases] = useState<CafePurchaseOrder[]>([]);
   const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
 
   // Z-Report Modal
@@ -76,9 +77,40 @@ export const DashboardScreen: React.FC = () => {
   const blurTargetRef = useRef<any>(null);
   const [serverMetrics, setServerMetrics] = useState<any>(null);
 
+  // Analytics Animation Values
+  const [chartAnim, setChartAnim] = useState(0);
+  const [animOccupancy, setAnimOccupancy] = useState(0);
+  const [barsAnim, setBarsAnim] = useState(0);
+
+  // Interactive Hover / Active states
+  const [hoveredDayIndex, setHoveredDayIndex] = useState<number | null>(null);
+  const [hoveredTender, setHoveredTender] = useState<string | null>(null);
+  const [hoveredItemName, setHoveredItemName] = useState<string | null>(null);
+  const hideHoverTimerRef = useRef<any>(null);
+
+  const handleChartTouch = (locationX: number) => {
+    if (hideHoverTimerRef.current) {
+      clearTimeout(hideHoverTimerRef.current);
+      hideHoverTimerRef.current = null;
+    }
+    const plotLeft = 20;
+    const plotWidth = SCREEN_WIDTH - 64;
+    const usableWidth = Math.max(1, plotWidth - 40);
+    const relativeX = Math.max(0, Math.min(usableWidth, locationX - plotLeft));
+    const index = Math.max(0, Math.min(6, Math.round((relativeX / usableWidth) * 6)));
+    setHoveredDayIndex(index);
+  };
+
+  const handleChartRelease = () => {
+    if (hideHoverTimerRef.current) clearTimeout(hideHoverTimerRef.current);
+    hideHoverTimerRef.current = setTimeout(() => {
+      setHoveredDayIndex(null);
+    }, 1800);
+  };
+
   const loadData = useCallback(async () => {
     try {
-      const [tData, oData, kData, bData, pData, mData, sData, poData, dMetrics] = await Promise.all([
+      const [tData, oData, kData, bData, pData, mData, sData, dMetrics] = await Promise.all([
         tableService.getTables(businessId).catch(() => []),
         orderService.getOrders(businessId).catch(() => []),
         kotService.getKOTs(businessId).catch(() => []),
@@ -86,7 +118,6 @@ export const DashboardScreen: React.FC = () => {
         paymentService.getPayments(businessId).catch(() => []),
         menuService.getMenuItems(businessId).catch(() => []),
         settingsService.getSettings(businessId).catch(() => null),
-        purchaseService.getPurchaseOrders(businessId).catch(() => []),
         dashboardService.getMetrics(businessId).catch(() => null),
       ]);
       setTables(tData);
@@ -96,7 +127,6 @@ export const DashboardScreen: React.FC = () => {
       setPayments(pData);
       setMenuItems(mData);
       setSettings(sData);
-      setPurchases(poData);
       if (dMetrics) setServerMetrics(dMetrics);
     } catch (e) {
       console.warn('Dashboard data fetch error', e);
@@ -109,6 +139,19 @@ export const DashboardScreen: React.FC = () => {
   useEffect(() => {
     loadData();
   }, [loadData, token]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
+
+  useEffect(() => {
+    const unsub = addSettingsChangeListener((newSettings) => {
+      setSettings(newSettings);
+    });
+    return unsub;
+  }, []);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -217,7 +260,9 @@ export const DashboardScreen: React.FC = () => {
     return sevenDayTrend.reduce((sum, d) => sum + d.sales, 0);
   }, [sevenDayTrend]);
 
-  // 7-Day Chart SVG Math
+  // ---------------------------------------------------------------------------
+  // 7-DAY SALES TREND (Exact 1:1 with CafeDashboard.tsx)
+  // ---------------------------------------------------------------------------
   const chartMath = useMemo(() => {
     const peak = Math.max(...sevenDayTrend.map((d) => d.sales), 0);
     const maxSales = peak > 0 ? Math.ceil((peak * 1.15) / 100) * 100 : 1000;
@@ -230,7 +275,8 @@ export const DashboardScreen: React.FC = () => {
     const points = sevenDayTrend.map((d, i) => {
       const x = plotLeft + (i / 6) * (plotWidth - 40);
       const ratio = Math.max(0, Math.min(1, d.sales / maxSales));
-      const y = plotBottom - ratio * (plotBottom - plotTop);
+      const animatedRatio = ratio * chartAnim;
+      const y = plotBottom - animatedRatio * (plotBottom - plotTop);
       return { x, y, day: d };
     });
 
@@ -247,7 +293,7 @@ export const DashboardScreen: React.FC = () => {
 
     const areaD = `${curveD} L ${points[points.length - 1].x} ${plotBottom} L ${points[0].x} ${plotBottom} Z`;
     return { points, curveD, areaD, maxSales };
-  }, [sevenDayTrend]);
+  }, [sevenDayTrend, chartAnim]);
 
   // ---------------------------------------------------------------------------
   // PAYMENT TENDER SPLIT (UPI, Card, Cash)
@@ -271,6 +317,49 @@ export const DashboardScreen: React.FC = () => {
   }, [payments]);
 
   const totalTender = upiTotal + cardTotal + cashTotal;
+
+  // ---------------------------------------------------------------------------
+  // ANALYTICS ANIMATION CONTROLLER (60fps GSAP Motion Engine)
+  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    if (loading) return;
+
+    // 1. 7-Day Sales Trend curve bloom
+    const chartProxy = { p: 0 };
+    setChartAnim(0);
+    const chartTween = gsap.to(chartProxy, {
+      p: 1,
+      duration: 0.85,
+      ease: 'power3.out',
+      onUpdate: () => setChartAnim(chartProxy.p),
+    });
+
+    // 2. Table Occupancy circular gauge sweep & live counter
+    const occProxy = { val: 0 };
+    setAnimOccupancy(0);
+    const occTween = gsap.to(occProxy, {
+      val: occupancyRate,
+      duration: 0.95,
+      ease: 'power3.out',
+      onUpdate: () => setAnimOccupancy(occProxy.val),
+    });
+
+    // 3. Analytics progress bars expansion
+    const barsProxy = { b: 0 };
+    setBarsAnim(0);
+    const barsTween = gsap.to(barsProxy, {
+      b: 1,
+      duration: 0.75,
+      ease: 'power2.out',
+      onUpdate: () => setBarsAnim(barsProxy.b),
+    });
+
+    return () => {
+      chartTween.kill();
+      occTween.kill();
+      barsTween.kill();
+    };
+  }, [loading, refreshing, occupancyRate, sevenDayTrend, totalTender]);
 
   // ---------------------------------------------------------------------------
   // TOP SELLING ITEMS (Exact 1:1 with CafeDashboard.tsx)
@@ -309,12 +398,7 @@ export const DashboardScreen: React.FC = () => {
   const greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
 
   if (loading && !refreshing) {
-    return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Loading dashboard...</Text>
-      </View>
-    );
+    return <DashboardSkeleton />;
   }
 
   return (
@@ -324,7 +408,7 @@ export const DashboardScreen: React.FC = () => {
         subtitle="Live Sales & Floor Overview"
         rightAction={
           <View style={styles.headerRightActions}>
-            {/* Privacy Mode Toggle Button (Left of Avatar) */}
+            {/* Privacy Mode Toggle Button */}
             <TouchableOpacity
               onPress={() => setIsPrivacyMode((prev) => !prev)}
               style={[styles.headerIconBtn, isPrivacyMode && styles.headerIconBtnActive]}
@@ -337,17 +421,14 @@ export const DashboardScreen: React.FC = () => {
               />
             </TouchableOpacity>
 
-            {/* Profile Avatar (Right) */}
+            {/* Day Z-Report Button */}
             <TouchableOpacity
-              onPress={() => navigation.navigate('Settings')}
-              style={styles.avatarBtn}
-              activeOpacity={0.8}
+              onPress={() => setZReportModalVisible(true)}
+              style={styles.headerIconBtn}
+              activeOpacity={0.7}
+              accessibilityLabel="Day Z-Report"
             >
-              <View style={styles.avatarCircle}>
-                <Text style={styles.avatarInitial}>
-                  {user?.fullName?.charAt(0).toUpperCase() || 'M'}
-                </Text>
-              </View>
+              <Feather name="file-text" size={17} color={COLORS.primary} />
             </TouchableOpacity>
           </View>
         }
@@ -369,7 +450,7 @@ export const DashboardScreen: React.FC = () => {
               label={t('dashboard.todaySales')}
               value={`₹${todaySales.toLocaleString('en-IN')}`}
               iconName="trending-up"
-              subtitle={`${todayPayments.length} Settled Payments`}
+              subtitle={`${todayPayments.length} ${t('Settled Payments')}`}
               variant="success"
               onPress={() => setZReportModalVisible(true)}
             />
@@ -377,7 +458,7 @@ export const DashboardScreen: React.FC = () => {
               label={t('dashboard.completedOrders')}
               value={todayOrdersCount}
               iconName="shopping-bag"
-              subtitle={`${orders.length} Total orders`}
+              subtitle={`${orders.length} ${t('Total orders')}`}
               variant="primary"
               onPress={() => navigation.navigate('POS')}
             />
@@ -388,53 +469,34 @@ export const DashboardScreen: React.FC = () => {
               label={t('reports.avgBill')}
               value={`₹${averageBillValue.toLocaleString('en-IN')}`}
               iconName="credit-card"
-              subtitle="Per customer order"
+              subtitle={t('Per customer order')}
               variant="info"
             />
             <CafeStatCard
               label={t('dashboard.pendingKots')}
               value={pendingKOTCount}
               iconName="clock"
-              subtitle="Live kitchen queue"
+              subtitle={t('Live kitchen queue')}
               variant="warning"
               onPress={() => navigation.navigate('Kitchen')}
             />
           </View>
         </GsapAnimatedItem>
 
-        {/* Quick Launch Buttons */}
+        {/* Quick Operations Hub */}
         <GsapAnimatedItem index={1}>
-          <View style={styles.quickBar}>
-            <GsapPressable
-              style={[styles.actionButton, { backgroundColor: COLORS.primary }]}
-              onPress={() => navigation.navigate('POS')}
-            >
-              <Feather name="shopping-bag" size={17} color={COLORS.textOnPrimary} />
-              <Text style={styles.actionBtnText}>Open Live POS</Text>
-            </GsapPressable>
-
-            <GsapPressable
-              style={[styles.actionButton, { backgroundColor: COLORS.secondary }]}
-              onPress={() => setZReportModalVisible(true)}
-            >
-              <Feather name="file-text" size={17} color={COLORS.textOnPrimary} />
-              <Text style={styles.actionBtnText}>Day Z-Report</Text>
-            </GsapPressable>
-          </View>
-
-          {/* Quick Operations Hub */}
           <View style={styles.hubContainer}>
             <Text style={styles.hubTitle}>{t('dashboard.quickActions')}</Text>
             <View style={styles.hubGrid}>
               <GsapPressable
                 style={[styles.hubCard, SHADOWS.card]}
-                onPress={() => navigation.navigate('Purchases')}
+                onPress={() => navigation.navigate('Kitchen')}
               >
-                <View style={[styles.hubIconWrap, { backgroundColor: '#FFF7ED' }]}>
-                  <Feather name="shopping-cart" size={20} color="#EA580C" />
+                <View style={[styles.hubIconWrap, { backgroundColor: COLORS.warningBg }]}>
+                  <Feather name="zap" size={20} color={COLORS.warning} />
                 </View>
-                <Text style={styles.hubCardTitle}>{t('nav.purchases')}</Text>
-                <Text style={styles.hubCardSub}>{purchases.length} orders</Text>
+                <Text style={styles.hubCardTitle}>{t('nav.kitchen') || 'Kitchen'}</Text>
+                <Text style={styles.hubCardSub}>{kots.length} active KOTs</Text>
               </GsapPressable>
 
               <GsapPressable
@@ -456,206 +518,345 @@ export const DashboardScreen: React.FC = () => {
                   <Feather name="bar-chart-2" size={20} color={COLORS.info} />
                 </View>
                 <Text style={styles.hubCardTitle}>{t('nav.reports')}</Text>
-                <Text style={styles.hubCardSub}>GST & Sales</Text>
+                <Text style={styles.hubCardSub}>{t("GST & Sales")}</Text>
               </GsapPressable>
             </View>
           </View>
         </GsapAnimatedItem>
 
         {/* ========================================================================= */}
-        {/* 2. 7-DAY SALES TREND SVG CHART                                            */}
+        {/* 2. 7-DAY SALES TREND SVG CHART (With Touch Scrub & Hover Callout)          */}
         {/* ========================================================================= */}
-        <View style={[styles.panelCard, SHADOWS.card]}>
-          <View style={styles.panelHeader}>
-            <View style={styles.panelTitleRow}>
-              <Feather name="calendar" size={16} color={COLORS.primary} />
-              <Text style={styles.panelTitle}>7-Day Sales Trend</Text>
-            </View>
-            <Text style={styles.panelTag}>₹{sevenDayTotalRevenue.toLocaleString('en-IN')}</Text>
+        <GsapAnimatedItem index={2}>
+          <View style={[styles.panelCard, SHADOWS.card]}>
+            {(() => {
+              const activePoint = hoveredDayIndex !== null ? chartMath.points[hoveredDayIndex] : null;
+              return (
+                <>
+                  <View style={styles.panelHeader}>
+                    <View style={styles.panelTitleRow}>
+                      <Feather name="calendar" size={16} color={COLORS.primary} />
+                      <Text style={styles.panelTitle}>{t("7-Day Sales Trend")}</Text>
+                    </View>
+                    {activePoint ? (
+                      <View style={styles.panelTagActive}>
+                        <Text style={styles.panelTagActiveText}>
+                          {activePoint.day.dayLabel}: ₹{activePoint.day.sales.toLocaleString('en-IN')}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text style={styles.panelTag}>₹{sevenDayTotalRevenue.toLocaleString('en-IN')}</Text>
+                    )}
+                  </View>
+
+                  <View
+                    style={styles.chartWrap}
+                    onStartShouldSetResponder={() => true}
+                    onMoveShouldSetResponder={() => true}
+                    onResponderGrant={(e) => handleChartTouch(e.nativeEvent.locationX)}
+                    onResponderMove={(e) => handleChartTouch(e.nativeEvent.locationX)}
+                    onResponderRelease={handleChartRelease}
+                    onResponderTerminate={handleChartRelease}
+                  >
+                    <Svg width={SCREEN_WIDTH - 64} height={130} viewBox={`0 0 ${SCREEN_WIDTH - 64} 130`}>
+                      <Defs>
+                        <LinearGradient id="salesGrad" x1="0" y1="0" x2="0" y2="1">
+                          <Stop offset="0%" stopColor={COLORS.primary} stopOpacity="0.35" />
+                          <Stop offset="90%" stopColor={COLORS.primary} stopOpacity="0.02" />
+                          <Stop offset="100%" stopColor={COLORS.primary} stopOpacity="0.0" />
+                        </LinearGradient>
+                      </Defs>
+
+                      {/* Gridlines */}
+                      <Line x1="10" y1="20" x2={SCREEN_WIDTH - 74} y2="20" stroke={COLORS.subtle} strokeDasharray="3 3" />
+                      <Line x1="10" y1="70" x2={SCREEN_WIDTH - 74} y2="70" stroke={COLORS.subtle} strokeDasharray="3 3" />
+                      <Line x1="10" y1="120" x2={SCREEN_WIDTH - 74} y2="120" stroke={COLORS.border} />
+
+                      {/* Area & Line */}
+                      <Path d={chartMath.areaD} fill="url(#salesGrad)" />
+                      <Path d={chartMath.curveD} fill="none" stroke={COLORS.primary} strokeWidth="2.8" />
+
+                      {/* Interactive Vertical Guide Line on Hover / Scrub */}
+                      {activePoint && (
+                        <Line
+                          x1={activePoint.x}
+                          y1={14}
+                          x2={activePoint.x}
+                          y2={120}
+                          stroke={COLORS.primary}
+                          strokeWidth="1.5"
+                          strokeDasharray="3 3"
+                          opacity={0.8}
+                        />
+                      )}
+
+                      {/* Data Dots with dynamic scale */}
+                      {chartMath.points.map((pt, i) => {
+                        const isHovered = hoveredDayIndex === i;
+                        return (
+                          <React.Fragment key={i}>
+                            {isHovered && (
+                              <Circle
+                                cx={pt.x}
+                                cy={pt.y}
+                                r={9}
+                                fill={COLORS.primary}
+                                opacity={0.25}
+                              />
+                            )}
+                            <Circle
+                              cx={pt.x}
+                              cy={pt.y}
+                              r={isHovered ? 5.2 : 3.5 * Math.min(1, Math.max(0, chartAnim))}
+                              fill={COLORS.primary}
+                              stroke={COLORS.surface}
+                              strokeWidth={isHovered ? 2 : 1.5}
+                            />
+                          </React.Fragment>
+                        );
+                      })}
+
+                      {/* Floating Tooltip Bubble on Hover / Scrub */}
+                      {activePoint && (
+                        <>
+                          <Rect
+                            x={Math.max(6, Math.min(SCREEN_WIDTH - 146, activePoint.x - 38))}
+                            y={Math.max(2, activePoint.y - 30)}
+                            width={76}
+                            height={22}
+                            rx={11}
+                            fill={COLORS.primary}
+                            stroke={COLORS.surface}
+                            strokeWidth="1.5"
+                          />
+                          <SvgText
+                            x={Math.max(6, Math.min(SCREEN_WIDTH - 146, activePoint.x - 38)) + 38}
+                            y={Math.max(2, activePoint.y - 30) + 15}
+                            textAnchor="middle"
+                            fontSize="10"
+                            fontWeight="800"
+                            fill={COLORS.textOnPrimary}
+                          >
+                            {`₹${activePoint.day.sales.toLocaleString('en-IN')}`}
+                          </SvgText>
+                        </>
+                      )}
+                    </Svg>
+
+                    {/* X-Axis Day Labels */}
+                    <View style={styles.chartLabelsRow}>
+                      {sevenDayTrend.map((d, i) => {
+                        const isHovered = hoveredDayIndex === i;
+                        return (
+                          <Text
+                            key={i}
+                            style={[
+                              styles.chartDayText,
+                              isHovered && styles.chartDayTextActive,
+                            ]}
+                          >
+                            {d.dayLabel}
+                          </Text>
+                        );
+                      })}
+                    </View>
+                  </View>
+                </>
+              );
+            })()}
           </View>
-
-          <View style={styles.chartWrap}>
-            <Svg width={SCREEN_WIDTH - 64} height={130} viewBox={`0 0 ${SCREEN_WIDTH - 64} 130`}>
-              <Defs>
-                <LinearGradient id="salesGrad" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0%" stopColor={COLORS.primary} stopOpacity="0.35" />
-                  <Stop offset="90%" stopColor={COLORS.primary} stopOpacity="0.02" />
-                  <Stop offset="100%" stopColor={COLORS.primary} stopOpacity="0.0" />
-                </LinearGradient>
-              </Defs>
-
-              {/* Gridlines */}
-              <Line x1="10" y1="20" x2={SCREEN_WIDTH - 74} y2="20" stroke="#FAF0E4" strokeDasharray="3 3" />
-              <Line x1="10" y1="70" x2={SCREEN_WIDTH - 74} y2="70" stroke="#FAF0E4" strokeDasharray="3 3" />
-              <Line x1="10" y1="120" x2={SCREEN_WIDTH - 74} y2="120" stroke="#EEDFCF" />
-
-              {/* Area & Line */}
-              <Path d={chartMath.areaD} fill="url(#salesGrad)" />
-              <Path d={chartMath.curveD} fill="none" stroke={COLORS.primary} strokeWidth="2.8" />
-
-              {/* Data Dots */}
-              {chartMath.points.map((pt, i) => (
-                <Circle key={i} cx={pt.x} cy={pt.y} r="3.5" fill={COLORS.primary} stroke={COLORS.surface} strokeWidth="1.5" />
-              ))}
-            </Svg>
-
-            {/* X-Axis Day Labels */}
-            <View style={styles.chartLabelsRow}>
-              {sevenDayTrend.map((d, i) => (
-                <Text key={i} style={styles.chartDayText}>{d.dayLabel}</Text>
-              ))}
-            </View>
-          </View>
-        </View>
+        </GsapAnimatedItem>
 
         {/* ========================================================================= */}
         {/* 3. PAYMENT BREAKDOWN (TENDER SPLIT)                                       */}
         {/* ========================================================================= */}
-        <View style={[styles.panelCard, SHADOWS.card]}>
-          <View style={styles.panelHeader}>
-            <View style={styles.panelTitleRow}>
-              <Feather name="pie-chart" size={16} color={COLORS.primary} />
-              <Text style={styles.panelTitle}>Payment Breakdown</Text>
+        <GsapAnimatedItem index={3}>
+          <View style={[styles.panelCard, SHADOWS.card]}>
+            <View style={styles.panelHeader}>
+              <View style={styles.panelTitleRow}>
+                <Feather name="pie-chart" size={16} color={COLORS.primary} />
+                <Text style={styles.panelTitle}>{t("Payment Breakdown")}</Text>
+              </View>
+              <Text style={styles.panelTag}>Total: ₹{totalTender.toLocaleString('en-IN')}</Text>
             </View>
-            <Text style={styles.panelTag}>Total: ₹{totalTender.toLocaleString('en-IN')}</Text>
-          </View>
 
-          <View style={styles.tenderList}>
-            {[
-              { label: 'UPI / QR Code', amount: upiTotal, color: '#C18553', icon: 'smartphone' as const },
-              { label: 'Card (POS)', amount: cardTotal, color: '#8C5B3D', icon: 'credit-card' as const },
-              { label: 'Cash in Till', amount: cashTotal, color: '#D97706', icon: 'dollar-sign' as const },
-            ].map((method) => {
-              const pct = totalTender > 0 ? (method.amount / totalTender) * 100 : 0;
-              return (
-                <View key={method.label} style={styles.tenderRow}>
-                  <View style={styles.tenderLeft}>
-                    <View style={[styles.tenderIconWrap, { backgroundColor: method.color + '15' }]}>
-                      <Feather name={method.icon} size={15} color={method.color} />
-                    </View>
-                    <View>
-                      <Text style={styles.tenderName}>{method.label}</Text>
-                      <View style={styles.tenderTrack}>
-                        <View style={[styles.tenderFill, { width: `${Math.min(100, pct)}%`, backgroundColor: method.color }]} />
+            <View style={styles.tenderList}>
+              {[
+                { label: 'UPI / QR Code', amount: upiTotal, color: '#C18553', icon: 'smartphone' as const },
+                { label: 'Card (POS)', amount: cardTotal, color: '#8C5B3D', icon: 'credit-card' as const },
+                { label: 'Cash in Till', amount: cashTotal, color: '#D97706', icon: 'dollar-sign' as const },
+              ].map((method) => {
+                const pct = totalTender > 0 ? (method.amount / totalTender) * 100 : 0;
+                const animatedWidth = Math.min(100, Math.max(0, pct * barsAnim));
+                const isHovered = hoveredTender === method.label;
+                return (
+                  <TouchableOpacity
+                    key={method.label}
+                    activeOpacity={0.75}
+                    onPress={() => setHoveredTender(isHovered ? null : method.label)}
+                    style={[styles.tenderRow, isHovered && styles.tenderRowActive]}
+                  >
+                    <View style={styles.tenderLeft}>
+                      <View style={[styles.tenderIconWrap, { backgroundColor: method.color + '15' }]}>
+                        <Feather name={method.icon} size={15} color={method.color} />
+                      </View>
+                      <View>
+                        <Text style={styles.tenderName}>{method.label}</Text>
+                        <View style={styles.tenderTrack}>
+                          <View style={[styles.tenderFill, { width: `${animatedWidth}%`, backgroundColor: method.color }]} />
+                        </View>
                       </View>
                     </View>
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={styles.tenderAmount}>₹{method.amount.toLocaleString('en-IN')}</Text>
-                    <Text style={styles.tenderPct}>{pct.toFixed(1)}%</Text>
-                  </View>
-                </View>
-              );
-            })}
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={styles.tenderAmount}>₹{method.amount.toLocaleString('en-IN')}</Text>
+                      <Text style={styles.tenderPct}>{pct.toFixed(1)}%</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
-        </View>
+        </GsapAnimatedItem>
 
         {/* ========================================================================= */}
         {/* 4. TOP SELLING ITEMS (TOP 5)                                              */}
         {/* ========================================================================= */}
-        <View style={[styles.panelCard, SHADOWS.card]}>
-          <View style={styles.panelHeader}>
-            <View style={styles.panelTitleRow}>
-              <Feather name="award" size={16} color={COLORS.primary} />
-              <Text style={styles.panelTitle}>Top-Selling Items</Text>
+        <GsapAnimatedItem index={4}>
+          <View style={[styles.panelCard, SHADOWS.card]}>
+            <View style={styles.panelHeader}>
+              <View style={styles.panelTitleRow}>
+                <Feather name="award" size={16} color={COLORS.primary} />
+                <Text style={styles.panelTitle}>{t("Top-Selling Items")}</Text>
+              </View>
+              <Text style={styles.panelTag}>{t("By Units Sold")}</Text>
             </View>
-            <Text style={styles.panelTag}>By Units Sold</Text>
-          </View>
 
-          {topSellingItems.length === 0 ? (
-            <View style={styles.emptyItemsBox}>
-              <Feather name="coffee" size={32} color={COLORS.textPlaceholder} />
-              <Text style={styles.emptyItemsText}>No items sold today yet.</Text>
-            </View>
-          ) : (
-            topSellingItems.map((item, idx) => {
-              const pct = Math.min(100, Math.round((item.count / maxUnitsSold) * 100));
-              return (
-                <View key={item.name} style={styles.topItemRow}>
-                  <View style={styles.rankBadge}>
-                    <Text style={styles.rankText}>#{idx + 1}</Text>
-                  </View>
-                  <View style={styles.topItemMain}>
-                    <View style={styles.topItemMeta}>
-                      <Text style={styles.topItemName}>{item.name}</Text>
-                      <Text style={styles.topItemCat}>{item.category}</Text>
+            {topSellingItems.length === 0 ? (
+              <View style={styles.emptyItemsBox}>
+                <Feather name="coffee" size={32} color={COLORS.textPlaceholder} />
+                <Text style={styles.emptyItemsText}>{t("No items sold today yet.")}</Text>
+              </View>
+            ) : (
+              topSellingItems.map((item, idx) => {
+                const pct = Math.min(100, Math.round((item.count / maxUnitsSold) * 100));
+                const animatedWidth = Math.min(100, Math.max(0, pct * barsAnim));
+                const isHovered = hoveredItemName === item.name;
+                return (
+                  <TouchableOpacity
+                    key={item.name}
+                    activeOpacity={0.75}
+                    onPress={() => setHoveredItemName(isHovered ? null : item.name)}
+                    style={[styles.topItemRow, isHovered && styles.topItemRowActive]}
+                  >
+                    <View style={styles.rankBadge}>
+                      <Text style={styles.rankText}>#{idx + 1}</Text>
                     </View>
-                    <View style={styles.topItemTrack}>
-                      <View style={[styles.topItemFill, { width: `${pct}%` }]} />
+                    <View style={styles.topItemMain}>
+                      <View style={styles.topItemMeta}>
+                        <Text style={styles.topItemName}>{item.name}</Text>
+                        <Text style={styles.topItemCat}>{item.category}</Text>
+                      </View>
+                      <View style={styles.topItemTrack}>
+                        <View style={[styles.topItemFill, { width: `${animatedWidth}%` }]} />
+                      </View>
                     </View>
-                  </View>
-                  <View style={{ alignItems: 'flex-end', minWidth: 65 }}>
-                    <Text style={styles.topItemRev}>₹{item.revenue.toLocaleString('en-IN')}</Text>
-                    <Text style={styles.topItemUnits}>{item.count} units</Text>
-                  </View>
-                </View>
-              );
-            })
-          )}
-        </View>
+                    <View style={{ alignItems: 'flex-end', minWidth: 65 }}>
+                      <Text style={styles.topItemRev}>₹{item.revenue.toLocaleString('en-IN')}</Text>
+                      <Text style={styles.topItemUnits}>{item.count} units</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })
+            )}
+          </View>
+        </GsapAnimatedItem>
 
         {/* ========================================================================= */}
         {/* 5. CURRENT TABLE OCCUPANCY GAUGE & METRICS                                 */}
         {/* ========================================================================= */}
-        <View style={[styles.panelCard, SHADOWS.card]}>
-          <View style={styles.panelHeader}>
-            <View style={styles.panelTitleRow}>
-              <Feather name="grid" size={16} color={COLORS.primary} />
-              <Text style={styles.panelTitle}>Table Occupancy</Text>
-            </View>
-            <Text style={[styles.panelTag, { color: occupancyRate > 75 ? COLORS.warning : COLORS.success }]}>
-              {occupancyRate}% Occupied
-            </Text>
-          </View>
+        <GsapAnimatedItem index={5}>
+          <View style={[styles.panelCard, SHADOWS.card]}>
+            {(() => {
+              const displayOccupancy = Math.round(animOccupancy);
+              const currentGaugeColor =
+                displayOccupancy > 80
+                  ? COLORS.error
+                  : displayOccupancy > 50
+                  ? COLORS.warning
+                  : COLORS.success;
+              const strokeOffset = 251.2 * (1 - Math.min(100, Math.max(0, animOccupancy)) / 100);
 
-          <View style={styles.occupancyRow}>
-            {/* Circular Gauge */}
-            <View style={styles.gaugeBox}>
-              <Svg width={96} height={96} viewBox="0 0 100 100">
-                <Circle cx="50" cy="50" r="40" stroke="#FAF0E4" strokeWidth="10" fill="none" />
-                <Circle
-                  cx="50"
-                  cy="50"
-                  r="40"
-                  stroke={occupancyRate > 80 ? COLORS.error : occupancyRate > 50 ? COLORS.warning : COLORS.success}
-                  strokeWidth="10"
-                  fill="none"
-                  strokeDasharray="251.2"
-                  strokeDashoffset={251.2 * (1 - occupancyRate / 100)}
-                  strokeLinecap="round"
-                />
-              </Svg>
-              <View style={styles.gaugeCenter}>
-                <Text style={styles.gaugePct}>{occupancyRate}%</Text>
-                <Text style={styles.gaugeSub}>Floor</Text>
-              </View>
-            </View>
+              return (
+                <>
+                  <View style={styles.panelHeader}>
+                    <View style={styles.panelTitleRow}>
+                      <Feather name="grid" size={16} color={COLORS.primary} />
+                      <Text style={styles.panelTitle}>{t("Table Occupancy")}</Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.panelTag,
+                        {
+                          color: currentGaugeColor,
+                        },
+                      ]}
+                    >
+                      {displayOccupancy}% Occupied
+                    </Text>
+                  </View>
 
-            {/* Metrics Breakdown Pills */}
-            <View style={styles.occupancyPills}>
-              <View style={styles.occPill}>
-                <View style={[styles.occDot, { backgroundColor: COLORS.warning }]} />
-                <Text style={styles.occLabel}>Occupied:</Text>
-                <Text style={[styles.occVal, { color: COLORS.warning }]}>{occupiedTables} tables</Text>
-              </View>
-              <View style={styles.occPill}>
-                <View style={[styles.occDot, { backgroundColor: COLORS.success }]} />
-                <Text style={styles.occLabel}>Available:</Text>
-                <Text style={[styles.occVal, { color: COLORS.success }]}>{availableTables} tables</Text>
-              </View>
-              <View style={styles.occPill}>
-                <View style={[styles.occDot, { backgroundColor: COLORS.info }]} />
-                <Text style={styles.occLabel}>Reserved:</Text>
-                <Text style={[styles.occVal, { color: COLORS.info }]}>{reservedTables} tables</Text>
-              </View>
-              <View style={styles.occPill}>
-                <View style={[styles.occDot, { backgroundColor: COLORS.secondary }]} />
-                <Text style={styles.occLabel}>Total Capacity:</Text>
-                <Text style={styles.occVal}>{totalTables} tables</Text>
-              </View>
-            </View>
+                  <View style={styles.occupancyRow}>
+                    {/* Circular Gauge */}
+                    <View style={styles.gaugeBox}>
+                      <Svg width={96} height={96} viewBox="0 0 100 100">
+                        <Circle cx="50" cy="50" r="40" stroke={COLORS.subtle} strokeWidth="10" fill="none" />
+                        <Circle
+                          cx="50"
+                          cy="50"
+                          r="40"
+                          stroke={currentGaugeColor}
+                          strokeWidth="10"
+                          fill="none"
+                          strokeDasharray="251.2"
+                          strokeDashoffset={strokeOffset}
+                          strokeLinecap="round"
+                        />
+                      </Svg>
+                      <View style={styles.gaugeCenter}>
+                        <Text style={styles.gaugePct}>{displayOccupancy}%</Text>
+                        <Text style={styles.gaugeSub}>{t("Floor")}</Text>
+                      </View>
+                    </View>
+
+                    {/* Metrics Breakdown Pills */}
+                    <View style={styles.occupancyPills}>
+                      <View style={styles.occPill}>
+                        <View style={[styles.occDot, { backgroundColor: COLORS.warning }]} />
+                        <Text style={styles.occLabel}>{t("Occupied:")}</Text>
+                        <Text style={[styles.occVal, { color: COLORS.warning }]}>{occupiedTables} tables</Text>
+                      </View>
+                      <View style={styles.occPill}>
+                        <View style={[styles.occDot, { backgroundColor: COLORS.success }]} />
+                        <Text style={styles.occLabel}>{t("Available:")}</Text>
+                        <Text style={[styles.occVal, { color: COLORS.success }]}>{availableTables} tables</Text>
+                      </View>
+                      <View style={styles.occPill}>
+                        <View style={[styles.occDot, { backgroundColor: COLORS.info }]} />
+                        <Text style={styles.occLabel}>{t("Reserved:")}</Text>
+                        <Text style={[styles.occVal, { color: COLORS.info }]}>{reservedTables} tables</Text>
+                      </View>
+                      <View style={styles.occPill}>
+                        <View style={[styles.occDot, { backgroundColor: COLORS.secondary }]} />
+                        <Text style={styles.occLabel}>{t("Total Capacity:")}</Text>
+                        <Text style={styles.occVal}>{totalTables} tables</Text>
+                      </View>
+                    </View>
+                  </View>
+                </>
+              );
+            })()}
           </View>
-        </View>
+        </GsapAnimatedItem>
         </GsapScreenWrapper>
       </ScrollView>
     </BlurTargetView>
@@ -679,9 +880,9 @@ export const DashboardScreen: React.FC = () => {
 
           <View style={styles.privacyCenterContent}>
             <Feather name="eye-off" size={105} color="#B0BCCD" style={styles.privacyCenterIcon} />
-            <Text style={styles.privacyCenterTitle}>PRIVACY MODE ON</Text>
+            <Text style={styles.privacyCenterTitle}>{t("PRIVACY MODE ON")}</Text>
             <View style={styles.privacyPillBadge}>
-              <Text style={styles.privacyPillText}>Click anywhere here to reveal</Text>
+              <Text style={styles.privacyPillText}>{t("Click anywhere here to reveal")}</Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -696,7 +897,7 @@ export const DashboardScreen: React.FC = () => {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle}>Daily Settlement Z-Report</Text>
+                <Text style={styles.modalTitle}>{t("Daily Settlement Z-Report")}</Text>
                 <Text style={styles.modalSubtitle}>Date: {todayKey} • Shift Summary</Text>
               </View>
               <TouchableOpacity onPress={() => setZReportModalVisible(false)}>
@@ -706,45 +907,45 @@ export const DashboardScreen: React.FC = () => {
 
             <ScrollView style={{ maxHeight: 380, marginVertical: SPACING.md }}>
               <View style={styles.zReportSection}>
-                <Text style={styles.zReportSecTitle}>Revenue Summary</Text>
+                <Text style={styles.zReportSecTitle}>{t("Revenue Summary")}</Text>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Total Gross Sales</Text>
+                  <Text style={styles.zLabel}>{t("Total Gross Sales")}</Text>
                   <Text style={styles.zVal}>₹{todaySales.toLocaleString('en-IN')}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Total Orders Closed</Text>
+                  <Text style={styles.zLabel}>{t("Total Orders Closed")}</Text>
                   <Text style={styles.zVal}>{todayOrdersCount}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Average Bill Size</Text>
+                  <Text style={styles.zLabel}>{t("Average Bill Size")}</Text>
                   <Text style={styles.zVal}>₹{averageBillValue}</Text>
                 </View>
               </View>
 
               <View style={styles.zReportSection}>
-                <Text style={styles.zReportSecTitle}>Tender Settlement</Text>
+                <Text style={styles.zReportSecTitle}>{t("Tender Settlement")}</Text>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>UPI / QR Payments</Text>
+                  <Text style={styles.zLabel}>{t("UPI / QR Payments")}</Text>
                   <Text style={styles.zVal}>₹{upiTotal.toLocaleString('en-IN')}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Card / POS Payments</Text>
+                  <Text style={styles.zLabel}>{t("Card / POS Payments")}</Text>
                   <Text style={styles.zVal}>₹{cardTotal.toLocaleString('en-IN')}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Cash Collected in Till</Text>
+                  <Text style={styles.zLabel}>{t("Cash Collected in Till")}</Text>
                   <Text style={styles.zVal}>₹{cashTotal.toLocaleString('en-IN')}</Text>
                 </View>
               </View>
 
               <View style={styles.zReportSection}>
-                <Text style={styles.zReportSecTitle}>Kitchen Performance</Text>
+                <Text style={styles.zReportSecTitle}>{t("Kitchen Performance")}</Text>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Total KOTs Generated</Text>
+                  <Text style={styles.zLabel}>{t("Total KOTs Generated")}</Text>
                   <Text style={styles.zVal}>{kots.length}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Pending in Kitchen</Text>
+                  <Text style={styles.zLabel}>{t("Pending in Kitchen")}</Text>
                   <Text style={styles.zVal}>{pendingKOTCount}</Text>
                 </View>
               </View>
@@ -754,7 +955,7 @@ export const DashboardScreen: React.FC = () => {
               style={styles.closeZReportBtn}
               onPress={() => setZReportModalVisible(false)}
             >
-              <Text style={styles.closeZReportText}>Close Summary</Text>
+              <Text style={styles.closeZReportText}>{t("Close Summary")}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -805,25 +1006,6 @@ const styles = StyleSheet.create({
   },
   headerIconBtnActive: {
     backgroundColor: COLORS.primary,
-  },
-  avatarBtn: {
-    borderRadius: RADIUS.pill,
-  },
-  avatarCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-    ...SHADOWS.card,
-  },
-  avatarInitial: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: COLORS.textOnPrimary,
   },
   privacyOverlayContainer: {
     position: 'absolute',
@@ -878,26 +1060,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     marginBottom: SPACING.xs,
   },
-  quickBar: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-    marginVertical: SPACING.md,
-  },
-  actionButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: SPACING.md,
-    borderRadius: RADIUS.lg,
-    gap: SPACING.sm,
-  },
-  actionBtnText: {
-    color: COLORS.textOnPrimary,
-    fontWeight: '700',
-    fontSize: FONT_SIZES.sm,
-  },
   hubContainer: {
+    marginTop: SPACING.sm,
     marginBottom: SPACING.md,
   },
   hubTitle: {
@@ -974,6 +1138,17 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: RADIUS.pill,
   },
+  panelTagActive: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+  },
+  panelTagActiveText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.textOnPrimary,
+  },
   chartWrap: {
     alignItems: 'center',
   },
@@ -989,13 +1164,24 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.textPlaceholder,
   },
+  chartDayTextActive: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
   tenderList: {
-    gap: 12,
+    gap: 8,
   },
   tenderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    borderRadius: RADIUS.md,
+  },
+  tenderRowActive: {
+    backgroundColor: COLORS.subtle,
   },
   tenderLeft: {
     flexDirection: 'row',
@@ -1053,9 +1239,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: RADIUS.md,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.borderSubtle,
     gap: 10,
+  },
+  topItemRowActive: {
+    backgroundColor: COLORS.subtle,
   },
   rankBadge: {
     width: 24,

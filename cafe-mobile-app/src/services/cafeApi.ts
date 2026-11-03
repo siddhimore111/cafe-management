@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import apiClient from './apiClient';
 import {
   AuthUser,
@@ -223,14 +224,166 @@ export const paymentService = {
   },
 };
 
+const _settingsListeners = new Set<(s: CafeSettingsConfig) => void>();
+let _cachedSettings: Record<number, CafeSettingsConfig> = {};
+
+export const addSettingsChangeListener = (listener: (s: CafeSettingsConfig) => void) => {
+  _settingsListeners.add(listener);
+  return () => {
+    _settingsListeners.delete(listener);
+  };
+};
+
+export const notifySettingsChanged = (s: CafeSettingsConfig) => {
+  if (s && s.businessId) {
+    _cachedSettings[s.businessId] = { ...(_cachedSettings[s.businessId] || {}), ...s };
+  }
+  _settingsListeners.forEach((fn) => {
+    try {
+      fn(s);
+    } catch (e) {
+      console.warn('Settings listener error', e);
+    }
+  });
+};
+
 export const settingsService = {
   getSettings: async (businessId = 1): Promise<CafeSettingsConfig> => {
-    const res = await apiClient.get('/cafe/settings', { params: { businessId } });
-    return res.data;
+    let settings: CafeSettingsConfig = {} as CafeSettingsConfig;
+
+    // 1. Try reading from AsyncStorage local cache first as base
+    try {
+      const fullStored = await AsyncStorage.getItem(`@cafe_full_settings_${businessId}`);
+      if (fullStored) {
+        settings = JSON.parse(fullStored);
+      }
+    } catch (e) {
+      console.warn('Failed to read local full settings:', e);
+    }
+
+    // 2. Fetch latest from backend API
+    try {
+      const res = await apiClient.get('/cafe/settings', { params: { businessId } });
+      if (res.data && Object.keys(res.data).length > 0) {
+        settings = { ...settings, ...res.data };
+      }
+    } catch (e) {
+      console.warn('Backend getSettings failed, using cached settings:', e);
+      if (_cachedSettings[businessId]) {
+        settings = { ..._cachedSettings[businessId], ...settings };
+      }
+    }
+
+    // 3. Merge with persisted paymentMethodItems from AsyncStorage
+    try {
+      const stored = await AsyncStorage.getItem(`@cafe_payment_methods_${businessId}`);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          settings.paymentMethodItems = parsed;
+          const activeNames = parsed.filter((m: any) => m.enabled).map((m: any) => m.name);
+          settings.paymentMethods = activeNames;
+          settings.onlinePaymentMethods = activeNames;
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to load payment methods from AsyncStorage:', err);
+    }
+
+    // 4. If still no paymentMethodItems but backend has string list, reconstruct items
+    if (!settings.paymentMethodItems && (settings.paymentMethods || settings.onlinePaymentMethods)) {
+      const methods = settings.paymentMethods || settings.onlinePaymentMethods || [];
+      if (Array.isArray(methods) && methods.length > 0) {
+        settings.paymentMethodItems = methods.map((name: string) => ({
+          id: name.toLowerCase().replace(/[^a-z0-9]/g, '_'),
+          name,
+          enabled: true,
+          isCustom: !['cash in till', 'cash', 'upi', 'upi / qr code', 'card', 'card (pos machine)', 'digital wallets', 'digital wallet', 'wallet'].includes(name.toLowerCase()),
+        }));
+      }
+    }
+
+    _cachedSettings[businessId] = settings;
+    return settings;
   },
   updateSettings: async (businessId = 1, config: Partial<CafeSettingsConfig>): Promise<CafeSettingsConfig> => {
-    const res = await apiClient.put('/cafe/settings', config, { params: { businessId } });
-    return res.data;
+    // 1. Persist paymentMethodItems locally first so all screens can read it immediately
+    if (config.paymentMethodItems && Array.isArray(config.paymentMethodItems)) {
+      try {
+        await AsyncStorage.setItem(
+          `@cafe_payment_methods_${businessId}`,
+          JSON.stringify(config.paymentMethodItems)
+        );
+      } catch (err) {
+        console.warn('Failed to persist payment methods to AsyncStorage:', err);
+      }
+    }
+
+    // 2. Prepare payload for Spring Boot backend
+    const activeNames = config.paymentMethodItems
+      ? config.paymentMethodItems.filter((m) => m.enabled).map((m) => m.name)
+      : config.paymentMethods || config.onlinePaymentMethods || [];
+
+    const hasCash = config.paymentMethodItems
+      ? config.paymentMethodItems.some((m) => m.enabled && m.name.toLowerCase().includes('cash'))
+      : Boolean(config.enableCash);
+
+    const hasUpi = config.paymentMethodItems
+      ? config.paymentMethodItems.some((m) => m.enabled && (m.name.toUpperCase().includes('UPI') || m.name.toUpperCase().includes('QR')))
+      : Boolean(config.enableUPI);
+
+    const hasCard = config.paymentMethodItems
+      ? config.paymentMethodItems.some((m) => m.enabled && (m.name.toUpperCase().includes('CARD') || m.name.toUpperCase().includes('POS')))
+      : Boolean(config.enableCard);
+
+    const hasWallet = config.paymentMethodItems
+      ? config.paymentMethodItems.some((m) => m.enabled && m.name.toUpperCase().includes('WALLET'))
+      : Boolean(config.enableWallet);
+
+    const backendPayload: any = {
+      ...config,
+      cashEnabled: hasCash,
+      upiEnabled: hasUpi,
+      cardEnabled: hasCard,
+      walletEnabled: hasWallet,
+      paymentMethods: activeNames,
+      onlinePaymentMethods: activeNames,
+    };
+
+    let result: CafeSettingsConfig;
+    try {
+      const res = await apiClient.put('/cafe/settings', backendPayload, { params: { businessId } });
+      result = res.data && Object.keys(res.data).length > 0 ? { ...config, ...res.data } : ({ ...config } as CafeSettingsConfig);
+    } catch (err) {
+      console.warn('Backend updateSettings failed, falling back to local payload:', err);
+      result = { ...(_cachedSettings[businessId] || {}), ...config } as CafeSettingsConfig;
+    }
+
+    // Guarantee that paymentMethodItems is preserved in result
+    if (config.paymentMethodItems) {
+      result.paymentMethodItems = config.paymentMethodItems;
+      result.paymentMethods = activeNames;
+      result.onlinePaymentMethods = activeNames;
+    }
+
+    result.businessId = businessId;
+
+    // 3. Persist the full settings object into AsyncStorage
+    try {
+      await AsyncStorage.setItem(
+        `@cafe_full_settings_${businessId}`,
+        JSON.stringify(result)
+      );
+    } catch (e) {
+      console.warn('Failed to save full settings to AsyncStorage:', e);
+    }
+
+    _cachedSettings[businessId] = result;
+
+    // 4. Broadcast change to all active screens immediately
+    notifySettingsChanged(result);
+
+    return result;
   },
 };
 
@@ -284,63 +437,6 @@ export const hardwarePrinterService = {
   },
   printKOT: async (orderId: number, businessId = 1, req?: any) => {
     const res = await apiClient.post(`/cafe/hardware/print/kot/${orderId}`, req, { params: { businessId } });
-    return res.data;
-  },
-};
-
-export const purchaseService = {
-  getSummary: async (businessId = 1): Promise<any> => {
-    const res = await apiClient.get('/cafe/purchase/summary', { params: { businessId } });
-    return res.data;
-  },
-  getSuppliers: async (businessId = 1): Promise<import('../types').CafeSupplier[]> => {
-    const res = await apiClient.get('/cafe/purchase/suppliers', { params: { businessId } });
-    return res.data;
-  },
-  saveSupplier: async (supplier: Partial<import('../types').CafeSupplier>): Promise<import('../types').CafeSupplier> => {
-    const res = await apiClient.post('/cafe/purchase/suppliers', supplier);
-    return res.data;
-  },
-  deleteSupplier: async (id: number): Promise<void> => {
-    await apiClient.delete(`/cafe/purchase/suppliers/${id}`);
-  },
-  getPurchaseOrders: async (businessId = 1): Promise<import('../types').CafePurchaseOrder[]> => {
-    const res = await apiClient.get('/cafe/purchase/orders', { params: { businessId } });
-    return res.data;
-  },
-  savePurchaseOrder: async (po: Partial<import('../types').CafePurchaseOrder>): Promise<import('../types').CafePurchaseOrder> => {
-    const res = await apiClient.post('/cafe/purchase/orders', po);
-    return res.data;
-  },
-  deletePurchaseOrder: async (id: number): Promise<void> => {
-    await apiClient.delete(`/cafe/purchase/orders/${id}`);
-  },
-  updateOrderStatus: async (id: number, status: string): Promise<import('../types').CafePurchaseOrder> => {
-    const res = await apiClient.put(`/cafe/purchase/orders/${id}/status`, { status });
-    return res.data;
-  },
-  getGoodsReceipts: async (businessId = 1): Promise<import('../types').CafeGoodsReceipt[]> => {
-    const res = await apiClient.get('/cafe/purchase/receipts', { params: { businessId } });
-    return res.data;
-  },
-  saveGoodsReceipt: async (grn: Partial<import('../types').CafeGoodsReceipt>): Promise<import('../types').CafeGoodsReceipt> => {
-    const res = await apiClient.post('/cafe/purchase/receipts', grn);
-    return res.data;
-  },
-  getSupplierInvoices: async (businessId = 1): Promise<import('../types').CafeSupplierInvoice[]> => {
-    const res = await apiClient.get('/cafe/purchase/invoices', { params: { businessId } });
-    return res.data;
-  },
-  saveSupplierInvoice: async (invoice: Partial<import('../types').CafeSupplierInvoice>): Promise<import('../types').CafeSupplierInvoice> => {
-    const res = await apiClient.post('/cafe/purchase/invoices', invoice);
-    return res.data;
-  },
-  getPurchaseReturns: async (businessId = 1): Promise<import('../types').CafePurchaseReturn[]> => {
-    const res = await apiClient.get('/cafe/purchase/returns', { params: { businessId } });
-    return res.data;
-  },
-  savePurchaseReturn: async (ret: Partial<import('../types').CafePurchaseReturn>): Promise<import('../types').CafePurchaseReturn> => {
-    const res = await apiClient.post('/cafe/purchase/returns', ret);
     return res.data;
   },
 };

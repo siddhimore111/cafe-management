@@ -15,8 +15,14 @@ import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme
 import { Feather } from '@expo/vector-icons';
 import { GsapScreenWrapper, GsapAnimatedItem } from '../components/GsapScreenWrapper';
 import { DEFAULT_SERVER_IP, APP_STORAGE_KEYS, getServerUrl } from '../config/api';
+import { toast } from '../services/cafeToastService';
+import { isNonEmpty, isValidIpOrHost } from '../utils/validation';
 
-export const LoginScreen: React.FC = () => {
+interface LoginScreenProps {
+  onNavigateToGetStarted?: () => void;
+}
+
+export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted }) => {
   const { login } = useAuth();
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('admin');
@@ -35,27 +41,36 @@ export const LoginScreen: React.FC = () => {
   }, []);
 
   const handleSaveIp = async () => {
-    if (!newIpInput.trim()) return;
     const clean = newIpInput.trim().replace(/^https?:\/\//, '').replace(/:8080.*$/, '');
+    if (!clean) {
+      toast.warning('Please enter an IP address or hostname.');
+      return;
+    }
+    if (!isValidIpOrHost(clean)) {
+      toast.warning('Invalid format. Enter a valid IP (e.g. 192.168.1.79)');
+      return;
+    }
+
     await AsyncStorage.setItem(APP_STORAGE_KEYS.SERVER_IP, clean);
     setServerIp(clean);
     setServerModalVisible(false);
-    Alert.alert('Server IP Updated', `Now targeting ${clean}:8080. You can now Sign In.`);
+    toast.saved(`Server IP set to ${clean}:8080`);
   };
 
   const handleLogin = async () => {
-    if (!username.trim() || !password.trim()) {
-      Alert.alert('Required', 'Please enter username and password');
+    if (!isNonEmpty(username, 2)) {
+      toast.warning('Please enter a valid username (min 2 characters).');
+      return;
+    }
+    if (!isNonEmpty(password, 2)) {
+      toast.warning('Please enter your password.');
       return;
     }
     setLoading(true);
-    const success = await login(username, password);
+    const success = await login(username.trim(), password);
     setLoading(false);
     if (!success) {
-      Alert.alert(
-        'Login Note',
-        'Could not authenticate with remote server. Offline preview mode activated.'
-      );
+      toast.warning('Could not authenticate. Offline preview mode active.');
     }
   };
 
@@ -115,6 +130,28 @@ export const LoginScreen: React.FC = () => {
             Default credentials: admin / admin
           </Text>
 
+          {onNavigateToGetStarted && (
+            <>
+              <View style={styles.dividerRow}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>OR</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <TouchableOpacity
+                style={styles.getStartedBtn}
+                onPress={onNavigateToGetStarted}
+                activeOpacity={0.85}
+              >
+                <Feather name="zap" size={15} color={COLORS.primary} />
+                <Text style={styles.getStartedBtnText}>
+                  New Business? Setup with Get Started
+                </Text>
+                <Feather name="arrow-right" size={14} color={COLORS.primary} />
+              </TouchableOpacity>
+            </>
+          )}
+
           <TouchableOpacity
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 }}
             onPress={() => setServerModalVisible(true)}
@@ -158,7 +195,7 @@ export const LoginScreen: React.FC = () => {
               }}
               value={newIpInput}
               onChangeText={setNewIpInput}
-              placeholder="e.g. 192.168.1.59"
+              placeholder="e.g. 192.168.1.79"
               placeholderTextColor={COLORS.textPlaceholder}
               keyboardType="numeric"
               autoCapitalize="none"
@@ -273,5 +310,39 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textPlaceholder,
     marginTop: SPACING.md,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    marginVertical: 14,
+    gap: 10,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: COLORS.border,
+  },
+  dividerText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textPlaceholder,
+  },
+  getStartedBtn: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.subtle,
+    borderWidth: 1.5,
+    borderColor: '#E8CFB8',
+    paddingVertical: 12,
+    borderRadius: RADIUS.lg,
+  },
+  getStartedBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.primary,
   },
 });

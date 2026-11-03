@@ -1,3 +1,4 @@
+import { useAppTranslation } from '../i18n';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -13,14 +14,14 @@ import {
   Platform,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { menuService, tableService, orderService, kotService, billService, settingsService } from '../services/cafeApi';
+import { menuService, tableService, orderService, kotService, billService, settingsService, addSettingsChangeListener } from '../services/cafeApi';
 import { CafeMenuItem, CafeTable, CafeOrder, CafeBill, CafeSettingsConfig } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { ItemCustomizationModal } from '../components/ItemCustomizationModal';
 import { getItemCustomizations, SelectedCustomization } from '../config/customizationConfig';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
+
 import { useDynamicTranslate } from '../services/dynamicTranslateService';
 import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +30,7 @@ import { SettleBillModal } from '../components/SettleBillModal';
 import { ThermalReceiptModal } from '../components/ThermalReceiptModal';
 import { printKotHardware } from '../services/hardwarePrintService';
 import { bluetoothThermalService } from '../services/bluetoothThermalPrinterService';
+import { POSSkeleton } from '../components/CafeSkeleton';
 
 interface CartItem {
   id: string;
@@ -47,7 +49,7 @@ export const POSScreen: React.FC = () => {
   const { businessId, token } = useAuth();
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
-  const { t } = useTranslation();
+  const { t } = useAppTranslation();
   const { dt, prefetch } = useDynamicTranslate();
 
   const [menuItems, setMenuItems] = useState<CafeMenuItem[]>([]);
@@ -120,6 +122,13 @@ export const POSScreen: React.FC = () => {
   useEffect(() => {
     loadInitial();
   }, [loadInitial, token]);
+
+  useEffect(() => {
+    const unsub = addSettingsChangeListener((newCfg) => {
+      setSettings(newCfg);
+    });
+    return unsub;
+  }, []);
 
   // Refresh menu and tables automatically whenever POS screen comes into focus
   useFocusEffect(
@@ -269,26 +278,80 @@ export const POSScreen: React.FC = () => {
         };
       });
 
-      const order = await orderService.placeOrder({
-        businessId,
-        tableId: orderType === 'DINE_IN' ? selectedTable?.id || null : null,
-        tableNumber: orderType === 'DINE_IN' ? selectedTable?.tableNumber || null : null,
-        orderType,
-        items: itemsPayload,
-      });
+      const isDineIn = orderType === 'DINE_IN';
+      let existingOrderId: number | null = null;
+
+      if (isDineIn && selectedTable) {
+        if (selectedTable.currentOrderId) {
+          existingOrderId = Number(selectedTable.currentOrderId);
+        } else if (selectedTable.status === 'OCCUPIED' || selectedTable.status === 'BILLING') {
+          try {
+            const activeOrd = await orderService.getOrderByTable(selectedTable.id, selectedTable.tableNumber);
+            if (activeOrd && activeOrd.id && activeOrd.status !== 'PAID' && activeOrd.status !== 'COMPLETED' && activeOrd.status !== 'CANCELLED') {
+              existingOrderId = Number(activeOrd.id);
+            }
+          } catch (e) {
+            // ignore
+          }
+        }
+      }
+
+      let order: CafeOrder;
+      let billData: CafeBill | null = null;
+
+      if (existingOrderId) {
+        // Additional menu items are added to an occupied table:
+        // Prevent duplicate payment receipt/bill generation by adding round to existing order
+        order = await orderService.addRound(existingOrderId, itemsPayload);
+        try {
+          billData = await billService.getBillByOrderId(existingOrderId);
+        } catch (err) {
+          try {
+            billData = await billService.generateBill(existingOrderId);
+          } catch (err2) {
+            billData = null;
+          }
+        }
+      } else {
+        // New order for available table or takeaway/delivery
+        order = await orderService.placeOrder({
+          businessId,
+          tableId: isDineIn ? selectedTable?.id || null : null,
+          tableNumber: isDineIn ? selectedTable?.tableNumber || null : null,
+          orderType,
+          items: itemsPayload,
+        });
+
+        // When table is selected, items added, and sent to KOT, make table OCCUPIED immediately
+        if (isDineIn && selectedTable) {
+          await tableService.updateTableStatus(selectedTable.id, 'OCCUPIED').catch(() => null);
+          setSelectedTable((prev) =>
+            prev ? { ...prev, status: 'OCCUPIED', currentOrderId: order.id, currentOrderNumber: order.orderNumber } : prev
+          );
+          setTables((prev) =>
+            prev.map((t) =>
+              t.id === selectedTable.id
+                ? { ...t, status: 'OCCUPIED', currentOrderId: order.id, currentOrderNumber: order.orderNumber }
+                : t
+            )
+          );
+        }
+
+        try {
+          billData = await billService.generateBill(order.id);
+        } catch (err) {
+          billData = null;
+        }
+      }
 
       if (autoSendKot) {
         await kotService.getKOTs(businessId).catch(() => null);
       }
 
-      // Generate or prepare Bill for settlement and receipt printing
-      let billData: CafeBill | null = null;
-      try {
-        billData = await billService.generateBill(order.id);
-      } catch (err) {
-        // Fallback bill structure matching order
+      // If billData is null, build fallback
+      if (!billData) {
         const subtotal = totalCartAmount;
-        const gstRate = 5;
+        const gstRate = settings?.taxRate ?? 5;
         const gstAmount = Number(((subtotal * gstRate) / 100).toFixed(2));
         const grandTotal = Number((subtotal + gstAmount).toFixed(2));
         billData = {
@@ -394,23 +457,11 @@ export const POSScreen: React.FC = () => {
             ? 'Delivery Order'
             : 'New Order'
         }
+        showPaymentBtn={false}
         rightAction={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
-              <Feather name="refresh-cw" size={18} color={COLORS.primary} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.cartBadgeBtn}
-              onPress={() => setCartModalVisible(true)}
-            >
-              <Feather name="shopping-bag" size={20} color={COLORS.textOnPrimary} />
-              {totalCartCount > 0 ? (
-                <View style={styles.badgeCount}>
-                  <Text style={styles.badgeText}>{totalCartCount}</Text>
-                </View>
-              ) : null}
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
+            <Feather name="refresh-cw" size={18} color={COLORS.primary} />
+          </TouchableOpacity>
         }
       />
 
@@ -497,7 +548,7 @@ export const POSScreen: React.FC = () => {
           <View style={styles.tableSelectorRow}>
             <View style={styles.tableLabelPill}>
               <Feather name="grid" size={12} color={COLORS.primary} />
-              <Text style={styles.tableLabelText}>Table:</Text>
+              <Text style={styles.tableLabelText}>{t("Table:")}</Text>
             </View>
             <ScrollView
               horizontal
@@ -575,21 +626,18 @@ export const POSScreen: React.FC = () => {
 
       {/* Menu Grid / Empty State */}
       {loading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>Loading menu...</Text>
-        </View>
+        <POSSkeleton />
       ) : filteredItems.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Feather name="coffee" size={44} color={COLORS.textPlaceholder} />
-          <Text style={styles.emptyTitle}>No Menu Items Found</Text>
+          <Text style={styles.emptyTitle}>{t("No Menu Items Found")}</Text>
           <Text style={styles.emptySubtitle}>
             {searchQuery
               ? 'No matching food or beverage items.'
               : 'Pull down to refresh or check backend connection.'}
           </Text>
           <TouchableOpacity style={styles.retryBtn} onPress={loadInitial}>
-            <Text style={styles.retryBtnText}>Retry Loading</Text>
+            <Text style={styles.retryBtnText}>{t("Retry Loading")}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -621,7 +669,7 @@ export const POSScreen: React.FC = () => {
                     </View>
                     {hasCustomizations && (
                       <View style={styles.customBadge}>
-                        <Text style={styles.customBadgeText}>Options</Text>
+                        <Text style={styles.customBadgeText}>{t("Options")}</Text>
                       </View>
                     )}
                   </View>
@@ -658,7 +706,7 @@ export const POSScreen: React.FC = () => {
                         onPress={() => addToCartDirect(item)}
                       >
                         <Feather name="plus" size={12} color={COLORS.textOnPrimary} />
-                        <Text style={styles.btnDefaultMenuText}>Add</Text>
+                        <Text style={styles.btnDefaultMenuText}>{t("Add")}</Text>
                       </GsapPressable>
                     )}
 
@@ -668,7 +716,7 @@ export const POSScreen: React.FC = () => {
                         onPress={() => setCustomizingItem(item)}
                       >
                         <Feather name="sliders" size={12} color={COLORS.primary} />
-                        <Text style={styles.btnCustomMenuText}>Custom</Text>
+                        <Text style={styles.btnCustomMenuText}>{t("Custom")}</Text>
                       </GsapPressable>
                     )}
                   </View>
@@ -695,7 +743,7 @@ export const POSScreen: React.FC = () => {
               <Text style={styles.bottomBarAmount}>₹{totalCartAmount.toFixed(2)}</Text>
             </View>
             <View style={styles.viewCartBtn}>
-              <Text style={styles.viewCartText}>View Order</Text>
+              <Text style={styles.viewCartText}>{t("View Order")}</Text>
               <Feather name="arrow-right" size={18} color={COLORS.textOnPrimary} />
             </View>
           </GsapPressable>
@@ -776,7 +824,7 @@ export const POSScreen: React.FC = () => {
 
             <View style={styles.modalFooter}>
               <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Grand Total:</Text>
+                <Text style={styles.totalLabel}>{t("Grand Total:")}</Text>
                 <Text style={styles.totalValue}>
                   ₹{(placedBill?.grandTotal || totalCartAmount).toFixed(2)}
                 </Text>
@@ -791,9 +839,7 @@ export const POSScreen: React.FC = () => {
                       <Text style={styles.orderSuccessTitle}>
                         Order #{placedOrder.orderNumber} Sent to Kitchen!
                       </Text>
-                      <Text style={styles.orderSuccessSubtitle}>
-                        KOT dispatched to kitchen
-                      </Text>
+                      <Text style={styles.orderSuccessSubtitle}>{t("KOT dispatched to kitchen")}</Text>
                     </View>
                   </View>
 
@@ -887,7 +933,7 @@ export const POSScreen: React.FC = () => {
             <View style={styles.dropdownModalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Feather name="grid" size={16} color={COLORS.primary} />
-                <Text style={styles.dropdownModalTitle}>Select Category</Text>
+                <Text style={styles.dropdownModalTitle}>{t("Select Category")}</Text>
               </View>
               <TouchableOpacity onPress={() => setCategoryDropdownVisible(false)} style={styles.dropdownCloseBtn}>
                 <Feather name="x" size={16} color={COLORS.textSecondary} />

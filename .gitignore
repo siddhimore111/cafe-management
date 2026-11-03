@@ -3,3 +3,6 @@ Hotel-Billing/dist/
 Hotel-Billing/node_modules/
 cafe-mobile-app/node_modules/
 cafe-mobile-app/.expo/
+.agents/
+*.skills-lock.json
+skills-lock.json

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
-import i18n, { getCurrentLanguageCode, LanguageCode } from '../i18n';
+import i18n, { getCurrentLanguageCode, LanguageCode, translateText } from '../i18n';
 
 const DYNAMIC_CACHE_STORAGE_KEY = '@cafe_dynamic_translations_v2';
 
@@ -284,6 +284,12 @@ export const getDynamicTranslation = (
   const staticMatch = STATIC_CAFE_DICTIONARY[lower];
   if (staticMatch && staticMatch[lang]) {
     return staticMatch[lang];
+  }
+
+  // 1b. Check comprehensive app dictionary
+  const appMatch = translateText(clean, lang);
+  if (appMatch && appMatch !== clean) {
+    return appMatch;
   }
 
   // 2. Check memory cache

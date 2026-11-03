@@ -1,3 +1,4 @@
+import { useAppTranslation } from '../i18n';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -17,17 +18,20 @@ import { useAuth } from '../context/AuthContext';
 import { tableService, orderService } from '../services/cafeApi';
 import { CafeTable, TableStatus } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
+import { toast } from '../services/cafeToastService';
+import { isNonEmpty, isValidPhone } from '../utils/validation';
+import { TablesSkeleton } from '../components/CafeSkeleton';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING, TABLE_STATUS_COLOR } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
+
 import { useDynamicTranslate } from '../services/dynamicTranslateService';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable, GsapPulse, GsapModalContent } from '../components/GsapScreenWrapper';
 
 export const TablesScreen: React.FC = () => {
   const { businessId, token } = useAuth();
   const navigation = useNavigation<any>();
-  const { t } = useTranslation();
+  const { t } = useAppTranslation();
   const { dt } = useDynamicTranslate();
 
   const [tables, setTables] = useState<CafeTable[]>([]);
@@ -67,6 +71,12 @@ export const TablesScreen: React.FC = () => {
     loadTables();
   }, [loadTables, token]);
 
+  useFocusEffect(
+    useCallback(() => {
+      loadTables();
+    }, [loadTables])
+  );
+
   const onRefresh = () => {
     setRefreshing(true);
     loadTables();
@@ -100,41 +110,58 @@ export const TablesScreen: React.FC = () => {
   };
 
   const submitReservation = async () => {
-    if (!targetTable || !guestName.trim()) {
-      Alert.alert('Required', 'Please enter guest name.');
+    if (!targetTable) {
+      toast.warning('Please select a table to reserve.');
+      return;
+    }
+    if (!isNonEmpty(guestName, 2)) {
+      toast.warning('Guest name must be at least 2 characters.');
+      return;
+    }
+    if (guestPhone.trim() && !isValidPhone(guestPhone)) {
+      toast.warning('Please enter a valid 10-digit phone number.');
+      return;
+    }
+    const guests = parseInt(guestCount, 10);
+    if (isNaN(guests) || guests < 1 || guests > 50) {
+      toast.warning('Guest count must be between 1 and 50.');
+      return;
+    }
+    if (!reserveTime.trim()) {
+      toast.warning('Please select a reservation time.');
       return;
     }
 
     try {
       await tableService.updateTableStatus(targetTable.id, 'RESERVED', {
-        note: `Reserved for ${guestName} (${guestPhone || 'No Phone'}) at ${reserveTime}`,
-        guests: parseInt(guestCount, 10) || 2,
+        note: `Reserved for ${guestName.trim()} (${guestPhone.trim() || 'No Phone'}) at ${reserveTime}`,
+        guests,
         time: reserveTime,
       });
-      Alert.alert('Success', `Table ${targetTable.tableNumber} is now reserved!`);
+      toast.saved(`Table ${targetTable.tableNumber} reserved`);
       setReserveModalVisible(false);
       setGuestName('');
       setGuestPhone('');
       loadTables();
     } catch (e: any) {
-      Alert.alert('Reservation Failed', e.message);
+      toast.error(e.message || 'Reservation Failed');
     }
   };
 
   const submitTransfer = async () => {
     if (!targetTable || !transferTargetId) {
-      Alert.alert('Select Table', 'Please select destination table.');
+      toast.warning('Please select destination table.');
       return;
     }
 
     try {
       await tableService.transferTable(targetTable.id, transferTargetId);
-      Alert.alert('Success', `Transferred table ${targetTable.tableNumber}`);
+      toast.edited(`Table ${targetTable.tableNumber} transferred`);
       setTransferModalVisible(false);
       setTransferTargetId(null);
       loadTables();
     } catch (e: any) {
-      Alert.alert('Transfer Failed', e.message);
+      toast.error(e.message || 'Transfer Failed');
     }
   };
 
@@ -175,16 +202,13 @@ export const TablesScreen: React.FC = () => {
 
       {/* Tables Grid */}
       {loading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>Loading tables...</Text>
-        </View>
+        <TablesSkeleton />
       ) : filteredTables.length === 0 ? (
         <View style={styles.centerContainer}>
           <Feather name="grid" size={48} color={COLORS.textPlaceholder} />
-          <Text style={styles.emptyTitle}>No tables found</Text>
+          <Text style={styles.emptyTitle}>{t("No tables found")}</Text>
           <GsapPressable style={styles.retryBtn} onPress={loadTables}>
-            <Text style={styles.retryBtnText}>Reload Floor</Text>
+            <Text style={styles.retryBtnText}>{t("Reload Floor")}</Text>
           </GsapPressable>
         </View>
       ) : (
@@ -246,7 +270,7 @@ export const TablesScreen: React.FC = () => {
                     </View>
                   ) : (
                     <View style={styles.tapActionRow}>
-                      <Text style={styles.tapActionText}>Tap to order</Text>
+                      <Text style={styles.tapActionText}>{t("Tap to order")}</Text>
                       <Feather name="arrow-right" size={12} color={COLORS.primary} />
                     </View>
                   )}
@@ -341,9 +365,7 @@ export const TablesScreen: React.FC = () => {
                   <View style={styles.sheetBody}>
                     <View style={styles.sheetInfoBox}>
                       <Feather name="check-circle" size={16} color={COLORS.success} />
-                      <Text style={styles.sheetInfoText}>
-                        Table is vacant and ready for guests.
-                      </Text>
+                      <Text style={styles.sheetInfoText}>{t("Table is vacant and ready for guests.")}</Text>
                     </View>
 
                     <View style={styles.sheetActionsStack}>
@@ -356,7 +378,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="coffee" size={18} color="#FFFFFF" />
-                        <Text style={styles.sheetActionBtnPrimaryText}>Take Order (Live POS)</Text>
+                        <Text style={styles.sheetActionBtnPrimaryText}>{t("Take Order (Live POS)")}</Text>
                       </GsapPressable>
 
                       <GsapPressable
@@ -369,7 +391,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="calendar" size={18} color={COLORS.primary} />
-                        <Text style={styles.sheetActionBtnSecondaryText}>Reserve Table</Text>
+                        <Text style={styles.sheetActionBtnSecondaryText}>{t("Reserve Table")}</Text>
                       </GsapPressable>
                     </View>
                   </View>
@@ -401,7 +423,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="plus-circle" size={18} color="#FFFFFF" />
-                        <Text style={styles.sheetActionBtnPrimaryText}>View / Add Items (POS)</Text>
+                        <Text style={styles.sheetActionBtnPrimaryText}>{t("View / Add Items (POS)")}</Text>
                       </GsapPressable>
 
                       <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -415,7 +437,7 @@ export const TablesScreen: React.FC = () => {
                           }}
                         >
                           <Feather name="shuffle" size={16} color={COLORS.primary} />
-                          <Text style={styles.sheetActionBtnSecondaryText}>Transfer Table</Text>
+                          <Text style={styles.sheetActionBtnSecondaryText}>{t("Transfer Table")}</Text>
                         </GsapPressable>
 
                         <GsapPressable
@@ -426,9 +448,7 @@ export const TablesScreen: React.FC = () => {
                           }}
                         >
                           <Feather name="credit-card" size={16} color={COLORS.success} />
-                          <Text style={[styles.sheetActionBtnSecondaryText, { color: COLORS.success }]}>
-                            Settle Bill
-                          </Text>
+                          <Text style={[styles.sheetActionBtnSecondaryText, { color: COLORS.success }]}>{t("Settle Bill")}</Text>
                         </GsapPressable>
                       </View>
                     </View>
@@ -459,7 +479,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="check-circle" size={18} color="#FFFFFF" />
-                        <Text style={styles.sheetActionBtnPrimaryText}>Seat Guests & Take Order</Text>
+                        <Text style={styles.sheetActionBtnPrimaryText}>{t("Seat Guests & Take Order")}</Text>
                       </GsapPressable>
 
                       <GsapPressable
@@ -472,9 +492,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="x-circle" size={18} color={COLORS.error} />
-                        <Text style={[styles.sheetActionBtnSecondaryText, { color: COLORS.error }]}>
-                          Release Reservation
-                        </Text>
+                        <Text style={[styles.sheetActionBtnSecondaryText, { color: COLORS.error }]}>{t("Release Reservation")}</Text>
                       </GsapPressable>
                     </View>
                   </View>
@@ -484,9 +502,7 @@ export const TablesScreen: React.FC = () => {
                   <View style={styles.sheetBody}>
                     <View style={styles.sheetInfoBox}>
                       <Feather name="alert-circle" size={16} color="#6B7280" />
-                      <Text style={styles.sheetInfoText}>
-                        Table is being cleaned and prepared.
-                      </Text>
+                      <Text style={styles.sheetInfoText}>{t("Table is being cleaned and prepared.")}</Text>
                     </View>
 
                     <View style={styles.sheetActionsStack}>
@@ -500,7 +516,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="check" size={18} color="#FFFFFF" />
-                        <Text style={styles.sheetActionBtnPrimaryText}>Mark Clean & Available</Text>
+                        <Text style={styles.sheetActionBtnPrimaryText}>{t("Mark Clean & Available")}</Text>
                       </GsapPressable>
                     </View>
                   </View>
@@ -526,7 +542,7 @@ export const TablesScreen: React.FC = () => {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Guest Name *</Text>
+              <Text style={styles.inputLabel}>{t("Guest Name *")}</Text>
               <TextInput
                 style={styles.textInput}
                 placeholder="e.g. Rahul Sharma"
@@ -537,7 +553,7 @@ export const TablesScreen: React.FC = () => {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Contact Phone</Text>
+              <Text style={styles.inputLabel}>{t("Contact Phone")}</Text>
               <TextInput
                 style={styles.textInput}
                 placeholder="10-digit mobile number"
@@ -550,7 +566,7 @@ export const TablesScreen: React.FC = () => {
 
             <View style={styles.rowInputs}>
               <View style={[styles.inputGroup, { flex: 1 }]}>
-                <Text style={styles.inputLabel}>Guests</Text>
+                <Text style={styles.inputLabel}>{t("Guests")}</Text>
                 <TextInput
                   style={styles.textInput}
                   keyboardType="numeric"
@@ -559,7 +575,7 @@ export const TablesScreen: React.FC = () => {
                 />
               </View>
               <View style={[styles.inputGroup, { flex: 1 }]}>
-                <Text style={styles.inputLabel}>Time</Text>
+                <Text style={styles.inputLabel}>{t("Time")}</Text>
                 <TextInput
                   style={styles.textInput}
                   placeholder="19:30"
@@ -571,7 +587,7 @@ export const TablesScreen: React.FC = () => {
             </View>
 
             <TouchableOpacity style={styles.saveReserveBtn} onPress={submitReservation}>
-              <Text style={styles.saveReserveText}>Confirm Reservation</Text>
+              <Text style={styles.saveReserveText}>{t("Confirm Reservation")}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -584,14 +600,14 @@ export const TablesScreen: React.FC = () => {
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Transfer {targetTable?.tableNumber}</Text>
-                <Text style={styles.modalSubtitle}>Move active order to another empty table</Text>
+                <Text style={styles.modalSubtitle}>{t("Move active order to another empty table")}</Text>
               </View>
               <TouchableOpacity onPress={() => setTransferModalVisible(false)}>
                 <Feather name="x" size={22} color={COLORS.textPrimary} />
               </TouchableOpacity>
             </View>
 
-            <Text style={[styles.inputLabel, { marginBottom: 8 }]}>Select Destination Table:</Text>
+            <Text style={[styles.inputLabel, { marginBottom: 8 }]}>{t("Select Destination Table:")}</Text>
             <ScrollView style={{ maxHeight: 200 }}>
               {tables
                 .filter((t) => t.id !== targetTable?.id && t.status === 'AVAILABLE')
@@ -621,7 +637,7 @@ export const TablesScreen: React.FC = () => {
               disabled={!transferTargetId}
               onPress={submitTransfer}
             >
-              <Text style={styles.saveReserveText}>Execute Table Transfer</Text>
+              <Text style={styles.saveReserveText}>{t("Execute Table Transfer")}</Text>
             </TouchableOpacity>
           </View>
         </View>

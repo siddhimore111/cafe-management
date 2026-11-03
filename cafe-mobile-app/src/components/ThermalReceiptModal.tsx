@@ -437,7 +437,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                   <Text style={styles.payVal}>₹{grandTotal}</Text>
                 </View>
 
-                {method === 'CASH' && paymentInfo?.tendered ? (
+                {(method.toUpperCase().includes('CASH') || (paymentInfo?.method && paymentInfo.method.toUpperCase().includes('CASH'))) && paymentInfo?.tendered ? (
                   <>
                     <View style={styles.payRow}>
                       <Text style={styles.paySubLabel}>Cash Tendered:</Text>

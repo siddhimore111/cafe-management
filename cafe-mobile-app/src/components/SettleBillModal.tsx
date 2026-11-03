@@ -1,4 +1,6 @@
+import { useAppTranslation } from '../i18n';
 import React, { useState, useEffect, useMemo } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View,
   Text,
@@ -12,12 +14,13 @@ import {
   Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { CafeBill, CafeSettingsConfig, PaymentMethod } from '../types';
+import { CafeBill, CafeSettingsConfig, CafePaymentMethodConfig, PaymentMethod } from '../types';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { billService, paymentService, tableService } from '../services/cafeApi';
 import { GsapPressable } from './GsapScreenWrapper';
 import { printBillHardware } from '../services/hardwarePrintService';
 import { bluetoothThermalService } from '../services/bluetoothThermalPrinterService';
+import { toast } from '../services/cafeToastService';
 
 interface SettleBillModalProps {
   visible: boolean;
@@ -56,6 +59,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
   onSuccess,
   onPrint,
 }) => {
+  const { t } = useAppTranslation();
   // Discount State
   const [discountType, setDiscountType] = useState<'PERCENT' | 'FLAT'>('PERCENT');
   const [discountValue, setDiscountValue] = useState<string>('');
@@ -147,65 +151,141 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
     };
   }, [bill, discountType, discountValue, settings]);
 
-  // Set default cash tendered when computed total changes
-  useEffect(() => {
-    if (computed.grandTotal > 0 && (!cashTendered || selectedMethod === 'CASH')) {
-      setCashTendered(String(Math.ceil(computed.grandTotal)));
-    }
-  }, [computed.grandTotal]);
+  const [localPaymentMethods, setLocalPaymentMethods] = useState<CafePaymentMethodConfig[]>([]);
 
-  // Change Return for Cash
-  const changeReturn = useMemo(() => {
-    if (selectedMethod !== 'CASH') return 0;
-    const tendered = parseFloat(cashTendered) || 0;
-    return Math.max(0, tendered - computed.grandTotal);
-  }, [selectedMethod, cashTendered, computed.grandTotal]);
+  // Load latest payment methods from local storage or settings prop
+  useEffect(() => {
+    if (visible) {
+      if (Array.isArray(settings?.paymentMethodItems) && settings.paymentMethodItems.length > 0) {
+        setLocalPaymentMethods(settings.paymentMethodItems);
+      } else {
+        AsyncStorage.getItem(`@cafe_payment_methods_${businessId || 1}`)
+          .then((stored) => {
+            if (stored) {
+              try {
+                const parsed = JSON.parse(stored);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                  setLocalPaymentMethods(parsed);
+                }
+              } catch {}
+            }
+          })
+          .catch(() => null);
+      }
+    }
+  }, [visible, settings?.paymentMethodItems, businessId]);
+
+  const effectiveMethodItems = useMemo(() => {
+    if (Array.isArray(settings?.paymentMethodItems) && settings.paymentMethodItems.length > 0) {
+      return settings.paymentMethodItems;
+    }
+    if (localPaymentMethods.length > 0) {
+      return localPaymentMethods;
+    }
+    return null;
+  }, [settings?.paymentMethodItems, localPaymentMethods]);
 
   const availableMethods = useMemo(() => {
-    if (Array.isArray(settings?.paymentMethodItems) && settings.paymentMethodItems.length > 0) {
-      const active = settings.paymentMethodItems.filter((m) => m.enabled);
+    if (effectiveMethodItems && effectiveMethodItems.length > 0) {
+      const active = effectiveMethodItems.filter((m) => m.enabled);
       if (active.length > 0) {
         return active.map((m) => {
           const lower = m.name.toLowerCase();
           let icon: keyof typeof Feather.glyphMap = 'tag';
-          let methodId: PaymentMethod = 'CASH';
+          let methodId: string = m.id || m.name.toUpperCase().replace(/\s+/g, '_');
           if (lower.includes('cash')) {
             icon = 'dollar-sign';
-            methodId = 'CASH';
           } else if (lower.includes('upi') || lower.includes('qr')) {
             icon = 'smartphone';
-            methodId = 'UPI';
           } else if (lower.includes('card') || lower.includes('pos')) {
             icon = 'credit-card';
-            methodId = 'CARD';
           } else if (lower.includes('wallet')) {
             icon = 'briefcase';
-            methodId = 'WALLET';
           } else if (lower.includes('due') || lower.includes('khata')) {
             icon = 'clock';
-            methodId = 'DUE';
+          } else if (lower.includes('cheque') || lower.includes('check')) {
+            icon = 'file-text';
+          } else if (lower.includes('bank') || lower.includes('neft')) {
+            icon = 'home';
           } else {
             icon = 'tag';
-            methodId = (m.name.toUpperCase().replace(/\s+/g, '_') as PaymentMethod);
           }
           return { id: methodId, label: m.name, icon };
         });
       }
     }
+
+    // Fallback 1: check settings.paymentMethods or settings.onlinePaymentMethods
+    const legacy = settings?.paymentMethods || settings?.onlinePaymentMethods;
+    if (Array.isArray(legacy) && legacy.length > 0) {
+      return legacy.map((name) => {
+        const lower = name.toLowerCase();
+        let icon: keyof typeof Feather.glyphMap = 'tag';
+        let methodId = name.toUpperCase().replace(/\s+/g, '_');
+        if (lower.includes('cash')) icon = 'dollar-sign';
+        else if (lower.includes('upi') || lower.includes('qr')) icon = 'smartphone';
+        else if (lower.includes('card') || lower.includes('pos')) icon = 'credit-card';
+        else if (lower.includes('wallet')) icon = 'briefcase';
+        else if (lower.includes('due') || lower.includes('khata')) icon = 'clock';
+        return { id: methodId, label: name, icon };
+      });
+    }
+
+    // Default fallback
     return [
-      { id: 'CASH' as PaymentMethod, label: 'Cash', icon: 'dollar-sign' as const },
-      { id: 'UPI' as PaymentMethod, label: 'UPI / QR', icon: 'smartphone' as const },
-      { id: 'CARD' as PaymentMethod, label: 'Card / POS', icon: 'credit-card' as const },
-      { id: 'WALLET' as PaymentMethod, label: 'Digital Wallet', icon: 'briefcase' as const },
-      { id: 'DUE' as PaymentMethod, label: 'Credit / Due', icon: 'clock' as const },
+      { id: 'CASH', label: 'Cash in Till', icon: 'dollar-sign' as const },
+      { id: 'UPI', label: 'UPI / QR Code', icon: 'smartphone' as const },
+      { id: 'CARD', label: 'Card (POS Machine)', icon: 'credit-card' as const },
+      { id: 'WALLET', label: 'Digital Wallets', icon: 'briefcase' as const },
+      { id: 'DUE', label: 'Khata / Due', icon: 'clock' as const },
     ];
-  }, [settings?.paymentMethodItems]);
+  }, [effectiveMethodItems, settings?.paymentMethods, settings?.onlinePaymentMethods]);
+
+  // Auto-select first available method if selectedMethod is not available
+  useEffect(() => {
+    if (availableMethods.length > 0) {
+      const isAvailable = availableMethods.some((m) => m.id === selectedMethod);
+      if (!isAvailable) {
+        setSelectedMethod(availableMethods[0].id as PaymentMethod);
+      }
+    }
+  }, [availableMethods]);
+
+  const activeMethodObj = useMemo(() => {
+    return availableMethods.find((m) => m.id === selectedMethod) || availableMethods[0];
+  }, [availableMethods, selectedMethod]);
+
+  const isCash = useMemo(() => {
+    const idStr = String(selectedMethod || '').toUpperCase();
+    const labelStr = String(activeMethodObj?.label || '').toUpperCase();
+    return idStr.includes('CASH') || labelStr.includes('CASH');
+  }, [selectedMethod, activeMethodObj]);
+
+  const isUpi = useMemo(() => {
+    const idStr = String(selectedMethod || '').toUpperCase();
+    const labelStr = String(activeMethodObj?.label || '').toUpperCase();
+    return idStr.includes('UPI') || idStr.includes('QR') || labelStr.includes('UPI') || labelStr.includes('QR');
+  }, [selectedMethod, activeMethodObj]);
+
+  // Set default cash tendered when computed total changes
+  useEffect(() => {
+    if (computed.grandTotal > 0 && (!cashTendered || isCash)) {
+      setCashTendered(String(Math.ceil(computed.grandTotal)));
+    }
+  }, [computed.grandTotal, isCash]);
+
+  // Change Return for Cash
+  const changeReturn = useMemo(() => {
+    if (!isCash) return 0;
+    const tendered = parseFloat(cashTendered) || 0;
+    return Math.max(0, tendered - computed.grandTotal);
+  }, [isCash, cashTendered, computed.grandTotal]);
 
   const handleProcessPayment = async () => {
     if (!bill) return;
 
     // Validate Cash Tendered
-    if (selectedMethod === 'CASH') {
+    if (isCash) {
       const tendered = parseFloat(cashTendered) || 0;
       if (tendered < computed.grandTotal) {
         setValidationError(`Cash received (₹${tendered}) cannot be less than Grand Total (₹${computed.grandTotal}).`);
@@ -246,6 +326,8 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
         }
       }
 
+      const methodToSave = activeMethodObj?.label || selectedMethod;
+
       // 1. Process payment with full payload
       try {
         await paymentService.processPayment({
@@ -253,7 +335,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
           orderId: bill.orderId,
           billId: activeBillId,
           amount: computed.grandTotal,
-          paymentMethod: selectedMethod,
+          paymentMethod: methodToSave,
           transactionRef: transactionRef.trim() || undefined,
           customerName: bill.customerName || undefined,
           notes: paymentNotes.trim() || undefined,
@@ -263,7 +345,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
         });
       } catch (payErr) {
         console.warn('processPayment fallback to payBill:', payErr);
-        await billService.payBill(activeBillId, selectedMethod).catch(() => null);
+        await billService.payBill(activeBillId, methodToSave).catch(() => null);
       }
 
       // 2. Free up table if occupied
@@ -283,16 +365,16 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
         serviceChargeAmount: computed.serviceChargeAmount,
         roundOff: computed.roundOff,
         grandTotal: computed.grandTotal,
-        paymentMethod: selectedMethod,
+        paymentMethod: methodToSave,
         status: 'PAID',
         paidAt: new Date().toISOString(),
       };
 
       const paymentReceiptInfo = {
-        method: selectedMethod,
+        method: methodToSave,
         amount: computed.grandTotal,
-        tendered: selectedMethod === 'CASH' ? parseFloat(cashTendered) || computed.grandTotal : undefined,
-        change: selectedMethod === 'CASH' ? changeReturn : undefined,
+        tendered: isCash ? parseFloat(cashTendered) || computed.grandTotal : undefined,
+        change: isCash ? changeReturn : undefined,
         txnRef: transactionRef.trim() || undefined,
       };
 
@@ -308,7 +390,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
       onClose();
       onSuccess(settledBillRecord, paymentReceiptInfo);
     } catch (e: any) {
-      Alert.alert('Settlement Notice', e.message || 'Payment recorded successfully.');
+      toast.error(e.message || 'Payment recording failed.');
       onClose();
     } finally {
       setIsProcessing(false);
@@ -318,11 +400,13 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
   const handlePrintBill = async () => {
     if (!bill) return;
 
+    const methodToPrint = activeMethodObj?.label || selectedMethod;
+
     const currentPayInfo = {
-      method: selectedMethod,
+      method: methodToPrint,
       amount: computed.grandTotal,
-      tendered: selectedMethod === 'CASH' && cashTendered ? parseFloat(cashTendered) : undefined,
-      change: selectedMethod === 'CASH' ? changeReturn : undefined,
+      tendered: isCash && cashTendered ? parseFloat(cashTendered) : undefined,
+      change: isCash ? changeReturn : undefined,
       txnRef: transactionRef.trim() || undefined,
     };
 
@@ -337,7 +421,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
       serviceChargeAmount: computed.serviceChargeAmount,
       roundOff: computed.roundOff,
       grandTotal: computed.grandTotal,
-      paymentMethod: selectedMethod,
+      paymentMethod: methodToPrint,
     };
 
     if (onPrint) {
@@ -364,16 +448,13 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
       );
 
       if (res?.success) {
-        Alert.alert(
-          'Receipt Printed 🖨️',
-          `Invoice #${bill.billNumber} printed on ${res.printerUsed || 'thermal printer'}!`
-        );
+        toast.saved(`Invoice #${bill.billNumber} printed on ${res.printerUsed || 'thermal printer'}`);
       } else {
-        Alert.alert('Printer Offline / Warning', res?.message || 'Printer failed to respond.');
+        toast.warning(res?.message || 'Printer failed to respond.');
       }
     } catch (e: any) {
       console.warn('Hardware print error:', e);
-      Alert.alert('Print Error', e?.message || 'Could not connect to counter hardware printer.');
+      toast.error(e?.message || 'Could not connect to counter hardware printer.');
     } finally {
       setIsPrinting(false);
     }
@@ -420,7 +501,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
               {computed.discountAmount > 0 ? (
                 <View style={[styles.summaryRow, { marginTop: 2 }]}>
-                  <Text style={styles.taxableLabel}>Net Taxable Base:</Text>
+                  <Text style={styles.taxableLabel}>{t("Net Taxable Base:")}</Text>
                   <Text style={styles.taxableVal}>₹{computed.taxable.toFixed(2)}</Text>
                 </View>
               ) : null}
@@ -441,7 +522,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
               {computed.roundOff !== 0 ? (
                 <View style={[styles.summaryRow, { marginTop: 4 }]}>
-                  <Text style={styles.summarySubLabel}>Round-Off:</Text>
+                  <Text style={styles.summarySubLabel}>{t("Round-Off:")}</Text>
                   <Text style={styles.summarySubVal}>
                     {computed.roundOff >= 0 ? '+' : ''}₹{computed.roundOff.toFixed(2)}
                   </Text>
@@ -451,7 +532,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
               <View style={styles.dashedLine} />
 
               <View style={styles.grandTotalRow}>
-                <Text style={styles.grandTotalLabel}>Grand Total Due:</Text>
+                <Text style={styles.grandTotalLabel}>{t("Grand Total Due:")}</Text>
                 <Text style={styles.grandTotalVal}>₹{computed.grandTotal.toFixed(2)}</Text>
               </View>
             </View>
@@ -461,7 +542,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
               <View style={styles.dmHeader}>
                 <View style={styles.dmTitleRow}>
                   <Feather name="tag" size={16} color="#9B620C" />
-                  <Text style={styles.dmTitle}>Special Discount / Concession</Text>
+                  <Text style={styles.dmTitle}>{t("Special Discount / Concession")}</Text>
                 </View>
                 {computed.discountAmount > 0 ? (
                   <View style={styles.savedBadge}>
@@ -485,9 +566,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                     style={[styles.modeBtn, discountType === 'FLAT' && styles.modeBtnActive]}
                     onPress={() => setDiscountType('FLAT')}
                   >
-                    <Text style={[styles.modeBtnText, discountType === 'FLAT' && styles.modeBtnTextActive]}>
-                      ₹ Flat
-                    </Text>
+                    <Text style={[styles.modeBtnText, discountType === 'FLAT' && styles.modeBtnTextActive]}>{t("₹ Flat")}</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -506,7 +585,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
               {/* Quick Preset Buttons */}
               <View style={styles.presetsRow}>
-                <Text style={styles.quickLabel}>Quick:</Text>
+                <Text style={styles.quickLabel}>{t("Quick:")}</Text>
                 {(discountType === 'PERCENT' ? [5, 10, 15, 20] : [25, 50, 100, 200]).map((val) => {
                   const isSelected = discountValue === String(val);
                   return (
@@ -529,7 +608,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                       setDiscountReason('');
                     }}
                   >
-                    <Text style={styles.clearBtnText}>Clear</Text>
+                    <Text style={styles.clearBtnText}>{t("Clear")}</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -548,7 +627,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
             <View style={styles.methodSection}>
               <View style={styles.methodTitleRow}>
                 <Feather name="credit-card" size={16} color="#332218" />
-                <Text style={styles.methodTitle}>Select Payment Method Tag *</Text>
+                <Text style={styles.methodTitle}>{t("Select Payment Method Tag *")}</Text>
               </View>
 
               <View style={styles.methodGrid}>
@@ -576,9 +655,9 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
             </View>
 
             {/* Contextual Input Based on Method */}
-            {selectedMethod === 'CASH' ? (
+            {isCash ? (
               <View style={styles.cashContextBox}>
-                <Text style={styles.cashBoxLabel}>Cash Received (₹)</Text>
+                <Text style={styles.cashBoxLabel}>{t("Cash Received (₹)")}</Text>
                 <TextInput
                   style={styles.cashInput}
                   keyboardType="numeric"
@@ -611,18 +690,16 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
                 {/* Change Return */}
                 <View style={styles.changeReturnRow}>
-                  <Text style={styles.changeReturnLabel}>Change to Return:</Text>
+                  <Text style={styles.changeReturnLabel}>{t("Change to Return:")}</Text>
                   <Text style={styles.changeReturnVal}>₹{Math.round(changeReturn)}</Text>
                 </View>
               </View>
-            ) : null}
-
-            {selectedMethod === 'UPI' ? (
+            ) : isUpi ? (
               <View style={styles.upiContextBox}>
                 <View style={styles.upiRow}>
                   <Feather name="smartphone" size={24} color="#1D4ED8" />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.upiTitle}>Scan Dynamic UPI QR</Text>
+                    <Text style={styles.upiTitle}>{t("Scan Dynamic UPI QR")}</Text>
                     <Text style={styles.upiSub}>
                       VPA: {settings?.phone ? `${settings.phone}@upi` : 'cafe@okaxis'}
                     </Text>
@@ -636,23 +713,21 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                   onChangeText={setTransactionRef}
                 />
               </View>
-            ) : null}
-
-            {selectedMethod === 'CARD' ? (
+            ) : (
               <View style={styles.cardContextBox}>
                 <TextInput
                   style={styles.refInput}
-                  placeholder="Card Slip / Transaction Ref (Optional)"
+                  placeholder={`${activeMethodObj?.label || 'Transaction'} Reference / Slip # (Optional)`}
                   placeholderTextColor="#A8998C"
                   value={transactionRef}
                   onChangeText={setTransactionRef}
                 />
               </View>
-            ) : null}
+            )}
 
             {/* Settlement Notes */}
             <View style={styles.notesBox}>
-              <Text style={styles.notesLabel}>Settlement Notes (Optional)</Text>
+              <Text style={styles.notesLabel}>{t("Settlement Notes (Optional)")}</Text>
               <TextInput
                 style={styles.notesInput}
                 placeholder="e.g. Split with table guest, tips, discount note..."
@@ -684,7 +759,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
               ) : (
                 <>
                   <Feather name="printer" size={16} color="#332218" />
-                  <Text style={styles.printBtnText}>Print</Text>
+                  <Text style={styles.printBtnText}>{t("Print")}</Text>
                 </>
               )}
             </TouchableOpacity>

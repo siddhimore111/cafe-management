@@ -1,3 +1,4 @@
+import { useAppTranslation } from '../i18n';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -11,19 +12,34 @@ import {
   TextInput,
   Alert,
   ScrollView,
+  Platform,
+  Share,
 } from 'react-native';
+import * as Print from 'expo-print';
 import { useAuth } from '../context/AuthContext';
-import { billService, settingsService, tableService, orderService, paymentService } from '../services/cafeApi';
+import { billService, settingsService, tableService, orderService, paymentService, addSettingsChangeListener } from '../services/cafeApi';
 import { CafeBill, CafeSettingsConfig, CafeTable, CafeOrder } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
+import { toast } from '../services/cafeToastService';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable, GsapPulse } from '../components/GsapScreenWrapper';
 import { SettleBillModal } from '../components/SettleBillModal';
 import { ThermalReceiptModal } from '../components/ThermalReceiptModal';
+import { PaymentsSkeleton } from '../components/CafeSkeleton';
+
+export type DateFilter = 'Today' | 'Week' | 'Month' | 'Custom Range';
+
+const DATE_FILTER_OPTIONS: { key: DateFilter; label: string; subtitle: string; icon: keyof typeof Feather.glyphMap }[] = [
+  { key: 'Today', label: 'Today', subtitle: "Current day's live billing", icon: 'clock' },
+  { key: 'Week', label: 'Week', subtitle: 'Last 7 days records', icon: 'calendar' },
+  { key: 'Month', label: 'Month', subtitle: 'This month records', icon: 'archive' },
+  { key: 'Custom Range', label: 'Custom Range', subtitle: 'Select starting to ending date', icon: 'edit-3' },
+];
 
 export const PaymentsScreen: React.FC = () => {
+  const { t } = useAppTranslation();
   const navigation = useNavigation<any>();
   const { businessId, token } = useAuth();
   const [bills, setBills] = useState<CafeBill[]>([]);
@@ -31,9 +47,28 @@ export const PaymentsScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Filters
-  const [filterStatus, setFilterStatus] = useState<'ALL' | 'PAID' | 'PENDING'>('ALL');
+  // Status & Search Filters
+  const [filterStatus, setFilterStatus] = useState<'ALL' | 'PAID' | 'PENDING'>('PENDING');
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterDropdownOpen, setFilterDropdownOpen] = useState(false);
+
+  // Date Filter & Custom Range
+  const [dateFilter, setDateFilter] = useState<DateFilter>('Today');
+  const [customStartDate, setCustomStartDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 7);
+    return d.toISOString().split('T')[0];
+  });
+  const [customEndDate, setCustomEndDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
+  const [tempStartDate, setTempStartDate] = useState(customStartDate);
+  const [tempEndDate, setTempEndDate] = useState(customEndDate);
+  const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
+  const [customDateModalVisible, setCustomDateModalVisible] = useState(false);
+
+  // Download & Export States
+  const [downloadModalVisible, setDownloadModalVisible] = useState(false);
+  const [downloadScope, setDownloadScope] = useState<'ALL' | 'PAID' | 'PENDING'>('ALL');
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
   // Settlement & Receipt Modal State
   const [selectedBillToPay, setSelectedBillToPay] = useState<CafeBill | null>(null);
@@ -196,7 +231,45 @@ export const PaymentsScreen: React.FC = () => {
         }
       }
 
-      setBills([...syntheticBills, ...existingBills]);
+      const combinedBills = [...syntheticBills, ...existingBills];
+
+      // DEDUPLICATION: Prevent duplicate payment receipt entries
+      // For pending Dine-In bills on tables: keep only the latest/consolidated active bill per table
+      const finalBillsMap = new Map<string, CafeBill>();
+      const pendingTableMap = new Map<string, CafeBill>();
+
+      for (const b of combinedBills) {
+        const isPending = b.status !== 'PAID';
+        if (isPending && b.orderType === 'DINE_IN' && b.tableNumber) {
+          const tableKey = String(b.tableNumber).trim().toUpperCase();
+          const existingPending = pendingTableMap.get(tableKey);
+          if (!existingPending) {
+            pendingTableMap.set(tableKey, b);
+          } else {
+            if ((b.grandTotal || 0) >= (existingPending.grandTotal || 0)) {
+              pendingTableMap.set(tableKey, b);
+            }
+          }
+        }
+      }
+
+      for (const b of combinedBills) {
+        const isPending = b.status !== 'PAID';
+        if (isPending && b.orderType === 'DINE_IN' && b.tableNumber) {
+          const tableKey = String(b.tableNumber).trim().toUpperCase();
+          const chosen = pendingTableMap.get(tableKey);
+          if (chosen && chosen.id === b.id) {
+            finalBillsMap.set(String(b.id), b);
+          }
+        } else {
+          const uniqueKey = b.orderId ? `order_${b.orderId}` : String(b.id);
+          if (!finalBillsMap.has(uniqueKey)) {
+            finalBillsMap.set(uniqueKey, b);
+          }
+        }
+      }
+
+      setBills(Array.from(finalBillsMap.values()));
     } catch (e) {
       console.warn('Failed to load bills', e);
     } finally {
@@ -211,29 +284,96 @@ export const PaymentsScreen: React.FC = () => {
     return () => clearInterval(interval);
   }, [loadData, token]);
 
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
+
+  useEffect(() => {
+    const unsub = addSettingsChangeListener((newCfg) => {
+      setSettings(newCfg);
+    });
+    return unsub;
+  }, []);
+
   const onRefresh = () => {
     setRefreshing(true);
     loadData();
   };
 
-  // KPI Calculations
+  // Date Range Calculation for Filters & Exports
+  const filterRange = useMemo(() => {
+    const now = new Date();
+    const startOfDay = (d: Date) => {
+      const dt = new Date(d);
+      dt.setHours(0, 0, 0, 0);
+      return dt.getTime();
+    };
+    const endOfDay = (d: Date) => {
+      const dt = new Date(d);
+      dt.setHours(23, 59, 59, 999);
+      return dt.getTime();
+    };
+
+    if (dateFilter === 'Today') {
+      return { start: startOfDay(now), end: endOfDay(now), label: 'Today' };
+    }
+    if (dateFilter === 'Week') {
+      const sevenDaysAgo = new Date(now.getTime() - 6 * 86400000);
+      return { start: startOfDay(sevenDaysAgo), end: endOfDay(now), label: 'Last 7 Days' };
+    }
+    if (dateFilter === 'Month') {
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+      return { start: startOfDay(firstDay), end: endOfDay(now), label: 'This Month' };
+    }
+    // Custom Range
+    const startD = new Date(customStartDate ? `${customStartDate}T00:00:00` : Date.now());
+    const endD = new Date(customEndDate ? `${customEndDate}T23:59:59` : Date.now());
+    const validStart = isNaN(startD.getTime()) ? now : startD;
+    const validEnd = isNaN(endD.getTime()) ? now : endD;
+    const sFormatted = validStart.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+    const eFormatted = validEnd.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+    return {
+      start: startOfDay(validStart),
+      end: endOfDay(validEnd),
+      label: `${sFormatted} - ${eFormatted}`,
+    };
+  }, [dateFilter, customStartDate, customEndDate]);
+
+  const isDateInRange = useCallback(
+    (dateStr?: string | null): boolean => {
+      if (!dateStr) return true;
+      const t = new Date(dateStr).getTime();
+      if (isNaN(t)) return true;
+      return t >= filterRange.start && t <= filterRange.end;
+    },
+    [filterRange]
+  );
+
+  const dateFilteredBills = useMemo(() => {
+    return bills.filter((b) => isDateInRange(b.createdAt));
+  }, [bills, isDateInRange]);
+
+  // KPI Calculations based on active date range
   const metrics = useMemo(() => {
-    const paidBills = bills.filter((b) => b.status === 'PAID');
+    const paidBills = dateFilteredBills.filter((b) => b.status === 'PAID');
     const totalCollected = paidBills.reduce((acc, b) => acc + (b.grandTotal || 0), 0);
     const cashTotal = paidBills
-      .filter((b) => b.paymentMethod === 'CASH')
+      .filter((b) => b.paymentMethod?.toUpperCase().includes('CASH'))
       .reduce((acc, b) => acc + (b.grandTotal || 0), 0);
     const upiTotal = paidBills
-      .filter((b) => b.paymentMethod === 'UPI')
+      .filter((b) => b.paymentMethod?.toUpperCase().includes('UPI') || b.paymentMethod?.toUpperCase().includes('QR'))
       .reduce((acc, b) => acc + (b.grandTotal || 0), 0);
-    const pendingCount = bills.filter((b) => b.status !== 'PAID').length;
+    const pendingCount = dateFilteredBills.filter((b) => b.status !== 'PAID').length;
+    const paidCount = paidBills.length;
 
-    return { totalCollected, cashTotal, upiTotal, pendingCount };
-  }, [bills]);
+    return { totalCollected, cashTotal, upiTotal, pendingCount, paidCount };
+  }, [dateFilteredBills]);
 
-  // Filtered Bills
+  // Filtered Bills for List Display
   const filteredBills = useMemo(() => {
-    return bills.filter((b) => {
+    return dateFilteredBills.filter((b) => {
       const isPaid = b.status === 'PAID';
       const matchStatus =
         filterStatus === 'ALL' ||
@@ -249,7 +389,281 @@ export const PaymentsScreen: React.FC = () => {
 
       return matchStatus && matchSearch;
     });
-  }, [bills, filterStatus, searchQuery]);
+  }, [dateFilteredBills, filterStatus, searchQuery]);
+
+  // Custom Date Presets
+  const handleApplyPresetDays = (days: number) => {
+    const end = new Date();
+    const start = new Date();
+    start.setDate(end.getDate() - (days - 1));
+    const sStr = start.toISOString().split('T')[0];
+    const eStr = end.toISOString().split('T')[0];
+    setTempStartDate(sStr);
+    setTempEndDate(eStr);
+    setCustomStartDate(sStr);
+    setCustomEndDate(eStr);
+    setDateFilter('Custom Range');
+    setCustomDateModalVisible(false);
+    setDateDropdownOpen(false);
+  };
+
+  const handleApplyCustomDates = () => {
+    const s = tempStartDate.trim();
+    const e = tempEndDate.trim();
+    if (!s || !e) {
+      Alert.alert('Required', 'Please enter both starting date and ending date (YYYY-MM-DD)');
+      return;
+    }
+    setCustomStartDate(s);
+    setCustomEndDate(e);
+    setDateFilter('Custom Range');
+    setCustomDateModalVisible(false);
+    setDateDropdownOpen(false);
+  };
+
+  // Report HTML generator for PDF download
+  const generatePaymentReportHtml = () => {
+    const cafeName = settings?.restaurantName || 'CAFE MANAGEMENT';
+    const address = settings?.address ? `${settings.address}, ${settings.city || ''}` : '';
+    const phone = settings?.phone || '';
+    const gstin = settings?.gstin || '';
+    const rangeLabel = dateFilter === 'Custom Range' ? filterRange.label : dateFilter;
+    const recordsToExport = dateFilteredBills.filter((b) => {
+      if (downloadScope === 'PAID') return b.status === 'PAID';
+      if (downloadScope === 'PENDING') return b.status !== 'PAID';
+      return true;
+    });
+
+    const rowsHtml = recordsToExport
+      .map((b, idx) => {
+        const isPaid = b.status === 'PAID';
+        const dateStr = b.createdAt ? new Date(b.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '-';
+        const timeStr = b.createdAt ? new Date(b.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        const orderInfo = b.orderNumber || (b.orderId ? `#${b.orderId}` : '-');
+        const tableOrType = b.tableNumber ? `Tbl ${b.tableNumber}` : b.orderType || 'DINE_IN';
+        const method = b.paymentMethod || (isPaid ? 'PAID' : 'PENDING');
+        const statusColor = isPaid ? '#166534' : '#991B1B';
+        const statusBg = isPaid ? '#DCFCE7' : '#FEE2E2';
+
+        return `
+          <tr style="border-bottom: 1px solid #E2E8F0;">
+            <td style="padding: 8px 6px; font-size: 11px; text-align: center;">${idx + 1}</td>
+            <td style="padding: 8px 6px; font-size: 11px; font-weight: 700; color: #1E293B;">${b.billNumber || `BILL-${b.id}`}</td>
+            <td style="padding: 8px 6px; font-size: 11px; color: #475569;">${orderInfo}</td>
+            <td style="padding: 8px 6px; font-size: 11px; color: #475569;">${tableOrType}</td>
+            <td style="padding: 8px 6px; font-size: 11px; color: #64748B;">${dateStr} ${timeStr}</td>
+            <td style="padding: 8px 6px; font-size: 11px; color: #475569;">${method}</td>
+            <td style="padding: 8px 6px; font-size: 10px; text-align: center;">
+              <span style="background-color: ${statusBg}; color: ${statusColor}; padding: 3px 6px; border-radius: 4px; font-weight: 700;">
+                ${isPaid ? 'PAID' : 'PENDING'}
+              </span>
+            </td>
+            <td style="padding: 8px 6px; font-size: 11px; font-weight: 800; text-align: right; color: #0F172A;">₹${Math.round(b.grandTotal || 0).toLocaleString()}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const totalAmt = recordsToExport.reduce((sum, b) => sum + (b.grandTotal || 0), 0);
+
+    return `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8" />
+        <title>Payment Records - ${rangeLabel}</title>
+        <style>
+          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 20px; color: #1E293B; background: #FFF; }
+          .header { text-align: center; border-bottom: 2px solid #8C5B3D; padding-bottom: 12px; margin-bottom: 16px; }
+          .cafe-title { font-size: 20px; font-weight: 900; color: #8C5B3D; text-transform: uppercase; margin: 0; }
+          .cafe-sub { font-size: 11px; color: #64748B; margin-top: 2px; }
+          .badge-row { display: flex; justify-content: space-between; margin-bottom: 16px; font-size: 12px; background: #F8FAFC; padding: 10px; border-radius: 6px; border: 1px solid #E2E8F0; }
+          .summary-grid { display: flex; gap: 8px; margin-bottom: 16px; }
+          .summary-card { flex: 1; background: #F1F5F9; padding: 10px; border-radius: 6px; text-align: center; }
+          .summary-val { font-size: 15px; font-weight: 800; color: #0F172A; margin-top: 3px; }
+          .summary-lbl { font-size: 10px; text-transform: uppercase; color: #64748B; font-weight: 700; }
+          table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+          th { background: #8C5B3D; color: #FFF; font-size: 11px; font-weight: 700; padding: 8px 6px; text-align: left; }
+          th.right, td.right { text-align: right; }
+          th.center, td.center { text-align: center; }
+          .footer { margin-top: 24px; font-size: 10px; color: #94A3B8; text-align: center; border-top: 1px solid #E2E8F0; padding-top: 8px; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1 class="cafe-title">${cafeName}</h1>
+          <div class="cafe-sub">${address ? address + ' • ' : ''}${phone ? 'Phone: ' + phone : ''}</div>
+          ${gstin ? `<div class="cafe-sub"><strong>GSTIN:</strong> ${gstin}</div>` : ''}
+          <div style="font-size: 13px; font-weight: 700; color: #1E293B; margin-top: 8px;">PAYMENT RECORDS REPORT</div>
+        </div>
+
+        <div class="badge-row">
+          <div><strong>Date Range:</strong> ${rangeLabel}</div>
+          <div><strong>Scope:</strong> ${downloadScope === 'ALL' ? 'All Records (Paid + Pending)' : downloadScope === 'PAID' ? 'Paid Bills Only' : 'Pending Bills Only'}</div>
+          <div><strong>Generated:</strong> ${new Date().toLocaleString('en-IN')}</div>
+        </div>
+
+        <div class="summary-grid">
+          <div class="summary-card">
+            <div class="summary-lbl">Collected</div>
+            <div class="summary-val" style="color: #166534;">₹${Math.round(metrics.totalCollected).toLocaleString()}</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-lbl">Cash Total</div>
+            <div class="summary-val">₹${Math.round(metrics.cashTotal).toLocaleString()}</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-lbl">UPI Total</div>
+            <div class="summary-val">₹${Math.round(metrics.upiTotal).toLocaleString()}</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-lbl">Pending Bills</div>
+            <div class="summary-val" style="color: #DC2626;">${metrics.pendingCount}</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-lbl">Total Records</div>
+            <div class="summary-val">${recordsToExport.length}</div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th class="center" style="width: 25px;">#</th>
+              <th>Bill Number</th>
+              <th>Order #</th>
+              <th>Table/Type</th>
+              <th>Date & Time</th>
+              <th>Payment Mode</th>
+              <th class="center">Status</th>
+              <th class="right">Grand Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml || '<tr><td colspan="8" style="text-align: center; padding: 20px; color: #94A3B8;">No records found for this period.</td></tr>'}
+          </tbody>
+          <tfoot>
+            <tr style="background: #F8FAFC; border-top: 2px solid #CBD5E1;">
+              <td colspan="7" style="padding: 10px 6px; font-weight: 800; text-align: right; font-size: 12px;">Total Sum (${recordsToExport.length} Bills):</td>
+              <td style="padding: 10px 6px; font-weight: 900; text-align: right; font-size: 13px; color: #8C5B3D;">₹${Math.round(totalAmt).toLocaleString()}</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div class="footer">
+          Generated automatically by Cafe Management System • Strictly Confidential
+        </div>
+      </body>
+      </html>
+    `;
+  };
+
+  // CSV generator for Download
+  const generatePaymentReportCsv = () => {
+    const recordsToExport = dateFilteredBills.filter((b) => {
+      if (downloadScope === 'PAID') return b.status === 'PAID';
+      if (downloadScope === 'PENDING') return b.status !== 'PAID';
+      return true;
+    });
+
+    let csv = `Bill Number,Order Number,Table,Order Type,Date,Time,Payment Method,Status,Subtotal,GST Amount,Grand Total\n`;
+    for (const b of recordsToExport) {
+      const isPaid = b.status === 'PAID';
+      const dt = b.createdAt ? new Date(b.createdAt) : new Date();
+      const datePart = dt.toISOString().split('T')[0];
+      const timePart = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const tablePart = b.tableNumber ? `Table ${b.tableNumber}` : 'N/A';
+      const row = [
+        `"${b.billNumber || b.id}"`,
+        `"${b.orderNumber || ''}"`,
+        `"${tablePart}"`,
+        `"${b.orderType || 'DINE_IN'}"`,
+        `"${datePart}"`,
+        `"${timePart}"`,
+        `"${b.paymentMethod || (isPaid ? 'PAID' : 'PENDING')}"`,
+        `"${isPaid ? 'PAID' : 'PENDING'}"`,
+        b.subtotal || 0,
+        b.gstAmount || 0,
+        b.grandTotal || 0,
+      ].join(',');
+      csv += row + '\n';
+    }
+    return csv;
+  };
+
+  // Download PDF Action Handler
+  const handleDownloadPdf = async () => {
+    try {
+      setDownloadModalVisible(false);
+      setIsGeneratingPdf(true);
+      await new Promise((r) => setTimeout(r, 200));
+
+      const html = generatePaymentReportHtml();
+      const cleanRange = filterRange.label.replace(/[^a-zA-Z0-9]/g, '_');
+      const fileName = `Cafe_Payment_Records_${cleanRange}`;
+
+      if (Platform.OS === 'web') {
+        const printWindow = window.open('', '_blank');
+        if (printWindow) {
+          printWindow.document.open();
+          printWindow.document.write(html);
+          printWindow.document.close();
+          printWindow.focus();
+          setTimeout(() => {
+            printWindow.print();
+          }, 350);
+          toast.success('Print window opened — Select "Save as PDF"');
+        } else {
+          const blob = new Blob([html], { type: 'text/html' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${fileName}.html`;
+          a.click();
+          URL.revokeObjectURL(url);
+          toast.success('Report downloaded');
+        }
+      } else {
+        await Print.printAsync({ html });
+        toast.info('Select "Save as PDF" in print preview');
+      }
+    } catch (err: any) {
+      if (err?.message?.includes?.('cancel') || err?.message?.includes?.('dismissed')) return;
+      Alert.alert('Download Error', err?.message || 'Could not generate PDF report');
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
+  // Download CSV Action Handler
+  const handleDownloadCsv = async () => {
+    try {
+      setDownloadModalVisible(false);
+      await new Promise((r) => setTimeout(r, 200));
+
+      const csvContent = generatePaymentReportCsv();
+      const cleanRange = filterRange.label.replace(/[^a-zA-Z0-9]/g, '_');
+      const fileName = `Cafe_Payment_Records_${cleanRange}.csv`;
+
+      if (Platform.OS === 'web') {
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast.success('CSV dataset downloaded');
+      } else {
+        await Share.share({
+          message: csvContent,
+          title: fileName,
+        });
+      }
+    } catch (err: any) {
+      Alert.alert('Export Error', err?.message || 'Could not export CSV');
+    }
+  };
 
   // Handle Settle Click
   const handleOpenSettle = (bill: CafeBill) => {
@@ -261,7 +675,7 @@ export const PaymentsScreen: React.FC = () => {
     setReceiptBill(null);
     setPaymentInfo(payInfo);
     loadData();
-    Alert.alert('Payment Collected', `Bill ${settledBill.billNumber || settledBill.orderNumber || ''} settled successfully.`);
+    toast.saved(`Bill ${settledBill.billNumber || settledBill.orderNumber || ''} settled successfully`);
   };
 
   const handleViewReceipt = (bill: CafeBill) => {
@@ -279,72 +693,137 @@ export const PaymentsScreen: React.FC = () => {
         subtitle={`Total Collected: ₹${Math.round(metrics.totalCollected).toLocaleString()} • ${metrics.pendingCount} Pending`}
         showPaymentBtn={false}
         rightAction={
-          <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
-            <Feather name="refresh-cw" size={18} color={COLORS.primary} />
-          </TouchableOpacity>
+          <View style={styles.headerRightActions}>
+            <TouchableOpacity
+              onPress={() => setDownloadModalVisible(true)}
+              style={styles.headerBtn}
+              activeOpacity={0.7}
+              accessibilityLabel="Download Payment Records"
+            >
+              <Feather name="download" size={17} color={COLORS.primary} />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn} activeOpacity={0.7}>
+              <Feather name="refresh-cw" size={17} color={COLORS.primary} />
+            </TouchableOpacity>
+          </View>
         }
       />
 
       <GsapScreenWrapper duration={0.4} slideDistance={14}>
         {/* KPI Stats Bar */}
-      <View style={styles.kpiBar}>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Collected</Text>
-          <Text style={styles.kpiValue}>₹{Math.round(metrics.totalCollected)}</Text>
-        </View>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Cash</Text>
-          <Text style={[styles.kpiValue, { color: COLORS.success }]}>₹{Math.round(metrics.cashTotal)}</Text>
-        </View>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>UPI</Text>
-          <Text style={[styles.kpiValue, { color: COLORS.info }]}>₹{Math.round(metrics.upiTotal)}</Text>
-        </View>
-        <View style={styles.kpiCard}>
-          <Text style={styles.kpiLabel}>Pending</Text>
-          <Text style={[styles.kpiValue, { color: COLORS.error }]}>{metrics.pendingCount}</Text>
-        </View>
-      </View>
-
-      {/* Search & Tabs Bar */}
-      <View style={styles.searchBarWrap}>
-        <View style={styles.searchBox}>
-          <Feather name="search" size={16} color={COLORS.textPlaceholder} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search Bill #, Order #, Table..."
-            placeholderTextColor={COLORS.textPlaceholder}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery ? (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Feather name="x" size={15} color={COLORS.textSecondary} />
-            </TouchableOpacity>
-          ) : null}
+        <View style={styles.kpiBar}>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiLabel}>{t("Collected")}</Text>
+            <Text style={styles.kpiValue}>₹${Math.round(metrics.totalCollected)}</Text>
+          </View>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiLabel}>{t("Cash")}</Text>
+            <Text style={[styles.kpiValue, { color: COLORS.success }]}>₹${Math.round(metrics.cashTotal)}</Text>
+          </View>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiLabel}>{t("UPI")}</Text>
+            <Text style={[styles.kpiValue, { color: COLORS.info }]}>₹${Math.round(metrics.upiTotal)}</Text>
+          </View>
+          <View style={styles.kpiCard}>
+            <Text style={styles.kpiLabel}>{t("Pending")}</Text>
+            <Text style={[styles.kpiValue, { color: COLORS.error }]}>{metrics.pendingCount}</Text>
+          </View>
         </View>
 
-        <View style={styles.tabRow}>
-          {(['ALL', 'PENDING', 'PAID'] as const).map((tab) => (
-            <TouchableOpacity
-              key={tab}
-              style={[styles.tabBtn, filterStatus === tab && styles.tabBtnActive]}
-              onPress={() => setFilterStatus(tab)}
-            >
-              <Text style={[styles.tabBtnText, filterStatus === tab && styles.tabBtnTextActive]}>
-                {tab}
+        {/* Filter Controls Bar: Period / Date Filter (Left) & Status (Right) */}
+        <View style={styles.filterControlsBar}>
+          {/* Date Filter Dropdown Trigger */}
+          <TouchableOpacity
+            style={styles.dateDropdownTrigger}
+            onPress={() => setDateDropdownOpen(true)}
+            activeOpacity={0.8}
+          >
+            <View style={styles.dropdownIconCircle}>
+              <Feather
+                name={
+                  dateFilter === 'Today'
+                    ? 'clock'
+                    : dateFilter === 'Week'
+                    ? 'calendar'
+                    : dateFilter === 'Month'
+                    ? 'archive'
+                    : 'edit-3'
+                }
+                size={13}
+                color={COLORS.primary}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.dropdownTriggerSublabel}>{t("Date Filter")}</Text>
+              <Text style={styles.dropdownTriggerValue} numberOfLines={1}>
+                {dateFilter === 'Custom Range' ? filterRange.label : dateFilter}
               </Text>
-            </TouchableOpacity>
-          ))}
+            </View>
+            <Feather name="chevron-down" size={14} color={COLORS.textSecondary} />
+          </TouchableOpacity>
+
+          {/* Status Filter Dropdown Trigger */}
+          <TouchableOpacity
+            style={[
+              styles.statusDropdownTrigger,
+              filterStatus !== 'ALL' && styles.dropdownTriggerActive,
+            ]}
+            onPress={() => setFilterDropdownOpen(true)}
+            activeOpacity={0.8}
+          >
+            <View style={styles.dropdownIconCircle}>
+              {filterStatus === 'PENDING' && (
+                <View style={[styles.statusDot, { backgroundColor: COLORS.error }]} />
+              )}
+              {filterStatus === 'PAID' && (
+                <View style={[styles.statusDot, { backgroundColor: COLORS.success }]} />
+              )}
+              {filterStatus === 'ALL' && (
+                <Feather name="filter" size={13} color={COLORS.primary} />
+              )}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.dropdownTriggerSublabel}>{t("Status")}</Text>
+              <Text
+                style={[
+                  styles.dropdownTriggerValue,
+                  filterStatus !== 'ALL' && { color: COLORS.primary },
+                ]}
+                numberOfLines={1}
+              >
+                {filterStatus === 'ALL' ? 'All Bills' : filterStatus === 'PENDING' ? 'Pending' : 'Paid'}
+              </Text>
+            </View>
+            <Feather
+              name="chevron-down"
+              size={14}
+              color={filterStatus !== 'ALL' ? COLORS.primary : COLORS.textSecondary}
+            />
+          </TouchableOpacity>
         </View>
-      </View>
+
+        {/* Full-width Search Bar Row */}
+        <View style={styles.searchBarWrap}>
+          <View style={styles.searchBox}>
+            <Feather name="search" size={16} color={COLORS.textPlaceholder} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search Bill #, Order #, Table..."
+              placeholderTextColor={COLORS.textPlaceholder}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            {searchQuery ? (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <Feather name="x" size={15} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        </View>
 
       {/* Bills List */}
       {loading && !refreshing ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>Loading bills...</Text>
-        </View>
+        <PaymentsSkeleton />
       ) : (
         <FlatList
           data={filteredBills}
@@ -356,8 +835,8 @@ export const PaymentsScreen: React.FC = () => {
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Feather name="file-text" size={44} color={COLORS.textPlaceholder} />
-              <Text style={styles.emptyTitle}>No Bills Found</Text>
-              <Text style={styles.emptySubtitle}>No matching billing records.</Text>
+              <Text style={styles.emptyTitle}>{t("No Bills Found")}</Text>
+              <Text style={styles.emptySubtitle}>{t("No matching billing records.")}</Text>
             </View>
           }
           renderItem={({ item, index }) => {
@@ -408,7 +887,7 @@ export const PaymentsScreen: React.FC = () => {
                       onPress={() => handleViewReceipt(item)}
                     >
                       <Feather name="printer" size={15} color={COLORS.textSecondary} />
-                      <Text style={styles.btnSecondaryText}>View Receipt</Text>
+                      <Text style={styles.btnSecondaryText}>{t("View Receipt")}</Text>
                     </GsapPressable>
 
                     {!isPaid ? (
@@ -417,12 +896,24 @@ export const PaymentsScreen: React.FC = () => {
                         onPress={() => handleOpenSettle(item)}
                       >
                         <Feather name="credit-card" size={15} color={COLORS.textOnPrimary} />
-                        <Text style={styles.btnSettleText}>Collect Payment</Text>
+                        <Text style={styles.btnSettleText}>{t("Collect Payment")}</Text>
                       </GsapPressable>
                     ) : (
                       <View style={styles.paidMethodBadge}>
                         <Feather
-                          name={item.paymentMethod === 'UPI' ? 'smartphone' : item.paymentMethod === 'CASH' ? 'dollar-sign' : 'credit-card'}
+                          name={
+                            item.paymentMethod?.toUpperCase().includes('UPI') || item.paymentMethod?.toUpperCase().includes('QR')
+                              ? 'smartphone'
+                              : item.paymentMethod?.toUpperCase().includes('CASH')
+                              ? 'dollar-sign'
+                              : item.paymentMethod?.toUpperCase().includes('CARD')
+                              ? 'credit-card'
+                              : item.paymentMethod?.toUpperCase().includes('WALLET')
+                              ? 'briefcase'
+                              : item.paymentMethod?.toUpperCase().includes('DUE')
+                              ? 'clock'
+                              : 'tag'
+                          }
                           size={13}
                           color={COLORS.success}
                         />
@@ -460,6 +951,431 @@ export const PaymentsScreen: React.FC = () => {
           onClose={() => setReceiptBill(null)}
         />
       ) : null}
+
+      {/* Filter Status Dropdown Modal */}
+      <Modal
+        visible={filterDropdownOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFilterDropdownOpen(false)}
+      >
+        <TouchableOpacity
+          style={styles.dropdownModalBackdrop}
+          activeOpacity={1}
+          onPress={() => setFilterDropdownOpen(false)}
+        >
+          <View style={styles.dropdownPopoverCard}>
+            <View style={styles.dropdownHeader}>
+              <Text style={styles.dropdownHeaderTitle}>{t("Filter Bills")}</Text>
+              <TouchableOpacity onPress={() => setFilterDropdownOpen(false)}>
+                <Feather name="x" size={16} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Option: ALL */}
+            <TouchableOpacity
+              style={[
+                styles.dropdownItem,
+                filterStatus === 'ALL' && styles.dropdownItemActive,
+              ]}
+              onPress={() => {
+                setFilterStatus('ALL');
+                setFilterDropdownOpen(false);
+              }}
+              activeOpacity={0.75}
+            >
+              <View style={styles.dropdownItemLeft}>
+                <View
+                  style={[
+                    styles.dropdownItemIconWrap,
+                    filterStatus === 'ALL' && { backgroundColor: COLORS.primary },
+                  ]}
+                >
+                  <Feather
+                    name="layers"
+                    size={13}
+                    color={filterStatus === 'ALL' ? '#FFFFFF' : COLORS.textSecondary}
+                  />
+                </View>
+                <Text
+                  style={[
+                    styles.dropdownItemText,
+                    filterStatus === 'ALL' && styles.dropdownItemTextActive,
+                  ]}
+                >{t("All Bills")}</Text>
+              </View>
+
+              <View style={styles.dropdownItemRight}>
+                <View style={styles.dropdownCountBadge}>
+                  <Text style={styles.dropdownCountText}>{bills.length}</Text>
+                </View>
+                {filterStatus === 'ALL' && (
+                  <Feather name="check" size={16} color={COLORS.primary} />
+                )}
+              </View>
+            </TouchableOpacity>
+
+            {/* Option: PENDING */}
+            <TouchableOpacity
+              style={[
+                styles.dropdownItem,
+                filterStatus === 'PENDING' && styles.dropdownItemActive,
+              ]}
+              onPress={() => {
+                setFilterStatus('PENDING');
+                setFilterDropdownOpen(false);
+              }}
+              activeOpacity={0.75}
+            >
+              <View style={styles.dropdownItemLeft}>
+                <View style={[styles.dropdownItemIconWrap, { backgroundColor: '#FDF0EE' }]}>
+                  <View style={[styles.statusDot, { backgroundColor: COLORS.error }]} />
+                </View>
+                <Text
+                  style={[
+                    styles.dropdownItemText,
+                    filterStatus === 'PENDING' && styles.dropdownItemTextActive,
+                  ]}
+                >{t("Pending Bills")}</Text>
+              </View>
+
+              <View style={styles.dropdownItemRight}>
+                <View style={[styles.dropdownCountBadge, { backgroundColor: '#FDF0EE' }]}>
+                  <Text style={[styles.dropdownCountText, { color: COLORS.error }]}>
+                    {metrics.pendingCount}
+                  </Text>
+                </View>
+                {filterStatus === 'PENDING' && (
+                  <Feather name="check" size={16} color={COLORS.primary} />
+                )}
+              </View>
+            </TouchableOpacity>
+
+            {/* Option: PAID */}
+            <TouchableOpacity
+              style={[
+                styles.dropdownItem,
+                filterStatus === 'PAID' && styles.dropdownItemActive,
+              ]}
+              onPress={() => {
+                setFilterStatus('PAID');
+                setFilterDropdownOpen(false);
+              }}
+              activeOpacity={0.75}
+            >
+              <View style={styles.dropdownItemLeft}>
+                <View style={[styles.dropdownItemIconWrap, { backgroundColor: '#EDF5EE' }]}>
+                  <View style={[styles.statusDot, { backgroundColor: COLORS.success }]} />
+                </View>
+                <Text
+                  style={[
+                    styles.dropdownItemText,
+                    filterStatus === 'PAID' && styles.dropdownItemTextActive,
+                  ]}
+                >{t("Paid Bills")}</Text>
+              </View>
+
+              <View style={styles.dropdownItemRight}>
+                <View style={[styles.dropdownCountBadge, { backgroundColor: '#EDF5EE' }]}>
+                  <Text style={[styles.dropdownCountText, { color: COLORS.success }]}>
+                    {metrics.paidCount}
+                  </Text>
+                </View>
+                {filterStatus === 'PAID' && (
+                  <Feather name="check" size={16} color={COLORS.primary} />
+                )}
+              </View>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Date Filter Dropdown Modal */}
+      <Modal
+        visible={dateDropdownOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDateDropdownOpen(false)}
+      >
+        <TouchableOpacity
+          style={styles.dropdownModalBackdropLeft}
+          activeOpacity={1}
+          onPress={() => setDateDropdownOpen(false)}
+        >
+          <View style={styles.dropdownPopoverCard}>
+            <View style={styles.dropdownHeader}>
+              <Text style={styles.dropdownHeaderTitle}>{t("Select Date Range")}</Text>
+              <TouchableOpacity onPress={() => setDateDropdownOpen(false)}>
+                <Feather name="x" size={16} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {DATE_FILTER_OPTIONS.map((opt) => {
+              const isActive = dateFilter === opt.key;
+              return (
+                <TouchableOpacity
+                  key={opt.key}
+                  style={[styles.dropdownItem, isActive && styles.dropdownItemActive]}
+                  onPress={() => {
+                    if (opt.key === 'Custom Range') {
+                      setDateDropdownOpen(false);
+                      setCustomDateModalVisible(true);
+                    } else {
+                      setDateFilter(opt.key);
+                      setDateDropdownOpen(false);
+                    }
+                  }}
+                  activeOpacity={0.75}
+                >
+                  <View style={styles.dropdownItemLeft}>
+                    <View
+                      style={[
+                        styles.dropdownItemIconWrap,
+                        isActive && { backgroundColor: COLORS.primary },
+                      ]}
+                    >
+                      <Feather
+                        name={opt.icon}
+                        size={13}
+                        color={isActive ? '#FFFFFF' : COLORS.textSecondary}
+                      />
+                    </View>
+                    <View>
+                      <Text
+                        style={[
+                          styles.dropdownItemText,
+                          isActive && styles.dropdownItemTextActive,
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                      <Text style={styles.dropdownItemSub}>{opt.subtitle}</Text>
+                    </View>
+                  </View>
+
+                  {isActive && <Feather name="check" size={16} color={COLORS.primary} />}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Custom Date Range Picker Modal */}
+      <Modal
+        visible={customDateModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCustomDateModalVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setCustomDateModalVisible(false)}
+        >
+          <View style={styles.customDateCard} onStartShouldSetResponder={() => true}>
+            <View style={styles.customDateHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.customDateTitle}>{t("Select Custom Date Range")}</Text>
+                <Text style={styles.customDateSubtitle}>{t("Filter billing records between starting and ending dates")}</Text>
+              </View>
+              <TouchableOpacity onPress={() => setCustomDateModalVisible(false)} style={styles.closeBtn}>
+                <Feather name="x" size={18} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Quick Presets */}
+            <Text style={styles.customDateSectionTitle}>{t("Quick Presets")}</Text>
+            <View style={styles.customDatePresetsRow}>
+              {[
+                { label: 'Past 3 Days', days: 3 },
+                { label: 'Past 7 Days', days: 7 },
+                { label: 'Past 15 Days', days: 15 },
+                { label: 'Past 30 Days', days: 30 },
+              ].map((preset) => (
+                <TouchableOpacity
+                  key={preset.label}
+                  style={styles.customDatePresetBtn}
+                  onPress={() => handleApplyPresetDays(preset.days)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.customDatePresetText}>{preset.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Inputs for Starting Date & Ending Date */}
+            <View style={styles.customDateInputsRow}>
+              <View style={styles.customDateFieldWrap}>
+                <Text style={styles.inputLabel}>{t("Starting Date")}</Text>
+                <View style={styles.customDateInputBox}>
+                  <Feather name="calendar" size={14} color={COLORS.primary} />
+                  <TextInput
+                    style={styles.customDateTextInput}
+                    placeholder="YYYY-MM-DD"
+                    placeholderTextColor={COLORS.textPlaceholder}
+                    value={tempStartDate}
+                    onChangeText={setTempStartDate}
+                    maxLength={10}
+                    autoCapitalize="none"
+                  />
+                </View>
+              </View>
+
+              <View style={styles.customDateArrowCol}>
+                <Feather name="arrow-right" size={16} color={COLORS.textSecondary} />
+              </View>
+
+              <View style={styles.customDateFieldWrap}>
+                <Text style={styles.inputLabel}>{t("Ending Date")}</Text>
+                <View style={styles.customDateInputBox}>
+                  <Feather name="calendar" size={14} color={COLORS.primary} />
+                  <TextInput
+                    style={styles.customDateTextInput}
+                    placeholder="YYYY-MM-DD"
+                    placeholderTextColor={COLORS.textPlaceholder}
+                    value={tempEndDate}
+                    onChangeText={setTempEndDate}
+                    maxLength={10}
+                    autoCapitalize="none"
+                  />
+                </View>
+              </View>
+            </View>
+
+            {/* Actions */}
+            <View style={styles.customDateActionsRow}>
+              <TouchableOpacity
+                style={styles.btnSecondary}
+                onPress={() => setCustomDateModalVisible(false)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.btnSecondaryText}>{t("Cancel")}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.btnSettle}
+                onPress={handleApplyCustomDates}
+                activeOpacity={0.8}
+              >
+                <Feather name="check" size={15} color="#FFFFFF" />
+                <Text style={styles.btnSettleText}>{t("Apply Date Range")}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Download Payment Records Modal */}
+      <Modal
+        visible={downloadModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDownloadModalVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setDownloadModalVisible(false)}
+        >
+          <View style={styles.downloadModalCard} onStartShouldSetResponder={() => true}>
+            <View style={styles.downloadHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <View style={styles.downloadIconWrap}>
+                  <Feather name="download" size={18} color={COLORS.primary} />
+                </View>
+                <View>
+                  <Text style={styles.downloadTitle}>{t("Download Payment Records")}</Text>
+                  <Text style={styles.downloadSubtitle}>Export records for: {filterRange.label}</Text>
+                </View>
+              </View>
+              <TouchableOpacity onPress={() => setDownloadModalVisible(false)} style={styles.closeBtn}>
+                <Feather name="x" size={18} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Scope Selection */}
+            <Text style={styles.downloadSectionLabel}>{t("Select Record Scope:")}</Text>
+            <View style={styles.scopeTabsRow}>
+              {[
+                { key: 'ALL', label: 'All Records', count: dateFilteredBills.length },
+                { key: 'PAID', label: 'Paid Bills', count: metrics.paidCount },
+                { key: 'PENDING', label: 'Pending Bills', count: metrics.pendingCount },
+              ].map((scope) => (
+                <TouchableOpacity
+                  key={scope.key}
+                  style={[
+                    styles.scopeTabBtn,
+                    downloadScope === scope.key && styles.scopeTabBtnActive,
+                  ]}
+                  onPress={() => setDownloadScope(scope.key as any)}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.scopeTabText,
+                      downloadScope === scope.key && styles.scopeTabTextActive,
+                    ]}
+                  >
+                    {scope.label} ({scope.count})
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Summary preview */}
+            <View style={styles.downloadSummaryCard}>
+              <View style={styles.downloadSummaryRow}>
+                <Text style={styles.downloadSummaryLabel}>{t("Selected Date Range:")}</Text>
+                <Text style={styles.downloadSummaryVal}>{dateFilter === 'Custom Range' ? filterRange.label : dateFilter}</Text>
+              </View>
+              <View style={styles.downloadSummaryRow}>
+                <Text style={styles.downloadSummaryLabel}>{t("Records to Include:")}</Text>
+                <Text style={styles.downloadSummaryVal}>
+                  {downloadScope === 'ALL'
+                    ? `All ${dateFilteredBills.length} Records`
+                    : downloadScope === 'PAID'
+                    ? `${metrics.paidCount} Paid Bills`
+                    : `${metrics.pendingCount} Pending Bills`}
+                </Text>
+              </View>
+              <View style={styles.downloadSummaryRow}>
+                <Text style={styles.downloadSummaryLabel}>{t("Collected Total:")}</Text>
+                <Text style={[styles.downloadSummaryVal, { color: COLORS.success }]}>
+                  ₹{Math.round(metrics.totalCollected).toLocaleString()}
+                </Text>
+              </View>
+            </View>
+
+            {/* Download Buttons */}
+            <View style={styles.downloadActionGroup}>
+              <TouchableOpacity
+                style={styles.downloadPrimaryBtn}
+                onPress={handleDownloadPdf}
+                disabled={isGeneratingPdf}
+                activeOpacity={0.8}
+              >
+                {isGeneratingPdf ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Feather name="file-text" size={17} color="#FFFFFF" />
+                    <Text style={styles.downloadPrimaryBtnText}>{t("Download PDF Report")}</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.downloadSecondaryBtn}
+                onPress={handleDownloadCsv}
+                activeOpacity={0.8}
+              >
+                <Feather name="grid" size={17} color={COLORS.primary} />
+                <Text style={styles.downloadSecondaryBtnText}>{t("Export Excel / CSV")}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };
@@ -468,6 +1384,289 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.canvas,
+  },
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerBtn: {
+    padding: SPACING.sm,
+    backgroundColor: COLORS.subtle,
+    borderRadius: RADIUS.pill,
+  },
+  filterControlsBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: SPACING.md,
+    paddingTop: 10,
+    paddingBottom: 4,
+    backgroundColor: COLORS.surface,
+  },
+  dateDropdownTrigger: {
+    flex: 1,
+    height: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.canvas,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+  },
+  statusDropdownTrigger: {
+    flex: 1,
+    height: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.canvas,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+  },
+  dropdownIconCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: COLORS.subtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dropdownTriggerSublabel: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  dropdownTriggerValue: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  dropdownItemSub: {
+    fontSize: 10,
+    color: COLORS.textSecondary,
+    marginTop: 1,
+  },
+  dropdownModalBackdropLeft: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'flex-start',
+    alignItems: 'flex-start',
+    paddingTop: Platform.OS === 'ios' ? 175 : 155,
+    paddingLeft: SPACING.md,
+  },
+  customDateCard: {
+    width: '100%',
+    maxWidth: 390,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    ...SHADOWS.card,
+  },
+  customDateHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+  },
+  customDateTitle: {
+    fontSize: FONT_SIZES.md,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  customDateSubtitle: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  customDateSectionTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+    textTransform: 'uppercase',
+    marginBottom: 6,
+    letterSpacing: 0.5,
+  },
+  customDatePresetsRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: SPACING.md,
+  },
+  customDatePresetBtn: {
+    flex: 1,
+    backgroundColor: COLORS.subtle,
+    paddingVertical: 7,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+  },
+  customDatePresetText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  customDateInputsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: SPACING.lg,
+  },
+  customDateFieldWrap: {
+    flex: 1,
+  },
+  customDateArrowCol: {
+    paddingTop: 16,
+  },
+  customDateInputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.canvas,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 10,
+    height: 40,
+  },
+  customDateTextInput: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  customDateActionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+  },
+  downloadModalCard: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    ...SHADOWS.card,
+  },
+  downloadHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+  },
+  downloadIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.subtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  downloadTitle: {
+    fontSize: FONT_SIZES.md,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  downloadSubtitle: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  downloadSectionLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+    textTransform: 'uppercase',
+    marginBottom: 6,
+    letterSpacing: 0.3,
+  },
+  scopeTabsRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: SPACING.md,
+  },
+  scopeTabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    backgroundColor: COLORS.canvas,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+  },
+  scopeTabBtnActive: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.subtle,
+  },
+  scopeTabText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  scopeTabTextActive: {
+    color: COLORS.primary,
+    fontWeight: '800',
+  },
+  downloadSummaryCard: {
+    backgroundColor: COLORS.subtle,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    marginBottom: SPACING.lg,
+  },
+  downloadSummaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  downloadSummaryLabel: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    fontWeight: '600',
+  },
+  downloadSummaryVal: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  downloadActionGroup: {
+    gap: 8,
+  },
+  downloadPrimaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.primary,
+    paddingVertical: 12,
+    borderRadius: RADIUS.md,
+  },
+  downloadPrimaryBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.textOnPrimary,
+  },
+  downloadSecondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    paddingVertical: 12,
+    borderRadius: RADIUS.md,
+  },
+  downloadSecondaryBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.primary,
   },
   centerContainer: {
     flex: 1,
@@ -515,18 +1714,24 @@ const styles = StyleSheet.create({
   },
   searchBarWrap: {
     backgroundColor: COLORS.surface,
-    padding: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.borderSubtle,
-    gap: SPACING.sm,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   searchBox: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.canvas,
     borderRadius: RADIUS.md,
     paddingHorizontal: SPACING.md,
-    height: 40,
+    height: 42,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
@@ -536,27 +1741,119 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZES.sm,
     color: COLORS.textPrimary,
   },
-  tabRow: {
+  dropdownTrigger: {
+    height: 42,
     flexDirection: 'row',
-    gap: SPACING.xs,
-  },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 6,
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
     borderRadius: RADIUS.md,
+    backgroundColor: COLORS.canvas,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+  },
+  dropdownTriggerActive: {
+    borderColor: COLORS.primary,
     backgroundColor: COLORS.subtle,
   },
-  tabBtnActive: {
-    backgroundColor: COLORS.primary,
-  },
-  tabBtnText: {
-    fontSize: 11,
+  dropdownTriggerText: {
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textSecondary,
   },
-  tabBtnTextActive: {
-    color: COLORS.textOnPrimary,
+  dropdownTriggerTextActive: {
+    color: COLORS.primary,
+    fontWeight: '800',
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  dropdownModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'flex-start',
+    alignItems: 'flex-end',
+    paddingTop: Platform.OS === 'ios' ? 175 : 155,
+    paddingRight: SPACING.md,
+  },
+  dropdownPopoverCard: {
+    width: 235,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    padding: 8,
+    ...SHADOWS.card,
+    elevation: 8,
+  },
+  dropdownHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle,
+    marginBottom: 4,
+  },
+  dropdownHeaderTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  dropdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: RADIUS.md,
+  },
+  dropdownItemActive: {
+    backgroundColor: COLORS.subtle,
+  },
+  dropdownItemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  dropdownItemRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dropdownItemIconWrap: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: COLORS.subtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dropdownItemText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  dropdownItemTextActive: {
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
+  dropdownCountBadge: {
+    backgroundColor: COLORS.subtle,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+  },
+  dropdownCountText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
   },
   listContent: {
     padding: SPACING.md,

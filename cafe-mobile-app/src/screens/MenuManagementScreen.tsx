@@ -1,3 +1,4 @@
+import { useAppTranslation } from '../i18n';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -17,12 +18,20 @@ import { useAuth } from '../context/AuthContext';
 import { menuService } from '../services/cafeApi';
 import { CafeMenuItem } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
+import { toast } from '../services/cafeToastService';
+import {
+  isNonEmpty,
+  isPositiveNumber,
+  isNonNegativeNumber,
+  isValidPercentage,
+} from '../utils/validation';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
+
 import { useDynamicTranslate } from '../services/dynamicTranslateService';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable } from '../components/GsapScreenWrapper';
+import { MenuManagementSkeleton } from '../components/CafeSkeleton';
 import {
   CustomizationGroup,
   CustomizationOption,
@@ -46,7 +55,7 @@ const STANDARD_CATEGORIES = [
 export const MenuManagementScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { businessId, token } = useAuth();
-  const { t } = useTranslation();
+  const { t } = useAppTranslation();
   const { dt } = useDynamicTranslate();
   const [items, setItems] = useState<CafeMenuItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,7 +134,7 @@ export const MenuManagementScreen: React.FC = () => {
       setItems((prev) =>
         prev.map((it) => (it.id === item.id ? { ...it, available: !nextState } : it))
       );
-      Alert.alert('Update Failed', err.message || 'Could not update item availability.');
+      toast.error(err.message || 'Could not update item availability.');
     }
   };
 
@@ -197,7 +206,7 @@ export const MenuManagementScreen: React.FC = () => {
   const handleLoadCategoryPresets = () => {
     const presets = getDefaultPresetsForCategory(formCategory);
     setCustomizationGroups(presets);
-    Alert.alert('Presets Loaded', `Loaded standard options for ${formCategory}.`);
+    toast.info(`Standard options loaded for ${formCategory}`);
   };
 
   const handleToggleGroupType = (groupIndex: number) => {
@@ -215,14 +224,13 @@ export const MenuManagementScreen: React.FC = () => {
   };
 
   const handleConfirmAddGroup = () => {
-    const trimmed = newGroupName.trim();
-    if (!trimmed) {
-      Alert.alert('Validation Error', 'Please enter a group title (e.g. Size, Milk, Add-ons).');
+    if (!isNonEmpty(newGroupName, 2)) {
+      toast.warning('Please enter a group title with at least 2 characters.');
       return;
     }
     const newGrp: CustomizationGroup = {
       id: `grp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      name: trimmed,
+      name: newGroupName.trim(),
       type: newGroupType,
       options: [],
     };
@@ -243,15 +251,18 @@ export const MenuManagementScreen: React.FC = () => {
 
   const handleAddOption = (groupIndex: number, groupId: string) => {
     const currentInput = newOptionInputs[groupId] || { name: '', price: '' };
-    const optName = currentInput.name.trim();
-    if (!optName) {
-      Alert.alert('Validation Error', 'Please enter an option name (e.g. Oat Milk, Extra Cheese).');
+    if (!isNonEmpty(currentInput.name, 2)) {
+      toast.warning('Please enter an option name with at least 2 characters.');
+      return;
+    }
+    if (currentInput.price && !isNonNegativeNumber(currentInput.price)) {
+      toast.warning('Option extra price cannot be negative.');
       return;
     }
     const optPrice = parseFloat(currentInput.price) || 0;
     const newOption: CustomizationOption = {
       id: `opt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      name: optName,
+      name: currentInput.name.trim(),
       price: optPrice,
     };
 
@@ -290,9 +301,19 @@ export const MenuManagementScreen: React.FC = () => {
             try {
               await menuService.deleteMenuItem(item.id);
               setItems((prev) => prev.filter((it) => it.id !== item.id));
-              Alert.alert('Deleted', `${item.itemName} removed from menu.`);
+              toast.deleted(item.itemName, {
+                onUndo: async () => {
+                  try {
+                    await menuService.createMenuItem(item);
+                    setItems((prev) => [item, ...prev]);
+                    toast.saved(`${item.itemName} restored`);
+                  } catch (err: any) {
+                    toast.error('Could not restore item');
+                  }
+                },
+              });
             } catch (e: any) {
-              Alert.alert('Delete Failed', e.message || 'Could not delete item.');
+              toast.error(e.message || 'Could not delete item.');
             }
           },
         },
@@ -301,13 +322,26 @@ export const MenuManagementScreen: React.FC = () => {
   };
 
   const handleSave = async () => {
-    if (!formName.trim()) {
-      Alert.alert('Validation Error', 'Item Name is required.');
+    if (!isNonEmpty(formName, 2)) {
+      toast.warning('Item name must be at least 2 characters.');
+      return;
+    }
+    if (!isPositiveNumber(formPrice)) {
+      toast.warning('Please enter a valid price greater than 0.');
       return;
     }
     const priceNum = parseFloat(formPrice);
-    if (isNaN(priceNum) || priceNum <= 0) {
-      Alert.alert('Validation Error', 'Please enter a valid price.');
+    if (priceNum > 50000) {
+      toast.warning('Price cannot exceed ₹50,000.');
+      return;
+    }
+    if (!isValidPercentage(formTaxRate, 0, 40)) {
+      toast.warning('GST Tax Rate must be between 0% and 40%.');
+      return;
+    }
+    const prepNum = parseInt(formPrepTime, 10);
+    if (isNaN(prepNum) || prepNum < 1 || prepNum > 180) {
+      toast.warning('Preparation time must be between 1 and 180 minutes.');
       return;
     }
 
@@ -339,7 +373,7 @@ export const MenuManagementScreen: React.FC = () => {
         } as CafeMenuItem;
         await saveItemCustomizations(editingItem.id, formHasCustomizations ? customizationGroups : []);
         setItems((prev) => prev.map((it) => (it.id === editingItem.id ? resolvedUpdated : it)));
-        Alert.alert('Success', 'Menu item updated successfully.');
+        toast.edited(editingItem.itemName);
       } else {
         const created = await menuService.createMenuItem(payload);
         const resolvedCreated: CafeMenuItem = {
@@ -351,11 +385,11 @@ export const MenuManagementScreen: React.FC = () => {
           await saveItemCustomizations(created.id, formHasCustomizations ? customizationGroups : []);
         }
         setItems((prev) => [resolvedCreated, ...prev]);
-        Alert.alert('Success', 'New dish added to menu.');
+        toast.saved(formName.trim());
       }
       setModalVisible(false);
     } catch (e: any) {
-      Alert.alert('Save Failed', e.message || 'Could not save menu item.');
+      toast.error(e.message || 'Could not save menu item.');
     } finally {
       setSaving(false);
     }
@@ -442,7 +476,7 @@ export const MenuManagementScreen: React.FC = () => {
       {loading && !refreshing ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>Loading menu...</Text>
+          <Text style={styles.loadingText}>{t("Loading menu...")}</Text>
         </View>
       ) : (
         <FlatList
@@ -455,8 +489,8 @@ export const MenuManagementScreen: React.FC = () => {
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Feather name="coffee" size={44} color={COLORS.textPlaceholder} />
-              <Text style={styles.emptyTitle}>No Items Found</Text>
-              <Text style={styles.emptySubtitle}>No menu items found.</Text>
+              <Text style={styles.emptyTitle}>{t("No Items Found")}</Text>
+              <Text style={styles.emptySubtitle}>{t("No menu items found.")}</Text>
             </View>
           }
           renderItem={({ item, index }) => {
@@ -483,7 +517,7 @@ export const MenuManagementScreen: React.FC = () => {
                         {isCustomizable && (
                           <View style={styles.customBadge}>
                             <Feather name="sliders" size={10} color={COLORS.primary} />
-                            <Text style={styles.customBadgeText}>Customizable</Text>
+                            <Text style={styles.customBadgeText}>{t("Customizable")}</Text>
                           </View>
                         )}
                       </View>
@@ -521,7 +555,7 @@ export const MenuManagementScreen: React.FC = () => {
                       onPress={() => handleOpenEdit(item)}
                     >
                       <Feather name="edit-2" size={14} color={COLORS.primary} />
-                      <Text style={styles.actionBtnEditText}>Edit</Text>
+                      <Text style={styles.actionBtnEditText}>{t("Edit")}</Text>
                     </GsapPressable>
 
                     <GsapPressable
@@ -529,7 +563,7 @@ export const MenuManagementScreen: React.FC = () => {
                       onPress={() => handleDelete(item)}
                     >
                       <Feather name="trash-2" size={14} color={COLORS.error} />
-                      <Text style={styles.actionBtnDeleteText}>Delete</Text>
+                      <Text style={styles.actionBtnDeleteText}>{t("Delete")}</Text>
                     </GsapPressable>
                   </View>
                 </View>
@@ -557,7 +591,7 @@ export const MenuManagementScreen: React.FC = () => {
             </View>
 
             <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
-              <Text style={styles.fieldLabel}>Item Name *</Text>
+              <Text style={styles.fieldLabel}>{t("Item Name *")}</Text>
               <TextInput
                 style={styles.textInput}
                 placeholder="e.g. Vanilla Caramel Latte"
@@ -566,7 +600,7 @@ export const MenuManagementScreen: React.FC = () => {
                 onChangeText={setFormName}
               />
 
-              <Text style={styles.fieldLabel}>Category</Text>
+              <Text style={styles.fieldLabel}>{t("Category")}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
                 {STANDARD_CATEGORIES.filter((c) => c !== 'ALL').map((cat) => (
                   <TouchableOpacity
@@ -591,7 +625,7 @@ export const MenuManagementScreen: React.FC = () => {
 
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>Price (₹) *</Text>
+                  <Text style={styles.fieldLabel}>{t("Price (₹) *")}</Text>
                   <TextInput
                     style={styles.textInput}
                     keyboardType="numeric"
@@ -616,7 +650,7 @@ export const MenuManagementScreen: React.FC = () => {
 
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>HSN Code</Text>
+                  <Text style={styles.fieldLabel}>{t("HSN Code")}</Text>
                   <TextInput
                     style={styles.textInput}
                     placeholder="996331"
@@ -626,7 +660,7 @@ export const MenuManagementScreen: React.FC = () => {
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>Prep Time (mins)</Text>
+                  <Text style={styles.fieldLabel}>{t("Prep Time (mins)")}</Text>
                   <TextInput
                     style={styles.textInput}
                     keyboardType="numeric"
@@ -641,8 +675,8 @@ export const MenuManagementScreen: React.FC = () => {
               {/* Vegetarian Toggle */}
               <View style={styles.vegToggleRow}>
                 <View>
-                  <Text style={styles.vegToggleTitle}>Vegetarian Item</Text>
-                  <Text style={styles.vegToggleSub}>Green marker for veg, red for non-veg</Text>
+                  <Text style={styles.vegToggleTitle}>{t("Vegetarian Item")}</Text>
+                  <Text style={styles.vegToggleSub}>{t("Green marker for veg, red for non-veg")}</Text>
                 </View>
                 <Switch
                   value={formVeg}
@@ -657,11 +691,9 @@ export const MenuManagementScreen: React.FC = () => {
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Feather name="sliders" size={15} color={COLORS.primary} />
-                    <Text style={styles.customizationToggleTitle}>Item Customizations</Text>
+                    <Text style={styles.customizationToggleTitle}>{t("Item Customizations")}</Text>
                   </View>
-                  <Text style={styles.customizationToggleSub}>
-                    Configure modifiers, sizes, milk types, or add-ons
-                  </Text>
+                  <Text style={styles.customizationToggleSub}>{t("Configure modifiers, sizes, milk types, or add-ons")}</Text>
                 </View>
                 <Switch
                   value={formHasCustomizations}
@@ -683,13 +715,13 @@ export const MenuManagementScreen: React.FC = () => {
                       onPress={handleLoadCategoryPresets}
                     >
                       <Feather name="rotate-ccw" size={11} color={COLORS.primary} />
-                      <Text style={styles.btnPresetLoadText}>Load Presets</Text>
+                      <Text style={styles.btnPresetLoadText}>{t("Load Presets")}</Text>
                     </TouchableOpacity>
                   </View>
 
                   {customizationGroups.length === 0 ? (
                     <View style={styles.emptyGroupsBox}>
-                      <Text style={styles.emptyGroupsText}>No modifier groups added yet.</Text>
+                      <Text style={styles.emptyGroupsText}>{t("No modifier groups added yet.")}</Text>
                       <TouchableOpacity
                         style={styles.btnQuickPresets}
                         onPress={handleLoadCategoryPresets}
@@ -727,7 +759,7 @@ export const MenuManagementScreen: React.FC = () => {
                           {/* Options List */}
                           <View style={styles.optionsWrap}>
                             {group.options.length === 0 ? (
-                              <Text style={styles.noOptionsText}>No options in this group yet.</Text>
+                              <Text style={styles.noOptionsText}>{t("No options in this group yet.")}</Text>
                             ) : (
                               group.options.map((opt, oIdx) => (
                                 <View key={opt.id} style={styles.optionChip}>
@@ -768,7 +800,7 @@ export const MenuManagementScreen: React.FC = () => {
                               onPress={() => handleAddOption(gIdx, group.id)}
                             >
                               <Feather name="plus" size={13} color={COLORS.textOnPrimary} />
-                              <Text style={styles.btnAddOptionText}>Add</Text>
+                              <Text style={styles.btnAddOptionText}>{t("Add")}</Text>
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -779,7 +811,7 @@ export const MenuManagementScreen: React.FC = () => {
                   {/* Add Group Section */}
                   {addingGroup ? (
                     <View style={styles.newGroupCard}>
-                      <Text style={styles.newGroupTitle}>New Modifier Group</Text>
+                      <Text style={styles.newGroupTitle}>{t("New Modifier Group")}</Text>
                       <TextInput
                         style={styles.textInput}
                         placeholder="e.g. Size, Crust, Extras"
@@ -800,9 +832,7 @@ export const MenuManagementScreen: React.FC = () => {
                               styles.groupTypeSelectText,
                               newGroupType === 'single' && styles.groupTypeSelectTextActive,
                             ]}
-                          >
-                            Single Choice
-                          </Text>
+                          >{t("Single Choice")}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={[
@@ -816,9 +846,7 @@ export const MenuManagementScreen: React.FC = () => {
                               styles.groupTypeSelectText,
                               newGroupType === 'multiple' && styles.groupTypeSelectTextActive,
                             ]}
-                          >
-                            Multiple Choices
-                          </Text>
+                          >{t("Multiple Choices")}</Text>
                         </TouchableOpacity>
                       </View>
 
@@ -830,13 +858,13 @@ export const MenuManagementScreen: React.FC = () => {
                             setNewGroupName('');
                           }}
                         >
-                          <Text style={styles.btnCancelNewGroupText}>Cancel</Text>
+                          <Text style={styles.btnCancelNewGroupText}>{t("Cancel")}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={styles.btnConfirmNewGroup}
                           onPress={handleConfirmAddGroup}
                         >
-                          <Text style={styles.btnConfirmNewGroupText}>Save Group</Text>
+                          <Text style={styles.btnConfirmNewGroupText}>{t("Save Group")}</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -846,13 +874,13 @@ export const MenuManagementScreen: React.FC = () => {
                       onPress={() => setAddingGroup(true)}
                     >
                       <Feather name="plus-circle" size={15} color={COLORS.primary} />
-                      <Text style={styles.btnOpenAddGroupText}>Add Custom Modifier Group</Text>
+                      <Text style={styles.btnOpenAddGroupText}>{t("Add Custom Modifier Group")}</Text>
                     </TouchableOpacity>
                   )}
                 </View>
               )}
 
-              <Text style={styles.fieldLabel}>Description (Optional)</Text>
+              <Text style={styles.fieldLabel}>{t("Description (Optional)")}</Text>
               <TextInput
                 style={[styles.textInput, { height: 60, textAlignVertical: 'top' }]}
                 placeholder="Ingredients, flavors, allergen information..."
@@ -869,7 +897,7 @@ export const MenuManagementScreen: React.FC = () => {
                 style={styles.btnCancel}
                 onPress={() => setModalVisible(false)}
               >
-                <Text style={styles.btnCancelText}>Cancel</Text>
+                <Text style={styles.btnCancelText}>{t("Cancel")}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.btnSave, saving && { opacity: 0.7 }]}

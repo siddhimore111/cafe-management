@@ -329,7 +329,7 @@ export function generateBillThermalHtml(
     <div>Payment: <span class="bold">${method} &bull; SUCCESS</span></div>
     <div>Amount Paid: <span class="bold">&#8377;${grandTotal}</span></div>
     ${
-      method === 'CASH' && paymentInfo?.tendered
+      method.toUpperCase().includes('CASH') && paymentInfo?.tendered
         ? `<div>Cash Received: &#8377;${paymentInfo.tendered.toFixed(2)}</div>
            <div>Change Returned: &#8377;${(paymentInfo.change || 0).toFixed(2)}</div>`
         : ''

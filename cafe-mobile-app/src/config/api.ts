@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Local Machine WiFi IP for Physical Phone & Expo connectivity
 // Note: Ensure both PC and Mobile are on the same WiFi network
-export const DEFAULT_SERVER_IP = '192.168.1.59';
+export const DEFAULT_SERVER_IP = '192.168.1.79';
 
 export const APP_STORAGE_KEYS = {
   TOKEN: 'cafe_auth_token',
@@ -26,7 +26,7 @@ export const API_BASE_URL = `http://${getDefaultHost()}:8080/api`;
 export const getServerUrl = async (): Promise<string> => {
   try {
     const custom = await AsyncStorage.getItem(APP_STORAGE_KEYS.SERVER_IP);
-    if (custom && custom.trim()) {
+    if (custom && custom.trim() && custom.trim() !== '192.168.1.59') {
       const cleaned = custom.trim().replace(/\/+$/, '');
       if (cleaned.startsWith('http://') || cleaned.startsWith('https://')) {
         return cleaned.endsWith('/api') ? cleaned : `${cleaned}/api`;

@@ -5,6 +5,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { COLORS, FONT_SIZES, SPACING, RADIUS } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
 import { useDrawer } from '../context/DrawerContext';
+import { useAppTranslation } from '../i18n';
 
 interface HeaderProps {
   title: string;
@@ -30,6 +31,7 @@ export const CafeHeader: React.FC<HeaderProps> = ({
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { openDrawer } = useDrawer();
+  const { t } = useAppTranslation();
 
   let currentRouteName = '';
   try {
@@ -83,11 +85,11 @@ export const CafeHeader: React.FC<HeaderProps> = ({
       {/* Title & Subtitle */}
       <View style={styles.textWrap}>
         <Text style={styles.title} numberOfLines={1}>
-          {title}
+          {t(title)}
         </Text>
         {subtitle ? (
           <Text style={styles.subtitle} numberOfLines={1}>
-            {subtitle}
+            {t(subtitle)}
           </Text>
         ) : null}
       </View>
@@ -102,7 +104,7 @@ export const CafeHeader: React.FC<HeaderProps> = ({
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <Feather name="credit-card" size={15} color={COLORS.primary} />
-            <Text style={styles.paymentBtnText}>Payment</Text>
+            <Text style={styles.paymentBtnText}>{t('Payments')}</Text>
           </TouchableOpacity>
         ) : null}
 

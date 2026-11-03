@@ -10,12 +10,15 @@ import { navigationRef } from './src/navigation/navigationRef';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { CafeSidebarDrawer } from './src/components/CafeSidebarDrawer';
 import { CafeAlertModal } from './src/components/CafeAlertModal';
+import { CafeToastContainer } from './src/components/CafeToast';
 import { LoginScreen } from './src/screens/LoginScreen';
+import { GetStartedScreen } from './src/screens/GetStartedScreen';
 import { ActivityIndicator, View } from 'react-native';
 import { COLORS } from './src/theme/cafeTheme';
 
 const AppContent: React.FC = () => {
   const { user, loading } = useAuth();
+  const [authView, setAuthView] = React.useState<'login' | 'get-started'>('login');
 
   useEffect(() => {
     loadStoredLanguage();
@@ -38,8 +41,10 @@ const AppContent: React.FC = () => {
               <RootNavigator />
               <CafeSidebarDrawer />
             </>
+          ) : authView === 'get-started' ? (
+            <GetStartedScreen onNavigateToLogin={() => setAuthView('login')} />
           ) : (
-            <LoginScreen />
+            <LoginScreen onNavigateToGetStarted={() => setAuthView('get-started')} />
           )}
         </View>
       </DrawerProvider>
@@ -54,6 +59,7 @@ export default function App() {
         <StatusBar style="dark" />
         <AppContent />
         <CafeAlertModal />
+        <CafeToastContainer />
       </AuthProvider>
     </SafeAreaProvider>
   );

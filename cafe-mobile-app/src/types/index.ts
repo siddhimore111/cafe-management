@@ -30,7 +30,8 @@ export type PaymentMethod =
   | 'WALLET'
   | 'NET_BANKING'
   | 'CHEQUE'
-  | 'DUE';
+  | 'DUE'
+  | (string & {});
 
 export type UserRole =
   | 'ADMIN'
@@ -206,6 +207,7 @@ export interface CafePaymentMethodConfig {
 }
 
 export interface CafeSettingsConfig {
+  businessId?: number;
   restaurantName: string;
   tagline?: string;
   address?: string;
@@ -313,121 +315,5 @@ export interface AuthUser {
   fullName: string;
   role: UserRole;
   businessId: number;
-}
-
-// Purchase & Supply Chain Types
-export interface CafeSupplier {
-  id: number;
-  businessId?: number;
-  name: string;
-  contact?: string;
-  phone?: string;
-  email?: string;
-  category?: string;
-  gstin?: string;
-  state?: string;
-  stateCode?: string;
-  address?: string;
-  status?: 'Active' | 'Inactive' | string;
-}
-
-export interface CafePurchaseOrderItem {
-  id?: number;
-  name: string;
-  unit: string;
-  qty: number;
-  rate: number;
-  tax: number;
-  discount: number;
-  amount: number;
-}
-
-export interface CafePurchaseOrder {
-  id: number;
-  businessId?: number;
-  poNumber: string;
-  supplier: string;
-  orderDate: string;
-  expectedDelivery?: string;
-  status: 'Pending' | 'Approved' | 'Received' | 'Cancelled' | string;
-  totalAmount: number;
-  taxAmount: number;
-  discountAmount: number;
-  notes?: string;
-  items: CafePurchaseOrderItem[];
-}
-
-export interface CafeGoodsReceiptItem {
-  id?: number;
-  name: string;
-  orderedQty: number;
-  receivedQty: number;
-  unit: string;
-  acceptedQty: number;
-  rejectedQty: number;
-  condition?: string;
-}
-
-export interface CafeGoodsReceipt {
-  id: number;
-  businessId?: number;
-  grnNumber: string;
-  poNumber: string;
-  supplier: string;
-  receivedDate: string;
-  challanNumber?: string;
-  receivedBy?: string;
-  qualityStatus: 'Approved' | 'Partial' | 'Rejected' | string;
-  totalReceivedAmount: number;
-  notes?: string;
-  items: CafeGoodsReceiptItem[];
-}
-
-export interface CafeSupplierInvoice {
-  id: number;
-  businessId?: number;
-  invoiceNumber: string;
-  grnNumber?: string;
-  poNumber?: string;
-  supplier: string;
-  supplierGstin?: string;
-  invoiceDate: string;
-  dueDate?: string;
-  taxableAmount?: number;
-  taxRate?: number;
-  totalAmount: number;
-  paidAmount?: number;
-  status?: 'Paid' | 'Partial' | 'Unpaid' | string;
-}
-
-export interface CafePurchaseReturnItem {
-  id?: number;
-  name: string;
-  qty: number;
-  unit: string;
-  rate: number;
-  amount: number;
-  reason?: string;
-}
-
-export interface CafePurchaseReturn {
-  id: number;
-  businessId?: number;
-  returnNumber?: string;
-  poNumber?: string;
-  supplier: string;
-  returnDate: string;
-  reason: string;
-  totalAmount: number;
-  status?: string;
-  items?: CafePurchaseReturnItem[];
-}
-
-export interface CafePurchaseSummary {
-  totalPurchases: number;
-  pendingOrdersCount: number;
-  suppliersCount: number;
-  grnCount: number;
-  pendingInvoicesAmount: number;
 }
 
