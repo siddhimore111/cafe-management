@@ -1,5 +1,6 @@
 import { CafeBill, CafeKOT, CafeSettingsConfig } from '../types';
 import { PaperWidth } from './escPosBuilder';
+import { translateText } from '../i18n';
 
 function escapeHtml(text?: string | null): string {
   if (!text) return '';
@@ -212,7 +213,7 @@ export function generateBillThermalHtml(
 </head>
 <body>
   <div class="header-box">
-    <div class="badge">ORIGINAL TAX INVOICE</div>
+    <div class="badge">${escapeHtml(translateText('ORIGINAL TAX INVOICE'))}</div>
     <div class="cafe-title">${cafeName.toUpperCase()}</div>
     ${headerTag ? `<div class="header-tag">${headerTag}</div>` : ''}
     <div class="meta-text">${address}</div>
@@ -224,20 +225,20 @@ export function generateBillThermalHtml(
 
   <table class="info-table">
     <tr>
-      <td class="bold">Inv: ${escapeHtml(bill.billNumber)}</td>
+      <td class="bold">${escapeHtml(translateText('Inv'))}: ${escapeHtml(bill.billNumber)}</td>
       <td class="text-right">${formattedDate} ${formattedTime}</td>
     </tr>
     <tr>
-      <td>Order: #${escapeHtml(String(bill.orderNumber))}</td>
-      <td class="text-right bold">${escapeHtml(bill.orderType || (bill.tableNumber ? 'DINE-IN' : 'TAKEAWAY'))}</td>
+      <td>${escapeHtml(translateText('Order'))}: #${escapeHtml(String(bill.orderNumber))}</td>
+      <td class="text-right bold">${escapeHtml(translateText(bill.orderType || (bill.tableNumber ? 'DINE-IN' : 'TAKEAWAY')))}</td>
     </tr>
     ${
       bill.tableNumber
-        ? `<tr><td>Table: <span class="bold">Table ${escapeHtml(String(bill.tableNumber))}</span></td><td></td></tr>`
+        ? `<tr><td>${escapeHtml(translateText('Table'))}: <span class="bold">${escapeHtml(translateText('Table'))} ${escapeHtml(String(bill.tableNumber))}</span></td><td></td></tr>`
         : ''
     }
     <tr>
-      <td colspan="2">Guest: ${escapeHtml(bill.customerName || 'Valued Guest')}${bill.customerPhone ? ` (${escapeHtml(bill.customerPhone)})` : ''}</td>
+      <td colspan="2">${escapeHtml(translateText('Guest'))}: ${escapeHtml(bill.customerName || 'Valued Guest')}${bill.customerPhone ? ` (${escapeHtml(bill.customerPhone)})` : ''}</td>
     </tr>
   </table>
 
@@ -269,17 +270,17 @@ export function generateBillThermalHtml(
 
   <table class="totals-table">
     <tr>
-      <td>Subtotal:</td>
+      <td>${escapeHtml(translateText('Subtotal'))}:</td>
       <td class="text-right bold">&#8377;${subtotal}</td>
     </tr>
     ${
       discountAmount > 0
         ? `<tr>
-            <td>Discount ${bill.discountPercentage ? `(${bill.discountPercentage}%)` : 'Flat'}:</td>
+            <td>${escapeHtml(translateText('Discount'))} ${bill.discountPercentage ? `(${bill.discountPercentage}%)` : 'Flat'}:</td>
             <td class="text-right bold">- &#8377;${discountAmount.toFixed(2)}</td>
           </tr>
           <tr>
-            <td>Net Taxable Base:</td>
+            <td>${escapeHtml(translateText('Taxable Amount'))}:</td>
             <td class="text-right">&#8377;${taxable}</td>
           </tr>`
         : ''
@@ -299,7 +300,7 @@ export function generateBillThermalHtml(
     ${
       bill.serviceChargeAmount > 0
         ? `<tr>
-            <td>Service Charge (${bill.serviceChargeRate}%):</td>
+            <td>${escapeHtml(translateText('Service Charge'))} (${bill.serviceChargeRate}%):</td>
             <td class="text-right">&#8377;${bill.serviceChargeAmount.toFixed(2)}</td>
           </tr>`
         : ''
@@ -307,7 +308,7 @@ export function generateBillThermalHtml(
     ${
       roundOff !== 0
         ? `<tr>
-            <td>Round-Off:</td>
+            <td>${escapeHtml(translateText('Round Off'))}:</td>
             <td class="text-right">${roundOff >= 0 ? '+' : ''}&#8377;${roundOff.toFixed(2)}</td>
           </tr>`
         : ''
@@ -318,7 +319,7 @@ export function generateBillThermalHtml(
 
   <table class="totals-table">
     <tr class="grand-total-row">
-      <td>GRAND TOTAL:</td>
+      <td>${escapeHtml(translateText('GRAND TOTAL'))}:</td>
       <td class="text-right">&#8377;${grandTotal}</td>
     </tr>
   </table>
@@ -326,15 +327,15 @@ export function generateBillThermalHtml(
   <div class="double-divider"></div>
 
   <div class="payment-box">
-    <div>Payment: <span class="bold">${method} &bull; SUCCESS</span></div>
-    <div>Amount Paid: <span class="bold">&#8377;${grandTotal}</span></div>
+    <div>${escapeHtml(translateText('Payment'))}: <span class="bold">${escapeHtml(translateText(method))} &bull; ${escapeHtml(translateText('SUCCESS'))}</span></div>
+    <div>${escapeHtml(translateText('Amount Paid'))}: <span class="bold">&#8377;${grandTotal}</span></div>
     ${
       method.toUpperCase().includes('CASH') && paymentInfo?.tendered
-        ? `<div>Cash Received: &#8377;${paymentInfo.tendered.toFixed(2)}</div>
-           <div>Change Returned: &#8377;${(paymentInfo.change || 0).toFixed(2)}</div>`
+        ? `<div>${escapeHtml(translateText('Cash Received'))}: &#8377;${paymentInfo.tendered.toFixed(2)}</div>
+           <div>${escapeHtml(translateText('Change Returned'))}: &#8377;${(paymentInfo.change || 0).toFixed(2)}</div>`
         : ''
     }
-    ${paymentInfo?.txnRef ? `<div>Txn Ref: ${escapeHtml(paymentInfo.txnRef)}</div>` : ''}
+    ${paymentInfo?.txnRef ? `<div>${escapeHtml(translateText('Txn Ref'))}: ${escapeHtml(paymentInfo.txnRef)}</div>` : ''}
   </div>
 
   <div class="footer-box">
@@ -484,25 +485,25 @@ export function generateKotThermalHtml(
   </style>
 </head>
 <body>
-  <div class="kot-badge">KITCHEN ORDER TICKET (KOT)</div>
+  <div class="kot-badge">${escapeHtml(translateText('KITCHEN ORDER TICKET (KOT)'))}</div>
   <div class="text-center bold" style="font-size: 11px;">${cafeName.toUpperCase()}</div>
 
   <div class="table-banner">
     <div class="table-title">${tableDisplay}</div>
-    <div style="font-size: 10px; font-weight: bold; margin-top: 2px;">${orderType}</div>
+    <div style="font-size: 10px; font-weight: bold; margin-top: 2px;">${escapeHtml(translateText(orderType))}</div>
   </div>
 
   <div class="meta-row">
-    <span>KOT #: <span class="bold">${kotNum}</span></span>
+    <span>${escapeHtml(translateText('KOT #'))}: <span class="bold">${kotNum}</span></span>
     <span>${formattedTime}</span>
   </div>
   <div class="meta-row">
-    <span>Order: #${escapeHtml(String(kot.orderNumber || kot.orderId || ''))}</span>
+    <span>${escapeHtml(translateText('Order'))}: #${escapeHtml(String(kot.orderNumber || kot.orderId || ''))}</span>
     <span>${formattedDate}</span>
   </div>
   ${
     kot.customerName
-      ? `<div class="meta-row"><span>Guest: ${escapeHtml(kot.customerName)}</span></div>`
+      ? `<div class="meta-row"><span>${escapeHtml(translateText('Guest'))}: ${escapeHtml(kot.customerName)}</span></div>`
       : ''
   }
 
@@ -511,8 +512,8 @@ export function generateKotThermalHtml(
   <table class="items-table">
     <thead>
       <tr style="border-bottom: 2px solid #000;">
-        <th class="text-left" style="font-size: 11px; padding-bottom: 3px;">QTY</th>
-        <th class="text-left" style="font-size: 11px; padding-bottom: 3px;">ITEM DESCRIPTION</th>
+        <th class="text-left" style="font-size: 11px; padding-bottom: 3px;">${escapeHtml(translateText('QTY'))}</th>
+        <th class="text-left" style="font-size: 11px; padding-bottom: 3px;">${escapeHtml(translateText('ITEM DESCRIPTION'))}</th>
       </tr>
     </thead>
     <tbody>
@@ -523,14 +524,14 @@ export function generateKotThermalHtml(
   <div class="double-divider"></div>
 
   <div style="display: flex; justify-content: space-between; font-weight: 900; font-size: ${is58 ? '11px' : '13px'};">
-    <span>TOTAL ITEMS: ${kot.items?.length || 0}</span>
-    <span>TOTAL QTY: ${totalQty}</span>
+    <span>${escapeHtml(translateText('TOTAL ITEMS'))}: ${kot.items?.length || 0}</span>
+    <span>${escapeHtml(translateText('TOTAL QTY'))}: ${totalQty}</span>
   </div>
 
   ${
     kot.specialInstructions
       ? `<div class="dashed-divider"></div>
-         <div style="font-size: 10px; font-weight: bold;">SPECIAL NOTE:</div>
+         <div style="font-size: 10px; font-weight: bold;">${escapeHtml(translateText('Special Instructions'))}:</div>
          <div style="font-size: 10px; font-style: italic;">${escapeHtml(kot.specialInstructions)}</div>`
       : ''
   }

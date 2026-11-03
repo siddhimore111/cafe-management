@@ -1,5 +1,6 @@
 import { Alert } from 'react-native';
 import { toast } from './cafeToastService';
+import { translateText } from '../i18n';
 
 export type AlertType = 'success' | 'error' | 'warning' | 'info';
 
@@ -40,38 +41,47 @@ class CafeAlertService {
     buttons?: CafeAlertButton[],
     options?: { cancelable?: boolean; type?: AlertType }
   ) {
+    const trTitle = translateText(title);
+    const trMessage = message ? translateText(message) : undefined;
+    const trButtons = buttons
+      ? buttons.map((b) => ({
+          ...b,
+          text: b.text ? translateText(b.text) : b.text,
+        }))
+      : buttons;
+
     // Detect type intelligently if not explicitly given
-    const detectedType = options?.type || this.detectType(title, message, buttons);
+    const detectedType = options?.type || this.detectType(trTitle, trMessage, trButtons);
 
     // Route simple single-action success or save notifications to non-blocking toast
-    const isSingleAction = !buttons || buttons.length <= 1;
+    const isSingleAction = !trButtons || trButtons.length <= 1;
     if (detectedType === 'success' && isSingleAction) {
-      const text = message ? `${message}` : title;
+      const text = trMessage ? `${trMessage}` : trTitle;
       toast.saved(text);
-      if (buttons && buttons[0]?.onPress) {
-        buttons[0].onPress();
+      if (trButtons && trButtons[0]?.onPress) {
+        trButtons[0].onPress();
       }
       return;
     }
 
     if (
       isSingleAction &&
-      (title.toLowerCase().includes('deleted') || (message && message.toLowerCase().includes('deleted')))
+      (trTitle.toLowerCase().includes('deleted') || (trMessage && trMessage.toLowerCase().includes('deleted')))
     ) {
-      const text = message || title;
+      const text = trMessage || trTitle;
       toast.deleted(text);
-      if (buttons && buttons[0]?.onPress) {
-        buttons[0].onPress();
+      if (trButtons && trButtons[0]?.onPress) {
+        trButtons[0].onPress();
       }
       return;
     }
 
     const payload: CafeAlertPayload = {
       id: `alert_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      title: title || 'Notice',
-      message: message || '',
+      title: trTitle || 'Notice',
+      message: trMessage || '',
       type: detectedType,
-      buttons: buttons && buttons.length > 0 ? buttons : [{ text: 'OK', style: 'default' }],
+      buttons: trButtons && trButtons.length > 0 ? trButtons : [{ text: translateText('OK'), style: 'default' }],
       cancelable: options?.cancelable ?? true,
     };
 

@@ -309,7 +309,7 @@ export const TablesScreen: React.FC = () => {
                     </View>
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <Text style={styles.sheetTableTitle}>Table {activeActionTable.tableNumber}</Text>
+                        <Text style={styles.sheetTableTitle}>{t('Table')} {activeActionTable.tableNumber}</Text>
                         <View
                           style={[
                             styles.sheetStatusPill,
@@ -338,7 +338,7 @@ export const TablesScreen: React.FC = () => {
                         <View style={styles.sheetMetaChip}>
                           <Feather name="users" size={12} color={COLORS.textSecondary} />
                           <Text style={styles.sheetMetaChipText}>
-                            {activeActionTable.seatingCapacity} Seats
+                            {activeActionTable.seatingCapacity} {t('Seats')}
                           </Text>
                         </View>
                         <View style={styles.sheetMetaChip}>
@@ -461,10 +461,10 @@ export const TablesScreen: React.FC = () => {
                       <Feather name="clock" size={16} color={COLORS.info} />
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.sheetInfoTitle, { color: COLORS.info }]}>
-                          Reserved for {activeActionTable.note || 'Guest'}
+                          {t("Reserved for")} {activeActionTable.note || t("Guest")}
                         </Text>
                         <Text style={styles.sheetInfoText}>
-                          Guests: {activeActionTable.guests || 2} • {activeActionTable.time ? `Arrival Time: ${activeActionTable.time}` : 'Table on hold'}
+                          {t("Guests")}: {activeActionTable.guests || 2} • {activeActionTable.time ? `${t("Arrival Time")}: ${activeActionTable.time}` : t("Table on hold")}
                         </Text>
                       </View>
                     </View>
@@ -533,8 +533,8 @@ export const TablesScreen: React.FC = () => {
           <View style={styles.modalBox}>
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle}>Reserve Table {targetTable?.tableNumber}</Text>
-                <Text style={styles.modalSubtitle}>{targetTable?.seatingCapacity} seats • {targetTable?.section}</Text>
+                <Text style={styles.modalTitle}>{t("Reserve Table")} {targetTable?.tableNumber}</Text>
+                <Text style={styles.modalSubtitle}>{targetTable?.seatingCapacity} {t("seats")} • {targetTable?.section}</Text>
               </View>
               <TouchableOpacity onPress={() => setReserveModalVisible(false)}>
                 <Feather name="x" size={22} color={COLORS.textPrimary} />
@@ -599,7 +599,7 @@ export const TablesScreen: React.FC = () => {
           <View style={styles.modalBox}>
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle}>Transfer {targetTable?.tableNumber}</Text>
+                <Text style={styles.modalTitle}>{t("Transfer Table")} {targetTable?.tableNumber}</Text>
                 <Text style={styles.modalSubtitle}>{t("Move active order to another empty table")}</Text>
               </View>
               <TouchableOpacity onPress={() => setTransferModalVisible(false)}>
@@ -610,23 +610,23 @@ export const TablesScreen: React.FC = () => {
             <Text style={[styles.inputLabel, { marginBottom: 8 }]}>{t("Select Destination Table:")}</Text>
             <ScrollView style={{ maxHeight: 200 }}>
               {tables
-                .filter((t) => t.id !== targetTable?.id && t.status === 'AVAILABLE')
-                .map((t) => (
+                .filter((tbl) => tbl.id !== targetTable?.id && tbl.status === 'AVAILABLE')
+                .map((tbl) => (
                   <TouchableOpacity
-                    key={t.id}
+                    key={tbl.id}
                     style={[
                       styles.transferOption,
-                      transferTargetId === t.id && styles.transferOptionActive,
+                      transferTargetId === tbl.id && styles.transferOptionActive,
                     ]}
-                    onPress={() => setTransferTargetId(t.id)}
+                    onPress={() => setTransferTargetId(tbl.id)}
                   >
                     <Text
                       style={[
                         styles.transferOptionText,
-                        transferTargetId === t.id && styles.transferOptionTextActive,
+                        transferTargetId === tbl.id && styles.transferOptionTextActive,
                       ]}
                     >
-                      Table {t.tableNumber} ({t.seatingCapacity} seats, {t.section})
+                      {t("Table")} {tbl.tableNumber} ({tbl.seatingCapacity} {t("seats")}, {tbl.section})
                     </Text>
                   </TouchableOpacity>
                 ))}

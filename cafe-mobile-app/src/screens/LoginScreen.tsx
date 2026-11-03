@@ -17,6 +17,7 @@ import { GsapScreenWrapper, GsapAnimatedItem } from '../components/GsapScreenWra
 import { DEFAULT_SERVER_IP, APP_STORAGE_KEYS, getServerUrl } from '../config/api';
 import { toast } from '../services/cafeToastService';
 import { isNonEmpty, isValidIpOrHost } from '../utils/validation';
+import { useAppTranslation } from '../i18n';
 
 interface LoginScreenProps {
   onNavigateToGetStarted?: () => void;
@@ -24,6 +25,7 @@ interface LoginScreenProps {
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted }) => {
   const { login } = useAuth();
+  const { t } = useAppTranslation();
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('admin');
   const [loading, setLoading] = useState(false);
@@ -81,16 +83,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
           <View style={styles.logoWrap}>
             <Feather name="coffee" size={38} color={COLORS.primary} />
           </View>
-          <Text style={styles.title}>Cafe Management</Text>
-          <Text style={styles.subtitle}>Sign in to continue</Text>
+          <Text style={styles.title}>{t('Cafe Management')}</Text>
+          <Text style={styles.subtitle}>{t('Sign in to continue')}</Text>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Username</Text>
+            <Text style={styles.label}>{t('Username')}</Text>
             <View style={styles.inputWrap}>
               <Feather name="user" size={18} color={COLORS.textPlaceholder} />
               <TextInput
                 style={styles.input}
-                placeholder="Username"
+                placeholder={t('Username')}
                 placeholderTextColor={COLORS.textPlaceholder}
                 value={username}
                 onChangeText={setUsername}
@@ -100,12 +102,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Password</Text>
+            <Text style={styles.label}>{t('Password')}</Text>
             <View style={styles.inputWrap}>
               <Feather name="lock" size={18} color={COLORS.textPlaceholder} />
               <TextInput
                 style={styles.input}
-                placeholder="Password"
+                placeholder={t('Password')}
                 placeholderTextColor={COLORS.textPlaceholder}
                 value={password}
                 onChangeText={setPassword}
@@ -122,19 +124,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
             {loading ? (
               <ActivityIndicator color={COLORS.textOnPrimary} />
             ) : (
-              <Text style={styles.loginBtnText}>Sign In</Text>
+              <Text style={styles.loginBtnText}>{t('Sign In')}</Text>
             )}
           </TouchableOpacity>
 
           <Text style={styles.footerHint}>
-            Default credentials: admin / admin
+            {t('Default credentials: admin / admin')}
           </Text>
 
           {onNavigateToGetStarted && (
             <>
               <View style={styles.dividerRow}>
                 <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>OR</Text>
+                <Text style={styles.dividerText}>{t('OR')}</Text>
                 <View style={styles.dividerLine} />
               </View>
 
@@ -145,7 +147,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
               >
                 <Feather name="zap" size={15} color={COLORS.primary} />
                 <Text style={styles.getStartedBtnText}>
-                  New Business? Setup with Get Started
+                  {t('New Business? Setup with Get Started')}
                 </Text>
                 <Feather name="arrow-right" size={14} color={COLORS.primary} />
               </TouchableOpacity>
@@ -158,7 +160,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
           >
             <Feather name="server" size={13} color={COLORS.primary} />
             <Text style={{ fontSize: 12, color: COLORS.primary, fontWeight: '700' }}>
-              Server IP: {serverIp}:8080 (Tap to change)
+              Server IP: {serverIp}:8080 ({t('Tap to change')})
             </Text>
           </TouchableOpacity>
         </GsapAnimatedItem>
@@ -175,10 +177,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
           <View style={{ width: '100%', maxWidth: 360, backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.lg }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <Feather name="server" size={18} color={COLORS.primary} />
-              <Text style={{ fontSize: 16, fontWeight: '800', color: COLORS.textPrimary }}>Configure Backend Server IP</Text>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: COLORS.textPrimary }}>{t('Configure Backend Server IP')}</Text>
             </View>
             <Text style={{ fontSize: 12, color: COLORS.textSecondary, marginBottom: 12 }}>
-              Enter your computer's local Wi-Fi IP address running the Spring Boot backend on port 8080.
+              {t("Enter your computer's local Wi-Fi IP address running the Spring Boot backend on port 8080.")}
             </Text>
 
             <TextInput
@@ -206,14 +208,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                 style={{ flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: RADIUS.md, backgroundColor: COLORS.subtle }}
                 onPress={() => setServerModalVisible(false)}
               >
-                <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.textSecondary }}>Cancel</Text>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.textSecondary }}>{t('Cancel')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={{ flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: RADIUS.md, backgroundColor: COLORS.primary }}
                 onPress={handleSaveIp}
               >
-                <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.textOnPrimary }}>Save & Apply</Text>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.textOnPrimary }}>{t('Save & Apply')}</Text>
               </TouchableOpacity>
             </View>
           </View>

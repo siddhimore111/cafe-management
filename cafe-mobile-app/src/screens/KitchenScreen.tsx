@@ -399,7 +399,7 @@ export const KitchenScreen: React.FC = () => {
                 disabled={isSendingPrint}
               >
                 <Text style={{ fontSize: 11, color: '#8A7B70', textDecorationLine: 'underline' }}>
-                  Or print via Laptop Spooler ({settings?.kotPrinterDevice || settings?.receiptPrinter || 'PC Default'})
+                  {t('Or print via Laptop Spooler')} ({settings?.kotPrinterDevice || settings?.receiptPrinter || 'PC Default'})
                 </Text>
               </TouchableOpacity>
             </View>

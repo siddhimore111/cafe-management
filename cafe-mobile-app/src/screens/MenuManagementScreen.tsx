@@ -636,7 +636,7 @@ export const MenuManagementScreen: React.FC = () => {
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>Tax Rate (%)</Text>
+                  <Text style={styles.fieldLabel}>{t('Tax Rate (%)')}</Text>
                   <TextInput
                     style={styles.textInput}
                     keyboardType="numeric"
@@ -708,7 +708,7 @@ export const MenuManagementScreen: React.FC = () => {
                 <View style={styles.customizationContainer}>
                   <View style={styles.customizationHeaderBar}>
                     <Text style={styles.customizationSectionTitle}>
-                      Modifier Groups ({customizationGroups.length})
+                      {t('Modifier Groups')} ({customizationGroups.length})
                     </Text>
                     <TouchableOpacity
                       style={styles.btnPresetLoad}
@@ -726,7 +726,7 @@ export const MenuManagementScreen: React.FC = () => {
                         style={styles.btnQuickPresets}
                         onPress={handleLoadCategoryPresets}
                       >
-                        <Text style={styles.btnQuickPresetsText}>Load standard {formCategory} presets</Text>
+                        <Text style={styles.btnQuickPresetsText}>{t('Load Presets')} ({dt(formCategory)})</Text>
                       </TouchableOpacity>
                     </View>
                   ) : (
@@ -743,7 +743,7 @@ export const MenuManagementScreen: React.FC = () => {
                                 onPress={() => handleToggleGroupType(gIdx)}
                               >
                                 <Text style={styles.groupTypeToggleText}>
-                                  {group.type === 'single' ? 'Single Choice (Radio)' : 'Multiple Choices (Checkbox)'}
+                                  {group.type === 'single' ? t('Single Choice (Radio)') : t('Multiple Choices (Checkbox)')}
                                 </Text>
                                 <Feather name="refresh-cw" size={10} color={COLORS.textSecondary} />
                               </TouchableOpacity>

@@ -677,7 +677,7 @@ export const DashboardScreen: React.FC = () => {
                 <Feather name="pie-chart" size={16} color={COLORS.primary} />
                 <Text style={styles.panelTitle}>{t("Payment Breakdown")}</Text>
               </View>
-              <Text style={styles.panelTag}>Total: ₹{totalTender.toLocaleString('en-IN')}</Text>
+              <Text style={styles.panelTag}>{t("Total")}: ₹{totalTender.toLocaleString('en-IN')}</Text>
             </View>
 
             <View style={styles.tenderList}>
@@ -701,7 +701,7 @@ export const DashboardScreen: React.FC = () => {
                         <Feather name={method.icon} size={15} color={method.color} />
                       </View>
                       <View>
-                        <Text style={styles.tenderName}>{method.label}</Text>
+                        <Text style={styles.tenderName}>{t(method.label)}</Text>
                         <View style={styles.tenderTrack}>
                           <View style={[styles.tenderFill, { width: `${animatedWidth}%`, backgroundColor: method.color }]} />
                         </View>
@@ -898,7 +898,7 @@ export const DashboardScreen: React.FC = () => {
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>{t("Daily Settlement Z-Report")}</Text>
-                <Text style={styles.modalSubtitle}>Date: {todayKey} • Shift Summary</Text>
+                <Text style={styles.modalSubtitle}>{t("Date")}: {todayKey} • {t("Shift Summary")}</Text>
               </View>
               <TouchableOpacity onPress={() => setZReportModalVisible(false)}>
                 <Feather name="x" size={22} color={COLORS.textPrimary} />

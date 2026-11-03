@@ -2,6 +2,7 @@ import i18n from 'i18next';
 import { initReactI18next, useTranslation } from 'react-i18next';
 import { useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Localization from 'expo-localization';
 
 import en from './locales/en.json';
 import hi from './locales/hi.json';
@@ -195,6 +196,21 @@ export const loadStoredLanguage = async (): Promise<LanguageCode> => {
     if (saved && (saved === 'en' || saved === 'hi' || saved === 'mr')) {
       await i18n.changeLanguage(saved);
       return saved;
+    }
+
+    // First installation: detect device locale via expo-localization
+    try {
+      const locales = Localization.getLocales();
+      const code = locales?.[0]?.languageCode?.toLowerCase();
+      let detected: LanguageCode = 'en';
+      if (code === 'hi') detected = 'hi';
+      else if (code === 'mr') detected = 'mr';
+
+      await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, detected);
+      await i18n.changeLanguage(detected);
+      return detected;
+    } catch (locErr) {
+      console.warn('[i18n] Localization detection warning:', locErr);
     }
   } catch (e) {
     console.warn('[i18n] Failed to load stored language', e);

@@ -603,12 +603,12 @@ export const POSScreen: React.FC = () => {
               <View style={styles.occupiedDotLg} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.occupiedNoticeTitle}>
-                  Table {selectedTable.tableNumber} is Occupied
+                  {t('Table')} {selectedTable.tableNumber} {t('is Occupied')}
                 </Text>
                 <Text style={styles.occupiedNoticeSub} numberOfLines={1}>
                   {selectedTable.currentOrderNumber
-                    ? `Order: ${selectedTable.currentOrderNumber}`
-                    : 'Bill pending settlement'}
+                    ? `${t('Order')}: ${selectedTable.currentOrderNumber}`
+                    : t('Bill pending settlement')}
                 </Text>
               </View>
             </View>

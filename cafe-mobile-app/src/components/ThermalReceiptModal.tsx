@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAppTranslation } from '../i18n';
 import {
   View,
   Text,
@@ -44,6 +45,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
   paymentInfo,
   onClose,
 }) => {
+  const { t } = useAppTranslation();
   const [isPrinting, setIsPrinting] = useState(false);
   const [btModalVisible, setBtModalVisible] = useState(false);
   const [connectedPrinter, setConnectedPrinter] = useState<BluetoothPrinterDevice | null>(null);
@@ -292,7 +294,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             <View style={styles.paperBody}>
               {/* Receipt Header Badge */}
               <View style={styles.paperBadge}>
-                <Text style={styles.paperBadgeText}>ORIGINAL CUSTOMER COPY</Text>
+                <Text style={styles.paperBadgeText}>{t('ORIGINAL CUSTOMER COPY')}</Text>
               </View>
 
               {/* Cafe Branding */}
@@ -312,17 +314,17 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               {/* Invoice & Order Info */}
               <View style={styles.infoGrid}>
                 <View style={styles.infoCol}>
-                  <Text style={styles.monoLabel}>Invoice: <Text style={styles.monoVal}>{bill.billNumber}</Text></Text>
-                  <Text style={styles.monoLabel}>Order: <Text style={styles.monoVal}>#{bill.orderNumber}</Text></Text>
-                  <Text style={styles.monoLabel}>Type: <Text style={styles.monoVal}>{bill.orderType || (bill.tableNumber ? 'DINE-IN' : 'TAKEAWAY')}</Text></Text>
+                  <Text style={styles.monoLabel}>{t('Invoice')}: <Text style={styles.monoVal}>{bill.billNumber}</Text></Text>
+                  <Text style={styles.monoLabel}>{t('Order')}: <Text style={styles.monoVal}>#{bill.orderNumber}</Text></Text>
+                  <Text style={styles.monoLabel}>{t('Type')}: <Text style={styles.monoVal}>{t(bill.orderType || (bill.tableNumber ? 'DINE-IN' : 'TAKEAWAY'))}</Text></Text>
                   {bill.tableNumber ? (
-                    <Text style={styles.monoLabel}>Table: <Text style={styles.monoVal}>Table {bill.tableNumber}</Text></Text>
+                    <Text style={styles.monoLabel}>{t('Table')}: <Text style={styles.monoVal}>{t('Table')} {bill.tableNumber}</Text></Text>
                   ) : null}
                 </View>
                 <View style={[styles.infoCol, { alignItems: 'flex-end' }]}>
-                  <Text style={styles.monoLabel}>Date: <Text style={styles.monoVal}>{formattedDate}</Text></Text>
-                  <Text style={styles.monoLabel}>Time: <Text style={styles.monoVal}>{formattedTime}</Text></Text>
-                  <Text style={styles.monoLabel}>Guest: <Text style={styles.monoVal}>{bill.customerName || 'Walk-in'}</Text></Text>
+                  <Text style={styles.monoLabel}>{t('Date')}: <Text style={styles.monoVal}>{formattedDate}</Text></Text>
+                  <Text style={styles.monoLabel}>{t('Time')}: <Text style={styles.monoVal}>{formattedTime}</Text></Text>
+                  <Text style={styles.monoLabel}>{t('Guest')}: <Text style={styles.monoVal}>{bill.customerName || t('Walk-in')}</Text></Text>
                   {bill.customerPhone ? (
                     <Text style={styles.monoLabel}>Ph: <Text style={styles.monoVal}>{bill.customerPhone}</Text></Text>
                   ) : null}
@@ -333,9 +335,9 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
               {/* Itemized Table Header */}
               <View style={styles.tableHeader}>
-                <Text style={[styles.tableHeadCol, { flex: 2 }]}>ITEM</Text>
-                <Text style={[styles.tableHeadCol, { flex: 1.2, textAlign: 'center' }]}>QTY × RATE</Text>
-                <Text style={[styles.tableHeadCol, { flex: 1, textAlign: 'right' }]}>TOTAL</Text>
+                <Text style={[styles.tableHeadCol, { flex: 2 }]}>{t('ITEM')}</Text>
+                <Text style={[styles.tableHeadCol, { flex: 1.2, textAlign: 'center' }]}>{t('QTY × RATE')}</Text>
+                <Text style={[styles.tableHeadCol, { flex: 1, textAlign: 'right' }]}>{t('TOTAL')}</Text>
               </View>
 
               {/* Items List */}
@@ -366,14 +368,14 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               {/* Bill Totals Breakdown */}
               <View style={styles.totalsBox}>
                 <View style={styles.totRow}>
-                  <Text style={styles.totLabel}>Subtotal:</Text>
+                  <Text style={styles.totLabel}>{t('Subtotal')}:</Text>
                   <Text style={styles.totVal}>₹{subtotal}</Text>
                 </View>
 
                 {discountAmount > 0 ? (
                   <View style={[styles.totRow, styles.discountRow]}>
                     <Text style={styles.discountLabel}>
-                      Discount {bill.discountPercentage ? `(${bill.discountPercentage}%)` : 'Flat'}
+                      {t('Discount')} {bill.discountPercentage ? `(${bill.discountPercentage}%)` : 'Flat'}
                       {bill.discountReason ? ` · ${bill.discountReason}` : ''}:
                     </Text>
                     <Text style={styles.discountVal}>- ₹{discountAmount.toFixed(2)}</Text>
@@ -382,7 +384,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
                 {discountAmount > 0 ? (
                   <View style={styles.totRow}>
-                    <Text style={styles.totSubLabel}>Net Taxable Base:</Text>
+                    <Text style={styles.totSubLabel}>{t('Taxable Amount')}:</Text>
                     <Text style={styles.totSubVal}>₹{taxable}</Text>
                   </View>
                 ) : null}
@@ -402,14 +404,14 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
                 {bill.serviceChargeAmount > 0 ? (
                   <View style={styles.totRow}>
-                    <Text style={styles.totSubLabel}>Service Charge ({bill.serviceChargeRate}%):</Text>
+                    <Text style={styles.totSubLabel}>{t('Service Charge')} ({bill.serviceChargeRate}%):</Text>
                     <Text style={styles.totSubVal}>₹{bill.serviceChargeAmount.toFixed(2)}</Text>
                   </View>
                 ) : null}
 
                 {roundOff !== 0 ? (
                   <View style={styles.totRow}>
-                    <Text style={styles.totSubLabel}>Round-Off:</Text>
+                    <Text style={styles.totSubLabel}>{t('Round Off')}:</Text>
                     <Text style={styles.totSubVal}>{roundOff >= 0 ? '+' : ''}₹{roundOff.toFixed(2)}</Text>
                   </View>
                 ) : null}
@@ -417,7 +419,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                 <View style={styles.solidDivider} />
 
                 <View style={styles.grandTotalRow}>
-                  <Text style={styles.grandTotalLabel}>GRAND TOTAL PAID:</Text>
+                  <Text style={styles.grandTotalLabel}>{t('GRAND TOTAL PAID')}:</Text>
                   <Text style={styles.grandTotalVal}>₹{grandTotal}</Text>
                 </View>
               </View>
@@ -427,24 +429,24 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               {/* Payment Settlement Card */}
               <View style={styles.paymentBox}>
                 <View style={styles.payRow}>
-                  <Text style={styles.payLabel}>Payment Method:</Text>
+                  <Text style={styles.payLabel}>{t('Payment Method')}:</Text>
                   <View style={styles.successBadge}>
-                    <Text style={styles.successBadgeText}>{method} · SUCCESS</Text>
+                    <Text style={styles.successBadgeText}>{t(method)} · {t('SUCCESS')}</Text>
                   </View>
                 </View>
                 <View style={styles.payRow}>
-                  <Text style={styles.payLabel}>Amount Paid:</Text>
+                  <Text style={styles.payLabel}>{t('Amount Paid')}:</Text>
                   <Text style={styles.payVal}>₹{grandTotal}</Text>
                 </View>
 
                 {(method.toUpperCase().includes('CASH') || (paymentInfo?.method && paymentInfo.method.toUpperCase().includes('CASH'))) && paymentInfo?.tendered ? (
                   <>
                     <View style={styles.payRow}>
-                      <Text style={styles.paySubLabel}>Cash Tendered:</Text>
+                      <Text style={styles.paySubLabel}>{t('Cash Tendered')}:</Text>
                       <Text style={styles.paySubVal}>₹{paymentInfo.tendered.toFixed(2)}</Text>
                     </View>
                     <View style={styles.payRow}>
-                      <Text style={styles.payChangeLabel}>Change Returned:</Text>
+                      <Text style={styles.payChangeLabel}>{t('Change Returned')}:</Text>
                       <Text style={styles.payChangeVal}>₹{(paymentInfo.change || 0).toFixed(2)}</Text>
                     </View>
                   </>
@@ -452,7 +454,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
                 {paymentInfo?.txnRef ? (
                   <View style={styles.payRow}>
-                    <Text style={styles.paySubLabel}>Txn Ref:</Text>
+                    <Text style={styles.paySubLabel}>{t('Txn Ref')}:</Text>
                     <Text style={styles.paySubVal}>{paymentInfo.txnRef}</Text>
                   </View>
                 ) : null}
@@ -474,7 +476,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                 onPress={handleShareReceipt}
               >
                 <Feather name="share-2" size={16} color="#332218" />
-                <Text style={styles.shareBtnText}>Share</Text>
+                <Text style={styles.shareBtnText}>{t('Share')}</Text>
               </GsapPressable>
 
               <GsapPressable
@@ -487,7 +489,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                 ) : (
                   <>
                     <Feather name="printer" size={16} color="#FFFFFF" />
-                    <Text style={styles.printBtnText}>Print Receipt (BT)</Text>
+                    <Text style={styles.printBtnText}>{t('Print Receipt (BT)')}</Text>
                   </>
                 )}
               </GsapPressable>
@@ -501,7 +503,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             >
               <Feather name="monitor" size={12} color="#7C6757" />
               <Text style={styles.pcFallbackText}>
-                Or print via Laptop Spooler ({settings?.receiptPrinter || 'PC Default'})
+                {t('Or print via Laptop Spooler')} ({settings?.receiptPrinter || 'PC Default'})
               </Text>
             </TouchableOpacity>
           </View>

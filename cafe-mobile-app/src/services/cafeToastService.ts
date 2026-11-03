@@ -1,4 +1,5 @@
 import { Feather } from '@expo/vector-icons';
+import { translateText } from '../i18n';
 
 export type ToastType =
   | 'success'
@@ -57,7 +58,9 @@ class CafeToastService {
   public show(input: string | (Partial<CafeToastItem> & { message: string })): string {
     const detail = typeof input === 'string' ? { message: input, type: 'info' as ToastType } : input;
     const type = detail.type || 'info';
-    const message = detail.message.trim();
+    const message = translateText(detail.message.trim());
+    const title = detail.title ? translateText(detail.title) : undefined;
+    const description = detail.description ? translateText(detail.description) : undefined;
 
     // Check for duplicate recent toast to increment count badge instead of spamming
     const existingIndex = this.activeToasts.findIndex(
