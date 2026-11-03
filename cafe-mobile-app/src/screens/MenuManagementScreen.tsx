@@ -1,4 +1,4 @@
-import { useAppTranslation } from '../i18n';
+import { ThemedValidatedInput } from '../components/ThemedValidatedInput';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -27,8 +27,6 @@ import {
 } from '../utils/validation';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
-
-import { useDynamicTranslate } from '../services/dynamicTranslateService';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable } from '../components/GsapScreenWrapper';
 import { MenuManagementSkeleton } from '../components/CafeSkeleton';
@@ -55,8 +53,6 @@ const STANDARD_CATEGORIES = [
 export const MenuManagementScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { businessId, token } = useAuth();
-  const { t } = useAppTranslation();
-  const { dt } = useDynamicTranslate();
   const [items, setItems] = useState<CafeMenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -465,7 +461,7 @@ export const MenuManagementScreen: React.FC = () => {
                   selectedCategory === cat && styles.categoryPillTextActive,
                 ]}
               >
-                {cat === 'ALL' ? t('common.all') : dt(cat)}
+                {cat === 'ALL' ? 'All' : cat}
               </Text>
             </TouchableOpacity>
           ))}
@@ -476,7 +472,7 @@ export const MenuManagementScreen: React.FC = () => {
       {loading && !refreshing ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>{t("Loading menu...")}</Text>
+          <Text style={styles.loadingText}>Loading menu...</Text>
         </View>
       ) : (
         <FlatList
@@ -489,8 +485,8 @@ export const MenuManagementScreen: React.FC = () => {
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Feather name="coffee" size={44} color={COLORS.textPlaceholder} />
-              <Text style={styles.emptyTitle}>{t("No Items Found")}</Text>
-              <Text style={styles.emptySubtitle}>{t("No menu items found.")}</Text>
+              <Text style={styles.emptyTitle}>No Items Found</Text>
+              <Text style={styles.emptySubtitle}>No menu items found.</Text>
             </View>
           }
           renderItem={({ item, index }) => {
@@ -513,11 +509,11 @@ export const MenuManagementScreen: React.FC = () => {
 
                     <View style={{ flex: 1, marginLeft: 8 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <Text style={styles.itemName}>{dt(item.itemName)}</Text>
+                        <Text style={styles.itemName}>{item.itemName}</Text>
                         {isCustomizable && (
                           <View style={styles.customBadge}>
                             <Feather name="sliders" size={10} color={COLORS.primary} />
-                            <Text style={styles.customBadgeText}>{t("Customizable")}</Text>
+                            <Text style={styles.customBadgeText}>Customizable</Text>
                           </View>
                         )}
                       </View>
@@ -555,7 +551,7 @@ export const MenuManagementScreen: React.FC = () => {
                       onPress={() => handleOpenEdit(item)}
                     >
                       <Feather name="edit-2" size={14} color={COLORS.primary} />
-                      <Text style={styles.actionBtnEditText}>{t("Edit")}</Text>
+                      <Text style={styles.actionBtnEditText}>Edit</Text>
                     </GsapPressable>
 
                     <GsapPressable
@@ -563,7 +559,7 @@ export const MenuManagementScreen: React.FC = () => {
                       onPress={() => handleDelete(item)}
                     >
                       <Feather name="trash-2" size={14} color={COLORS.error} />
-                      <Text style={styles.actionBtnDeleteText}>{t("Delete")}</Text>
+                      <Text style={styles.actionBtnDeleteText}>Delete</Text>
                     </GsapPressable>
                   </View>
                 </View>
@@ -590,17 +586,19 @@ export const MenuManagementScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
-              <Text style={styles.fieldLabel}>{t("Item Name *")}</Text>
-              <TextInput
-                style={styles.textInput}
+            <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <ThemedValidatedInput
+                label="Item Name *"
                 placeholder="e.g. Vanilla Caramel Latte"
-                placeholderTextColor={COLORS.textPlaceholder}
                 value={formName}
                 onChangeText={setFormName}
+                error={!formName.trim() ? "Item name is required" : null}
+                isValid={Boolean(formName.trim())}
+                required
+                leftIcon="coffee"
               />
 
-              <Text style={styles.fieldLabel}>{t("Category")}</Text>
+              <Text style={styles.fieldLabel}>Category</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
                 {STANDARD_CATEGORIES.filter((c) => c !== 'ALL').map((cat) => (
                   <TouchableOpacity
@@ -617,66 +615,65 @@ export const MenuManagementScreen: React.FC = () => {
                         formCategory === cat && styles.catSelectTextActive,
                       ]}
                     >
-                      {cat === 'ALL' ? t('common.all') : dt(cat)}
+                      {cat === 'ALL' ? 'All' : cat}
                     </Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
 
               <View style={{ flexDirection: 'row', gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>{t("Price (₹) *")}</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    keyboardType="numeric"
-                    placeholder="e.g. 180"
-                    placeholderTextColor={COLORS.textPlaceholder}
-                    value={formPrice}
-                    onChangeText={setFormPrice}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>{t('Tax Rate (%)')}</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    keyboardType="numeric"
-                    placeholder="5"
-                    placeholderTextColor={COLORS.textPlaceholder}
-                    value={formTaxRate}
-                    onChangeText={setFormTaxRate}
-                  />
-                </View>
+                <ThemedValidatedInput
+                  label="Price (₹) *"
+                  keyboardType="numeric"
+                  placeholder="e.g. 180"
+                  value={formPrice}
+                  onChangeText={setFormPrice}
+                  error={formPrice !== '' && (isNaN(parseFloat(formPrice)) || parseFloat(formPrice) <= 0) ? "Price must be greater than 0" : (!formPrice ? "Price is required" : null)}
+                  isValid={Boolean(formPrice && parseFloat(formPrice) > 0)}
+                  required
+                  leftIcon="dollar-sign"
+                  containerStyle={{ flex: 1 }}
+                />
+                <ThemedValidatedInput
+                  label="Tax Rate (%)"
+                  keyboardType="numeric"
+                  placeholder="5"
+                  value={formTaxRate}
+                  onChangeText={setFormTaxRate}
+                  error={formTaxRate !== '' && (isNaN(parseFloat(formTaxRate)) || parseFloat(formTaxRate) < 0 || parseFloat(formTaxRate) > 100) ? "Tax rate must be between 0 and 100" : null}
+                  isValid={Boolean(formTaxRate && !isNaN(parseFloat(formTaxRate)) && parseFloat(formTaxRate) >= 0 && parseFloat(formTaxRate) <= 100)}
+                  leftIcon="percent"
+                  containerStyle={{ flex: 1 }}
+                />
               </View>
 
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>{t("HSN Code")}</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="996331"
-                    placeholderTextColor={COLORS.textPlaceholder}
-                    value={formHsn}
-                    onChangeText={setFormHsn}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>{t("Prep Time (mins)")}</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    keyboardType="numeric"
-                    placeholder="5"
-                    placeholderTextColor={COLORS.textPlaceholder}
-                    value={formPrepTime}
-                    onChangeText={setFormPrepTime}
-                  />
-                </View>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <ThemedValidatedInput
+                  label="HSN Code"
+                  placeholder="996331"
+                  value={formHsn}
+                  onChangeText={setFormHsn}
+                  leftIcon="hash"
+                  containerStyle={{ flex: 1 }}
+                />
+                <ThemedValidatedInput
+                  label="Prep Time (mins)"
+                  keyboardType="numeric"
+                  placeholder="5"
+                  value={formPrepTime}
+                  onChangeText={setFormPrepTime}
+                  error={formPrepTime !== '' && (isNaN(parseInt(formPrepTime, 10)) || parseInt(formPrepTime, 10) < 0) ? "Prep time must be 0 or more" : null}
+                  isValid={Boolean(formPrepTime && parseInt(formPrepTime, 10) >= 0)}
+                  leftIcon="clock"
+                  containerStyle={{ flex: 1 }}
+                />
               </View>
 
               {/* Vegetarian Toggle */}
               <View style={styles.vegToggleRow}>
                 <View>
-                  <Text style={styles.vegToggleTitle}>{t("Vegetarian Item")}</Text>
-                  <Text style={styles.vegToggleSub}>{t("Green marker for veg, red for non-veg")}</Text>
+                  <Text style={styles.vegToggleTitle}>Vegetarian Item</Text>
+                  <Text style={styles.vegToggleSub}>Green marker for veg, red for non-veg</Text>
                 </View>
                 <Switch
                   value={formVeg}
@@ -691,9 +688,9 @@ export const MenuManagementScreen: React.FC = () => {
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Feather name="sliders" size={15} color={COLORS.primary} />
-                    <Text style={styles.customizationToggleTitle}>{t("Item Customizations")}</Text>
+                    <Text style={styles.customizationToggleTitle}>Item Customizations</Text>
                   </View>
-                  <Text style={styles.customizationToggleSub}>{t("Configure modifiers, sizes, milk types, or add-ons")}</Text>
+                  <Text style={styles.customizationToggleSub}>Configure modifiers, sizes, milk types, or add-ons</Text>
                 </View>
                 <Switch
                   value={formHasCustomizations}
@@ -708,25 +705,25 @@ export const MenuManagementScreen: React.FC = () => {
                 <View style={styles.customizationContainer}>
                   <View style={styles.customizationHeaderBar}>
                     <Text style={styles.customizationSectionTitle}>
-                      {t('Modifier Groups')} ({customizationGroups.length})
+                      Modifier Groups ({customizationGroups.length})
                     </Text>
                     <TouchableOpacity
                       style={styles.btnPresetLoad}
                       onPress={handleLoadCategoryPresets}
                     >
                       <Feather name="rotate-ccw" size={11} color={COLORS.primary} />
-                      <Text style={styles.btnPresetLoadText}>{t("Load Presets")}</Text>
+                      <Text style={styles.btnPresetLoadText}>Load Presets</Text>
                     </TouchableOpacity>
                   </View>
 
                   {customizationGroups.length === 0 ? (
                     <View style={styles.emptyGroupsBox}>
-                      <Text style={styles.emptyGroupsText}>{t("No modifier groups added yet.")}</Text>
+                      <Text style={styles.emptyGroupsText}>No modifier groups added yet.</Text>
                       <TouchableOpacity
                         style={styles.btnQuickPresets}
                         onPress={handleLoadCategoryPresets}
                       >
-                        <Text style={styles.btnQuickPresetsText}>{t('Load Presets')} ({dt(formCategory)})</Text>
+                        <Text style={styles.btnQuickPresetsText}>Load standard {formCategory} presets</Text>
                       </TouchableOpacity>
                     </View>
                   ) : (
@@ -743,7 +740,7 @@ export const MenuManagementScreen: React.FC = () => {
                                 onPress={() => handleToggleGroupType(gIdx)}
                               >
                                 <Text style={styles.groupTypeToggleText}>
-                                  {group.type === 'single' ? t('Single Choice (Radio)') : t('Multiple Choices (Checkbox)')}
+                                  {group.type === 'single' ? 'Single Choice (Radio)' : 'Multiple Choices (Checkbox)'}
                                 </Text>
                                 <Feather name="refresh-cw" size={10} color={COLORS.textSecondary} />
                               </TouchableOpacity>
@@ -759,7 +756,7 @@ export const MenuManagementScreen: React.FC = () => {
                           {/* Options List */}
                           <View style={styles.optionsWrap}>
                             {group.options.length === 0 ? (
-                              <Text style={styles.noOptionsText}>{t("No options in this group yet.")}</Text>
+                              <Text style={styles.noOptionsText}>No options in this group yet.</Text>
                             ) : (
                               group.options.map((opt, oIdx) => (
                                 <View key={opt.id} style={styles.optionChip}>
@@ -800,7 +797,7 @@ export const MenuManagementScreen: React.FC = () => {
                               onPress={() => handleAddOption(gIdx, group.id)}
                             >
                               <Feather name="plus" size={13} color={COLORS.textOnPrimary} />
-                              <Text style={styles.btnAddOptionText}>{t("Add")}</Text>
+                              <Text style={styles.btnAddOptionText}>Add</Text>
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -811,7 +808,7 @@ export const MenuManagementScreen: React.FC = () => {
                   {/* Add Group Section */}
                   {addingGroup ? (
                     <View style={styles.newGroupCard}>
-                      <Text style={styles.newGroupTitle}>{t("New Modifier Group")}</Text>
+                      <Text style={styles.newGroupTitle}>New Modifier Group</Text>
                       <TextInput
                         style={styles.textInput}
                         placeholder="e.g. Size, Crust, Extras"
@@ -832,7 +829,7 @@ export const MenuManagementScreen: React.FC = () => {
                               styles.groupTypeSelectText,
                               newGroupType === 'single' && styles.groupTypeSelectTextActive,
                             ]}
-                          >{t("Single Choice")}</Text>
+                          >Single Choice</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={[
@@ -846,7 +843,7 @@ export const MenuManagementScreen: React.FC = () => {
                               styles.groupTypeSelectText,
                               newGroupType === 'multiple' && styles.groupTypeSelectTextActive,
                             ]}
-                          >{t("Multiple Choices")}</Text>
+                          >Multiple Choices</Text>
                         </TouchableOpacity>
                       </View>
 
@@ -858,13 +855,13 @@ export const MenuManagementScreen: React.FC = () => {
                             setNewGroupName('');
                           }}
                         >
-                          <Text style={styles.btnCancelNewGroupText}>{t("Cancel")}</Text>
+                          <Text style={styles.btnCancelNewGroupText}>Cancel</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={styles.btnConfirmNewGroup}
                           onPress={handleConfirmAddGroup}
                         >
-                          <Text style={styles.btnConfirmNewGroupText}>{t("Save Group")}</Text>
+                          <Text style={styles.btnConfirmNewGroupText}>Save Group</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -874,13 +871,13 @@ export const MenuManagementScreen: React.FC = () => {
                       onPress={() => setAddingGroup(true)}
                     >
                       <Feather name="plus-circle" size={15} color={COLORS.primary} />
-                      <Text style={styles.btnOpenAddGroupText}>{t("Add Custom Modifier Group")}</Text>
+                      <Text style={styles.btnOpenAddGroupText}>Add Custom Modifier Group</Text>
                     </TouchableOpacity>
                   )}
                 </View>
               )}
 
-              <Text style={styles.fieldLabel}>{t("Description (Optional)")}</Text>
+              <Text style={styles.fieldLabel}>Description (Optional)</Text>
               <TextInput
                 style={[styles.textInput, { height: 60, textAlignVertical: 'top' }]}
                 placeholder="Ingredients, flavors, allergen information..."
@@ -897,7 +894,7 @@ export const MenuManagementScreen: React.FC = () => {
                 style={styles.btnCancel}
                 onPress={() => setModalVisible(false)}
               >
-                <Text style={styles.btnCancelText}>{t("Cancel")}</Text>
+                <Text style={styles.btnCancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.btnSave, saving && { opacity: 0.7 }]}

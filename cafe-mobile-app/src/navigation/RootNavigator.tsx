@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, TouchableOpacity, Platform, Animated } from 're
 import { createBottomTabNavigator, BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAppTranslation } from '../i18n';
 import { gsap } from 'gsap';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import { TablesScreen } from '../screens/TablesScreen';
@@ -203,25 +202,7 @@ const AnimatedTabItem: React.FC<{
 
 const CustomFloatingTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) => {
   const insets = useSafeAreaInsets();
-  const { t } = useAppTranslation();
   const bottomOffset = Math.max(insets.bottom, SPACING.md);
-
-  const getTabLabel = (name: string, fallback: string) => {
-    switch (name) {
-      case 'Dashboard':
-        return t('tabs.dashboard');
-      case 'Tables':
-        return t('tabs.tables');
-      case 'POS':
-        return t('tabs.pos');
-      case 'Payments':
-        return t('tabs.payments');
-      case 'Settings':
-        return t('tabs.settings');
-      default:
-        return fallback;
-    }
-  };
 
   // Render the primary navigation tabs in the floating bar
   const visibleRoutes = state.routes.filter((route) => TAB_CONFIG[route.name]);
@@ -236,10 +217,7 @@ const CustomFloatingTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }
         />
         {visibleRoutes.map((route) => {
           const isFocused = state.routes[state.index]?.name === route.name;
-          const baseMeta = TAB_CONFIG[route.name];
-          const meta = baseMeta
-            ? { ...baseMeta, label: getTabLabel(route.name, baseMeta.label) }
-            : baseMeta;
+          const meta = TAB_CONFIG[route.name];
 
           const onPress = () => {
             const event = navigation.emit({

@@ -29,7 +29,7 @@ import {
 } from '../utils/validation';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
-import { useAppTranslation, setAppLanguage, AVAILABLE_LANGUAGES, TrText } from '../i18n';
+import { ThemedValidatedInput } from '../components/ThemedValidatedInput';
 import { GsapScreenWrapper } from '../components/GsapScreenWrapper';
 import { SettingsSkeleton } from '../components/CafeSkeleton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -44,6 +44,11 @@ import {
   BluetoothPrinterDevice,
 } from '../services/bluetoothThermalPrinterService';
 import { BluetoothPrinterModal } from '../components/BluetoothPrinterModal';
+import {
+  thermalPrinterManager,
+  ThermalPrinterConnectionType,
+  UniversalPrinterConfig,
+} from '../services/thermalPrinterManager';
 
 export type SettingsTab =
   | 'business'
@@ -54,7 +59,6 @@ export type SettingsTab =
   | 'tables'
   | 'pos'
   | 'orders'
-  | 'language'
   | 'account';
 
 interface TabCategory {
@@ -72,7 +76,6 @@ const SETTINGS_CATEGORIES: TabCategory[] = [
     groupName: 'Store Profile & Identity',
     tabs: [
       { id: 'business', label: 'Business Profile', icon: 'home' },
-      { id: 'language', label: 'Language & Regional', icon: 'globe' },
     ],
   },
   {
@@ -164,7 +167,6 @@ const getPaymentMethodVisual = (name: string) => {
 
 export const SettingsScreen: React.FC = () => {
   const { businessId, user, logout } = useAuth();
-  const { t, currentLang } = useAppTranslation();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('business');
   const [form, setForm] = useState<CafeSettingsConfig | null>(null);
@@ -173,6 +175,14 @@ export const SettingsScreen: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  // Universal Thermal Printer Manager State
+  const [printerConfig, setPrinterConfig] = useState<UniversalPrinterConfig>(thermalPrinterManager.getConfig());
+  const [wifiIpInput, setWifiIpInput] = useState<string>(thermalPrinterManager.getConfig().wifi.ip || '192.168.1.100');
+  const [wifiPortInput, setWifiPortInput] = useState<string>(String(thermalPrinterManager.getConfig().wifi.port || 9100));
+  const [wifiNameInput, setWifiNameInput] = useState<string>(thermalPrinterManager.getConfig().wifi.name || 'Counter Wi-Fi POS');
+  const [testingWifi, setTestingWifi] = useState<boolean>(false);
+  const [testingBt, setTestingBt] = useState<boolean>(false);
 
   // Hardware Printer State
   const [hardwarePrinters, setHardwarePrinters] = useState<CafePrinterDevice[]>([]);
@@ -222,11 +232,68 @@ export const SettingsScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    thermalPrinterManager.init().then((cfg) => {
+      setPrinterConfig(cfg);
+      setWifiIpInput(cfg.wifi.ip);
+      setWifiPortInput(String(cfg.wifi.port));
+      setWifiNameInput(cfg.wifi.name);
+      setConnectedBtDevice(bluetoothThermalService.getConnectedPrinter());
+    });
+  }, []);
+
+  useEffect(() => {
     if (activeTab === 'printer') {
       scanPrinters();
       setConnectedBtDevice(bluetoothThermalService.getConnectedPrinter());
+      setPrinterConfig(thermalPrinterManager.getConfig());
     }
   }, [activeTab, scanPrinters, btModalVisible]);
+
+  const handleSelectConnectionType = async (type: ThermalPrinterConnectionType) => {
+    await thermalPrinterManager.setConnectionType(type);
+    setPrinterConfig(thermalPrinterManager.getConfig());
+    toast.saved(`Active thermal printer switched to ${type}`);
+  };
+
+  const handleSaveWifiPrinter = async () => {
+    const cleanIp = wifiIpInput.trim();
+    if (!cleanIp) {
+      toast.warning('Please enter a valid IP address for the Wi-Fi printer.');
+      return;
+    }
+    const portNum = parseInt(wifiPortInput, 10) || 9100;
+    await thermalPrinterManager.setWifiPrinter({
+      ip: cleanIp,
+      port: portNum,
+      name: wifiNameInput.trim() || 'Counter Wi-Fi Thermal',
+    });
+    setPrinterConfig(thermalPrinterManager.getConfig());
+    toast.saved(`Wi-Fi printer configured: ${cleanIp}:${portNum}`);
+  };
+
+  const handleTestWifiPrinter = async () => {
+    setTestingWifi(true);
+    try {
+      const res = await thermalPrinterManager.testPrint('WIFI', form);
+      toast.saved(res.message);
+    } catch (e: any) {
+      toast.error(e?.message || 'Printer not connected');
+    } finally {
+      setTestingWifi(false);
+    }
+  };
+
+  const handleTestBtPrinter = async () => {
+    setTestingBt(true);
+    try {
+      const res = await thermalPrinterManager.testPrint('BLUETOOTH', form);
+      toast.saved(res.message);
+    } catch (e: any) {
+      toast.error(e?.message || 'Printer not connected');
+    } finally {
+      setTestingBt(false);
+    }
+  };
 
   useEffect(() => {
     AsyncStorage.getItem(APP_STORAGE_KEYS.SERVER_IP).then((ip) => {
@@ -266,9 +333,6 @@ export const SettingsScreen: React.FC = () => {
       setTables(fetchedTables);
       if (fetchedSettings?.paperWidth) {
         setPreviewPaperWidth(fetchedSettings.paperWidth);
-      }
-      if (fetchedSettings?.language) {
-        setAppLanguage(fetchedSettings.language);
       }
     } catch (e) {
       console.warn('Settings load error', e);
@@ -587,9 +651,6 @@ export const SettingsScreen: React.FC = () => {
       };
       setForm(fullUpdated);
       setSavedForm(fullUpdated);
-      if (form.language) {
-        await setAppLanguage(form.language);
-      }
       toast.saved('Settings saved successfully');
     } catch (e: any) {
       toast.error(e.message || 'Could not save settings');
@@ -626,12 +687,12 @@ export const SettingsScreen: React.FC = () => {
             {isDirty ? (
               <View style={styles.unsavedPill}>
                 <View style={styles.unsavedDot} />
-                <Text style={styles.unsavedPillText}>{t('Unsaved Changes')}</Text>
+                <Text style={styles.unsavedPillText}>{'Unsaved Changes'}</Text>
               </View>
             ) : (
               <View style={styles.syncedPill}>
                 <Feather name="check" size={11} color="#059669" />
-                <Text style={styles.syncedPillText}>{t('Synced')}</Text>
+                <Text style={styles.syncedPillText}>{'Synced'}</Text>
               </View>
             )}
 
@@ -661,7 +722,7 @@ export const SettingsScreen: React.FC = () => {
                     color={active ? COLORS.textOnPrimary : COLORS.textSecondary}
                   />
                   <Text style={[styles.tabItemText, active && styles.tabItemTextActive]}>
-                    {t(tab.label)}
+                    {tab.label}
                   </Text>
                   {tab.badge && (
                     <View style={[styles.tabBadge, active && styles.tabBadgeActive]}>
@@ -678,6 +739,7 @@ export const SettingsScreen: React.FC = () => {
 
         <ScrollView
           contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
         >
           {/* ========================================================================= */}
@@ -686,97 +748,90 @@ export const SettingsScreen: React.FC = () => {
           {activeTab === 'business' && form && (
             <View style={styles.sectionWrap}>
               <View style={[styles.panelCard, SHADOWS.card]}>
-                <Text style={styles.panelTitle}>{t("Store Profile & Identity")}</Text>
+                <Text style={styles.panelTitle}>{"Store Profile & Identity"}</Text>
 
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{t("Cafe / Restaurant Name *")}</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    value={form.restaurantName}
-                    onChangeText={(val) => updateField({ restaurantName: val })}
-                    placeholder="e.g. Artisan Cafe & Bistro"
-                    placeholderTextColor={COLORS.textPlaceholder}
-                  />
-                </View>
+                <ThemedValidatedInput
+                  label="Cafe / Restaurant Name *"
+                  value={form.restaurantName}
+                  onChangeText={(val) => updateField({ restaurantName: val })}
+                  placeholder="e.g. Artisan Cafe & Bistro"
+                  error={!form.restaurantName?.trim() ? "Restaurant name is required" : null}
+                  isValid={Boolean(form.restaurantName?.trim())}
+                  required
+                  leftIcon="coffee"
+                />
 
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{t("Tagline / Motto")}</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    value={form.tagline || ''}
-                    onChangeText={(val) => updateField({ tagline: val })}
-                    placeholder="e.g. Good Food, Better Mood"
-                    placeholderTextColor={COLORS.textPlaceholder}
-                  />
-                </View>
+                <ThemedValidatedInput
+                  label="Tagline / Motto"
+                  value={form.tagline || ''}
+                  onChangeText={(val) => updateField({ tagline: val })}
+                  placeholder="e.g. Good Food, Better Mood"
+                  leftIcon="tag"
+                />
 
                 <View style={styles.row2}>
-                  <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>{t("Phone (10-digit) *")}</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      value={form.phone || ''}
-                      onChangeText={(val) => updateField({ phone: val })}
-                      keyboardType="phone-pad"
-                      placeholder="9876543210"
-                      maxLength={10}
-                      placeholderTextColor={COLORS.textPlaceholder}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>{t("Support Email")}</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      value={form.email || ''}
-                      onChangeText={(val) => updateField({ email: val })}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      placeholder="contact@cafe.com"
-                      placeholderTextColor={COLORS.textPlaceholder}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{t("Street Address")}</Text>
-                  <TextInput
-                    style={[styles.textInput, { height: 60, textAlignVertical: 'top' }]}
-                    multiline
-                    value={form.address || ''}
-                    onChangeText={(val) => updateField({ address: val })}
-                    placeholder="Shop #, Street, Locality"
-                    placeholderTextColor={COLORS.textPlaceholder}
+                  <ThemedValidatedInput
+                    label="Phone (10-digit) *"
+                    value={form.phone || ''}
+                    onChangeText={(val) => updateField({ phone: val })}
+                    keyboardType="phone-pad"
+                    placeholder="9876543210"
+                    maxLength={10}
+                    error={form.phone && !isValidPhone(form.phone) ? "Enter a valid 10-digit mobile number" : (!form.phone?.trim() ? "Phone number is required" : null)}
+                    isValid={Boolean(form.phone && isValidPhone(form.phone))}
+                    required
+                    leftIcon="phone"
+                    containerStyle={{ flex: 1 }}
+                  />
+                  <ThemedValidatedInput
+                    label="Support Email"
+                    value={form.email || ''}
+                    onChangeText={(val) => updateField({ email: val })}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    placeholder="contact@cafe.com"
+                    error={form.email && !isValidEmail(form.email) ? "Enter a valid email address" : null}
+                    isValid={Boolean(form.email && isValidEmail(form.email))}
+                    leftIcon="mail"
+                    containerStyle={{ flex: 1 }}
                   />
                 </View>
 
+                <ThemedValidatedInput
+                  label="Street Address"
+                  value={form.address || ''}
+                  onChangeText={(val) => updateField({ address: val })}
+                  placeholder="Shop #, Street, Locality"
+                  leftIcon="map-pin"
+                  multiline
+                />
+
                 <View style={styles.row2}>
-                  <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>{t("City")}</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      value={form.city || ''}
-                      onChangeText={(val) => updateField({ city: val })}
-                      placeholder="e.g. Pune, Mumbai"
-                      placeholderTextColor={COLORS.textPlaceholder}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>{t("Pincode")}</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      value={form.pincode || ''}
-                      onChangeText={(val) => updateField({ pincode: val })}
-                      keyboardType="numeric"
-                      maxLength={6}
-                      placeholder="411001"
-                      placeholderTextColor={COLORS.textPlaceholder}
-                    />
-                  </View>
+                  <ThemedValidatedInput
+                    label="City"
+                    value={form.city || ''}
+                    onChangeText={(val) => updateField({ city: val })}
+                    placeholder="e.g. Pune, Mumbai"
+                    leftIcon="map-pin"
+                    containerStyle={{ flex: 1 }}
+                  />
+                  <ThemedValidatedInput
+                    label="Pincode"
+                    value={form.pincode || ''}
+                    onChangeText={(val) => updateField({ pincode: val })}
+                    keyboardType="numeric"
+                    maxLength={6}
+                    placeholder="411001"
+                    error={form.pincode && !/^\d{6}$/.test(form.pincode.trim()) ? "Enter a valid 6-digit pincode" : null}
+                    isValid={Boolean(form.pincode && /^\d{6}$/.test(form.pincode.trim()))}
+                    leftIcon="hash"
+                    containerStyle={{ flex: 1 }}
+                  />
                 </View>
 
                 {/* State & GST State Code Picker */}
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{t("State & GST State Code")}</Text>
+                  <Text style={styles.inputLabel}>{"State & GST State Code"}</Text>
                   <TouchableOpacity
                     style={styles.pickerSelector}
                     onPress={() => setStatePickerVisible(true)}
@@ -789,23 +844,22 @@ export const SettingsScreen: React.FC = () => {
                 </View>
 
                 {/* FSSAI License Number */}
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{t("FSSAI Food License Number")}</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    value={form.fssaiNumber || ''}
-                    onChangeText={(val) => updateField({ fssaiNumber: val })}
-                    keyboardType="numeric"
-                    maxLength={14}
-                    placeholder="14-digit FSSAI number"
-                    placeholderTextColor={COLORS.textPlaceholder}
-                  />
-                  <Text style={styles.fieldHint}>{t("Mandatory for legal restaurant food safety compliance.")}</Text>
-                </View>
+                <ThemedValidatedInput
+                  label="FSSAI Food License Number"
+                  value={form.fssaiNumber || ''}
+                  onChangeText={(val) => updateField({ fssaiNumber: val })}
+                  keyboardType="numeric"
+                  maxLength={14}
+                  placeholder="14-digit FSSAI number"
+                  error={form.fssaiNumber && !/^\d{14}$/.test(form.fssaiNumber.trim()) ? "Enter a valid 14-digit fssai license number" : null}
+                  isValid={Boolean(form.fssaiNumber && /^\d{14}$/.test(form.fssaiNumber.trim()))}
+                  helperText={"Mandatory for legal restaurant food safety compliance."}
+                  leftIcon="shield"
+                />
 
                 {/* Currency Symbol */}
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{t("Currency Symbol")}</Text>
+                  <Text style={styles.inputLabel}>{"Currency Symbol"}</Text>
                   <View style={styles.presetWrap}>
                     {['₹', '$', '€', 'AED'].map((cur) => (
                       <TouchableOpacity
@@ -838,13 +892,13 @@ export const SettingsScreen: React.FC = () => {
           {activeTab === 'tax' && form && (
             <View style={styles.sectionWrap}>
               <View style={[styles.panelCard, SHADOWS.card]}>
-                <Text style={styles.panelTitle}>{t("GST & Tax Scheme Configuration")}</Text>
+                <Text style={styles.panelTitle}>{"GST & Tax Scheme Configuration"}</Text>
 
                 {/* Master GST Switch */}
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{t("Enable GST Billing")}</Text>
-                    <Text style={styles.switchSub}>{t("Calculate and print CGST/SGST breakdown on customer invoices.")}</Text>
+                    <Text style={styles.switchLabel}>{"Enable GST Billing"}</Text>
+                    <Text style={styles.switchSub}>{"Calculate and print CGST/SGST breakdown on customer invoices."}</Text>
                   </View>
                   <Switch
                     value={form.gstRegistered ?? true}
@@ -856,21 +910,20 @@ export const SettingsScreen: React.FC = () => {
 
                 {form.gstRegistered && (
                   <>
-                    <View style={styles.inputGroup}>
-                      <Text style={styles.inputLabel}>{t("GSTIN (15-character Alphanumeric)")}</Text>
-                      <TextInput
-                        style={styles.textInput}
-                        value={form.gstin || ''}
-                        onChangeText={(val) => updateField({ gstin: val.toUpperCase() })}
-                        placeholder="e.g. 27ABCDE1234F1Z5"
-                        autoCapitalize="characters"
-                        maxLength={15}
-                        placeholderTextColor={COLORS.textPlaceholder}
-                      />
-                    </View>
+                    <ThemedValidatedInput
+                      label="GSTIN (15-character Alphanumeric)"
+                      value={form.gstin || ''}
+                      onChangeText={(val) => updateField({ gstin: val.toUpperCase() })}
+                      placeholder="e.g. 27ABCDE1234F1Z5"
+                      autoCapitalize="characters"
+                      maxLength={15}
+                      error={form.gstin && !isValidGstin(form.gstin) ? "Enter a valid 15-character gstin" : null}
+                      isValid={Boolean(form.gstin && isValidGstin(form.gstin))}
+                      leftIcon="file-text"
+                    />
 
                     {/* GST Registration Scheme */}
-                    <Text style={styles.inputLabel}>{t("GST Registration Scheme:")}</Text>
+                    <Text style={styles.inputLabel}>{"GST Registration Scheme:"}</Text>
                     <View style={styles.presetWrap}>
                       {[
                         { label: 'Regular Taxpayer (CGST+SGST)', val: 'REGULAR' as const },
@@ -908,7 +961,7 @@ export const SettingsScreen: React.FC = () => {
                     )}
 
                     {/* GST Presets */}
-                    <Text style={styles.inputLabel}>{t("Standard GST Tax Rate:")}</Text>
+                    <Text style={styles.inputLabel}>{"Standard GST Tax Rate:"}</Text>
                     <View style={styles.presetWrap}>
                       {GST_PRESETS.map((p) => {
                         const isSelected = form.taxRate === p.rate;
@@ -936,15 +989,15 @@ export const SettingsScreen: React.FC = () => {
                     <View style={styles.taxSplitRow}>
                       <View style={styles.taxSplitBox}>
                         <Text style={styles.taxSplitVal}>{form.cgstRate ?? (form.taxRate / 2)}%</Text>
-                        <Text style={styles.taxSplitLbl}>{t("CGST (Central)")}</Text>
+                        <Text style={styles.taxSplitLbl}>{"CGST (Central)"}</Text>
                       </View>
                       <View style={styles.taxSplitBox}>
                         <Text style={styles.taxSplitVal}>{form.sgstRate ?? (form.taxRate / 2)}%</Text>
-                        <Text style={styles.taxSplitLbl}>{t("SGST (State)")}</Text>
+                        <Text style={styles.taxSplitLbl}>{"SGST (State)"}</Text>
                       </View>
                       <View style={styles.taxSplitBox}>
                         <Text style={styles.taxSplitVal}>{form.taxRate}%</Text>
-                        <Text style={styles.taxSplitLbl}>{t("Total GST")}</Text>
+                        <Text style={styles.taxSplitLbl}>{"Total GST"}</Text>
                       </View>
                     </View>
                   </>
@@ -953,8 +1006,8 @@ export const SettingsScreen: React.FC = () => {
                 {/* Additional Tax Switches */}
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{t("Tax-Inclusive Menu Prices")}</Text>
-                    <Text style={styles.switchSub}>{t("Menu item prices already include GST taxes.")}</Text>
+                    <Text style={styles.switchLabel}>{"Tax-Inclusive Menu Prices"}</Text>
+                    <Text style={styles.switchSub}>{"Menu item prices already include GST taxes."}</Text>
                   </View>
                   <Switch
                     value={form.taxInclusive ?? false}
@@ -966,7 +1019,7 @@ export const SettingsScreen: React.FC = () => {
 
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{t("Auto Round-Off Grand Total")}</Text>
+                    <Text style={styles.switchLabel}>{"Auto Round-Off Grand Total"}</Text>
                     <Text style={styles.switchSub}>Rounds bill totals to the nearest ₹1 (e.g. ₹410.50 → ₹411).</Text>
                   </View>
                   <Switch
@@ -979,7 +1032,7 @@ export const SettingsScreen: React.FC = () => {
 
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{t("Apply Service Charge")}</Text>
+                    <Text style={styles.switchLabel}>{"Apply Service Charge"}</Text>
                     <Text style={styles.switchSub}>Optional dine-in service surcharge (e.g. 5%).</Text>
                   </View>
                   <Switch
@@ -1016,11 +1069,11 @@ export const SettingsScreen: React.FC = () => {
               <View style={[styles.panelCard, SHADOWS.card]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                   <Feather name="smartphone" size={18} color="#2563EB" />
-                  <Text style={styles.panelTitle}>{t("Dynamic UPI QR Gateway")}</Text>
+                  <Text style={styles.panelTitle}>{"Dynamic UPI QR Gateway"}</Text>
                 </View>
 
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{t("UPI VPA ID (Virtual Payment Address)")}</Text>
+                  <Text style={styles.inputLabel}>{"UPI VPA ID (Virtual Payment Address)"}</Text>
                   <TextInput
                     style={styles.textInput}
                     value={form.upiId || ''}
@@ -1029,7 +1082,7 @@ export const SettingsScreen: React.FC = () => {
                     autoCapitalize="none"
                     placeholderTextColor={COLORS.textPlaceholder}
                   />
-                  <Text style={styles.fieldHint}>{t("Customers scan this QR on phone to pay via GPay, PhonePe, Paytm, BHIM.")}</Text>
+                  <Text style={styles.fieldHint}>{"Customers scan this QR on phone to pay via GPay, PhonePe, Paytm, BHIM."}</Text>
                 </View>
               </View>
 
@@ -1037,7 +1090,7 @@ export const SettingsScreen: React.FC = () => {
               <View style={[styles.panelCard, SHADOWS.card]}>
                 <View style={styles.tenderHeaderRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.panelTitle}>{t("Payment Tenders")}</Text>
+                    <Text style={styles.panelTitle}>{"Payment Tenders"}</Text>
                   </View>
                   <TouchableOpacity
                     style={styles.addTenderHeaderBtn}
@@ -1045,7 +1098,7 @@ export const SettingsScreen: React.FC = () => {
                     activeOpacity={0.8}
                   >
                     <Feather name="plus" size={13} color={COLORS.textOnPrimary} />
-                    <Text style={styles.addTenderHeaderBtnText}>{t("Add Method")}</Text>
+                    <Text style={styles.addTenderHeaderBtnText}>{"Add Method"}</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -1062,7 +1115,7 @@ export const SettingsScreen: React.FC = () => {
                             <Text style={styles.tenderMethodName}>{m.name}</Text>
                             {m.isCustom && (
                               <View style={styles.customMethodBadge}>
-                                <Text style={styles.customMethodBadgeText}>{t("Custom")}</Text>
+                                <Text style={styles.customMethodBadgeText}>{"Custom"}</Text>
                               </View>
                             )}
                           </View>
@@ -1098,7 +1151,7 @@ export const SettingsScreen: React.FC = () => {
                     onPress={() => setAddMethodModalVisible(true)}
                   >
                     <Feather name="plus-circle" size={14} color={COLORS.primary} />
-                    <Text style={styles.addTenderSecondaryText}>{t("Add Payment Method")}</Text>
+                    <Text style={styles.addTenderSecondaryText}>{"Add Payment Method"}</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -1106,7 +1159,7 @@ export const SettingsScreen: React.FC = () => {
                     onPress={handleRestoreDefaultMethods}
                   >
                     <Feather name="rotate-ccw" size={12} color={COLORS.textSecondary} />
-                    <Text style={styles.restoreTenderText}>{t("Restore Defaults")}</Text>
+                    <Text style={styles.restoreTenderText}>{"Restore Defaults"}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -1119,10 +1172,10 @@ export const SettingsScreen: React.FC = () => {
           {activeTab === 'receipt' && form && (
             <View style={styles.sectionWrap}>
               <View style={[styles.panelCard, SHADOWS.card]}>
-                <Text style={styles.panelTitle}>{t("Thermal Receipt Formatting")}</Text>
+                <Text style={styles.panelTitle}>{"Thermal Receipt Formatting"}</Text>
 
                 {/* Paper Width Selector */}
-                <Text style={styles.inputLabel}>{t("Thermal Paper Width:")}</Text>
+                <Text style={styles.inputLabel}>{"Thermal Paper Width:"}</Text>
                 <View style={styles.presetWrap}>
                   {(['80mm', '58mm'] as const).map((w) => (
                     <TouchableOpacity
@@ -1152,7 +1205,7 @@ export const SettingsScreen: React.FC = () => {
                 {/* Invoice Prefix & Next Invoice */}
                 <View style={styles.row2}>
                   <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>{t("Invoice Prefix")}</Text>
+                    <Text style={styles.inputLabel}>{"Invoice Prefix"}</Text>
                     <TextInput
                       style={styles.textInput}
                       value={form.invoicePrefix || 'INV'}
@@ -1163,7 +1216,7 @@ export const SettingsScreen: React.FC = () => {
                     />
                   </View>
                   <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>{t("Next Invoice Number")}</Text>
+                    <Text style={styles.inputLabel}>{"Next Invoice Number"}</Text>
                     <TextInput
                       style={styles.textInput}
                       keyboardType="numeric"
@@ -1176,7 +1229,7 @@ export const SettingsScreen: React.FC = () => {
                 </View>
 
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{t("Welcome Sub-Header Message")}</Text>
+                  <Text style={styles.inputLabel}>{"Welcome Sub-Header Message"}</Text>
                   <TextInput
                     style={styles.textInput}
                     value={form.receiptHeader || ''}
@@ -1187,7 +1240,7 @@ export const SettingsScreen: React.FC = () => {
                 </View>
 
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{t("Footer Greeting Message")}</Text>
+                  <Text style={styles.inputLabel}>{"Footer Greeting Message"}</Text>
                   <TextInput
                     style={styles.textInput}
                     value={form.receiptFooter || ''}
@@ -1198,7 +1251,7 @@ export const SettingsScreen: React.FC = () => {
                 </View>
 
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{t("Statutory GST Declaration")}</Text>
+                  <Text style={styles.inputLabel}>{"Statutory GST Declaration"}</Text>
                   <TextInput
                     style={[styles.textInput, { height: 50, textAlignVertical: 'top' }]}
                     multiline
@@ -1210,8 +1263,9 @@ export const SettingsScreen: React.FC = () => {
                 </View>
 
                 {/* Bill Printout Toggles */}
-                <Text style={[styles.inputLabel, { marginTop: SPACING.xs }]}>{t("Printout Options:")}</Text>
+                <Text style={[styles.inputLabel, { marginTop: SPACING.xs }]}>{"Printout Options:"}</Text>
                 {[
+                  { key: 'showReceiptOnPayment' as const, label: 'Show Receipt Modal upon Settlement', val: form.showReceiptOnPayment ?? true },
                   { key: 'showGstin' as const, label: 'Print GSTIN on Bill', val: form.showGstin ?? true },
                   { key: 'showAddressContact' as const, label: 'Print Contact & Address', val: form.showAddressContact ?? true },
                   { key: 'showTaxBreakdown' as const, label: 'Print CGST/SGST Breakdown', val: form.showTaxBreakdown ?? true },
@@ -1256,7 +1310,7 @@ export const SettingsScreen: React.FC = () => {
 
                   <View style={styles.receiptRow}>
                     <Text style={styles.receiptMetaSmall}>Inv: {form.invoicePrefix || 'INV'}-{form.nextInvoice || 1001}</Text>
-                    <Text style={styles.receiptMetaSmall}>{t("Table: T-1 (Dine-In)")}</Text>
+                    <Text style={styles.receiptMetaSmall}>{"Table: T-1 (Dine-In)"}</Text>
                   </View>
                   <View style={styles.receiptRow}>
                     <Text style={styles.receiptMetaSmall}>{new Date().toLocaleDateString()}</Text>
@@ -1267,35 +1321,35 @@ export const SettingsScreen: React.FC = () => {
 
                   {/* Sample Items */}
                   <View style={styles.receiptItemRow}>
-                    <Text style={[styles.receiptItemText, { flex: 1 }]}>{t("Artisan Cappuccino x2")}</Text>
-                    <Text style={styles.receiptItemText}>{t("₹320.00")}</Text>
+                    <Text style={[styles.receiptItemText, { flex: 1 }]}>{"Artisan Cappuccino x2"}</Text>
+                    <Text style={styles.receiptItemText}>{"₹320.00"}</Text>
                   </View>
                   <View style={styles.receiptItemRow}>
-                    <Text style={[styles.receiptItemText, { flex: 1 }]}>{t("Paneer Tikka Sandwich x1")}</Text>
-                    <Text style={styles.receiptItemText}>{t("₹190.00")}</Text>
+                    <Text style={[styles.receiptItemText, { flex: 1 }]}>{"Paneer Tikka Sandwich x1"}</Text>
+                    <Text style={styles.receiptItemText}>{"₹190.00"}</Text>
                   </View>
 
                   <View style={styles.receiptDashedLine} />
 
                   <View style={styles.receiptRow}>
-                    <Text style={styles.receiptMetaSmall}>{t("Subtotal:")}</Text>
-                    <Text style={styles.receiptMetaSmall}>{t("₹510.00")}</Text>
+                    <Text style={styles.receiptMetaSmall}>{"Subtotal:"}</Text>
+                    <Text style={styles.receiptMetaSmall}>{"₹510.00"}</Text>
                   </View>
                   {form.showTaxBreakdown && (
                     <>
                       <View style={styles.receiptRow}>
                         <Text style={styles.receiptMetaSmall}>CGST (2.5%):</Text>
-                        <Text style={styles.receiptMetaSmall}>{t("₹12.75")}</Text>
+                        <Text style={styles.receiptMetaSmall}>{"₹12.75"}</Text>
                       </View>
                       <View style={styles.receiptRow}>
                         <Text style={styles.receiptMetaSmall}>SGST (2.5%):</Text>
-                        <Text style={styles.receiptMetaSmall}>{t("₹12.75")}</Text>
+                        <Text style={styles.receiptMetaSmall}>{"₹12.75"}</Text>
                       </View>
                     </>
                   )}
                   <View style={styles.receiptRowBold}>
-                    <Text style={styles.receiptBoldText}>{t("GRAND TOTAL:")}</Text>
-                    <Text style={styles.receiptBoldText}>{t("₹535.50")}</Text>
+                    <Text style={styles.receiptBoldText}>{"GRAND TOTAL:"}</Text>
+                    <Text style={styles.receiptBoldText}>{"₹535.50"}</Text>
                   </View>
 
                   <View style={styles.receiptDashedLine} />
@@ -1315,284 +1369,604 @@ export const SettingsScreen: React.FC = () => {
           {/* ========================================================================= */}
           {activeTab === 'printer' && form && (
             <View style={styles.sectionWrap}>
-              {/* Mobile Bluetooth Thermal Printer Setup */}
-              <View style={[styles.panelCard, SHADOWS.card, { borderColor: '#C18553', borderWidth: 1.5, backgroundColor: '#FFFDF9' }]}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#FAF0E4', alignItems: 'center', justifyContent: 'center' }}>
-                      <Feather name="bluetooth" size={18} color="#C18553" />
+              {/* Active Centralized Printer Status Banner */}
+              <View style={[styles.panelCard, SHADOWS.card, { backgroundColor: '#FFFDF9', borderColor: COLORS.primary, borderWidth: 1.5 }]}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#FAF0E4', alignItems: 'center', justifyContent: 'center' }}>
+                      <Feather
+                        name={
+                          printerConfig.connectionType === 'BLUETOOTH'
+                            ? 'bluetooth'
+                            : printerConfig.connectionType === 'WIFI'
+                            ? 'wifi'
+                            : 'hard-drive'
+                        }
+                        size={20}
+                        color={COLORS.primary}
+                      />
                     </View>
                     <View>
-                      <Text style={[styles.panelTitle, { color: '#332218' }]}>{t("Phone Bluetooth Thermal Printer")}</Text>
-                      <Text style={{ fontSize: 11, color: '#7C6757' }}>{t("Direct wireless printing from Android")}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={[styles.panelTitle, { marginBottom: 0 }]}>
+                          {printerConfig.connectionType === 'BLUETOOTH'
+                            ? 'Bluetooth Thermal'
+                            : printerConfig.connectionType === 'WIFI'
+                            ? 'Wi-Fi Network Thermal'
+                            : 'USB / POS Hardware'}
+                        </Text>
+                        <View style={{
+                          paddingHorizontal: 8,
+                          paddingVertical: 2,
+                          borderRadius: RADIUS.pill,
+                          backgroundColor: '#EDF5EE',
+                        }}>
+                          <Text style={{ fontSize: 10, fontWeight: '800', color: '#218653' }}>ACTIVE DEFAULT</Text>
+                        </View>
+                      </View>
+                      <Text style={{ fontSize: 11, color: COLORS.textSecondary, marginTop: 2 }}>
+                        {printerConfig.connectionType === 'BLUETOOTH'
+                          ? (connectedBtDevice?.name || 'No Bluetooth device paired')
+                          : printerConfig.connectionType === 'WIFI'
+                          ? `${printerConfig.wifi.name} (${printerConfig.wifi.ip}:${printerConfig.wifi.port})`
+                          : (form.receiptPrinter || 'Default System Thermal')}
+                      </Text>
                     </View>
                   </View>
-                  <View style={{
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                    borderRadius: RADIUS.pill,
-                    backgroundColor: connectedBtDevice ? '#EDF5EE' : '#FAF0E4',
-                  }}>
-                    <Text style={{ fontSize: 11, fontWeight: '800', color: connectedBtDevice ? '#218653' : '#C18553' }}>
-                      {connectedBtDevice ? 'CONNECTED' : 'DISCONNECTED'}
-                    </Text>
-                  </View>
                 </View>
 
-                <View style={{ backgroundColor: '#FAF0E4', padding: 10, borderRadius: 10, marginVertical: 6 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#332218' }}>
-                    Paired Device:{' '}
-                    <Text style={{ fontWeight: '900', color: connectedBtDevice ? '#218653' : '#C18553' }}>
-                      {connectedBtDevice?.name || 'No Bluetooth printer paired'}
-                    </Text>
+                <View style={{ backgroundColor: '#FAF0E4', padding: 10, borderRadius: RADIUS.sm, marginTop: 12 }}>
+                  <Text style={{ fontSize: 11, color: '#332218', lineHeight: 16 }}>
+                    <Text style={{ fontWeight: '800' }}>Centralized Architecture: </Text>
+                    All receipts from POS, Payments, and Kitchen KOT will automatically print using this active configuration. Other screens do not prompt or require reconnecting.
                   </Text>
-                  {connectedBtDevice?.address && (
-                    <Text style={{ fontSize: 10, color: '#7C6757', marginTop: 2 }}>
-                      Address: {connectedBtDevice.address}
-                    </Text>
-                  )}
                 </View>
-
-                <TouchableOpacity
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                    backgroundColor: '#332218',
-                    paddingVertical: 10,
-                    borderRadius: RADIUS.md,
-                    marginTop: 4,
-                  }}
-                  onPress={() => setBtModalVisible(true)}
-                >
-                  <Feather name="bluetooth" size={14} color="#FFFFFF" />
-                  <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>
-                    {connectedBtDevice ? 'Manage / Switch Bluetooth Printer' : 'Pair & Connect Bluetooth Printer'}
-                  </Text>
-                </TouchableOpacity>
               </View>
 
-              {/* Hardware Spooler Connection Status & Discovery */}
+              {/* Thermal Printer Protocol Selection (Bluetooth / Wi-Fi / USB) */}
               <View style={[styles.panelCard, SHADOWS.card]}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Feather name="printer" size={18} color={COLORS.primary} />
-                    <Text style={styles.panelTitle}>{t("Counter & Kitchen Hardware Printers")}</Text>
-                  </View>
-                  <TouchableOpacity
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                      backgroundColor: COLORS.subtle,
-                      paddingHorizontal: 10,
-                      paddingVertical: 5,
-                      borderRadius: RADIUS.pill,
-                      borderWidth: 1,
-                      borderColor: COLORS.border,
-                    }}
-                    onPress={scanPrinters}
-                    disabled={loadingPrinters}
-                  >
-                    {loadingPrinters ? (
-                      <ActivityIndicator size="small" color={COLORS.primary} />
-                    ) : (
-                      <Feather name="refresh-cw" size={12} color={COLORS.primary} />
-                    )}
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.primary }}>
-                      {loadingPrinters ? 'Scanning...' : 'Scan Hardware'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
+                <Text style={styles.panelTitle}>{"Connection Protocol"}</Text>
                 <Text style={styles.panelSubtitle}>
-                  Printers connected via USB or Local Network to the billing computer ({hardwarePrinters.length} detected).
+                  Choose how your thermal printer connects to the cafe management system:
                 </Text>
 
-                {/* Bill Receipt Printer Selection */}
-                <View style={{ marginTop: SPACING.md }}>
-                  <Text style={[styles.inputLabel, { fontWeight: '800' }]}>{t("Customer Bill Receipt Printer")}</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 6 }}>
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  {[
+                    { id: 'BLUETOOTH' as const, label: 'Bluetooth', icon: 'bluetooth' as const, desc: 'Wireless Android' },
+                    { id: 'WIFI' as const, label: 'Wi-Fi / LAN', icon: 'wifi' as const, desc: 'Port 9100 RAW' },
+                    { id: 'USB' as const, label: 'USB / Spooler', icon: 'hard-drive' as const, desc: 'Cable / Host POS' },
+                  ].map((proto) => {
+                    const isSelected = printerConfig.connectionType === proto.id;
+                    return (
                       <TouchableOpacity
+                        key={proto.id}
                         style={{
-                          paddingHorizontal: 12,
-                          paddingVertical: 8,
+                          flex: 1,
+                          paddingVertical: 12,
+                          paddingHorizontal: 8,
                           borderRadius: RADIUS.md,
-                          borderWidth: 1.5,
-                          borderColor: !form.receiptPrinter || form.receiptPrinter === 'Default Thermal (80mm)' ? COLORS.primary : COLORS.border,
-                          backgroundColor: !form.receiptPrinter || form.receiptPrinter === 'Default Thermal (80mm)' ? '#FAF0E4' : COLORS.surface,
+                          borderWidth: 2,
+                          borderColor: isSelected ? COLORS.primary : COLORS.border,
+                          backgroundColor: isSelected ? '#FAF0E4' : COLORS.surface,
+                          alignItems: 'center',
+                          gap: 4,
                         }}
-                        onPress={() => updateField({ receiptPrinter: 'Default Thermal (80mm)' })}
+                        onPress={() => handleSelectConnectionType(proto.id)}
                       >
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textPrimary }}>{t("Default System Thermal")}</Text>
+                        <Feather name={proto.icon} size={18} color={isSelected ? COLORS.primary : COLORS.textSecondary} />
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: isSelected ? COLORS.primary : COLORS.textPrimary }}>
+                          {proto.label}
+                        </Text>
+                        <Text style={{ fontSize: 9, color: isSelected ? COLORS.primary : COLORS.textSecondary }}>
+                          {proto.desc}
+                        </Text>
                       </TouchableOpacity>
-
-                      {hardwarePrinters.map((p) => {
-                        const isSelected = form.receiptPrinter === p.name;
-                        return (
-                          <TouchableOpacity
-                            key={p.name}
-                            style={{
-                              paddingHorizontal: 12,
-                              paddingVertical: 8,
-                              borderRadius: RADIUS.md,
-                              borderWidth: 1.5,
-                              borderColor: isSelected ? COLORS.primary : COLORS.border,
-                              backgroundColor: isSelected ? '#FAF0E4' : COLORS.surface,
-                            }}
-                            onPress={() => updateField({ receiptPrinter: p.name })}
-                          >
-                            <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textPrimary }}>
-                              {p.name} {p.isDefault ? '★' : ''}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </ScrollView>
-                </View>
-
-                {/* Kitchen KOT Printer Selection */}
-                <View style={{ marginTop: SPACING.md }}>
-                  <Text style={[styles.inputLabel, { fontWeight: '800' }]}>{t("Kitchen Order Ticket (KOT) Printer")}</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 6 }}>
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
-                      <TouchableOpacity
-                        style={{
-                          paddingHorizontal: 12,
-                          paddingVertical: 8,
-                          borderRadius: RADIUS.md,
-                          borderWidth: 1.5,
-                          borderColor: !form.kotPrinterDevice || form.kotPrinterDevice === 'Same as Receipt Printer' ? COLORS.primary : COLORS.border,
-                          backgroundColor: !form.kotPrinterDevice || form.kotPrinterDevice === 'Same as Receipt Printer' ? '#FAF0E4' : COLORS.surface,
-                        }}
-                        onPress={() => updateField({ kotPrinterDevice: 'Same as Receipt Printer' })}
-                      >
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textPrimary }}>{t("Same as Receipt Printer")}</Text>
-                      </TouchableOpacity>
-
-                      {hardwarePrinters.map((p) => {
-                        const isSelected = form.kotPrinterDevice === p.name;
-                        return (
-                          <TouchableOpacity
-                            key={p.name}
-                            style={{
-                              paddingHorizontal: 12,
-                              paddingVertical: 8,
-                              borderRadius: RADIUS.md,
-                              borderWidth: 1.5,
-                              borderColor: isSelected ? COLORS.primary : COLORS.border,
-                              backgroundColor: isSelected ? '#FAF0E4' : COLORS.surface,
-                            }}
-                            onPress={() => updateField({ kotPrinterDevice: p.name })}
-                          >
-                            <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textPrimary }}>
-                              {p.name}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </ScrollView>
-                </View>
-
-                {/* Test Print Buttons */}
-                <View style={{ flexDirection: 'row', gap: 10, marginTop: SPACING.md }}>
-                  <TouchableOpacity
-                    style={{
-                      flex: 1,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                      backgroundColor: COLORS.primary,
-                      paddingVertical: 11,
-                      borderRadius: RADIUS.md,
-                    }}
-                    onPress={async () => {
-                      setTestingReceipt(true);
-                      try {
-                        const res = await triggerHardwareTestPrint(
-                          {
-                            printerName: form.receiptPrinter,
-                            paperWidth: form.paperWidth || '80mm',
-                          },
-                          businessId
-                        );
-                        toast.saved(res?.message || `Test slip dispatched to ${res.printerUsed || 'receipt printer'}`);
-                      } catch (e: any) {
-                        toast.error(e?.message || 'Check printer connection');
-                      } finally {
-                        setTestingReceipt(false);
-                      }
-                    }}
-                    disabled={testingReceipt}
-                  >
-                    {testingReceipt ? (
-                      <ActivityIndicator size="small" color={COLORS.textOnPrimary} />
-                    ) : (
-                      <>
-                        <Feather name="printer" size={15} color={COLORS.textOnPrimary} />
-                        <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.textOnPrimary }}>{t("Test Receipt Printer")}</Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={{
-                      flex: 1,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                      backgroundColor: COLORS.surface,
-                      paddingVertical: 11,
-                      borderRadius: RADIUS.md,
-                      borderWidth: 1.5,
-                      borderColor: COLORS.border,
-                    }}
-                    onPress={async () => {
-                      setTestingKot(true);
-                      try {
-                        const targetKot = form.kotPrinterDevice === 'Same as Receipt Printer' ? form.receiptPrinter : form.kotPrinterDevice;
-                        const res = await triggerHardwareTestPrint(
-                          {
-                            printerName: targetKot,
-                            paperWidth: form.paperWidth || '80mm',
-                          },
-                          businessId
-                        );
-                        toast.saved(res?.message || `KOT test slip dispatched to ${res.printerUsed || 'kitchen printer'}`);
-                      } catch (e: any) {
-                        toast.error(e?.message || 'Check printer connection');
-                      } finally {
-                        setTestingKot(false);
-                      }
-                    }}
-                    disabled={testingKot}
-                  >
-                    {testingKot ? (
-                      <ActivityIndicator size="small" color={COLORS.primary} />
-                    ) : (
-                      <>
-                        <Feather name="coffee" size={15} color={COLORS.textPrimary} />
-                        <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.textPrimary }}>{t("Test Kitchen Printer")}</Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
+                    );
+                  })}
                 </View>
               </View>
 
-              {/* Hardware Printing & Paper Preferences */}
+              {/* 1. BLUETOOTH SETUP SECTION */}
+              {printerConfig.connectionType === 'BLUETOOTH' && (
+                <View style={[styles.panelCard, SHADOWS.card]}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Feather name="bluetooth" size={18} color={COLORS.primary} />
+                      <Text style={styles.panelTitle}>{"Bluetooth Thermal Printer Setup"}</Text>
+                    </View>
+                    <View style={{
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: RADIUS.pill,
+                      backgroundColor: connectedBtDevice ? '#EDF5EE' : '#FAF0E4',
+                    }}>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: connectedBtDevice ? '#218653' : '#C18553' }}>
+                        {connectedBtDevice ? 'CONNECTED' : 'NOT PAIRED'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={{ backgroundColor: '#FAF0E4', padding: 12, borderRadius: 10, marginVertical: 8 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#332218' }}>
+                      Paired Device:{' '}
+                      <Text style={{ fontWeight: '900', color: connectedBtDevice ? '#218653' : '#C18553' }}>
+                        {connectedBtDevice?.name || 'No Bluetooth printer paired'}
+                      </Text>
+                    </Text>
+                    {connectedBtDevice?.address && (
+                      <Text style={{ fontSize: 10, color: '#7C6757', marginTop: 3 }}>
+                        MAC Address: {connectedBtDevice.address}
+                      </Text>
+                    )}
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+                    <TouchableOpacity
+                      style={{
+                        flex: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        backgroundColor: COLORS.primary,
+                        paddingVertical: 11,
+                        borderRadius: RADIUS.md,
+                      }}
+                      onPress={() => setBtModalVisible(true)}
+                    >
+                      <Feather name="bluetooth" size={14} color="#FFFFFF" />
+                      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>
+                        {connectedBtDevice ? 'Manage / Switch Printer' : 'Pair & Scan Printer'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        backgroundColor: COLORS.surface,
+                        paddingVertical: 11,
+                        paddingHorizontal: 14,
+                        borderRadius: RADIUS.md,
+                        borderWidth: 1.5,
+                        borderColor: COLORS.border,
+                      }}
+                      onPress={handleTestBtPrinter}
+                      disabled={testingBt}
+                    >
+                      {testingBt ? (
+                        <ActivityIndicator size="small" color={COLORS.primary} />
+                      ) : (
+                        <>
+                          <Feather name="printer" size={14} color={COLORS.primary} />
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.primary }}>{"Test Slip"}</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              {/* 2. WI-FI / NETWORK PRINTER SETUP SECTION */}
+              {printerConfig.connectionType === 'WIFI' && (
+                <View style={[styles.panelCard, SHADOWS.card]}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Feather name="wifi" size={18} color={COLORS.primary} />
+                      <Text style={styles.panelTitle}>{"Wi-Fi / LAN Network Thermal Printer"}</Text>
+                    </View>
+                    <View style={{
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: RADIUS.pill,
+                      backgroundColor: printerConfig.wifi.connected ? '#EDF5EE' : '#FAF0E4',
+                    }}>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: printerConfig.wifi.connected ? '#218653' : '#C18553' }}>
+                        {printerConfig.wifi.connected ? 'CONFIGURED' : 'UNSAVED'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.panelSubtitle}>
+                    Direct network printing via TCP Port 9100. Ideal for kitchen tickets and wireless counter billing without host PC dependencies.
+                  </Text>
+
+                  <View style={{ marginTop: 10 }}>
+                    <ThemedValidatedInput
+                      label="Printer IP Address *"
+                      value={wifiIpInput}
+                      onChangeText={setWifiIpInput}
+                      placeholder="e.g. 192.168.1.100"
+                      leftIcon="wifi"
+                      helperText="Local LAN static IP address assigned to the thermal printer"
+                    />
+
+                    <View style={styles.row2}>
+                      <ThemedValidatedInput
+                        label="Printer Port *"
+                        value={wifiPortInput}
+                        onChangeText={setWifiPortInput}
+                        keyboardType="numeric"
+                        placeholder="9100"
+                        leftIcon="hash"
+                        containerStyle={{ flex: 1 }}
+                        helperText="Standard RAW ESC/POS port (usually 9100)"
+                      />
+
+                      <ThemedValidatedInput
+                        label="Printer Nickname"
+                        value={wifiNameInput}
+                        onChangeText={setWifiNameInput}
+                        placeholder="Counter Wi-Fi POS"
+                        leftIcon="tag"
+                        containerStyle={{ flex: 1 }}
+                        helperText="Descriptive label for this printer"
+                      />
+                    </View>
+
+                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+                      <TouchableOpacity
+                        style={{
+                          flex: 1,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                          backgroundColor: COLORS.primary,
+                          paddingVertical: 11,
+                          borderRadius: RADIUS.md,
+                        }}
+                        onPress={handleSaveWifiPrinter}
+                      >
+                        <Feather name="check" size={15} color="#FFFFFF" />
+                        <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 12 }}>{"Save Wi-Fi Printer"}</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                          backgroundColor: COLORS.surface,
+                          paddingVertical: 11,
+                          paddingHorizontal: 16,
+                          borderRadius: RADIUS.md,
+                          borderWidth: 1.5,
+                          borderColor: COLORS.border,
+                        }}
+                        onPress={handleTestWifiPrinter}
+                        disabled={testingWifi}
+                      >
+                        {testingWifi ? (
+                          <ActivityIndicator size="small" color={COLORS.primary} />
+                        ) : (
+                          <>
+                            <Feather name="printer" size={14} color={COLORS.primary} />
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.primary }}>{"Test Wi-Fi Print"}</Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+              )}
+
+              {/* 3. USB / HOST POS SETUP SECTION */}
+              {printerConfig.connectionType === 'USB' && (
+                <View style={[styles.panelCard, SHADOWS.card]}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Feather name="hard-drive" size={18} color={COLORS.primary} />
+                      <Text style={styles.panelTitle}>{"Counter & Kitchen Hardware Printers"}</Text>
+                    </View>
+                    <TouchableOpacity
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        backgroundColor: COLORS.subtle,
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: RADIUS.pill,
+                        borderWidth: 1,
+                        borderColor: COLORS.border,
+                      }}
+                      onPress={scanPrinters}
+                      disabled={loadingPrinters}
+                    >
+                      {loadingPrinters ? (
+                        <ActivityIndicator size="small" color={COLORS.primary} />
+                      ) : (
+                        <Feather name="refresh-cw" size={12} color={COLORS.primary} />
+                      )}
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.primary }}>
+                        {loadingPrinters ? 'Scanning...' : 'Scan USB'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <Text style={styles.panelSubtitle}>
+                    Printers connected via USB cable to the billing computer ({hardwarePrinters.length} detected).
+                  </Text>
+
+                  {/* Bill Receipt Printer Selection */}
+                  <View style={{ marginTop: SPACING.md }}>
+                    <Text style={[styles.inputLabel, { fontWeight: '800' }]}>{"Customer Bill Receipt Printer"}</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 6 }}>
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <TouchableOpacity
+                          style={{
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                            borderRadius: RADIUS.md,
+                            borderWidth: 1.5,
+                            borderColor: !form.receiptPrinter || form.receiptPrinter === 'Default Thermal (80mm)' ? COLORS.primary : COLORS.border,
+                            backgroundColor: !form.receiptPrinter || form.receiptPrinter === 'Default Thermal (80mm)' ? '#FAF0E4' : COLORS.surface,
+                          }}
+                          onPress={async () => {
+                            updateField({ receiptPrinter: 'Default Thermal (80mm)' });
+                            await thermalPrinterManager.setUsbPrinter('Default Thermal (80mm)');
+                            setPrinterConfig(thermalPrinterManager.getConfig());
+                          }}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textPrimary }}>{"Default System Thermal"}</Text>
+                        </TouchableOpacity>
+
+                        {hardwarePrinters.map((p) => {
+                          const isSelected = form.receiptPrinter === p.name;
+                          return (
+                            <TouchableOpacity
+                              key={p.name}
+                              style={{
+                                paddingHorizontal: 12,
+                                paddingVertical: 8,
+                                borderRadius: RADIUS.md,
+                                borderWidth: 1.5,
+                                borderColor: isSelected ? COLORS.primary : COLORS.border,
+                                backgroundColor: isSelected ? '#FAF0E4' : COLORS.surface,
+                              }}
+                              onPress={async () => {
+                                updateField({ receiptPrinter: p.name });
+                                await thermalPrinterManager.setUsbPrinter(p.name);
+                                setPrinterConfig(thermalPrinterManager.getConfig());
+                              }}
+                            >
+                              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textPrimary }}>
+                                {p.name} {p.isDefault ? '★' : ''}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </ScrollView>
+                  </View>
+
+                  {/* Kitchen KOT Printer Selection */}
+                  <View style={{ marginTop: SPACING.md }}>
+                    <Text style={[styles.inputLabel, { fontWeight: '800' }]}>{"Kitchen Order Ticket (KOT) Printer"}</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 6 }}>
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <TouchableOpacity
+                          style={{
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                            borderRadius: RADIUS.md,
+                            borderWidth: 1.5,
+                            borderColor: !form.kotPrinterDevice || form.kotPrinterDevice === 'Same as Receipt Printer' ? COLORS.primary : COLORS.border,
+                            backgroundColor: !form.kotPrinterDevice || form.kotPrinterDevice === 'Same as Receipt Printer' ? '#FAF0E4' : COLORS.surface,
+                          }}
+                          onPress={() => updateField({ kotPrinterDevice: 'Same as Receipt Printer' })}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textPrimary }}>{"Same as Receipt Printer"}</Text>
+                        </TouchableOpacity>
+
+                        {hardwarePrinters.map((p) => {
+                          const isSelected = form.kotPrinterDevice === p.name;
+                          return (
+                            <TouchableOpacity
+                              key={p.name}
+                              style={{
+                                paddingHorizontal: 12,
+                                paddingVertical: 8,
+                                borderRadius: RADIUS.md,
+                                borderWidth: 1.5,
+                                borderColor: isSelected ? COLORS.primary : COLORS.border,
+                                backgroundColor: isSelected ? '#FAF0E4' : COLORS.surface,
+                              }}
+                              onPress={() => updateField({ kotPrinterDevice: p.name })}
+                            >
+                              <Text style={{ fontSize: 12, fontWeight: '700', color: COLORS.textPrimary }}>
+                                {p.name}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </ScrollView>
+                  </View>
+
+                  {/* Test Print Buttons */}
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: SPACING.md }}>
+                    <TouchableOpacity
+                      style={{
+                        flex: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        backgroundColor: COLORS.primary,
+                        paddingVertical: 11,
+                        borderRadius: RADIUS.md,
+                      }}
+                      onPress={async () => {
+                        setTestingReceipt(true);
+                        try {
+                          const res = await thermalPrinterManager.testPrint(
+                            'USB',
+                            form
+                          );
+                          toast.saved(res?.message || `Test slip dispatched to ${res.printerName || 'receipt printer'}`);
+                        } catch (e: any) {
+                          toast.error(e?.message || 'Printer not connected');
+                        } finally {
+                          setTestingReceipt(false);
+                        }
+                      }}
+                      disabled={testingReceipt}
+                    >
+                      {testingReceipt ? (
+                        <ActivityIndicator size="small" color={COLORS.textOnPrimary} />
+                      ) : (
+                        <>
+                          <Feather name="printer" size={15} color={COLORS.textOnPrimary} />
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.textOnPrimary }}>{"Test Receipt Printer"}</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={{
+                        flex: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        backgroundColor: COLORS.surface,
+                        paddingVertical: 11,
+                        borderRadius: RADIUS.md,
+                        borderWidth: 1.5,
+                        borderColor: COLORS.border,
+                      }}
+                      onPress={async () => {
+                        setTestingKot(true);
+                        try {
+                          const targetKot = form.kotPrinterDevice === 'Same as Receipt Printer' ? form.receiptPrinter : form.kotPrinterDevice;
+                          const res = await triggerHardwareTestPrint(
+                            {
+                              printerName: targetKot,
+                              paperWidth: form.paperWidth || '80mm',
+                            },
+                            businessId
+                          );
+                          toast.saved(res?.message || `KOT test slip dispatched to ${res.printerUsed || 'kitchen printer'}`);
+                        } catch (e: any) {
+                          toast.error(e?.message || 'Check printer connection');
+                        } finally {
+                          setTestingKot(false);
+                        }
+                      }}
+                      disabled={testingKot}
+                    >
+                      {testingKot ? (
+                        <ActivityIndicator size="small" color={COLORS.primary} />
+                      ) : (
+                        <>
+                          <Feather name="coffee" size={15} color={COLORS.textPrimary} />
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.textPrimary }}>{"Test Kitchen Printer"}</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              {/* 4. UNIVERSAL THERMAL PAPER & PREFERENCES */}
               <View style={[styles.panelCard, SHADOWS.card]}>
-                <Text style={styles.panelTitle}>{t("Printer Preferences & Automation")}</Text>
+                <Text style={styles.panelTitle}>{"Paper & Printing Preferences"}</Text>
+
+                {/* Paper Width (58mm vs 80mm) */}
+                <Text style={[styles.inputLabel, { marginTop: 4 }]}>{"Paper Roll Width"}</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+                  {[
+                    { id: '58mm' as const, label: '58mm (2-Inch Mini)', desc: 'Handheld / Compact POS' },
+                    { id: '80mm' as const, label: '80mm (3-Inch Standard)', desc: 'Standard Countertop POS' },
+                  ].map((p) => {
+                    const isSelected = (form.paperWidth || '80mm') === p.id;
+                    return (
+                      <TouchableOpacity
+                        key={p.id}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 10,
+                          paddingHorizontal: 8,
+                          borderRadius: RADIUS.md,
+                          borderWidth: 1.5,
+                          borderColor: isSelected ? COLORS.primary : COLORS.border,
+                          backgroundColor: isSelected ? '#FAF0E4' : COLORS.surface,
+                          alignItems: 'center',
+                        }}
+                        onPress={async () => {
+                          updateField({ paperWidth: p.id });
+                          await thermalPrinterManager.updateConfig({ paperWidth: p.id });
+                          setPrinterConfig(thermalPrinterManager.getConfig());
+                        }}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: isSelected ? COLORS.primary : COLORS.textPrimary }}>
+                          {p.label}
+                        </Text>
+                        <Text style={{ fontSize: 9, color: isSelected ? COLORS.primary : COLORS.textSecondary, marginTop: 2 }}>
+                          {p.desc}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Receipt Copies */}
+                <Text style={styles.inputLabel}>{"Receipt Copies"}</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+                  {[
+                    { id: '1', label: '1 Copy (Customer Bill)' },
+                    { id: '2', label: '2 Copies (Customer + Store Duplicate)' },
+                  ].map((c) => {
+                    const isSelected = (form.receiptCopies || '1') === c.id;
+                    return (
+                      <TouchableOpacity
+                        key={c.id}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 10,
+                          paddingHorizontal: 8,
+                          borderRadius: RADIUS.md,
+                          borderWidth: 1.5,
+                          borderColor: isSelected ? COLORS.primary : COLORS.border,
+                          backgroundColor: isSelected ? '#FAF0E4' : COLORS.surface,
+                          alignItems: 'center',
+                        }}
+                        onPress={async () => {
+                          updateField({ receiptCopies: c.id });
+                          await thermalPrinterManager.updateConfig({ copies: parseInt(c.id, 10) });
+                          setPrinterConfig(thermalPrinterManager.getConfig());
+                        }}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: isSelected ? COLORS.primary : COLORS.textPrimary }}>
+                          {c.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
 
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{t("Auto-Print Bill Upon Settle")}</Text>
-                    <Text style={styles.switchSub}>{t("Automatically prints customer tax invoice when bill is paid.")}</Text>
+                    <Text style={styles.switchLabel}>{"Show Receipt upon Settle (POS & Payments)"}</Text>
+                    <Text style={styles.switchSub}>{"Controls whether the receipt modal popup is displayed right after bill settlement."}</Text>
+                  </View>
+                  <Switch
+                    value={form.showReceiptOnPayment ?? true}
+                    onValueChange={(val) => updateField({ showReceiptOnPayment: val })}
+                    trackColor={{ false: '#E2E8F0', true: COLORS.primary }}
+                    thumbColor={COLORS.surface}
+                  />
+                </View>
+
+                <View style={styles.switchRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.switchLabel}>{"Auto-Print Bill Upon Settle"}</Text>
+                    <Text style={styles.switchSub}>{"Automatically prints customer tax invoice when bill is paid."}</Text>
                   </View>
                   <Switch
                     value={Boolean(form.printReceiptOnPayment)}
@@ -1604,8 +1978,8 @@ export const SettingsScreen: React.FC = () => {
 
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{t("Enable Kitchen KOT Printing")}</Text>
-                    <Text style={styles.switchSub}>{t("Enables physical order ticket printing for chef/barista.")}</Text>
+                    <Text style={styles.switchLabel}>{"Enable Kitchen KOT Printing"}</Text>
+                    <Text style={styles.switchSub}>{"Enables physical order ticket printing for chef/barista."}</Text>
                   </View>
                   <Switch
                     value={Boolean(form.kotPrinter ?? true)}
@@ -1617,8 +1991,8 @@ export const SettingsScreen: React.FC = () => {
 
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{t("Auto-Print KOT on Order Place")}</Text>
-                    <Text style={styles.switchSub}>{t("Automatically prints KOT ticket the moment an order is confirmed.")}</Text>
+                    <Text style={styles.switchLabel}>{"Auto-Print KOT on Order Place"}</Text>
+                    <Text style={styles.switchSub}>{"Automatically prints KOT ticket the moment an order is confirmed."}</Text>
                   </View>
                   <Switch
                     value={Boolean(form.printKotWhenSent ?? true)}
@@ -1630,8 +2004,8 @@ export const SettingsScreen: React.FC = () => {
 
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{t("Auto-Cut Paper After Print")}</Text>
-                    <Text style={styles.switchSub}>{t("Sends ESC/POS guillotine paper cut signal to printer.")}</Text>
+                    <Text style={styles.switchLabel}>{"Auto-Cut Paper After Print"}</Text>
+                    <Text style={styles.switchSub}>{"Sends ESC/POS guillotine paper cut signal to printer."}</Text>
                   </View>
                   <Switch
                     value={Boolean(form.cutPaper ?? true)}
@@ -1643,8 +2017,8 @@ export const SettingsScreen: React.FC = () => {
 
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{t("Open Cash Drawer on Settle")}</Text>
-                    <Text style={styles.switchSub}>{t("Sends solenoid electrical kick pulse to pop the cash drawer.")}</Text>
+                    <Text style={styles.switchLabel}>{"Open Cash Drawer on Settle"}</Text>
+                    <Text style={styles.switchSub}>{"Sends solenoid electrical kick pulse to pop the cash drawer."}</Text>
                   </View>
                   <Switch
                     value={Boolean(form.openCashDrawer)}
@@ -1665,7 +2039,7 @@ export const SettingsScreen: React.FC = () => {
               <View style={[styles.panelCard, SHADOWS.card]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.panelTitle}>{t("Floor & Table Layout")}</Text>
+                    <Text style={styles.panelTitle}>{"Floor & Table Layout"}</Text>
                     <Text style={styles.panelSubtitle}>{tables.length} tables configured on active floor.</Text>
                   </View>
                   <TouchableOpacity
@@ -1673,13 +2047,13 @@ export const SettingsScreen: React.FC = () => {
                     onPress={() => setAddTableModalVisible(true)}
                   >
                     <Feather name="plus" size={13} color={COLORS.textOnPrimary} />
-                    <Text style={styles.addTenderHeaderBtnText}>{t("Add Table")}</Text>
+                    <Text style={styles.addTenderHeaderBtnText}>{"Add Table"}</Text>
                   </TouchableOpacity>
                 </View>
 
                 <View style={styles.row2}>
                   <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>{t("Table Name Prefix")}</Text>
+                    <Text style={styles.inputLabel}>{"Table Name Prefix"}</Text>
                     <TextInput
                       style={styles.textInput}
                       value={form.tablePrefix || 'T'}
@@ -1689,7 +2063,7 @@ export const SettingsScreen: React.FC = () => {
                     />
                   </View>
                   <View style={[styles.inputGroup, { flex: 1 }]}>
-                    <Text style={styles.inputLabel}>{t("Default Capacity")}</Text>
+                    <Text style={styles.inputLabel}>{"Default Capacity"}</Text>
                     <TextInput
                       style={styles.textInput}
                       keyboardType="numeric"
@@ -1704,28 +2078,28 @@ export const SettingsScreen: React.FC = () => {
                 <View style={styles.tableStatsSummary}>
                   <View style={styles.tableStatBox}>
                     <Text style={styles.tableStatVal}>{tables.length}</Text>
-                    <Text style={styles.tableStatLbl}>{t("Total Tables")}</Text>
+                    <Text style={styles.tableStatLbl}>{"Total Tables"}</Text>
                   </View>
                   <View style={styles.tableStatBox}>
                     <Text style={[styles.tableStatVal, { color: COLORS.success }]}>
                       {tables.filter((t) => t.status === 'AVAILABLE').length}
                     </Text>
-                    <Text style={styles.tableStatLbl}>{t("Available")}</Text>
+                    <Text style={styles.tableStatLbl}>{"Available"}</Text>
                   </View>
                   <View style={styles.tableStatBox}>
                     <Text style={[styles.tableStatVal, { color: '#DC2626' }]}>
                       {tables.filter((t) => t.status === 'OCCUPIED' || t.status === 'BILLING').length}
                     </Text>
-                    <Text style={styles.tableStatLbl}>{t("Occupied")}</Text>
+                    <Text style={styles.tableStatLbl}>{"Occupied"}</Text>
                   </View>
                 </View>
               </View>
 
               {/* Table List Card */}
               <View style={[styles.panelCard, SHADOWS.card]}>
-                <Text style={[styles.panelTitle, { marginBottom: 12 }]}>{t("Configured Tables")}</Text>
+                <Text style={[styles.panelTitle, { marginBottom: 12 }]}>{"Configured Tables"}</Text>
                 {tables.length === 0 ? (
-                  <Text style={styles.emptyText}>{t("No tables configured. Tap '+ Add Table' above.")}</Text>
+                  <Text style={styles.emptyText}>{"No tables configured. Tap '+ Add Table' above."}</Text>
                 ) : (
                   tables.map((tbl) => (
                     <View key={tbl.id} style={styles.tableRowItem}>
@@ -1761,9 +2135,9 @@ export const SettingsScreen: React.FC = () => {
           {activeTab === 'pos' && form && (
             <View style={styles.sectionWrap}>
               <View style={[styles.panelCard, SHADOWS.card]}>
-                <Text style={styles.panelTitle}>{t("POS Terminal Behavior")}</Text>
+                <Text style={styles.panelTitle}>{"POS Terminal Behavior"}</Text>
 
-                <Text style={styles.inputLabel}>{t("Default Order Mode on Launch:")}</Text>
+                <Text style={styles.inputLabel}>{"Default Order Mode on Launch:"}</Text>
                 <View style={styles.presetWrap}>
                   {(['DINE_IN', 'TAKEAWAY', 'DELIVERY'] as const).map((type) => (
                     <TouchableOpacity
@@ -1789,8 +2163,8 @@ export const SettingsScreen: React.FC = () => {
 
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{t("Quick Payment Settle Mode")}</Text>
-                    <Text style={styles.switchSub}>{t("Bypasses confirmation dialogs for rapid cashier checkout.")}</Text>
+                    <Text style={styles.switchLabel}>{"Quick Payment Settle Mode"}</Text>
+                    <Text style={styles.switchSub}>{"Bypasses confirmation dialogs for rapid cashier checkout."}</Text>
                   </View>
                   <Switch
                     value={form.enableNetBanking ?? false}
@@ -1809,10 +2183,10 @@ export const SettingsScreen: React.FC = () => {
           {activeTab === 'orders' && form && (
             <View style={styles.sectionWrap}>
               <View style={[styles.panelCard, SHADOWS.card]}>
-                <Text style={styles.panelTitle}>{t("Orders & Kitchen Workflow")}</Text>
+                <Text style={styles.panelTitle}>{"Orders & Kitchen Workflow"}</Text>
 
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{t("Order Number Prefix")}</Text>
+                  <Text style={styles.inputLabel}>{"Order Number Prefix"}</Text>
                   <TextInput
                     style={styles.textInput}
                     value={form.orderPrefix || 'ORD'}
@@ -1824,7 +2198,7 @@ export const SettingsScreen: React.FC = () => {
                 </View>
 
                 {/* Station Routing */}
-                <Text style={styles.inputLabel}>{t("Kitchen Station Routing:")}</Text>
+                <Text style={styles.inputLabel}>{"Kitchen Station Routing:"}</Text>
                 <View style={styles.presetWrap}>
                   {(['ALL', 'KITCHEN', 'BAR'] as const).map((st) => (
                     <TouchableOpacity
@@ -1849,7 +2223,7 @@ export const SettingsScreen: React.FC = () => {
                 </View>
 
                 {/* Enabled Channels */}
-                <Text style={[styles.inputLabel, { marginTop: SPACING.sm }]}>{t("Active Dining Channels:")}</Text>
+                <Text style={[styles.inputLabel, { marginTop: SPACING.sm }]}>{"Active Dining Channels:"}</Text>
                 {[
                   { key: 'dineInEnabled' as const, label: 'Enable Dine-In Service', val: form.dineInEnabled !== false },
                   { key: 'takeawayEnabled' as const, label: 'Enable Takeaway / Parcel Orders', val: form.takeawayEnabled !== false },
@@ -1869,8 +2243,8 @@ export const SettingsScreen: React.FC = () => {
                 {/* Audio chime & delay warning */}
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{t("Kitchen Audio Alert Chime")}</Text>
-                    <Text style={styles.switchSub}>{t("Plays bell alert sound on kitchen screen when new order arrives.")}</Text>
+                    <Text style={styles.switchLabel}>{"Kitchen Audio Alert Chime"}</Text>
+                    <Text style={styles.switchSub}>{"Plays bell alert sound on kitchen screen when new order arrives."}</Text>
                   </View>
                   <Switch
                     value={form.kitchenSoundEnabled ?? true}
@@ -1881,7 +2255,7 @@ export const SettingsScreen: React.FC = () => {
                 </View>
 
                 <View style={[styles.inputGroup, { marginTop: SPACING.md }]}>
-                  <Text style={styles.inputLabel}>{t("KOT Delay Warning Threshold (Minutes)")}</Text>
+                  <Text style={styles.inputLabel}>{"KOT Delay Warning Threshold (Minutes)"}</Text>
                   <TextInput
                     style={styles.textInput}
                     keyboardType="numeric"
@@ -1890,54 +2264,14 @@ export const SettingsScreen: React.FC = () => {
                     placeholder="15"
                     placeholderTextColor={COLORS.textPlaceholder}
                   />
-                  <Text style={styles.fieldHint}>{t("Orders pending longer than this threshold highlight in yellow on kitchen queue.")}</Text>
+                  <Text style={styles.fieldHint}>{"Orders pending longer than this threshold highlight in yellow on kitchen queue."}</Text>
                 </View>
               </View>
             </View>
           )}
 
           {/* ========================================================================= */}
-          {/* 9. LANGUAGE & REGIONAL TAB                                                */}
-          {/* ========================================================================= */}
-          {activeTab === 'language' && form && (
-            <View style={styles.sectionWrap}>
-              <View style={[styles.panelCard, SHADOWS.card]}>
-                <Text style={styles.panelTitle}>{t('Regional & App Language')}</Text>
-
-                {AVAILABLE_LANGUAGES.map((lang) => (
-                  <TouchableOpacity
-                    key={lang.code}
-                    style={[
-                      styles.langRow,
-                      form.language === lang.code && styles.langRowActive,
-                    ]}
-                    onPress={async () => {
-                      updateField({ language: lang.code });
-                      await setAppLanguage(lang.code);
-                      try {
-                        await settingsService.updateSettings(businessId, { language: lang.code });
-                      } catch (e) {
-                        console.warn('Failed to update language in settings:', e);
-                      }
-                    }}
-                  >
-                    <View>
-                      <Text style={[styles.langName, form.language === lang.code && { color: COLORS.primary }]}>
-                        {lang.name}
-                      </Text>
-                      <Text style={styles.langSub}>{t(lang.sub)}</Text>
-                    </View>
-                    {form.language === lang.code ? (
-                      <Feather name="check-circle" size={18} color={COLORS.primary} />
-                    ) : null}
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          )}
-
-          {/* ========================================================================= */}
-          {/* 10. SECURITY & DATA RESET TAB (Account)                                   */}
+          {/* 9. SECURITY & DATA RESET TAB (Account)                                    */}
           {/* ========================================================================= */}
           {activeTab === 'account' && form && (
             <View style={styles.sectionWrap}>
@@ -1947,7 +2281,7 @@ export const SettingsScreen: React.FC = () => {
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <Feather name="lock" size={16} color={COLORS.primary} />
-                      <Text style={styles.panelTitle}>{t("Manager Authorization PIN")}</Text>
+                      <Text style={styles.panelTitle}>{"Manager Authorization PIN"}</Text>
                     </View>
                   </View>
                   <TouchableOpacity
@@ -1955,7 +2289,7 @@ export const SettingsScreen: React.FC = () => {
                     onPress={() => setPasswordModalVisible(true)}
                   >
                     <Feather name="key" size={13} color={COLORS.textOnPrimary} />
-                    <Text style={styles.addTenderHeaderBtnText}>{t("Change PIN")}</Text>
+                    <Text style={styles.addTenderHeaderBtnText}>{"Change PIN"}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -1964,28 +2298,28 @@ export const SettingsScreen: React.FC = () => {
               <View style={[styles.panelCard, SHADOWS.card]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                   <Feather name="server" size={17} color={COLORS.primary} />
-                  <Text style={styles.panelTitle}>{t("Backend Server Connection")}</Text>
+                  <Text style={styles.panelTitle}>{"Backend Server Connection"}</Text>
                 </View>
 
                 <View style={{ backgroundColor: COLORS.subtle, padding: SPACING.sm + 2, borderRadius: RADIUS.md, marginVertical: 6 }}>
-                  <Text style={{ fontSize: 11, color: COLORS.textSecondary }}>{t("Active Endpoint:")}</Text>
+                  <Text style={{ fontSize: 11, color: COLORS.textSecondary }}>{"Active Endpoint:"}</Text>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.textPrimary, marginTop: 2 }}>
                     {activeServerUrl || `http://${serverIpInput}:8080/api`}
                   </Text>
                 </View>
 
-                <View style={[styles.inputGroup, { marginTop: 8 }]}>
-                  <Text style={styles.inputLabel}>{t("Billing Computer WiFi IP")}</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    value={serverIpInput}
-                    onChangeText={setServerIpInput}
-                    placeholder="192.168.1.79"
-                    keyboardType="numeric"
-                    placeholderTextColor={COLORS.textPlaceholder}
-                    autoCapitalize="none"
-                  />
-                </View>
+                <ThemedValidatedInput
+                  label="Billing Computer WiFi IP"
+                  value={serverIpInput}
+                  onChangeText={setServerIpInput}
+                  placeholder="192.168.1.79"
+                  keyboardType="numeric"
+                  autoCapitalize="none"
+                  error={serverIpInput && !isValidIpOrHost(serverIpInput) ? "Enter a valid ip address" : null}
+                  isValid={Boolean(serverIpInput && isValidIpOrHost(serverIpInput))}
+                  leftIcon="server"
+                  containerStyle={{ marginTop: 8 }}
+                />
 
                 <TouchableOpacity
                   style={{
@@ -2006,7 +2340,7 @@ export const SettingsScreen: React.FC = () => {
                   ) : (
                     <>
                       <Feather name="check-circle" size={15} color={COLORS.textOnPrimary} />
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.textOnPrimary }}>{t("Connect & Save IP")}</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.textOnPrimary }}>{"Connect & Save IP"}</Text>
                     </>
                   )}
                 </TouchableOpacity>
@@ -2018,7 +2352,7 @@ export const SettingsScreen: React.FC = () => {
                   <View style={{ flex: 1, paddingRight: 8 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <Feather name="download" size={16} color="#059669" />
-                      <Text style={styles.panelTitle}>{t("Export Configuration Backup")}</Text>
+                      <Text style={styles.panelTitle}>{"Export Configuration Backup"}</Text>
                     </View>
                   </View>
                   <TouchableOpacity
@@ -2026,7 +2360,7 @@ export const SettingsScreen: React.FC = () => {
                     onPress={handleExportBackup}
                   >
                     <Feather name="share-2" size={13} color={COLORS.textPrimary} />
-                    <Text style={styles.exportBtnText}>{t("Export")}</Text>
+                    <Text style={styles.exportBtnText}>{"Export"}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -2035,16 +2369,16 @@ export const SettingsScreen: React.FC = () => {
               <View style={[styles.panelCard, { borderColor: '#FCA5A5', backgroundColor: '#FEF2F2' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                   <Feather name="alert-triangle" size={17} color="#DC2626" />
-                  <Text style={[styles.panelTitle, { color: '#991B1B' }]}>{t("Danger Zone: Factory Reset")}</Text>
+                  <Text style={[styles.panelTitle, { color: '#991B1B' }]}>{"Danger Zone: Factory Reset"}</Text>
                 </View>
-                <Text style={[styles.panelSubtitle, { color: '#B91C1C' }]}>{t("Restores initial default settings and resets demo data. This action cannot be undone.")}</Text>
+                <Text style={[styles.panelSubtitle, { color: '#B91C1C' }]}>{"Restores initial default settings and resets demo data. This action cannot be undone."}</Text>
 
                 <TouchableOpacity
                   style={styles.dangerResetBtn}
                   onPress={() => setResetModalVisible(true)}
                 >
                   <Feather name="rotate-ccw" size={14} color="#FFFFFF" />
-                  <Text style={styles.dangerResetBtnText}>{t("Reset Cafe System to Defaults")}</Text>
+                  <Text style={styles.dangerResetBtnText}>{"Reset Cafe System to Defaults"}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -2055,7 +2389,7 @@ export const SettingsScreen: React.FC = () => {
             <View style={styles.bottomActionBar}>
               <TouchableOpacity style={styles.discardBtn} onPress={handleDiscard}>
                 <Feather name="rotate-ccw" size={14} color={COLORS.textSecondary} />
-                <Text style={styles.discardBtnText}>{t("Discard")}</Text>
+                <Text style={styles.discardBtnText}>{"Discard"}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.saveBtn, saving && { opacity: 0.6 }]}
@@ -2067,7 +2401,7 @@ export const SettingsScreen: React.FC = () => {
                 ) : (
                   <>
                     <Feather name="save" size={15} color={COLORS.textOnPrimary} />
-                    <Text style={styles.saveBtnText}>{t("Save Settings")}</Text>
+                    <Text style={styles.saveBtnText}>{"Save Settings"}</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -2090,25 +2424,25 @@ export const SettingsScreen: React.FC = () => {
                 <View style={[styles.tenderIconBox, { backgroundColor: COLORS.subtle }]}>
                   <Feather name="credit-card" size={16} color={COLORS.primary} />
                 </View>
-                <Text style={styles.modalTitle}>{t("Add Payment Method")}</Text>
+                <Text style={styles.modalTitle}>{"Add Payment Method"}</Text>
               </View>
               <TouchableOpacity onPress={() => setAddMethodModalVisible(false)}>
                 <Feather name="x" size={18} color={COLORS.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>{t("Method Name *")}</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="e.g. Sodexo Meal Card, Swiggy, Zomato"
-                placeholderTextColor={COLORS.textPlaceholder}
-                value={newMethodName}
-                onChangeText={setNewMethodName}
-              />
-            </View>
+            <ThemedValidatedInput
+              label="Method Name *"
+              placeholder="e.g. Sodexo Meal Card, Swiggy, Zomato"
+              value={newMethodName}
+              onChangeText={setNewMethodName}
+              error={!newMethodName.trim() ? "Payment method name is required" : null}
+              isValid={Boolean(newMethodName.trim())}
+              required
+              leftIcon="credit-card"
+            />
 
-            <Text style={[styles.inputLabel, { marginTop: 4 }]}>{t("Quick Suggestions:")}</Text>
+            <Text style={[styles.inputLabel, { marginTop: 4 }]}>{"Quick Suggestions:"}</Text>
             <View style={styles.suggestionChipsWrap}>
               {[
                 'Sodexo / Meal Card',
@@ -2137,7 +2471,7 @@ export const SettingsScreen: React.FC = () => {
                   setAddMethodModalVisible(false);
                 }}
               >
-                <Text style={styles.modalCancelText}>{t("Cancel")}</Text>
+                <Text style={styles.modalCancelText}>{"Cancel"}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -2145,7 +2479,7 @@ export const SettingsScreen: React.FC = () => {
                 onPress={handleAddPaymentMethod}
               >
                 <Feather name="plus" size={15} color={COLORS.textOnPrimary} />
-                <Text style={styles.modalConfirmText}>{t("Add Method")}</Text>
+                <Text style={styles.modalConfirmText}>{"Add Method"}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2164,47 +2498,45 @@ export const SettingsScreen: React.FC = () => {
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Feather name="grid" size={18} color={COLORS.primary} />
-                <Text style={styles.modalTitle}>{t("Add Floor Table")}</Text>
+                <Text style={styles.modalTitle}>{"Add Floor Table"}</Text>
               </View>
               <TouchableOpacity onPress={() => setAddTableModalVisible(false)}>
                 <Feather name="x" size={18} color={COLORS.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>{t("Table Number / Code *")}</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder={`e.g. ${form?.tablePrefix || 'T'}-${tables.length + 1}`}
-                placeholderTextColor={COLORS.textPlaceholder}
-                value={newTableNumber}
-                onChangeText={setNewTableNumber}
-              />
-            </View>
+            <ThemedValidatedInput
+              label="Table Number / Code *"
+              placeholder={`e.g. ${form?.tablePrefix || 'T'}-${tables.length + 1}`}
+              value={newTableNumber}
+              onChangeText={setNewTableNumber}
+              error={!newTableNumber.trim() ? "Table number is required" : null}
+              isValid={Boolean(newTableNumber.trim())}
+              required
+              leftIcon="grid"
+            />
 
             <View style={styles.row2}>
-              <View style={[styles.inputGroup, { flex: 1 }]}>
-                <Text style={styles.inputLabel}>{t("Seating Capacity")}</Text>
-                <TextInput
-                  style={styles.textInput}
-                  keyboardType="numeric"
-                  value={newTableCapacity}
-                  onChangeText={setNewTableCapacity}
-                  placeholder="4"
-                  placeholderTextColor={COLORS.textPlaceholder}
-                />
-              </View>
+              <ThemedValidatedInput
+                label="Seating Capacity"
+                keyboardType="numeric"
+                value={newTableCapacity}
+                onChangeText={setNewTableCapacity}
+                placeholder="4"
+                error={newTableCapacity !== '' && (!parseInt(newTableCapacity, 10) || parseInt(newTableCapacity, 10) < 1) ? "Capacity must be at least 1" : null}
+                isValid={Boolean(parseInt(newTableCapacity, 10) >= 1)}
+                leftIcon="users"
+                containerStyle={{ flex: 1 }}
+              />
 
-              <View style={[styles.inputGroup, { flex: 1 }]}>
-                <Text style={styles.inputLabel}>{t("Floor Section")}</Text>
-                <TextInput
-                  style={styles.textInput}
-                  value={newTableSection}
-                  onChangeText={setNewTableSection}
-                  placeholder="Main Hall"
-                  placeholderTextColor={COLORS.textPlaceholder}
-                />
-              </View>
+              <ThemedValidatedInput
+                label="Floor Section"
+                value={newTableSection}
+                onChangeText={setNewTableSection}
+                placeholder="Main Hall"
+                leftIcon="map"
+                containerStyle={{ flex: 1 }}
+              />
             </View>
 
             <View style={styles.modalBtnRow}>
@@ -2212,7 +2544,7 @@ export const SettingsScreen: React.FC = () => {
                 style={styles.modalCancelBtn}
                 onPress={() => setAddTableModalVisible(false)}
               >
-                <Text style={styles.modalCancelText}>{t("Cancel")}</Text>
+                <Text style={styles.modalCancelText}>{"Cancel"}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -2225,7 +2557,7 @@ export const SettingsScreen: React.FC = () => {
                 ) : (
                   <>
                     <Feather name="plus" size={15} color={COLORS.textOnPrimary} />
-                    <Text style={styles.modalConfirmText}>{t("Create Table")}</Text>
+                    <Text style={styles.modalConfirmText}>{"Create Table"}</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -2244,7 +2576,7 @@ export const SettingsScreen: React.FC = () => {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { maxHeight: '80%' }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{t("Select State & GST Code")}</Text>
+              <Text style={styles.modalTitle}>{"Select State & GST Code"}</Text>
               <TouchableOpacity onPress={() => setStatePickerVisible(false)}>
                 <Feather name="x" size={18} color={COLORS.textSecondary} />
               </TouchableOpacity>
@@ -2283,61 +2615,61 @@ export const SettingsScreen: React.FC = () => {
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Feather name="lock" size={18} color={COLORS.primary} />
-                <Text style={styles.modalTitle}>{t("Manager Authorization PIN")}</Text>
+                <Text style={styles.modalTitle}>{"Manager Authorization PIN"}</Text>
               </View>
               <TouchableOpacity onPress={() => setPasswordModalVisible(false)}>
                 <Feather name="x" size={18} color={COLORS.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>{t("Current PIN")}</Text>
-              <TextInput
-                style={styles.textInput}
-                secureTextEntry
-                keyboardType="numeric"
-                maxLength={6}
-                value={currentPin}
-                onChangeText={setCurrentPin}
-                placeholder="Enter current PIN"
-                placeholderTextColor={COLORS.textPlaceholder}
-              />
-            </View>
+            <ThemedValidatedInput
+              label="Current PIN"
+              secureTextEntry
+              keyboardType="numeric"
+              maxLength={6}
+              value={currentPin}
+              onChangeText={setCurrentPin}
+              placeholder="Enter current PIN"
+              error={!currentPin ? "Current PIN is required" : null}
+              isValid={Boolean(currentPin && currentPin.length >= 4)}
+              required
+              leftIcon="lock"
+            />
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>{t("New 4-Digit PIN")}</Text>
-              <TextInput
-                style={styles.textInput}
-                secureTextEntry
-                keyboardType="numeric"
-                maxLength={6}
-                value={newPin}
-                onChangeText={setNewPin}
-                placeholder="e.g. 1234"
-                placeholderTextColor={COLORS.textPlaceholder}
-              />
-            </View>
+            <ThemedValidatedInput
+              label="New 4-Digit PIN *"
+              secureTextEntry
+              keyboardType="numeric"
+              maxLength={6}
+              value={newPin}
+              onChangeText={setNewPin}
+              placeholder="e.g. 1234"
+              error={newPin.length > 0 && !/^\d{4}$/.test(newPin.trim()) ? "PIN must be 4 numeric digits" : (!newPin ? "New PIN is required" : null)}
+              isValid={Boolean(newPin && /^\d{4}$/.test(newPin.trim()))}
+              required
+              leftIcon="key"
+            />
 
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>{t("Confirm New PIN")}</Text>
-              <TextInput
-                style={styles.textInput}
-                secureTextEntry
-                keyboardType="numeric"
-                maxLength={6}
-                value={confirmPin}
-                onChangeText={setConfirmPin}
-                placeholder="Re-enter new PIN"
-                placeholderTextColor={COLORS.textPlaceholder}
-              />
-            </View>
+            <ThemedValidatedInput
+              label="Confirm New PIN *"
+              secureTextEntry
+              keyboardType="numeric"
+              maxLength={6}
+              value={confirmPin}
+              onChangeText={setConfirmPin}
+              placeholder="Re-enter new PIN"
+              error={confirmPin.length > 0 && newPin !== confirmPin ? "PINs do not match" : (!confirmPin ? "Confirm your PIN" : null)}
+              isValid={Boolean(confirmPin && newPin === confirmPin && /^\d{4}$/.test(newPin.trim()))}
+              required
+              leftIcon="check"
+            />
 
             <View style={styles.modalBtnRow}>
               <TouchableOpacity
                 style={styles.modalCancelBtn}
                 onPress={() => setPasswordModalVisible(false)}
               >
-                <Text style={styles.modalCancelText}>{t("Cancel")}</Text>
+                <Text style={styles.modalCancelText}>{"Cancel"}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -2345,7 +2677,7 @@ export const SettingsScreen: React.FC = () => {
                 onPress={handleSavePin}
               >
                 <Feather name="check" size={15} color={COLORS.textOnPrimary} />
-                <Text style={styles.modalConfirmText}>{t("Update PIN")}</Text>
+                <Text style={styles.modalConfirmText}>{"Update PIN"}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2363,38 +2695,47 @@ export const SettingsScreen: React.FC = () => {
           <View style={styles.modalCard}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <Feather name="alert-triangle" size={20} color="#DC2626" />
-              <Text style={[styles.modalTitle, { color: '#991B1B' }]}>{t("Confirm Factory Reset")}</Text>
+              <Text style={[styles.modalTitle, { color: '#991B1B' }]}>{"Confirm Factory Reset"}</Text>
             </View>
 
-            <Text style={{ fontSize: 12, color: COLORS.textSecondary, marginBottom: 16, lineHeight: 18 }}>{t("Are you sure you want to restore the cafe terminal configuration to defaults?\n              This will restore standard payment modes, GST rates, and table numbering defaults.")}</Text>
+            <Text style={{ fontSize: 12, color: COLORS.textSecondary, marginBottom: 16, lineHeight: 18 }}>{"Are you sure you want to restore the cafe terminal configuration to defaults?\n              This will restore standard payment modes, GST rates, and table numbering defaults."}</Text>
 
             <View style={styles.modalBtnRow}>
               <TouchableOpacity
                 style={styles.modalCancelBtn}
                 onPress={() => setResetModalVisible(false)}
               >
-                <Text style={styles.modalCancelText}>{t("Cancel")}</Text>
+                <Text style={styles.modalCancelText}>{"Cancel"}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={[styles.modalConfirmBtn, { backgroundColor: '#DC2626' }]}
                 onPress={handleResetData}
               >
-                <Text style={styles.modalConfirmText}>{t("Confirm Reset")}</Text>
+                <Text style={styles.modalConfirmText}>{"Confirm Reset"}</Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
 
-      {/* Mobile Bluetooth Thermal Printer Modal */}
+      {/* Mobile Bluetooth Thermal Printer Modal - Exclusively Configured in Settings */}
       <BluetoothPrinterModal
         visible={btModalVisible}
         onClose={() => {
           setBtModalVisible(false);
-          setConnectedBtDevice(bluetoothThermalService.getConnectedPrinter());
+          const dev = bluetoothThermalService.getConnectedPrinter();
+          setConnectedBtDevice(dev);
+          if (dev) {
+            thermalPrinterManager.setBluetoothDevice(dev);
+          }
+          setPrinterConfig(thermalPrinterManager.getConfig());
         }}
-        onPrinterConnected={(dev) => setConnectedBtDevice(dev)}
+        onPrinterConnected={async (dev) => {
+          setConnectedBtDevice(dev);
+          await thermalPrinterManager.setBluetoothDevice(dev);
+          setPrinterConfig(thermalPrinterManager.getConfig());
+        }}
       />
     </View>
   );

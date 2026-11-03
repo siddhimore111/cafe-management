@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
+  Modal,
   View,
   Text,
   StyleSheet,
-  Modal,
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
@@ -19,11 +19,10 @@ import {
   BluetoothPrinterConfig,
   requestBluetoothPermissions,
 } from '../services/bluetoothThermalPrinterService';
-import { CafeBill, CafeKOT, CafeSettingsConfig } from '../types';
-import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { GsapPressable } from './GsapScreenWrapper';
+import { CafeBill, CafeKOT, CafeSettingsConfig } from '../types';
 
-export interface PrintTarget {
+interface PrintTarget {
   type: 'BILL' | 'KOT';
   bill?: CafeBill | null;
   kot?: CafeKOT | null;
@@ -44,7 +43,9 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
   onPrinterConnected,
   printTarget,
 }) => {
-  const [printingDirect, setPrintingDirect] = useState(false);
+  const [printers, setPrinters] = useState<BluetoothPrinterDevice[]>([]);
+  const [scanning, setScanning] = useState(false);
+  const [connectingId, setConnectingId] = useState<string | null>(null);
   const [connectedDevice, setConnectedDevice] = useState<BluetoothPrinterDevice | null>(null);
   const [config, setConfig] = useState<BluetoothPrinterConfig>({
     paperWidth: '80mm',
@@ -53,54 +54,50 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
     autoPrintBill: true,
   });
   const [testing, setTesting] = useState(false);
+  const [showAddCustom, setShowAddCustom] = useState(false);
+  const [customName, setCustomName] = useState('');
+  const [customAddress, setCustomAddress] = useState('');
 
   useEffect(() => {
     if (visible) {
       setConnectedDevice(bluetoothThermalService.getConnectedPrinter());
       setConfig(bluetoothThermalService.getConfig());
+      handleScanPrinters();
     }
   }, [visible]);
 
-  const handleDirectPrintExisting = async () => {
-    setPrintingDirect(true);
+  const handleScanPrinters = async () => {
+    setScanning(true);
     try {
-      // 1. Prompt and ensure Bluetooth & Location permissions on Android
       await requestBluetoothPermissions();
-
-      if (printTarget) {
-        if (printTarget.type === 'BILL' && printTarget.bill) {
-          const res = await bluetoothThermalService.printBill(
-            printTarget.bill,
-            printTarget.paymentInfo,
-            printTarget.settings
-          );
-          Alert.alert(
-            'Receipt Printed 🖨️',
-            `Invoice #${printTarget.bill.billNumber} dispatched to ${res.printerName}!`,
-            [{ text: 'OK', onPress: onClose }]
-          );
-          return;
-        } else if (printTarget.type === 'KOT' && printTarget.kot) {
-          const res = await bluetoothThermalService.printKot(
-            printTarget.kot,
-            printTarget.settings
-          );
-          const tNum = printTarget.kot.kotNumber || printTarget.kot.orderNumber || `KOT #${printTarget.kot.id}`;
-          Alert.alert(
-            'KOT Ticket Printed 🖨️',
-            `Ticket ${tNum} dispatched to ${res.printerName}!`,
-            [{ text: 'OK', onPress: onClose }]
-          );
-          return;
-        }
-      } else {
-        await bluetoothThermalService.printTestSlip();
-        Alert.alert('Test Slip Sent 🖨️', 'Test slip dispatched to Bluetooth printer!');
-      }
+      const list = await bluetoothThermalService.scanForPrinters();
+      setPrinters(list);
     } catch (e: any) {
-      Alert.alert('Print Notice', e?.message || 'Failed to dispatch print job.');
+      console.warn('Scan printers error:', e);
     } finally {
-      setPrintingDirect(false);
+      setScanning(false);
+    }
+  };
+
+  const handleSelectPrinter = async (printer: BluetoothPrinterDevice) => {
+    setConnectingId(printer.id);
+    try {
+      await bluetoothThermalService.connect(printer);
+      const updated = bluetoothThermalService.getConnectedPrinter();
+      setConnectedDevice(updated);
+      if (updated && onPrinterConnected) {
+        onPrinterConnected(updated);
+      }
+
+      // Re-scan to update connection status badges
+      const list = await bluetoothThermalService.scanForPrinters();
+      setPrinters(list);
+
+      Alert.alert('Printer Connected 🖨️', `Connected to ${printer.name}`);
+    } catch (e: any) {
+      Alert.alert('Connection Failed', e?.message || 'Could not connect to printer.');
+    } finally {
+      setConnectingId(null);
     }
   };
 
@@ -123,6 +120,8 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
     try {
       await bluetoothThermalService.disconnect();
       setConnectedDevice(null);
+      const list = await bluetoothThermalService.scanForPrinters();
+      setPrinters(list);
       Alert.alert('Disconnected', 'Printer disconnected.');
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to disconnect');
@@ -145,7 +144,7 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
     setTesting(true);
     try {
       await bluetoothThermalService.printTestSlip(printTarget?.settings);
-      Alert.alert('Test Print Sent ✅', 'Test slip sent to Bluetooth print spooler.');
+      Alert.alert('Test Print Sent ✅', 'Test slip dispatched to Bluetooth thermal printer.');
     } catch (e: any) {
       Alert.alert('Print Error', e?.message || 'Failed to print test slip');
     } finally {
@@ -153,11 +152,27 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
     }
   };
 
-  const targetDescription = printTarget
-    ? printTarget.type === 'KOT'
-      ? `KOT Ticket ${printTarget.kot?.kotNumber || printTarget.kot?.orderNumber || ''}`
-      : `Bill #${printTarget.bill?.billNumber || ''}`
-    : null;
+  const handleSaveCustom = async () => {
+    if (!customName.trim()) {
+      Alert.alert('Name Required', 'Please enter a name for the printer.');
+      return;
+    }
+    try {
+      const created = await bluetoothThermalService.addCustomPrinter(customName.trim(), customAddress.trim());
+      setCustomName('');
+      setCustomAddress('');
+      setShowAddCustom(false);
+      await handleScanPrinters();
+      await handleSelectPrinter(created);
+    } catch (e: any) {
+      Alert.alert('Error', e?.message || 'Failed to add printer');
+    }
+  };
+
+  const handleDeleteCustom = async (id: string) => {
+    await bluetoothThermalService.removeCustomPrinter(id);
+    await handleScanPrinters();
+  };
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -170,14 +185,8 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
                 <Feather name="bluetooth" size={18} color="#C18553" />
               </View>
               <View>
-                <Text style={styles.headerTitle}>
-                  {printTarget ? 'Connect Thermal Printer' : 'Bluetooth Thermal Printer'}
-                </Text>
-                <Text style={styles.headerSub}>
-                  {printTarget
-                    ? `Tap your printer to print ${targetDescription}`
-                    : 'Wireless KOT & Bill Receipt Setup'}
-                </Text>
+                <Text style={styles.headerTitle}>Bluetooth Thermal Printer Setup</Text>
+                <Text style={styles.headerSub}>Wireless KOT & Bill Receipt Configuration</Text>
               </View>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -186,20 +195,28 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-            {/* Status Card */}
-            <View style={[styles.statusCard, styles.statusCardConnected]}>
+            {/* Active Status Card */}
+            <View style={[styles.statusCard, connectedDevice ? styles.statusCardConnected : styles.statusCardDisconnected]}>
               <View style={styles.statusRow}>
-                <View style={[styles.statusDot, { backgroundColor: '#218653' }]} />
+                <View style={[styles.statusDot, { backgroundColor: connectedDevice ? '#218653' : '#C18553' }]} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.statusTitle}>Real Bluetooth Thermal Ready</Text>
+                  <Text style={styles.statusTitle}>
+                    {connectedDevice ? 'Thermal Printer Connected' : 'No Printer Connected'}
+                  </Text>
                   <Text style={styles.statusDeviceName}>
-                    Auto-discovers paired thermal printers on your Android device
+                    {connectedDevice ? `${connectedDevice.name} (${connectedDevice.address || 'Active'})` : 'Select or pair a Bluetooth thermal printer below'}
                   </Text>
                 </View>
-                <TouchableOpacity style={styles.bluetoothSettingsBtn} onPress={handleOpenPhoneBluetooth}>
-                  <Feather name="bluetooth" size={13} color="#C18553" />
-                  <Text style={styles.bluetoothSettingsBtnText}>Pair Devices</Text>
-                </TouchableOpacity>
+                {connectedDevice ? (
+                  <TouchableOpacity style={styles.disconnectBtn} onPress={handleDisconnect}>
+                    <Text style={styles.disconnectText}>Disconnect</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity style={styles.bluetoothSettingsBtn} onPress={handleOpenPhoneBluetooth}>
+                    <Feather name="bluetooth" size={13} color="#C18553" />
+                    <Text style={styles.bluetoothSettingsBtnText}>Pair Devices</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
 
@@ -241,93 +258,151 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
               </View>
             </View>
 
-            {/* Real Hardware Print Actions */}
+            {/* Paired Hardware Printers List */}
             <View style={styles.sectionBox}>
               <View style={styles.scanHeader}>
                 <View>
-                  <Text style={styles.sectionTitle}>Real Bluetooth Thermal Hardware</Text>
-                  <Text style={styles.sectionSub}>
-                    Direct wireless printing via Android Bluetooth Service
-                  </Text>
+                  <Text style={styles.sectionTitle}>Available Bluetooth Thermal Printers</Text>
+                  <Text style={styles.sectionSub}>Scans real paired devices via Android Bluetooth Classic</Text>
                 </View>
                 <TouchableOpacity
                   style={styles.refreshScanBtn}
-                  onPress={handleDirectPrintExisting}
-                  disabled={printingDirect}
+                  onPress={handleScanPrinters}
+                  disabled={scanning}
                 >
-                  <Feather name="bluetooth" size={13} color="#C18553" />
-                  <Text style={styles.refreshScanText}>Direct Scan</Text>
+                  {scanning ? (
+                    <ActivityIndicator size="small" color="#C18553" />
+                  ) : (
+                    <>
+                      <Feather name="refresh-cw" size={13} color="#C18553" />
+                      <Text style={styles.refreshScanText}>Scan</Text>
+                    </>
+                  )}
                 </TouchableOpacity>
               </View>
 
-              {/* 1. Primary Direct Bluetooth Print Spooler */}
-              <TouchableOpacity
-                style={[styles.systemPrintCard, { backgroundColor: '#F3F9F4', borderColor: '#218653' }]}
-                onPress={handleDirectPrintExisting}
-                disabled={printingDirect}
-                activeOpacity={0.7}
-              >
-                <View style={[styles.systemPrintIconWrap, { backgroundColor: '#218653' }]}>
-                  {printingDirect ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Feather name="printer" size={20} color="#FFFFFF" />
-                  )}
+              {printers.length === 0 && !scanning ? (
+                <View style={styles.emptyWrap}>
+                  <Feather name="bluetooth" size={32} color="#D4C8BC" />
+                  <Text style={styles.emptyTitle}>No Paired Thermal Printers Found</Text>
+                  <Text style={styles.emptyText}>
+                    Please turn on your thermal printer and pair it first in your phone's Bluetooth settings (PIN: 0000 or 1234).
+                  </Text>
+                  <TouchableOpacity style={styles.bluetoothSettingsBtn} onPress={handleOpenPhoneBluetooth}>
+                    <Feather name="settings" size={13} color="#C18553" />
+                    <Text style={styles.bluetoothSettingsBtnText}>Open Phone Bluetooth Settings</Text>
+                  </TouchableOpacity>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={styles.systemPrintTitle}>Scan & Print to Bluetooth Printer</Text>
-                    <View style={styles.readyBadge}>
-                      <Text style={styles.readyBadgeText}>AUTO-DISCOVERY</Text>
-                    </View>
+              ) : (
+                <View style={{ gap: 8 }}>
+                  {printers.map((item) => {
+                    const isConnected = connectedDevice?.id === item.id || connectedDevice?.address === item.address;
+                    const isConnecting = connectingId === item.id;
+
+                    return (
+                      <TouchableOpacity
+                        key={item.id}
+                        style={[
+                          styles.printerItemCard,
+                          isConnected && styles.printerItemCardConnected,
+                        ]}
+                        onPress={() => handleSelectPrinter(item)}
+                        disabled={isConnecting}
+                        activeOpacity={0.7}
+                      >
+                        <View style={[styles.printerIconWrap, isConnected && { backgroundColor: '#218653' }]}>
+                          <Feather name="printer" size={18} color={isConnected ? '#FFFFFF' : '#C18553'} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <Text style={styles.printerItemTitle}>{item.name}</Text>
+                            {item.bonded && (
+                              <View style={styles.bondedBadge}>
+                                <Text style={styles.bondedBadgeText}>PAIRED</Text>
+                              </View>
+                            )}
+                            {item.isCustom && (
+                              <View style={styles.customBadge}>
+                                <Text style={styles.customBadgeText}>MANUAL</Text>
+                              </View>
+                            )}
+                          </View>
+                          <Text style={styles.printerItemSub}>
+                            {item.address || 'Standard RFCOMM / SPP'}
+                          </Text>
+                        </View>
+
+                        {isConnecting ? (
+                          <ActivityIndicator size="small" color="#C18553" />
+                        ) : isConnected ? (
+                          <View style={styles.connectedBadge}>
+                            <Feather name="check" size={12} color="#218653" />
+                            <Text style={styles.connectedBadgeText}>ACTIVE</Text>
+                          </View>
+                        ) : (
+                          <View style={styles.connectBtn}>
+                            <Text style={styles.connectBtnText}>Connect</Text>
+                          </View>
+                        )}
+
+                        {item.isCustom && (
+                          <TouchableOpacity
+                            onPress={() => handleDeleteCustom(item.id)}
+                            style={styles.deleteCustomBtn}
+                          >
+                            <Feather name="trash-2" size={14} color="#C74646" />
+                          </TouchableOpacity>
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+
+              {/* Add Custom / MAC Address Toggle */}
+              {!showAddCustom ? (
+                <TouchableOpacity
+                  style={styles.showAddBtn}
+                  onPress={() => setShowAddCustom(true)}
+                  activeOpacity={0.7}
+                >
+                  <Feather name="plus-circle" size={14} color="#C18553" />
+                  <Text style={styles.showAddBtnText}>Add Printer by Device Name or MAC Address</Text>
+                </TouchableOpacity>
+              ) : (
+                <View style={styles.addCustomCard}>
+                  <Text style={styles.addCustomTitle}>Add Thermal Printer</Text>
+                  <TextInput
+                    style={styles.customInput}
+                    placeholder="Printer Name (e.g. POS-58, MPT-II, Epson)"
+                    placeholderTextColor="#9E8575"
+                    value={customName}
+                    onChangeText={setCustomName}
+                  />
+                  <TextInput
+                    style={styles.customInput}
+                    placeholder="MAC Address (optional, e.g. 00:11:22:33:44:55)"
+                    placeholderTextColor="#9E8575"
+                    value={customAddress}
+                    onChangeText={setCustomAddress}
+                    autoCapitalize="characters"
+                  />
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                    <TouchableOpacity
+                      style={styles.cancelCustomBtn}
+                      onPress={() => setShowAddCustom(false)}
+                    >
+                      <Text style={styles.cancelCustomText}>Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.saveCustomBtn}
+                      onPress={handleSaveCustom}
+                    >
+                      <Text style={styles.saveCustomText}>Save & Connect</Text>
+                    </TouchableOpacity>
                   </View>
-                  <Text style={styles.systemPrintSub}>
-                    Directly queries phone Bluetooth and displays all available real thermal printers to print immediately.
-                  </Text>
                 </View>
-                <View style={[styles.systemPrintBtn, { backgroundColor: '#218653' }]}>
-                  <Text style={styles.systemPrintBtnText}>{printTarget ? 'Print Bill' : 'Print Slip'}</Text>
-                </View>
-              </TouchableOpacity>
-
-              {/* 2. RawBT ESC/POS Driver Intent */}
-              <TouchableOpacity
-                style={[styles.systemPrintCard, { borderColor: '#E8CFB8', marginTop: 8 }]}
-                onPress={handleDirectPrintExisting}
-                disabled={printingDirect}
-                activeOpacity={0.7}
-              >
-                <View style={styles.systemPrintIconWrap}>
-                  <Feather name="zap" size={20} color="#C18553" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.systemPrintTitle}>RawBT ESC/POS Direct Driver</Text>
-                  <Text style={styles.systemPrintSub}>
-                    Sends raw ESC/POS bytes straight to your paired Bluetooth printer via RawBT driver with zero prompts.
-                  </Text>
-                </View>
-                <View style={[styles.systemPrintBtn, { backgroundColor: '#332218' }]}>
-                  <Text style={styles.systemPrintBtnText}>RawBT</Text>
-                </View>
-              </TouchableOpacity>
-
-              {/* 3. Android Phone Bluetooth Settings */}
-              <TouchableOpacity
-                style={[styles.systemPrintCard, { borderColor: '#E8CFB8', marginTop: 8 }]}
-                onPress={handleOpenPhoneBluetooth}
-                activeOpacity={0.7}
-              >
-                <View style={styles.systemPrintIconWrap}>
-                  <Feather name="settings" size={20} color="#7B6252" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.systemPrintTitle}>Open Phone Bluetooth Settings</Text>
-                  <Text style={styles.systemPrintSub}>
-                    Naye thermal printer ko phone ke Bluetooth me pair karne ke liye direct Android settings kholein.
-                  </Text>
-                </View>
-                <Feather name="external-link" size={16} color="#7B6252" />
-              </TouchableOpacity>
+              )}
             </View>
           </ScrollView>
 
@@ -336,7 +411,7 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
             <TouchableOpacity
               style={styles.testBtn}
               onPress={handleTestPrint}
-              disabled={testing}
+              disabled={testing || !connectedDevice}
             >
               {testing ? (
                 <ActivityIndicator size="small" color="#332218" />
@@ -368,15 +443,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8F6F2',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: '90%',
-    paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+    maxHeight: '88%',
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#EBE3DA',
     backgroundColor: '#FFFFFF',
@@ -466,22 +540,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#C18553',
   },
-  instantPrintBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#218653',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    marginTop: 12,
-  },
-  instantPrintBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-  },
   disconnectBtn: {
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -500,141 +558,33 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#EEDFCF',
-    gap: 8,
+    borderColor: '#EBE3DA',
   },
   sectionTitle: {
     fontSize: 12,
     fontWeight: '800',
     color: '#332218',
+    marginBottom: 2,
   },
   sectionSub: {
     fontSize: 10,
-    color: '#9E8575',
-    marginTop: 1,
-  },
-  systemPrintCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 11,
-    borderRadius: 12,
-    backgroundColor: '#FAF0E4',
-    borderWidth: 1.5,
-    borderColor: '#C18553',
-    marginBottom: 4,
-  },
-  systemPrintIconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  systemPrintTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#332218',
-  },
-  systemPrintSub: {
-    fontSize: 10,
     color: '#7B6252',
-    marginTop: 2,
-    lineHeight: 13,
-  },
-  readyBadge: {
-    backgroundColor: '#218653',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
-  },
-  readyBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  systemPrintBtn: {
-    backgroundColor: '#C18553',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  systemPrintBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  customBadge: {
-    backgroundColor: '#C18553',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
-  },
-  customBadgeText: {
-    fontSize: 8,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  widthBadge: {
-    backgroundColor: '#EBE3DA',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
-  },
-  widthBadgeText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#7B6252',
-  },
-  deleteCustomBtn: {
-    padding: 6,
-    borderRadius: 6,
-    backgroundColor: '#FAF0E4',
-  },
-  presetHelpText: {
-    fontSize: 10,
-    color: '#7B6252',
-    marginBottom: 2,
-  },
-  presetChipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 4,
-  },
-  presetChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2DCD4',
-  },
-  presetChipActive: {
-    backgroundColor: '#C18553',
-    borderColor: '#C18553',
-  },
-  presetChipText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#7B6252',
-  },
-  presetChipTextActive: {
-    color: '#FFFFFF',
+    marginBottom: 8,
   },
   pillRow: {
     flexDirection: 'row',
     gap: 8,
+    marginBottom: 6,
   },
   pillBtn: {
     flex: 1,
     paddingVertical: 8,
-    alignItems: 'center',
+    paddingHorizontal: 10,
     borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#EEDFCF',
     backgroundColor: '#FAF0E4',
+    borderWidth: 1,
+    borderColor: '#E8CFB8',
+    alignItems: 'center',
   },
   pillBtnActive: {
     backgroundColor: '#332218',
@@ -655,15 +605,16 @@ const styles = StyleSheet.create({
   copyBtn: {
     flex: 1,
     paddingVertical: 8,
-    alignItems: 'center',
+    paddingHorizontal: 10,
     borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#EEDFCF',
     backgroundColor: '#FAF0E4',
+    borderWidth: 1,
+    borderColor: '#E8CFB8',
+    alignItems: 'center',
   },
   copyBtnActive: {
-    backgroundColor: '#C18553',
-    borderColor: '#C18553',
+    backgroundColor: '#332218',
+    borderColor: '#332218',
   },
   copyBtnText: {
     fontSize: 11,
@@ -677,15 +628,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 10,
   },
   refreshScanBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
     backgroundColor: '#FAF0E4',
+    borderWidth: 1,
+    borderColor: '#E8CFB8',
   },
   refreshScanText: {
     fontSize: 11,
@@ -695,7 +649,7 @@ const styles = StyleSheet.create({
   emptyWrap: {
     alignItems: 'center',
     paddingVertical: 18,
-    gap: 6,
+    gap: 8,
     paddingHorizontal: 16,
   },
   emptyTitle: {
@@ -710,22 +664,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 15,
   },
-  scanPromptBtn: {
-    marginTop: 8,
-    backgroundColor: '#C18553',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  scanPromptBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  printerList: {
-    gap: 8,
-  },
-  printerItem: {
+  printerItemCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -733,46 +672,82 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#FAF0E4',
     borderWidth: 1,
-    borderColor: '#EEDFCF',
+    borderColor: '#E8CFB8',
   },
-  printerItemActive: {
+  printerItemCardConnected: {
+    backgroundColor: '#EDF5EE',
     borderColor: '#218653',
-    backgroundColor: '#F3F9F4',
   },
   printerIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  printerName: {
+  printerItemTitle: {
     fontSize: 12,
     fontWeight: '800',
     color: '#332218',
   },
-  printerAddr: {
+  printerItemSub: {
     fontSize: 10,
-    color: '#9E8575',
-    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+    color: '#7B6252',
+    marginTop: 1,
+  },
+  bondedBadge: {
+    backgroundColor: '#218653',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  bondedBadgeText: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  customBadge: {
+    backgroundColor: '#C18553',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  customBadgeText: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   connectBtn: {
     backgroundColor: '#332218',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 8,
-  },
-  connectBtnActive: {
-    backgroundColor: '#218653',
-  },
-  connectBtnPrintMode: {
-    backgroundColor: '#C18553',
   },
   connectBtnText: {
     fontSize: 11,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  connectedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#CCE6D1',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  connectedBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#218653',
+  },
+  deleteCustomBtn: {
+    padding: 6,
+    borderRadius: 6,
+    backgroundColor: '#FAF0E4',
+    marginLeft: 4,
   },
   showAddBtn: {
     flexDirection: 'row',
@@ -785,7 +760,7 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     borderColor: '#C18553',
     backgroundColor: '#FAF0E4',
-    marginTop: 6,
+    marginTop: 8,
   },
   showAddBtnText: {
     fontSize: 11,
@@ -799,7 +774,7 @@ const styles = StyleSheet.create({
     gap: 8,
     borderWidth: 1,
     borderColor: '#EEDFCF',
-    marginTop: 6,
+    marginTop: 8,
   },
   addCustomTitle: {
     fontSize: 12,
@@ -842,9 +817,9 @@ const styles = StyleSheet.create({
   },
   footer: {
     flexDirection: 'row',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
     borderTopWidth: 1,
     borderTopColor: '#EBE3DA',
     backgroundColor: '#FFFFFF',
@@ -856,26 +831,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: '#C18553',
+    borderRadius: 10,
     backgroundColor: '#FAF0E4',
+    borderWidth: 1,
+    borderColor: '#E8CFB8',
   },
   testBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '800',
     color: '#332218',
   },
   doneBtn: {
-    flex: 1,
+    flex: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 10,
     backgroundColor: '#332218',
   },
   doneBtnText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '800',
     color: '#FFFFFF',
   },

@@ -1,4 +1,3 @@
-import { useAppTranslation } from '../i18n';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -39,7 +38,6 @@ const DATE_FILTER_OPTIONS: { key: DateFilter; label: string; subtitle: string; i
 ];
 
 export const PaymentsScreen: React.FC = () => {
-  const { t } = useAppTranslation();
   const navigation = useNavigation<any>();
   const { businessId, token } = useAuth();
   const [bills, setBills] = useState<CafeBill[]>([]);
@@ -672,10 +670,17 @@ export const PaymentsScreen: React.FC = () => {
 
   const handleSettlementSuccess = (settledBill: CafeBill, payInfo: any) => {
     setSelectedBillToPay(null);
-    setReceiptBill(null);
     setPaymentInfo(payInfo);
     loadData();
-    toast.saved(`Bill ${settledBill.billNumber || settledBill.orderNumber || ''} settled successfully`);
+
+    // Check if receipt modal should be shown after settling bill
+    const shouldShowReceipt = settings?.showReceiptOnPayment ?? true;
+    if (shouldShowReceipt) {
+      setReceiptBill(settledBill);
+    } else {
+      setReceiptBill(null);
+      toast.saved(`Bill ${settledBill.billNumber || settledBill.orderNumber || ''} settled successfully`);
+    }
   };
 
   const handleViewReceipt = (bill: CafeBill) => {
@@ -713,19 +718,19 @@ export const PaymentsScreen: React.FC = () => {
         {/* KPI Stats Bar */}
         <View style={styles.kpiBar}>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>{t("Collected")}</Text>
-            <Text style={styles.kpiValue}>₹${Math.round(metrics.totalCollected)}</Text>
+            <Text style={styles.kpiLabel}>Collected</Text>
+            <Text style={styles.kpiValue}>₹{Math.round(metrics.totalCollected)}</Text>
           </View>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>{t("Cash")}</Text>
-            <Text style={[styles.kpiValue, { color: COLORS.success }]}>₹${Math.round(metrics.cashTotal)}</Text>
+            <Text style={styles.kpiLabel}>Cash</Text>
+            <Text style={[styles.kpiValue, { color: COLORS.success }]}>₹{Math.round(metrics.cashTotal)}</Text>
           </View>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>{t("UPI")}</Text>
-            <Text style={[styles.kpiValue, { color: COLORS.info }]}>₹${Math.round(metrics.upiTotal)}</Text>
+            <Text style={styles.kpiLabel}>UPI</Text>
+            <Text style={[styles.kpiValue, { color: COLORS.info }]}>₹{Math.round(metrics.upiTotal)}</Text>
           </View>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>{t("Pending")}</Text>
+            <Text style={styles.kpiLabel}>Pending</Text>
             <Text style={[styles.kpiValue, { color: COLORS.error }]}>{metrics.pendingCount}</Text>
           </View>
         </View>
@@ -754,7 +759,7 @@ export const PaymentsScreen: React.FC = () => {
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.dropdownTriggerSublabel}>{t("Date Filter")}</Text>
+              <Text style={styles.dropdownTriggerSublabel}>Date Filter</Text>
               <Text style={styles.dropdownTriggerValue} numberOfLines={1}>
                 {dateFilter === 'Custom Range' ? filterRange.label : dateFilter}
               </Text>
@@ -783,7 +788,7 @@ export const PaymentsScreen: React.FC = () => {
               )}
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.dropdownTriggerSublabel}>{t("Status")}</Text>
+              <Text style={styles.dropdownTriggerSublabel}>Status</Text>
               <Text
                 style={[
                   styles.dropdownTriggerValue,
@@ -835,8 +840,8 @@ export const PaymentsScreen: React.FC = () => {
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Feather name="file-text" size={44} color={COLORS.textPlaceholder} />
-              <Text style={styles.emptyTitle}>{t("No Bills Found")}</Text>
-              <Text style={styles.emptySubtitle}>{t("No matching billing records.")}</Text>
+              <Text style={styles.emptyTitle}>No Bills Found</Text>
+              <Text style={styles.emptySubtitle}>No matching billing records.</Text>
             </View>
           }
           renderItem={({ item, index }) => {
@@ -887,7 +892,7 @@ export const PaymentsScreen: React.FC = () => {
                       onPress={() => handleViewReceipt(item)}
                     >
                       <Feather name="printer" size={15} color={COLORS.textSecondary} />
-                      <Text style={styles.btnSecondaryText}>{t("View Receipt")}</Text>
+                      <Text style={styles.btnSecondaryText}>View Receipt</Text>
                     </GsapPressable>
 
                     {!isPaid ? (
@@ -896,7 +901,7 @@ export const PaymentsScreen: React.FC = () => {
                         onPress={() => handleOpenSettle(item)}
                       >
                         <Feather name="credit-card" size={15} color={COLORS.textOnPrimary} />
-                        <Text style={styles.btnSettleText}>{t("Collect Payment")}</Text>
+                        <Text style={styles.btnSettleText}>Collect Payment</Text>
                       </GsapPressable>
                     ) : (
                       <View style={styles.paidMethodBadge}>
@@ -966,7 +971,7 @@ export const PaymentsScreen: React.FC = () => {
         >
           <View style={styles.dropdownPopoverCard}>
             <View style={styles.dropdownHeader}>
-              <Text style={styles.dropdownHeaderTitle}>{t("Filter Bills")}</Text>
+              <Text style={styles.dropdownHeaderTitle}>Filter Bills</Text>
               <TouchableOpacity onPress={() => setFilterDropdownOpen(false)}>
                 <Feather name="x" size={16} color={COLORS.textSecondary} />
               </TouchableOpacity>
@@ -1002,7 +1007,7 @@ export const PaymentsScreen: React.FC = () => {
                     styles.dropdownItemText,
                     filterStatus === 'ALL' && styles.dropdownItemTextActive,
                   ]}
-                >{t("All Bills")}</Text>
+                >All Bills</Text>
               </View>
 
               <View style={styles.dropdownItemRight}>
@@ -1036,7 +1041,7 @@ export const PaymentsScreen: React.FC = () => {
                     styles.dropdownItemText,
                     filterStatus === 'PENDING' && styles.dropdownItemTextActive,
                   ]}
-                >{t("Pending Bills")}</Text>
+                >Pending Bills</Text>
               </View>
 
               <View style={styles.dropdownItemRight}>
@@ -1072,7 +1077,7 @@ export const PaymentsScreen: React.FC = () => {
                     styles.dropdownItemText,
                     filterStatus === 'PAID' && styles.dropdownItemTextActive,
                   ]}
-                >{t("Paid Bills")}</Text>
+                >Paid Bills</Text>
               </View>
 
               <View style={styles.dropdownItemRight}>
@@ -1104,7 +1109,7 @@ export const PaymentsScreen: React.FC = () => {
         >
           <View style={styles.dropdownPopoverCard}>
             <View style={styles.dropdownHeader}>
-              <Text style={styles.dropdownHeaderTitle}>{t("Select Date Range")}</Text>
+              <Text style={styles.dropdownHeaderTitle}>Select Date Range</Text>
               <TouchableOpacity onPress={() => setDateDropdownOpen(false)}>
                 <Feather name="x" size={16} color={COLORS.textSecondary} />
               </TouchableOpacity>
@@ -1176,8 +1181,8 @@ export const PaymentsScreen: React.FC = () => {
           <View style={styles.customDateCard} onStartShouldSetResponder={() => true}>
             <View style={styles.customDateHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.customDateTitle}>{t("Select Custom Date Range")}</Text>
-                <Text style={styles.customDateSubtitle}>{t("Filter billing records between starting and ending dates")}</Text>
+                <Text style={styles.customDateTitle}>Select Custom Date Range</Text>
+                <Text style={styles.customDateSubtitle}>Filter billing records between starting and ending dates</Text>
               </View>
               <TouchableOpacity onPress={() => setCustomDateModalVisible(false)} style={styles.closeBtn}>
                 <Feather name="x" size={18} color={COLORS.textSecondary} />
@@ -1185,7 +1190,7 @@ export const PaymentsScreen: React.FC = () => {
             </View>
 
             {/* Quick Presets */}
-            <Text style={styles.customDateSectionTitle}>{t("Quick Presets")}</Text>
+            <Text style={styles.customDateSectionTitle}>Quick Presets</Text>
             <View style={styles.customDatePresetsRow}>
               {[
                 { label: 'Past 3 Days', days: 3 },
@@ -1207,7 +1212,7 @@ export const PaymentsScreen: React.FC = () => {
             {/* Inputs for Starting Date & Ending Date */}
             <View style={styles.customDateInputsRow}>
               <View style={styles.customDateFieldWrap}>
-                <Text style={styles.inputLabel}>{t("Starting Date")}</Text>
+                <Text style={styles.inputLabel}>Starting Date</Text>
                 <View style={styles.customDateInputBox}>
                   <Feather name="calendar" size={14} color={COLORS.primary} />
                   <TextInput
@@ -1227,7 +1232,7 @@ export const PaymentsScreen: React.FC = () => {
               </View>
 
               <View style={styles.customDateFieldWrap}>
-                <Text style={styles.inputLabel}>{t("Ending Date")}</Text>
+                <Text style={styles.inputLabel}>Ending Date</Text>
                 <View style={styles.customDateInputBox}>
                   <Feather name="calendar" size={14} color={COLORS.primary} />
                   <TextInput
@@ -1250,7 +1255,7 @@ export const PaymentsScreen: React.FC = () => {
                 onPress={() => setCustomDateModalVisible(false)}
                 activeOpacity={0.7}
               >
-                <Text style={styles.btnSecondaryText}>{t("Cancel")}</Text>
+                <Text style={styles.btnSecondaryText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.btnSettle}
@@ -1258,7 +1263,7 @@ export const PaymentsScreen: React.FC = () => {
                 activeOpacity={0.8}
               >
                 <Feather name="check" size={15} color="#FFFFFF" />
-                <Text style={styles.btnSettleText}>{t("Apply Date Range")}</Text>
+                <Text style={styles.btnSettleText}>Apply Date Range</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1284,7 +1289,7 @@ export const PaymentsScreen: React.FC = () => {
                   <Feather name="download" size={18} color={COLORS.primary} />
                 </View>
                 <View>
-                  <Text style={styles.downloadTitle}>{t("Download Payment Records")}</Text>
+                  <Text style={styles.downloadTitle}>Download Payment Records</Text>
                   <Text style={styles.downloadSubtitle}>Export records for: {filterRange.label}</Text>
                 </View>
               </View>
@@ -1294,7 +1299,7 @@ export const PaymentsScreen: React.FC = () => {
             </View>
 
             {/* Scope Selection */}
-            <Text style={styles.downloadSectionLabel}>{t("Select Record Scope:")}</Text>
+            <Text style={styles.downloadSectionLabel}>Select Record Scope:</Text>
             <View style={styles.scopeTabsRow}>
               {[
                 { key: 'ALL', label: 'All Records', count: dateFilteredBills.length },
@@ -1325,11 +1330,11 @@ export const PaymentsScreen: React.FC = () => {
             {/* Summary preview */}
             <View style={styles.downloadSummaryCard}>
               <View style={styles.downloadSummaryRow}>
-                <Text style={styles.downloadSummaryLabel}>{t("Selected Date Range:")}</Text>
+                <Text style={styles.downloadSummaryLabel}>Selected Date Range:</Text>
                 <Text style={styles.downloadSummaryVal}>{dateFilter === 'Custom Range' ? filterRange.label : dateFilter}</Text>
               </View>
               <View style={styles.downloadSummaryRow}>
-                <Text style={styles.downloadSummaryLabel}>{t("Records to Include:")}</Text>
+                <Text style={styles.downloadSummaryLabel}>Records to Include:</Text>
                 <Text style={styles.downloadSummaryVal}>
                   {downloadScope === 'ALL'
                     ? `All ${dateFilteredBills.length} Records`
@@ -1339,7 +1344,7 @@ export const PaymentsScreen: React.FC = () => {
                 </Text>
               </View>
               <View style={styles.downloadSummaryRow}>
-                <Text style={styles.downloadSummaryLabel}>{t("Collected Total:")}</Text>
+                <Text style={styles.downloadSummaryLabel}>Collected Total:</Text>
                 <Text style={[styles.downloadSummaryVal, { color: COLORS.success }]}>
                   ₹{Math.round(metrics.totalCollected).toLocaleString()}
                 </Text>
@@ -1359,7 +1364,7 @@ export const PaymentsScreen: React.FC = () => {
                 ) : (
                   <>
                     <Feather name="file-text" size={17} color="#FFFFFF" />
-                    <Text style={styles.downloadPrimaryBtnText}>{t("Download PDF Report")}</Text>
+                    <Text style={styles.downloadPrimaryBtnText}>Download PDF Report</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -1370,7 +1375,7 @@ export const PaymentsScreen: React.FC = () => {
                 activeOpacity={0.8}
               >
                 <Feather name="grid" size={17} color={COLORS.primary} />
-                <Text style={styles.downloadSecondaryBtnText}>{t("Export Excel / CSV")}</Text>
+                <Text style={styles.downloadSecondaryBtnText}>Export Excel / CSV</Text>
               </TouchableOpacity>
             </View>
           </View>

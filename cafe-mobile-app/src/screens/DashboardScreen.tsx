@@ -1,4 +1,3 @@
-import { useAppTranslation } from '../i18n';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
@@ -57,7 +56,6 @@ const getLocalDateKey = (d: Date): string => {
 export const DashboardScreen: React.FC = () => {
   const { businessId, user, token } = useAuth();
   const navigation = useNavigation<any>();
-  const { t } = useAppTranslation();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -447,18 +445,18 @@ export const DashboardScreen: React.FC = () => {
         <GsapAnimatedItem index={0}>
           <View style={styles.statGrid}>
             <CafeStatCard
-              label={t('dashboard.todaySales')}
+              label="Today's Sales"
               value={`₹${todaySales.toLocaleString('en-IN')}`}
               iconName="trending-up"
-              subtitle={`${todayPayments.length} ${t('Settled Payments')}`}
+              subtitle={`${todayPayments.length} Settled Payments`}
               variant="success"
               onPress={() => setZReportModalVisible(true)}
             />
             <CafeStatCard
-              label={t('dashboard.completedOrders')}
+              label="Completed Orders"
               value={todayOrdersCount}
               iconName="shopping-bag"
-              subtitle={`${orders.length} ${t('Total orders')}`}
+              subtitle={`${orders.length} Total orders`}
               variant="primary"
               onPress={() => navigation.navigate('POS')}
             />
@@ -466,17 +464,17 @@ export const DashboardScreen: React.FC = () => {
 
           <View style={styles.statGrid}>
             <CafeStatCard
-              label={t('reports.avgBill')}
+              label="Avg. Bill Value"
               value={`₹${averageBillValue.toLocaleString('en-IN')}`}
               iconName="credit-card"
-              subtitle={t('Per customer order')}
+              subtitle="Per customer order"
               variant="info"
             />
             <CafeStatCard
-              label={t('dashboard.pendingKots')}
+              label="Pending KOTs"
               value={pendingKOTCount}
               iconName="clock"
-              subtitle={t('Live kitchen queue')}
+              subtitle="Live kitchen queue"
               variant="warning"
               onPress={() => navigation.navigate('Kitchen')}
             />
@@ -486,7 +484,7 @@ export const DashboardScreen: React.FC = () => {
         {/* Quick Operations Hub */}
         <GsapAnimatedItem index={1}>
           <View style={styles.hubContainer}>
-            <Text style={styles.hubTitle}>{t('dashboard.quickActions')}</Text>
+            <Text style={styles.hubTitle}>Quick Operations</Text>
             <View style={styles.hubGrid}>
               <GsapPressable
                 style={[styles.hubCard, SHADOWS.card]}
@@ -495,7 +493,7 @@ export const DashboardScreen: React.FC = () => {
                 <View style={[styles.hubIconWrap, { backgroundColor: COLORS.warningBg }]}>
                   <Feather name="zap" size={20} color={COLORS.warning} />
                 </View>
-                <Text style={styles.hubCardTitle}>{t('nav.kitchen') || 'Kitchen'}</Text>
+                <Text style={styles.hubCardTitle}>Kitchen</Text>
                 <Text style={styles.hubCardSub}>{kots.length} active KOTs</Text>
               </GsapPressable>
 
@@ -506,7 +504,7 @@ export const DashboardScreen: React.FC = () => {
                 <View style={[styles.hubIconWrap, { backgroundColor: COLORS.subtle }]}>
                   <Feather name="coffee" size={20} color={COLORS.primary} />
                 </View>
-                <Text style={styles.hubCardTitle}>{t('nav.menu')}</Text>
+                <Text style={styles.hubCardTitle}>Menu & Pricing</Text>
                 <Text style={styles.hubCardSub}>{menuItems.length} items</Text>
               </GsapPressable>
 
@@ -517,8 +515,8 @@ export const DashboardScreen: React.FC = () => {
                 <View style={[styles.hubIconWrap, { backgroundColor: COLORS.infoBg }]}>
                   <Feather name="bar-chart-2" size={20} color={COLORS.info} />
                 </View>
-                <Text style={styles.hubCardTitle}>{t('nav.reports')}</Text>
-                <Text style={styles.hubCardSub}>{t("GST & Sales")}</Text>
+                <Text style={styles.hubCardTitle}>Reports</Text>
+                <Text style={styles.hubCardSub}>GST & Sales</Text>
               </GsapPressable>
             </View>
           </View>
@@ -536,7 +534,7 @@ export const DashboardScreen: React.FC = () => {
                   <View style={styles.panelHeader}>
                     <View style={styles.panelTitleRow}>
                       <Feather name="calendar" size={16} color={COLORS.primary} />
-                      <Text style={styles.panelTitle}>{t("7-Day Sales Trend")}</Text>
+                      <Text style={styles.panelTitle}>7-Day Sales Trend</Text>
                     </View>
                     {activePoint ? (
                       <View style={styles.panelTagActive}>
@@ -675,9 +673,9 @@ export const DashboardScreen: React.FC = () => {
             <View style={styles.panelHeader}>
               <View style={styles.panelTitleRow}>
                 <Feather name="pie-chart" size={16} color={COLORS.primary} />
-                <Text style={styles.panelTitle}>{t("Payment Breakdown")}</Text>
+                <Text style={styles.panelTitle}>Payment Breakdown</Text>
               </View>
-              <Text style={styles.panelTag}>{t("Total")}: ₹{totalTender.toLocaleString('en-IN')}</Text>
+              <Text style={styles.panelTag}>Total: ₹{totalTender.toLocaleString('en-IN')}</Text>
             </View>
 
             <View style={styles.tenderList}>
@@ -701,7 +699,7 @@ export const DashboardScreen: React.FC = () => {
                         <Feather name={method.icon} size={15} color={method.color} />
                       </View>
                       <View>
-                        <Text style={styles.tenderName}>{t(method.label)}</Text>
+                        <Text style={styles.tenderName}>{method.label}</Text>
                         <View style={styles.tenderTrack}>
                           <View style={[styles.tenderFill, { width: `${animatedWidth}%`, backgroundColor: method.color }]} />
                         </View>
@@ -726,15 +724,15 @@ export const DashboardScreen: React.FC = () => {
             <View style={styles.panelHeader}>
               <View style={styles.panelTitleRow}>
                 <Feather name="award" size={16} color={COLORS.primary} />
-                <Text style={styles.panelTitle}>{t("Top-Selling Items")}</Text>
+                <Text style={styles.panelTitle}>Top-Selling Items</Text>
               </View>
-              <Text style={styles.panelTag}>{t("By Units Sold")}</Text>
+              <Text style={styles.panelTag}>By Units Sold</Text>
             </View>
 
             {topSellingItems.length === 0 ? (
               <View style={styles.emptyItemsBox}>
                 <Feather name="coffee" size={32} color={COLORS.textPlaceholder} />
-                <Text style={styles.emptyItemsText}>{t("No items sold today yet.")}</Text>
+                <Text style={styles.emptyItemsText}>No items sold today yet.</Text>
               </View>
             ) : (
               topSellingItems.map((item, idx) => {
@@ -791,7 +789,7 @@ export const DashboardScreen: React.FC = () => {
                   <View style={styles.panelHeader}>
                     <View style={styles.panelTitleRow}>
                       <Feather name="grid" size={16} color={COLORS.primary} />
-                      <Text style={styles.panelTitle}>{t("Table Occupancy")}</Text>
+                      <Text style={styles.panelTitle}>Table Occupancy</Text>
                     </View>
                     <Text
                       style={[
@@ -824,7 +822,7 @@ export const DashboardScreen: React.FC = () => {
                       </Svg>
                       <View style={styles.gaugeCenter}>
                         <Text style={styles.gaugePct}>{displayOccupancy}%</Text>
-                        <Text style={styles.gaugeSub}>{t("Floor")}</Text>
+                        <Text style={styles.gaugeSub}>Floor</Text>
                       </View>
                     </View>
 
@@ -832,22 +830,22 @@ export const DashboardScreen: React.FC = () => {
                     <View style={styles.occupancyPills}>
                       <View style={styles.occPill}>
                         <View style={[styles.occDot, { backgroundColor: COLORS.warning }]} />
-                        <Text style={styles.occLabel}>{t("Occupied:")}</Text>
+                        <Text style={styles.occLabel}>Occupied:</Text>
                         <Text style={[styles.occVal, { color: COLORS.warning }]}>{occupiedTables} tables</Text>
                       </View>
                       <View style={styles.occPill}>
                         <View style={[styles.occDot, { backgroundColor: COLORS.success }]} />
-                        <Text style={styles.occLabel}>{t("Available:")}</Text>
+                        <Text style={styles.occLabel}>Available:</Text>
                         <Text style={[styles.occVal, { color: COLORS.success }]}>{availableTables} tables</Text>
                       </View>
                       <View style={styles.occPill}>
                         <View style={[styles.occDot, { backgroundColor: COLORS.info }]} />
-                        <Text style={styles.occLabel}>{t("Reserved:")}</Text>
+                        <Text style={styles.occLabel}>Reserved:</Text>
                         <Text style={[styles.occVal, { color: COLORS.info }]}>{reservedTables} tables</Text>
                       </View>
                       <View style={styles.occPill}>
                         <View style={[styles.occDot, { backgroundColor: COLORS.secondary }]} />
-                        <Text style={styles.occLabel}>{t("Total Capacity:")}</Text>
+                        <Text style={styles.occLabel}>Total Capacity:</Text>
                         <Text style={styles.occVal}>{totalTables} tables</Text>
                       </View>
                     </View>
@@ -880,9 +878,9 @@ export const DashboardScreen: React.FC = () => {
 
           <View style={styles.privacyCenterContent}>
             <Feather name="eye-off" size={105} color="#B0BCCD" style={styles.privacyCenterIcon} />
-            <Text style={styles.privacyCenterTitle}>{t("PRIVACY MODE ON")}</Text>
+            <Text style={styles.privacyCenterTitle}>PRIVACY MODE ON</Text>
             <View style={styles.privacyPillBadge}>
-              <Text style={styles.privacyPillText}>{t("Click anywhere here to reveal")}</Text>
+              <Text style={styles.privacyPillText}>Click anywhere here to reveal</Text>
             </View>
           </View>
         </TouchableOpacity>
@@ -897,8 +895,8 @@ export const DashboardScreen: React.FC = () => {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle}>{t("Daily Settlement Z-Report")}</Text>
-                <Text style={styles.modalSubtitle}>{t("Date")}: {todayKey} • {t("Shift Summary")}</Text>
+                <Text style={styles.modalTitle}>Daily Settlement Z-Report</Text>
+                <Text style={styles.modalSubtitle}>Date: {todayKey} • Shift Summary</Text>
               </View>
               <TouchableOpacity onPress={() => setZReportModalVisible(false)}>
                 <Feather name="x" size={22} color={COLORS.textPrimary} />
@@ -907,45 +905,45 @@ export const DashboardScreen: React.FC = () => {
 
             <ScrollView style={{ maxHeight: 380, marginVertical: SPACING.md }}>
               <View style={styles.zReportSection}>
-                <Text style={styles.zReportSecTitle}>{t("Revenue Summary")}</Text>
+                <Text style={styles.zReportSecTitle}>Revenue Summary</Text>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>{t("Total Gross Sales")}</Text>
+                  <Text style={styles.zLabel}>Total Gross Sales</Text>
                   <Text style={styles.zVal}>₹{todaySales.toLocaleString('en-IN')}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>{t("Total Orders Closed")}</Text>
+                  <Text style={styles.zLabel}>Total Orders Closed</Text>
                   <Text style={styles.zVal}>{todayOrdersCount}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>{t("Average Bill Size")}</Text>
+                  <Text style={styles.zLabel}>Average Bill Size</Text>
                   <Text style={styles.zVal}>₹{averageBillValue}</Text>
                 </View>
               </View>
 
               <View style={styles.zReportSection}>
-                <Text style={styles.zReportSecTitle}>{t("Tender Settlement")}</Text>
+                <Text style={styles.zReportSecTitle}>Tender Settlement</Text>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>{t("UPI / QR Payments")}</Text>
+                  <Text style={styles.zLabel}>UPI / QR Payments</Text>
                   <Text style={styles.zVal}>₹{upiTotal.toLocaleString('en-IN')}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>{t("Card / POS Payments")}</Text>
+                  <Text style={styles.zLabel}>Card / POS Payments</Text>
                   <Text style={styles.zVal}>₹{cardTotal.toLocaleString('en-IN')}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>{t("Cash Collected in Till")}</Text>
+                  <Text style={styles.zLabel}>Cash Collected in Till</Text>
                   <Text style={styles.zVal}>₹{cashTotal.toLocaleString('en-IN')}</Text>
                 </View>
               </View>
 
               <View style={styles.zReportSection}>
-                <Text style={styles.zReportSecTitle}>{t("Kitchen Performance")}</Text>
+                <Text style={styles.zReportSecTitle}>Kitchen Performance</Text>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>{t("Total KOTs Generated")}</Text>
+                  <Text style={styles.zLabel}>Total KOTs Generated</Text>
                   <Text style={styles.zVal}>{kots.length}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>{t("Pending in Kitchen")}</Text>
+                  <Text style={styles.zLabel}>Pending in Kitchen</Text>
                   <Text style={styles.zVal}>{pendingKOTCount}</Text>
                 </View>
               </View>
@@ -955,7 +953,7 @@ export const DashboardScreen: React.FC = () => {
               style={styles.closeZReportBtn}
               onPress={() => setZReportModalVisible(false)}
             >
-              <Text style={styles.closeZReportText}>{t("Close Summary")}</Text>
+              <Text style={styles.closeZReportText}>Close Summary</Text>
             </TouchableOpacity>
           </View>
         </View>

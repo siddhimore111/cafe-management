@@ -1,9 +1,7 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
-import './src/i18n';
-import { loadStoredLanguage } from './src/i18n';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { DrawerProvider } from './src/context/DrawerContext';
 import { navigationRef } from './src/navigation/navigationRef';
@@ -19,10 +17,6 @@ import { COLORS } from './src/theme/cafeTheme';
 const AppContent: React.FC = () => {
   const { user, loading } = useAuth();
   const [authView, setAuthView] = React.useState<'login' | 'get-started'>('login');
-
-  useEffect(() => {
-    loadStoredLanguage();
-  }, []);
 
   if (loading) {
     return (

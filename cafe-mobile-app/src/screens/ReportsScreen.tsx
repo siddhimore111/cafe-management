@@ -1,4 +1,3 @@
-import { useAppTranslation } from '../i18n';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -238,8 +237,7 @@ export const getCategoryColor = (cat: string): string => {
 };
 
 export const ReportsScreen: React.FC = () => {
-  const { t } = useAppTranslation();
-  const navigation = useNavigation<any>();
+    const navigation = useNavigation<any>();
   const { businessId, token } = useAuth();
 
   // Core Data
@@ -1654,7 +1652,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.dropdownTriggerSublabel}>{t("Date Range")}</Text>
+                <Text style={styles.dropdownTriggerSublabel}>{"Date Range"}</Text>
                 <Text style={styles.dropdownTriggerValue} numberOfLines={1}>
                   {dateFilter === 'Custom Range' ? filterRange.label : dateFilter}
                 </Text>
@@ -1681,7 +1679,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.dropdownTriggerSublabel}>{t("Report Section")}</Text>
+                <Text style={styles.dropdownTriggerSublabel}>{"Report Section"}</Text>
                 <Text style={styles.dropdownTriggerValue} numberOfLines={1}>
                   {REPORT_SECTIONS.find((s) => s.key === activeTab)?.label || 'Overview'}
                 </Text>
@@ -1704,34 +1702,34 @@ Good Food, Better Mood • Bistro POS Pro`;
             <View style={styles.kpiGrid}>
               <View style={[styles.kpiCard, SHADOWS.card]}>
                 <View style={styles.kpiHeaderRow}>
-                  <Text style={styles.kpiLabel}>{t("Total Revenue")}</Text>
+                  <Text style={styles.kpiLabel}>{"Total Revenue"}</Text>
                   <Feather name="trending-up" size={15} color={COLORS.primary} />
                 </View>
                 <Text style={styles.kpiVal}>₹{Math.round(metrics.revenue).toLocaleString()}</Text>
-                <Text style={styles.kpiSub}>{t("Settled bills")}</Text>
+                <Text style={styles.kpiSub}>{"Settled bills"}</Text>
               </View>
 
               <View style={[styles.kpiCard, SHADOWS.card]}>
                 <View style={styles.kpiHeaderRow}>
-                  <Text style={styles.kpiLabel}>{t("Total Orders")}</Text>
+                  <Text style={styles.kpiLabel}>{"Total Orders"}</Text>
                   <Feather name="shopping-bag" size={15} color="#2563EB" />
                 </View>
                 <Text style={styles.kpiVal}>{metrics.totalOrders}</Text>
-                <Text style={styles.kpiSub}>{t("All channels")}</Text>
+                <Text style={styles.kpiSub}>{"All channels"}</Text>
               </View>
 
               <View style={[styles.kpiCard, SHADOWS.card]}>
                 <View style={styles.kpiHeaderRow}>
-                  <Text style={styles.kpiLabel}>{t("Avg Order (AOV)")}</Text>
+                  <Text style={styles.kpiLabel}>{"Avg Order (AOV)"}</Text>
                   <Feather name="target" size={15} color="#16A34A" />
                 </View>
                 <Text style={styles.kpiVal}>₹{metrics.aov}</Text>
-                <Text style={styles.kpiSub}>{t("Average ticket")}</Text>
+                <Text style={styles.kpiSub}>{"Average ticket"}</Text>
               </View>
 
               <View style={[styles.kpiCard, SHADOWS.card]}>
                 <View style={styles.kpiHeaderRow}>
-                  <Text style={styles.kpiLabel}>{t("GST Collected")}</Text>
+                  <Text style={styles.kpiLabel}>{"GST Collected"}</Text>
                   <Feather name="shield" size={15} color="#D97706" />
                 </View>
                 <Text style={[styles.kpiVal, { color: COLORS.primary }]}>₹{Math.round(metrics.totalGst).toLocaleString()}</Text>
@@ -1746,7 +1744,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                 <View style={[styles.sectionCard, SHADOWS.card]}>
                   <View style={styles.cardTitleRow}>
                     <View>
-                      <Text style={styles.sectionTitle}>{t("Sales Volume Trend")}</Text>
+                      <Text style={styles.sectionTitle}>{"Sales Volume Trend"}</Text>
                     </View>
                     <View style={styles.scopeBadge}>
                       <Text style={styles.scopeBadgeText}>{dateFilter}</Text>
@@ -1782,7 +1780,7 @@ Good Food, Better Mood • Bistro POS Pro`;
 
                 {/* Tender Breakdown Mini Summary */}
                 <View style={[styles.sectionCard, SHADOWS.card]}>
-                  <Text style={styles.sectionTitle}>{t("Payment Tender Breakdown")}</Text>
+                  <Text style={styles.sectionTitle}>{"Payment Tender Breakdown"}</Text>
                   <View style={styles.tenderList}>
                     {paymentBreakdown.list.map((m) => (
                       <View key={m.method} style={styles.tenderRow}>
@@ -1802,13 +1800,13 @@ Good Food, Better Mood • Bistro POS Pro`;
                 {/* Top 5 Selling Dishes */}
                 <View style={[styles.sectionCard, SHADOWS.card]}>
                   <View style={styles.cardTitleRow}>
-                    <Text style={styles.sectionTitle}>{t("Top Selling Dishes")}</Text>
+                    <Text style={styles.sectionTitle}>{"Top Selling Dishes"}</Text>
                     <TouchableOpacity onPress={() => setActiveTab('ITEMS')}>
-                      <Text style={styles.seeAllLink}>{t("View All Menu")}</Text>
+                      <Text style={styles.seeAllLink}>{"View All Menu"}</Text>
                     </TouchableOpacity>
                   </View>
                   {topSellingItems.length === 0 ? (
-                    <Text style={styles.emptyText}>{t("No dishes sold in selected period.")}</Text>
+                    <Text style={styles.emptyText}>{"No dishes sold in selected period."}</Text>
                   ) : (
                     topSellingItems.map((it, idx) => (
                       <View key={idx} style={styles.itemRow}>
@@ -1839,24 +1837,24 @@ Good Food, Better Mood • Bistro POS Pro`;
                 <View style={styles.kpiGrid}>
                   <View style={[styles.kpiCard, SHADOWS.card]}>
                     <View style={styles.kpiHeaderRow}>
-                      <Text style={styles.kpiLabel}>{t("Today's Expenses")}</Text>
+                      <Text style={styles.kpiLabel}>{"Today's Expenses"}</Text>
                       <Feather name="calendar" size={15} color="#DC2626" />
                     </View>
                     <Text style={[styles.kpiVal, { color: '#DC2626' }]}>
                       ₹{Math.round(expenseMetrics.todayTotal).toLocaleString('en-IN')}
                     </Text>
-                    <Text style={styles.kpiSub}>{t("Recorded for today")}</Text>
+                    <Text style={styles.kpiSub}>{"Recorded for today"}</Text>
                   </View>
 
                   <View style={[styles.kpiCard, SHADOWS.card]}>
                     <View style={styles.kpiHeaderRow}>
-                      <Text style={styles.kpiLabel}>{t("Monthly Expenses")}</Text>
+                      <Text style={styles.kpiLabel}>{"Monthly Expenses"}</Text>
                       <Feather name="archive" size={15} color="#D97706" />
                     </View>
                     <Text style={[styles.kpiVal, { color: '#D97706' }]}>
                       ₹{Math.round(expenseMetrics.monthlyTotal).toLocaleString('en-IN')}
                     </Text>
-                    <Text style={styles.kpiSub}>{t("Current month total")}</Text>
+                    <Text style={styles.kpiSub}>{"Current month total"}</Text>
                   </View>
                 </View>
 
@@ -1887,7 +1885,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                     activeOpacity={0.8}
                   >
                     <Feather name="plus" size={15} color="#FFFFFF" />
-                    <Text style={styles.expenseAddSideBtnText}>{t("Add Expense")}</Text>
+                    <Text style={styles.expenseAddSideBtnText}>{"Add Expense"}</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -1926,7 +1924,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                       />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.expenseDropdownTriggerSublabel}>{t("Category")}</Text>
+                      <Text style={styles.expenseDropdownTriggerSublabel}>{"Category"}</Text>
                       <Text style={styles.expenseDropdownTriggerValue} numberOfLines={1}>
                         {expenseCategoryFilter === 'ALL' ? 'All Categories' : expenseCategoryFilter}
                       </Text>
@@ -1961,7 +1959,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                       />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.expenseDropdownTriggerSublabel}>{t("Payment")}</Text>
+                      <Text style={styles.expenseDropdownTriggerSublabel}>{"Payment"}</Text>
                       <Text style={styles.expenseDropdownTriggerValue} numberOfLines={1}>
                         {expensePaymentFilter === 'ALL' ? 'All Payments' : expensePaymentFilter}
                       </Text>
@@ -1974,7 +1972,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                 <View style={[styles.sectionCard, SHADOWS.card]}>
                   <View style={styles.cardTitleRow}>
                     <View>
-                      <Text style={styles.sectionTitle}>{t("Expense History")}</Text>
+                      <Text style={styles.sectionTitle}>{"Expense History"}</Text>
                       <Text style={styles.sectionSubtitle}>
                         {filteredExpenses.length} records • {filterRange.label}
                       </Text>
@@ -1987,13 +1985,13 @@ Good Food, Better Mood • Bistro POS Pro`;
                   {filteredExpenses.length === 0 ? (
                     <View style={{ alignItems: 'center', paddingVertical: 32, gap: 8 }}>
                       <Feather name="file-text" size={38} color={COLORS.textPlaceholder} />
-                      <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.textPrimary }}>{t("No Expenses Found")}</Text>
-                      <Text style={{ fontSize: 11, color: COLORS.textSecondary, textAlign: 'center', paddingHorizontal: 20 }}>{t("No expense records match your current filters and date range.")}</Text>
+                      <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.textPrimary }}>{"No Expenses Found"}</Text>
+                      <Text style={{ fontSize: 11, color: COLORS.textSecondary, textAlign: 'center', paddingHorizontal: 20 }}>{"No expense records match your current filters and date range."}</Text>
                       <TouchableOpacity
                         style={[styles.scopeBadge, { backgroundColor: COLORS.primary, marginTop: 8, paddingHorizontal: 12, paddingVertical: 6 }]}
                         onPress={handleOpenAddExpense}
                       >
-                        <Text style={[styles.scopeBadgeText, { color: '#FFFFFF' }]}>{t("+ Add New Expense")}</Text>
+                        <Text style={[styles.scopeBadgeText, { color: '#FFFFFF' }]}>{"+ Add New Expense"}</Text>
                       </TouchableOpacity>
                     </View>
                   ) : (
@@ -2076,7 +2074,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                         onPress={() => setExpensePage((p) => Math.max(1, p - 1))}
                       >
                         <Feather name="chevron-left" size={14} color={expensePage <= 1 ? COLORS.textPlaceholder : COLORS.primary} />
-                        <Text style={[styles.paginationNavText, expensePage <= 1 && styles.paginationNavTextDisabled]}>{t("Prev")}</Text>
+                        <Text style={[styles.paginationNavText, expensePage <= 1 && styles.paginationNavTextDisabled]}>{"Prev"}</Text>
                       </TouchableOpacity>
 
                       <Text style={styles.paginationPageIndicator}>
@@ -2097,7 +2095,7 @@ Good Food, Better Mood • Bistro POS Pro`;
 
                 {/* 6. Reconciliation Summary Card (Matches Payments tab) */}
                 <View style={[styles.sectionCard, SHADOWS.card]}>
-                  <Text style={styles.sectionTitle}>{t("Expense Reconciliation")}</Text>
+                  <Text style={styles.sectionTitle}>{"Expense Reconciliation"}</Text>
                   <View style={styles.reconRow}>
                     <Text style={styles.reconLabel}>Total Operating Expenses ({filterRange.label}):</Text>
                     <Text style={[styles.reconVal, { color: '#DC2626' }]}>
@@ -2105,16 +2103,16 @@ Good Food, Better Mood • Bistro POS Pro`;
                     </Text>
                   </View>
                   <View style={styles.reconRow}>
-                    <Text style={styles.reconLabel}>{t("Net Operating Balance (Revenue - Expenses):")}</Text>
+                    <Text style={styles.reconLabel}>{"Net Operating Balance (Revenue - Expenses):"}</Text>
                     <Text style={[styles.reconVal, { color: netOperatingSurplus >= 0 ? '#16A34A' : '#DC2626' }]}>
                       ₹{netOperatingSurplus.toLocaleString()}
                     </Text>
                   </View>
                   <View style={styles.reconRow}>
-                    <Text style={styles.reconLabel}>{t("Status:")}</Text>
+                    <Text style={styles.reconLabel}>{"Status:"}</Text>
                     <View style={styles.statusPillGreen}>
                       <Feather name="check-circle" size={12} color="#16A34A" />
-                      <Text style={styles.statusPillText}>{t("Recorded & Logged")}</Text>
+                      <Text style={styles.statusPillText}>{"Recorded & Logged"}</Text>
                     </View>
                   </View>
                 </View>
@@ -2126,7 +2124,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                   activeOpacity={0.8}
                 >
                   <Feather name="download-cloud" size={18} color="#FFFFFF" />
-                  <Text style={styles.exportBannerText}>{t("Download Date-Wise Expense & Sales Report")}</Text>
+                  <Text style={styles.exportBannerText}>{"Download Date-Wise Expense & Sales Report"}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -2149,11 +2147,11 @@ Good Food, Better Mood • Bistro POS Pro`;
                       <Text style={styles.channelTypeSubtitle}>{ch.label}</Text>
                       <View style={styles.channelMetricRow}>
                         <View>
-                          <Text style={styles.metricSub}>{t("Orders")}</Text>
+                          <Text style={styles.metricSub}>{"Orders"}</Text>
                           <Text style={styles.metricVal}>{ch.orders}</Text>
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
-                          <Text style={styles.metricSub}>{t("Revenue")}</Text>
+                          <Text style={styles.metricSub}>{"Revenue"}</Text>
                           <Text style={[styles.metricVal, { color: ch.color }]}>
                             ₹{Math.round(ch.amount).toLocaleString()}
                           </Text>
@@ -2192,16 +2190,16 @@ Good Food, Better Mood • Bistro POS Pro`;
 
                 {/* Reconciliation Summary Card */}
                 <View style={[styles.sectionCard, SHADOWS.card]}>
-                  <Text style={styles.sectionTitle}>{t("Tender Reconciliation")}</Text>
+                  <Text style={styles.sectionTitle}>{"Tender Reconciliation"}</Text>
                   <View style={styles.reconRow}>
-                    <Text style={styles.reconLabel}>{t("Total Collections Recorded:")}</Text>
+                    <Text style={styles.reconLabel}>{"Total Collections Recorded:"}</Text>
                     <Text style={styles.reconVal}>₹{Math.round(paymentBreakdown.totalCollected).toLocaleString()}</Text>
                   </View>
                   <View style={styles.reconRow}>
-                    <Text style={styles.reconLabel}>{t("Status:")}</Text>
+                    <Text style={styles.reconLabel}>{"Status:"}</Text>
                     <View style={styles.statusPillGreen}>
                       <Feather name="check-circle" size={12} color="#16A34A" />
-                      <Text style={styles.statusPillText}>{t("Settled & Verified")}</Text>
+                      <Text style={styles.statusPillText}>{"Settled & Verified"}</Text>
                     </View>
                   </View>
                 </View>
@@ -2247,12 +2245,12 @@ Good Food, Better Mood • Bistro POS Pro`;
                 {/* Menu Performance Table */}
                 <View style={[styles.sectionCard, SHADOWS.card]}>
                   <View style={styles.cardTitleRow}>
-                    <Text style={styles.sectionTitle}>{t("Dishes Velocity & Revenue")}</Text>
+                    <Text style={styles.sectionTitle}>{"Dishes Velocity & Revenue"}</Text>
                     <Text style={styles.itemCountText}>{filteredItemRows.length} items</Text>
                   </View>
 
                   {filteredItemRows.length === 0 ? (
-                    <Text style={styles.emptyText}>{t("No menu items found for this query.")}</Text>
+                    <Text style={styles.emptyText}>{"No menu items found for this query."}</Text>
                   ) : (
                     filteredItemRows.map((it, idx) => {
                       const sharePct = metrics.revenue > 0 ? Math.round((it.revenue / metrics.revenue) * 100) : 0;
@@ -2301,15 +2299,15 @@ Good Food, Better Mood • Bistro POS Pro`;
 
                 {/* GSTR-1 Restaurant Sales (B2CS Table) */}
                 <View style={[styles.sectionCard, SHADOWS.card]}>
-                  <Text style={styles.sectionTitle}>{t("GSTR-1 Tax Reconciliation (Table 7 B2CS)")}</Text>
+                  <Text style={styles.sectionTitle}>{"GSTR-1 Tax Reconciliation (Table 7 B2CS)"}</Text>
 
                   <View style={styles.gstGridTable}>
                     <View style={styles.gstTableRow}>
-                      <Text style={styles.gstRowLabel}>{t("Gross Sales Value:")}</Text>
+                      <Text style={styles.gstRowLabel}>{"Gross Sales Value:"}</Text>
                       <Text style={styles.gstRowVal}>₹{Math.round(metrics.revenue).toLocaleString()}</Text>
                     </View>
                     <View style={styles.gstTableRow}>
-                      <Text style={styles.gstRowLabel}>{t("Net Taxable Value:")}</Text>
+                      <Text style={styles.gstRowLabel}>{"Net Taxable Value:"}</Text>
                       <Text style={styles.gstRowVal}>₹{Math.round(metrics.taxableSales).toLocaleString()}</Text>
                     </View>
                     <View style={styles.gstTableRow}>
@@ -2329,11 +2327,11 @@ Good Food, Better Mood • Bistro POS Pro`;
 
                 {/* Table 12 HSN Summary */}
                 <View style={[styles.sectionCard, SHADOWS.card]}>
-                  <Text style={styles.sectionTitle}>{t("Table 12: HSN-wise Summary")}</Text>
+                  <Text style={styles.sectionTitle}>{"Table 12: HSN-wise Summary"}</Text>
                   <View style={styles.hsnBox}>
                     <View style={styles.hsnLeft}>
                       <View style={styles.hsnBadge}>
-                        <Text style={styles.hsnBadgeText}>{t("HSN 996331")}</Text>
+                        <Text style={styles.hsnBadgeText}>{"HSN 996331"}</Text>
                       </View>
                       <Text style={styles.hsnQty}>{totalItemsSold} portions dispensed</Text>
                     </View>
@@ -2347,7 +2345,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                 {/* Export Action Card */}
                 <TouchableOpacity onPress={() => setDownloadModalVisible(true)} style={styles.exportBannerBtn} activeOpacity={0.8}>
                   <Feather name="download-cloud" size={18} color="#FFFFFF" />
-                  <Text style={styles.exportBannerText}>{t("Download GSTR-1 Sales Report")}</Text>
+                  <Text style={styles.exportBannerText}>{"Download GSTR-1 Sales Report"}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -2369,7 +2367,7 @@ Good Food, Better Mood • Bistro POS Pro`;
         >
           <View style={styles.dropdownPopoverCard}>
             <View style={styles.dropdownHeader}>
-              <Text style={styles.dropdownHeaderTitle}>{t("Select Date Range")}</Text>
+              <Text style={styles.dropdownHeaderTitle}>{"Select Date Range"}</Text>
               <TouchableOpacity onPress={() => setDateDropdownOpen(false)}>
                 <Feather name="x" size={15} color={COLORS.textSecondary} />
               </TouchableOpacity>
@@ -2443,8 +2441,8 @@ Good Food, Better Mood • Bistro POS Pro`;
           <View style={styles.customDateCard} onStartShouldSetResponder={() => true}>
             <View style={styles.customDateHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.customDateTitle}>{t("Select Custom Date Range")}</Text>
-                <Text style={styles.customDateSubtitle}>{t("Filter report records between starting and ending dates")}</Text>
+                <Text style={styles.customDateTitle}>{"Select Custom Date Range"}</Text>
+                <Text style={styles.customDateSubtitle}>{"Filter report records between starting and ending dates"}</Text>
               </View>
               <TouchableOpacity onPress={() => setCustomDateModalVisible(false)} style={styles.customDateCloseBtn}>
                 <Feather name="x" size={18} color={COLORS.textSecondary} />
@@ -2452,7 +2450,7 @@ Good Food, Better Mood • Bistro POS Pro`;
             </View>
 
             {/* Quick Presets */}
-            <Text style={styles.customDateSectionTitle}>{t("Quick Presets")}</Text>
+            <Text style={styles.customDateSectionTitle}>{"Quick Presets"}</Text>
             <View style={styles.customDatePresetsRow}>
               {[
                 { label: 'Past 3 Days', days: 3 },
@@ -2474,7 +2472,7 @@ Good Food, Better Mood • Bistro POS Pro`;
             {/* Inputs for Start Date & End Date */}
             <View style={styles.customDateInputsRow}>
               <View style={styles.customDateFieldWrap}>
-                <Text style={styles.customDateInputLabel}>{t("Starting Date")}</Text>
+                <Text style={styles.customDateInputLabel}>{"Starting Date"}</Text>
                 <View style={styles.customDateInputBox}>
                   <Feather name="calendar" size={14} color={COLORS.primary} />
                   <TextInput
@@ -2494,7 +2492,7 @@ Good Food, Better Mood • Bistro POS Pro`;
               </View>
 
               <View style={styles.customDateFieldWrap}>
-                <Text style={styles.customDateInputLabel}>{t("Ending Date")}</Text>
+                <Text style={styles.customDateInputLabel}>{"Ending Date"}</Text>
                 <View style={styles.customDateInputBox}>
                   <Feather name="calendar" size={14} color={COLORS.primary} />
                   <TextInput
@@ -2517,7 +2515,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                 onPress={() => setCustomDateModalVisible(false)}
                 activeOpacity={0.7}
               >
-                <Text style={styles.customDateCancelText}>{t("Cancel")}</Text>
+                <Text style={styles.customDateCancelText}>{"Cancel"}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.customDateApplyBtn}
@@ -2525,7 +2523,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                 activeOpacity={0.8}
               >
                 <Feather name="check" size={16} color="#FFFFFF" />
-                <Text style={styles.customDateApplyText}>{t("Apply Range")}</Text>
+                <Text style={styles.customDateApplyText}>{"Apply Range"}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2546,7 +2544,7 @@ Good Food, Better Mood • Bistro POS Pro`;
         >
           <View style={styles.dropdownPopoverCard}>
             <View style={styles.dropdownHeader}>
-              <Text style={styles.dropdownHeaderTitle}>{t("Report View")}</Text>
+              <Text style={styles.dropdownHeaderTitle}>{"Report View"}</Text>
               <TouchableOpacity onPress={() => setSectionDropdownOpen(false)}>
                 <Feather name="x" size={15} color={COLORS.textSecondary} />
               </TouchableOpacity>
@@ -2604,7 +2602,7 @@ Good Food, Better Mood • Bistro POS Pro`;
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle}>{t("Executive Audit Summary")}</Text>
+                <Text style={styles.modalTitle}>{"Executive Audit Summary"}</Text>
                 <Text style={styles.modalSubtitle}>{settings?.restaurantName || 'Ajalkar Boutique Café'} • {filterRange.label}</Text>
               </View>
               <TouchableOpacity onPress={() => setAuditModalVisible(false)} style={styles.modalCloseBtn}>
@@ -2614,33 +2612,33 @@ Good Food, Better Mood • Bistro POS Pro`;
 
             <ScrollView style={styles.modalContent} showsVerticalScrollIndicator={false}>
               <View style={styles.auditBlock}>
-                <Text style={styles.auditBlockTitle}>{t("1. Financial Overview & Net Surplus")}</Text>
+                <Text style={styles.auditBlockTitle}>{"1. Financial Overview & Net Surplus"}</Text>
                 <View style={styles.auditRow}>
-                  <Text style={styles.auditLabel}>{t("Gross Revenue:")}</Text>
+                  <Text style={styles.auditLabel}>{"Gross Revenue:"}</Text>
                   <Text style={styles.auditVal}>₹{Math.round(metrics.revenue).toLocaleString()}</Text>
                 </View>
                 <View style={styles.auditRow}>
-                  <Text style={styles.auditLabel}>{t("Operating Expenses:")}</Text>
+                  <Text style={styles.auditLabel}>{"Operating Expenses:"}</Text>
                   <Text style={[styles.auditVal, { color: '#DC2626', fontWeight: '800' }]}>
                     -₹{Math.round(totalPeriodExpenses).toLocaleString()}
                   </Text>
                 </View>
                 <View style={[styles.auditRow, { borderTopWidth: 1, borderTopColor: COLORS.borderSubtle, paddingTop: 4, marginTop: 2 }]}>
-                  <Text style={[styles.auditLabel, { fontWeight: '700' }]}>{t("Net Operating Balance:")}</Text>
+                  <Text style={[styles.auditLabel, { fontWeight: '700' }]}>{"Net Operating Balance:"}</Text>
                   <Text style={[styles.auditVal, { color: netOperatingSurplus >= 0 ? '#16A34A' : '#DC2626', fontWeight: '800' }]}>
                     ₹{netOperatingSurplus.toLocaleString()}
                   </Text>
                 </View>
                 <View style={[styles.auditRow, { borderTopWidth: 1, borderTopColor: COLORS.borderSubtle, paddingTop: 4, marginTop: 2 }]}>
-                  <Text style={styles.auditLabel}>{t("Total Orders:")}</Text>
+                  <Text style={styles.auditLabel}>{"Total Orders:"}</Text>
                   <Text style={styles.auditVal}>{metrics.totalOrders}</Text>
                 </View>
                 <View style={styles.auditRow}>
-                  <Text style={styles.auditLabel}>{t("Average Ticket (AOV):")}</Text>
+                  <Text style={styles.auditLabel}>{"Average Ticket (AOV):"}</Text>
                   <Text style={styles.auditVal}>₹{metrics.aov}</Text>
                 </View>
                 <View style={styles.auditRow}>
-                  <Text style={styles.auditLabel}>{t("Portions Dispensed:")}</Text>
+                  <Text style={styles.auditLabel}>{"Portions Dispensed:"}</Text>
                   <Text style={styles.auditVal}>{totalItemsSold} items</Text>
                 </View>
               </View>
@@ -2648,7 +2646,7 @@ Good Food, Better Mood • Bistro POS Pro`;
               <View style={styles.auditBlock}>
                 <Text style={styles.auditBlockTitle}>2. GST Compliance (5% Food GST)</Text>
                 <View style={styles.auditRow}>
-                  <Text style={styles.auditLabel}>{t("Net Taxable Value:")}</Text>
+                  <Text style={styles.auditLabel}>{"Net Taxable Value:"}</Text>
                   <Text style={styles.auditVal}>₹{Math.round(metrics.taxableSales).toLocaleString()}</Text>
                 </View>
                 <View style={styles.auditRow}>
@@ -2660,7 +2658,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                   <Text style={styles.auditVal}>₹{Math.round(metrics.sgst).toLocaleString()}</Text>
                 </View>
                 <View style={[styles.auditRow, { borderTopWidth: 1, borderTopColor: COLORS.borderSubtle, paddingTop: 4 }]}>
-                  <Text style={[styles.auditLabel, { fontWeight: '700' }]}>{t("Total Tax Payable:")}</Text>
+                  <Text style={[styles.auditLabel, { fontWeight: '700' }]}>{"Total Tax Payable:"}</Text>
                   <Text style={[styles.auditVal, { color: COLORS.primary, fontWeight: '800' }]}>
                     ₹{Math.round(metrics.totalGst).toLocaleString()}
                   </Text>
@@ -2668,7 +2666,7 @@ Good Food, Better Mood • Bistro POS Pro`;
               </View>
 
               <View style={styles.auditBlock}>
-                <Text style={styles.auditBlockTitle}>{t("3. Payment Reconciliation")}</Text>
+                <Text style={styles.auditBlockTitle}>{"3. Payment Reconciliation"}</Text>
                 {paymentBreakdown.list.map((m) => (
                   <View key={m.method} style={styles.auditRow}>
                     <Text style={styles.auditLabel}>{m.label}:</Text>
@@ -2679,28 +2677,28 @@ Good Food, Better Mood • Bistro POS Pro`;
 
               <View style={styles.auditBlock}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <Text style={styles.auditBlockTitle}>{t("4. Operating Expenses Audit")}</Text>
+                  <Text style={styles.auditBlockTitle}>{"4. Operating Expenses Audit"}</Text>
                   <View style={[styles.scopeBadge, { paddingHorizontal: 7, paddingVertical: 1.5 }]}>
                     <Text style={styles.scopeBadgeText}>{dateFilteredExpenses.length} entries</Text>
                   </View>
                 </View>
 
                 <View style={styles.auditRow}>
-                  <Text style={styles.auditLabel}>{t("Total Period Expenses:")}</Text>
+                  <Text style={styles.auditLabel}>{"Total Period Expenses:"}</Text>
                   <Text style={[styles.auditVal, { color: '#DC2626', fontWeight: '800' }]}>
                     ₹{Math.round(totalPeriodExpenses).toLocaleString()}
                   </Text>
                 </View>
 
                 <View style={[styles.auditRow, { borderBottomWidth: 1, borderBottomColor: COLORS.borderSubtle, paddingBottom: 5, marginBottom: 4 }]}>
-                  <Text style={[styles.auditLabel, { fontWeight: '700' }]}>{t("Net Cash Flow / Surplus:")}</Text>
+                  <Text style={[styles.auditLabel, { fontWeight: '700' }]}>{"Net Cash Flow / Surplus:"}</Text>
                   <Text style={[styles.auditVal, { color: netOperatingSurplus >= 0 ? '#16A34A' : '#DC2626', fontWeight: '800' }]}>
                     ₹{netOperatingSurplus.toLocaleString()}
                   </Text>
                 </View>
 
                 {expenseCategoryBreakdown.length === 0 ? (
-                  <Text style={[styles.auditLabel, { fontStyle: 'italic', marginTop: 4 }]}>{t("No expenses recorded in this date period.")}</Text>
+                  <Text style={[styles.auditLabel, { fontStyle: 'italic', marginTop: 4 }]}>{"No expenses recorded in this date period."}</Text>
                 ) : (
                   expenseCategoryBreakdown.map((c) => (
                     <View key={c.category} style={styles.auditRow}>
@@ -2720,7 +2718,7 @@ Good Food, Better Mood • Bistro POS Pro`;
             <View style={styles.modalActions}>
               <TouchableOpacity onPress={() => { setAuditModalVisible(false); setDownloadModalVisible(true); }} style={styles.modalShareBtn}>
                 <Feather name="download" size={16} color="#FFFFFF" />
-                <Text style={styles.modalShareText}>{t("Download Audit Report")}</Text>
+                <Text style={styles.modalShareText}>{"Download Audit Report"}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2746,7 +2744,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                   <Feather name="download" size={18} color={COLORS.primary} />
                 </View>
                 <View>
-                  <Text style={styles.downloadModalTitle}>{t("Download Date-Wise Sales Report")}</Text>
+                  <Text style={styles.downloadModalTitle}>{"Download Date-Wise Sales Report"}</Text>
                 </View>
               </View>
               <TouchableOpacity
@@ -2792,12 +2790,12 @@ Good Food, Better Mood • Bistro POS Pro`;
                 </View>
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={styles.downloadOptionTitle}>{t("Download Date-Wise PDF Report")}</Text>
+                    <Text style={styles.downloadOptionTitle}>{"Download Date-Wise PDF Report"}</Text>
                     <View style={[styles.formatBadge, { backgroundColor: '#FEE2E2' }]}>
-                      <Text style={[styles.formatBadgeText, { color: '#DC2626' }]}>{t("PDF")}</Text>
+                      <Text style={[styles.formatBadgeText, { color: '#DC2626' }]}>{"PDF"}</Text>
                     </View>
                   </View>
-                  <Text style={styles.downloadOptionDesc}>{t("Complete business sales, taxes, breakdown & invoices")}</Text>
+                  <Text style={styles.downloadOptionDesc}>{"Complete business sales, taxes, breakdown & invoices"}</Text>
                 </View>
                 <Feather name="chevron-right" size={16} color={COLORS.textSecondary} />
               </TouchableOpacity>
@@ -2813,12 +2811,12 @@ Good Food, Better Mood • Bistro POS Pro`;
                 </View>
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={styles.downloadOptionTitle}>{t("Export Date-Wise CSV Spreadsheet")}</Text>
+                    <Text style={styles.downloadOptionTitle}>{"Export Date-Wise CSV Spreadsheet"}</Text>
                     <View style={[styles.formatBadge, { backgroundColor: '#DCFCE7' }]}>
-                      <Text style={[styles.formatBadgeText, { color: '#16A34A' }]}>{t("CSV")}</Text>
+                      <Text style={[styles.formatBadgeText, { color: '#16A34A' }]}>{"CSV"}</Text>
                     </View>
                   </View>
-                  <Text style={styles.downloadOptionDesc}>{t("Raw bill transactions for Excel and audit reconciliation")}</Text>
+                  <Text style={styles.downloadOptionDesc}>{"Raw bill transactions for Excel and audit reconciliation"}</Text>
                 </View>
                 <Feather name="chevron-right" size={16} color={COLORS.textSecondary} />
               </TouchableOpacity>
@@ -2833,8 +2831,8 @@ Good Food, Better Mood • Bistro POS Pro`;
                   <Feather name="share-2" size={19} color={COLORS.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.downloadOptionTitle}>{t("Share Date-Wise Text Summary")}</Text>
-                  <Text style={styles.downloadOptionDesc}>{t("Quick clipboard copy or messaging share")}</Text>
+                  <Text style={styles.downloadOptionTitle}>{"Share Date-Wise Text Summary"}</Text>
+                  <Text style={styles.downloadOptionDesc}>{"Quick clipboard copy or messaging share"}</Text>
                 </View>
                 <Feather name="chevron-right" size={16} color={COLORS.textSecondary} />
               </TouchableOpacity>
@@ -2844,7 +2842,7 @@ Good Food, Better Mood • Bistro POS Pro`;
               style={styles.downloadCancelBtn}
               onPress={() => setDownloadModalVisible(false)}
             >
-              <Text style={styles.downloadCancelText}>{t("Cancel")}</Text>
+              <Text style={styles.downloadCancelText}>{"Cancel"}</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -2890,7 +2888,7 @@ Good Food, Better Mood • Bistro POS Pro`;
               {/* Expense ID & Date Row */}
               <View style={styles.formRowTwoCol}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.formLabel}>{t("Expense ID")}</Text>
+                  <Text style={styles.formLabel}>{"Expense ID"}</Text>
                   <View style={styles.formIdBox}>
                     <Feather name="hash" size={13} color={COLORS.primary} />
                     <Text style={styles.formIdText}>{formExpenseId}</Text>
@@ -2898,7 +2896,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                 </View>
 
                 <View style={{ flex: 1.2 }}>
-                  <Text style={styles.formLabel}>{t("Expense Date *")}</Text>
+                  <Text style={styles.formLabel}>{"Expense Date *"}</Text>
                   <View style={styles.formInputBox}>
                     <Feather name="calendar" size={13} color={COLORS.textSecondary} />
                     <TextInput
@@ -2915,7 +2913,7 @@ Good Food, Better Mood • Bistro POS Pro`;
 
               {/* Expense Name & Amount */}
               <View style={styles.formFieldGroup}>
-                <Text style={styles.formLabel}>{t("Expense Name (optional)")}</Text>
+                <Text style={styles.formLabel}>{"Expense Name (optional)"}</Text>
                 <View style={styles.formInputBox}>
                   <Feather name="tag" size={14} color={COLORS.textSecondary} />
                   <TextInput
@@ -2929,9 +2927,9 @@ Good Food, Better Mood • Bistro POS Pro`;
               </View>
 
               <View style={styles.formFieldGroup}>
-                <Text style={styles.formLabel}>{t("Amount (₹) *")}</Text>
+                <Text style={styles.formLabel}>{"Amount (₹) *"}</Text>
                 <View style={styles.formInputBox}>
-                  <Text style={{ fontWeight: '700', color: COLORS.textPrimary, marginRight: 2 }}>{t("₹")}</Text>
+                  <Text style={{ fontWeight: '700', color: COLORS.textPrimary, marginRight: 2 }}>{"₹"}</Text>
                   <TextInput
                     style={styles.formTextInput}
                     placeholder="e.g. 2500"
@@ -2945,7 +2943,7 @@ Good Food, Better Mood • Bistro POS Pro`;
 
               {/* Category Selector */}
               <View style={styles.formFieldGroup}>
-                <Text style={styles.formLabel}>{t("Expense Category *")}</Text>
+                <Text style={styles.formLabel}>{"Expense Category *"}</Text>
                 <View style={styles.categoryChipsWrap}>
                   {[...EXPENSE_CATEGORIES, 'Custom'].map((cat) => {
                     const isSel = formExpenseCategory === cat;
@@ -2979,7 +2977,7 @@ Good Food, Better Mood • Bistro POS Pro`;
 
               {/* Payment Method Selector */}
               <View style={styles.formFieldGroup}>
-                <Text style={styles.formLabel}>{t("Payment Method *")}</Text>
+                <Text style={styles.formLabel}>{"Payment Method *"}</Text>
                 <View style={styles.categoryChipsWrap}>
                   {EXPENSE_PAYMENT_METHODS.map((pm) => {
                     const isSel = formExpensePaymentMethod === pm;
@@ -3000,7 +2998,7 @@ Good Food, Better Mood • Bistro POS Pro`;
 
               {/* Paid To */}
               <View style={styles.formFieldGroup}>
-                <Text style={styles.formLabel}>{t("Paid To (Vendor or Person - optional)")}</Text>
+                <Text style={styles.formLabel}>{"Paid To (Vendor or Person - optional)"}</Text>
                 <View style={styles.formInputBox}>
                   <Feather name="user" size={14} color={COLORS.textSecondary} />
                   <TextInput
@@ -3015,7 +3013,7 @@ Good Food, Better Mood • Bistro POS Pro`;
 
               {/* Description */}
               <View style={styles.formFieldGroup}>
-                <Text style={styles.formLabel}>{t("Description (optional)")}</Text>
+                <Text style={styles.formLabel}>{"Description (optional)"}</Text>
                 <View style={[styles.formInputBox, { height: 60, alignItems: 'flex-start', paddingTop: 8 }]}>
                   <TextInput
                     style={[styles.formTextInput, { height: 44, textAlignVertical: 'top' }]}
@@ -3030,7 +3028,7 @@ Good Food, Better Mood • Bistro POS Pro`;
 
               {/* Notes */}
               <View style={styles.formFieldGroup}>
-                <Text style={styles.formLabel}>{t("Notes (optional)")}</Text>
+                <Text style={styles.formLabel}>{"Notes (optional)"}</Text>
                 <View style={[styles.formInputBox, { height: 50, alignItems: 'flex-start', paddingTop: 6 }]}>
                   <TextInput
                     style={[styles.formTextInput, { height: 38, textAlignVertical: 'top' }]}
@@ -3051,7 +3049,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                 onPress={() => setExpenseModalVisible(false)}
                 activeOpacity={0.7}
               >
-                <Text style={styles.formCancelBtnText}>{t("Cancel")}</Text>
+                <Text style={styles.formCancelBtnText}>{"Cancel"}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.formSaveBtn}
@@ -3102,7 +3100,7 @@ Good Food, Better Mood • Bistro POS Pro`;
               <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
                 {/* Big Amount Card */}
                 <View style={styles.viewExpenseAmountCard}>
-                  <Text style={styles.viewExpenseAmountLabel}>{t("Expense Amount")}</Text>
+                  <Text style={styles.viewExpenseAmountLabel}>{"Expense Amount"}</Text>
                   <Text style={styles.viewExpenseAmountVal}>
                     ₹{Number(selectedExpense.amount).toLocaleString('en-IN')}
                   </Text>
@@ -3112,28 +3110,28 @@ Good Food, Better Mood • Bistro POS Pro`;
                 {/* Details Grid */}
                 <View style={styles.viewExpenseDetailsList}>
                   <View style={styles.viewExpenseRow}>
-                    <Text style={styles.viewExpenseLabel}>{t("Date:")}</Text>
+                    <Text style={styles.viewExpenseLabel}>{"Date:"}</Text>
                     <Text style={styles.viewExpenseVal}>{selectedExpense.date}</Text>
                   </View>
                   <View style={styles.viewExpenseRow}>
-                    <Text style={styles.viewExpenseLabel}>{t("Payment Method:")}</Text>
+                    <Text style={styles.viewExpenseLabel}>{"Payment Method:"}</Text>
                     <Text style={styles.viewExpenseVal}>{selectedExpense.paymentMethod}</Text>
                   </View>
                   {selectedExpense.paidTo ? (
                     <View style={styles.viewExpenseRow}>
-                      <Text style={styles.viewExpenseLabel}>{t("Paid To:")}</Text>
+                      <Text style={styles.viewExpenseLabel}>{"Paid To:"}</Text>
                       <Text style={styles.viewExpenseVal}>{selectedExpense.paidTo}</Text>
                     </View>
                   ) : null}
                   {selectedExpense.description ? (
                     <View style={[styles.viewExpenseRow, { flexDirection: 'column', alignItems: 'flex-start', gap: 2 }]}>
-                      <Text style={styles.viewExpenseLabel}>{t("Description:")}</Text>
+                      <Text style={styles.viewExpenseLabel}>{"Description:"}</Text>
                       <Text style={styles.viewExpenseTextDesc}>{selectedExpense.description}</Text>
                     </View>
                   ) : null}
                   {selectedExpense.notes ? (
                     <View style={[styles.viewExpenseRow, { flexDirection: 'column', alignItems: 'flex-start', gap: 2 }]}>
-                      <Text style={styles.viewExpenseLabel}>{t("Notes:")}</Text>
+                      <Text style={styles.viewExpenseLabel}>{"Notes:"}</Text>
                       <Text style={styles.viewExpenseTextDesc}>{selectedExpense.notes}</Text>
                     </View>
                   ) : null}
@@ -3149,7 +3147,7 @@ Good Food, Better Mood • Bistro POS Pro`;
                 activeOpacity={0.8}
               >
                 <Feather name="edit-2" size={14} color="#FFFFFF" />
-                <Text style={styles.viewExpenseEditBtnText}>{t("Edit")}</Text>
+                <Text style={styles.viewExpenseEditBtnText}>{"Edit"}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.viewExpenseDeleteBtn}
@@ -3157,14 +3155,14 @@ Good Food, Better Mood • Bistro POS Pro`;
                 activeOpacity={0.8}
               >
                 <Feather name="trash-2" size={14} color="#DC2626" />
-                <Text style={styles.viewExpenseDeleteBtnText}>{t("Delete")}</Text>
+                <Text style={styles.viewExpenseDeleteBtnText}>{"Delete"}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.viewExpenseCloseBtn}
                 onPress={() => setViewExpenseModalVisible(false)}
                 activeOpacity={0.8}
               >
-                <Text style={styles.viewExpenseCloseBtnText}>{t("Close")}</Text>
+                <Text style={styles.viewExpenseCloseBtnText}>{"Close"}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -3185,7 +3183,7 @@ Good Food, Better Mood • Bistro POS Pro`;
         >
           <View style={[styles.dropdownPopoverCard, { width: 280, maxHeight: 440 }]} onStartShouldSetResponder={() => true}>
             <View style={styles.dropdownHeader}>
-              <Text style={styles.dropdownHeaderTitle}>{t("Filter by Category")}</Text>
+              <Text style={styles.dropdownHeaderTitle}>{"Filter by Category"}</Text>
               <TouchableOpacity onPress={() => setExpenseCategoryDropdownOpen(false)}>
                 <Feather name="x" size={15} color={COLORS.textSecondary} />
               </TouchableOpacity>
@@ -3261,7 +3259,7 @@ Good Food, Better Mood • Bistro POS Pro`;
         >
           <View style={[styles.dropdownPopoverCard, { width: 280 }]} onStartShouldSetResponder={() => true}>
             <View style={styles.dropdownHeader}>
-              <Text style={styles.dropdownHeaderTitle}>{t("Filter by Payment")}</Text>
+              <Text style={styles.dropdownHeaderTitle}>{"Filter by Payment"}</Text>
               <TouchableOpacity onPress={() => setExpensePaymentDropdownOpen(false)}>
                 <Feather name="x" size={15} color={COLORS.textSecondary} />
               </TouchableOpacity>

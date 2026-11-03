@@ -1,4 +1,3 @@
-import { useAppTranslation } from '../i18n';
 import React, { useState, useEffect, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -18,8 +17,7 @@ import { CafeBill, CafeSettingsConfig, CafePaymentMethodConfig, PaymentMethod } 
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { billService, paymentService, tableService } from '../services/cafeApi';
 import { GsapPressable } from './GsapScreenWrapper';
-import { printBillHardware } from '../services/hardwarePrintService';
-import { bluetoothThermalService } from '../services/bluetoothThermalPrinterService';
+import { thermalPrinterManager } from '../services/thermalPrinterManager';
 import { toast } from '../services/cafeToastService';
 
 interface SettleBillModalProps {
@@ -59,7 +57,6 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
   onSuccess,
   onPrint,
 }) => {
-  const { t } = useAppTranslation();
   // Discount State
   const [discountType, setDiscountType] = useState<'PERCENT' | 'FLAT'>('PERCENT');
   const [discountValue, setDiscountValue] = useState<string>('');
@@ -378,13 +375,11 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
         txnRef: transactionRef.trim() || undefined,
       };
 
-      // Auto-dispatch customer receipt to Bluetooth thermal printer if enabled and connected
+      // Auto-dispatch customer receipt to configured thermal printer if enabled
       if (settings?.printReceiptOnPayment && settledBillRecord?.id) {
-        if (bluetoothThermalService.isPrinterConnected()) {
-          bluetoothThermalService.printBill(settledBillRecord, paymentReceiptInfo, settings).catch((err) => {
-            console.warn('Auto print receipt on Bluetooth failed:', err);
-          });
-        }
+        thermalPrinterManager.printBill(settledBillRecord, paymentReceiptInfo, settings).catch((err) => {
+          console.warn('Auto print receipt failed:', err);
+        });
       }
 
       onClose();
@@ -431,30 +426,20 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
     setIsPrinting(true);
     try {
-      const printerName = settings?.receiptPrinter;
-      const paperWidth = settings?.paperWidth || (printerName?.includes('58mm') ? '58mm' : '80mm');
-      const copies = settings?.receiptCopies === '2' ? 2 : 1;
-
-      const res = await printBillHardware(
-        bill.id,
-        {
-          printerName,
-          paperWidth,
-          copies,
-          cutPaper: settings?.cutPaper ?? true,
-          openCashDrawer: settings?.openCashDrawer ?? false,
-        },
-        bill.businessId || businessId || 1
+      const res = await thermalPrinterManager.printBill(
+        billToPrint,
+        currentPayInfo,
+        settings
       );
 
       if (res?.success) {
-        toast.saved(`Invoice #${bill.billNumber} printed on ${res.printerUsed || 'thermal printer'}`);
+        toast.saved(`Invoice #${bill.billNumber} printed on ${res.printerName}`);
       } else {
         toast.warning(res?.message || 'Printer failed to respond.');
       }
     } catch (e: any) {
-      console.warn('Hardware print error:', e);
-      toast.error(e?.message || 'Could not connect to counter hardware printer.');
+      console.warn('Thermal print error:', e);
+      toast.error(e?.message || 'Could not print receipt. Please check printer setup in Settings.');
     } finally {
       setIsPrinting(false);
     }
@@ -501,7 +486,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
               {computed.discountAmount > 0 ? (
                 <View style={[styles.summaryRow, { marginTop: 2 }]}>
-                  <Text style={styles.taxableLabel}>{t("Net Taxable Base:")}</Text>
+                  <Text style={styles.taxableLabel}>Net Taxable Base:</Text>
                   <Text style={styles.taxableVal}>₹{computed.taxable.toFixed(2)}</Text>
                 </View>
               ) : null}
@@ -522,7 +507,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
               {computed.roundOff !== 0 ? (
                 <View style={[styles.summaryRow, { marginTop: 4 }]}>
-                  <Text style={styles.summarySubLabel}>{t("Round-Off:")}</Text>
+                  <Text style={styles.summarySubLabel}>Round-Off:</Text>
                   <Text style={styles.summarySubVal}>
                     {computed.roundOff >= 0 ? '+' : ''}₹{computed.roundOff.toFixed(2)}
                   </Text>
@@ -532,7 +517,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
               <View style={styles.dashedLine} />
 
               <View style={styles.grandTotalRow}>
-                <Text style={styles.grandTotalLabel}>{t("Grand Total Due:")}</Text>
+                <Text style={styles.grandTotalLabel}>Grand Total Due:</Text>
                 <Text style={styles.grandTotalVal}>₹{computed.grandTotal.toFixed(2)}</Text>
               </View>
             </View>
@@ -542,7 +527,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
               <View style={styles.dmHeader}>
                 <View style={styles.dmTitleRow}>
                   <Feather name="tag" size={16} color="#9B620C" />
-                  <Text style={styles.dmTitle}>{t("Special Discount / Concession")}</Text>
+                  <Text style={styles.dmTitle}>Special Discount / Concession</Text>
                 </View>
                 {computed.discountAmount > 0 ? (
                   <View style={styles.savedBadge}>
@@ -566,7 +551,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                     style={[styles.modeBtn, discountType === 'FLAT' && styles.modeBtnActive]}
                     onPress={() => setDiscountType('FLAT')}
                   >
-                    <Text style={[styles.modeBtnText, discountType === 'FLAT' && styles.modeBtnTextActive]}>{t("₹ Flat")}</Text>
+                    <Text style={[styles.modeBtnText, discountType === 'FLAT' && styles.modeBtnTextActive]}>₹ Flat</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -585,7 +570,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
               {/* Quick Preset Buttons */}
               <View style={styles.presetsRow}>
-                <Text style={styles.quickLabel}>{t("Quick:")}</Text>
+                <Text style={styles.quickLabel}>Quick:</Text>
                 {(discountType === 'PERCENT' ? [5, 10, 15, 20] : [25, 50, 100, 200]).map((val) => {
                   const isSelected = discountValue === String(val);
                   return (
@@ -608,7 +593,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                       setDiscountReason('');
                     }}
                   >
-                    <Text style={styles.clearBtnText}>{t("Clear")}</Text>
+                    <Text style={styles.clearBtnText}>Clear</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -627,7 +612,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
             <View style={styles.methodSection}>
               <View style={styles.methodTitleRow}>
                 <Feather name="credit-card" size={16} color="#332218" />
-                <Text style={styles.methodTitle}>{t("Select Payment Method Tag *")}</Text>
+                <Text style={styles.methodTitle}>Select Payment Method Tag *</Text>
               </View>
 
               <View style={styles.methodGrid}>
@@ -657,7 +642,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
             {/* Contextual Input Based on Method */}
             {isCash ? (
               <View style={styles.cashContextBox}>
-                <Text style={styles.cashBoxLabel}>{t("Cash Received (₹)")}</Text>
+                <Text style={styles.cashBoxLabel}>Cash Received (₹)</Text>
                 <TextInput
                   style={styles.cashInput}
                   keyboardType="numeric"
@@ -690,7 +675,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
                 {/* Change Return */}
                 <View style={styles.changeReturnRow}>
-                  <Text style={styles.changeReturnLabel}>{t("Change to Return:")}</Text>
+                  <Text style={styles.changeReturnLabel}>Change to Return:</Text>
                   <Text style={styles.changeReturnVal}>₹{Math.round(changeReturn)}</Text>
                 </View>
               </View>
@@ -699,7 +684,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                 <View style={styles.upiRow}>
                   <Feather name="smartphone" size={24} color="#1D4ED8" />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.upiTitle}>{t("Scan Dynamic UPI QR")}</Text>
+                    <Text style={styles.upiTitle}>Scan Dynamic UPI QR</Text>
                     <Text style={styles.upiSub}>
                       VPA: {settings?.phone ? `${settings.phone}@upi` : 'cafe@okaxis'}
                     </Text>
@@ -727,7 +712,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
             {/* Settlement Notes */}
             <View style={styles.notesBox}>
-              <Text style={styles.notesLabel}>{t("Settlement Notes (Optional)")}</Text>
+              <Text style={styles.notesLabel}>Settlement Notes (Optional)</Text>
               <TextInput
                 style={styles.notesInput}
                 placeholder="e.g. Split with table guest, tips, discount note..."
@@ -759,7 +744,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
               ) : (
                 <>
                   <Feather name="printer" size={16} color="#332218" />
-                  <Text style={styles.printBtnText}>{t("Print")}</Text>
+                  <Text style={styles.printBtnText}>Print</Text>
                 </>
               )}
             </TouchableOpacity>

@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useAppTranslation } from '../i18n';
 import {
   View,
   Text,
@@ -16,13 +15,7 @@ import { Feather } from '@expo/vector-icons';
 import { CafeBill, CafeSettingsConfig } from '../types';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { GsapPressable } from './GsapScreenWrapper';
-import { printBillHardware } from '../services/hardwarePrintService';
-import {
-  bluetoothThermalService,
-  BluetoothPrinterDevice,
-  requestBluetoothPermissions,
-} from '../services/bluetoothThermalPrinterService';
-import { BluetoothPrinterModal } from './BluetoothPrinterModal';
+import { thermalPrinterManager } from '../services/thermalPrinterManager';
 
 interface ThermalReceiptModalProps {
   visible: boolean;
@@ -45,14 +38,12 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
   paymentInfo,
   onClose,
 }) => {
-  const { t } = useAppTranslation();
   const [isPrinting, setIsPrinting] = useState(false);
-  const [btModalVisible, setBtModalVisible] = useState(false);
-  const [connectedPrinter, setConnectedPrinter] = useState<BluetoothPrinterDevice | null>(null);
+  const [printerSummary, setPrinterSummary] = useState(thermalPrinterManager.getActivePrinterSummary());
 
   useEffect(() => {
     if (visible) {
-      setConnectedPrinter(bluetoothThermalService.getConnectedPrinter());
+      setPrinterSummary(thermalPrinterManager.getActivePrinterSummary());
     }
   }, [visible]);
 
@@ -153,35 +144,12 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     }
   };
 
-  const handlePrintBluetoothReceipt = async () => {
+  const handlePrintReceipt = async () => {
     if (!bill) return;
 
     setIsPrinting(true);
     try {
-      // 1. Direct native Android Bluetooth & Location permission prompt
-      const hasPerm = await requestBluetoothPermissions();
-      if (!hasPerm) {
-        Alert.alert(
-          'Bluetooth Permission Needed',
-          'Please allow Bluetooth access in settings to discover and print to your Bluetooth thermal printer.',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Try Again', onPress: () => handlePrintBluetoothReceipt() },
-          ]
-        );
-        return;
-      }
-
-      // 2. Check if a Bluetooth thermal printer is selected/connected
-      const currentPrinter = bluetoothThermalService.getConnectedPrinter();
-      if (!currentPrinter) {
-        // Open Bluetooth modal to select and pair thermal printer
-        setBtModalVisible(true);
-        return;
-      }
-
-      // 3. Dispatch print job to Bluetooth thermal printer
-      const res = await bluetoothThermalService.printBill(
+      const res = await thermalPrinterManager.printBill(
         bill,
         paymentInfo,
         settings
@@ -195,51 +163,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
         );
       }
     } catch (err: any) {
-      console.warn('Bluetooth print error:', err);
-      Alert.alert('Print Error', err?.message || 'Failed to print thermal receipt.');
-    } finally {
-      setIsPrinting(false);
-    }
-  };
-
-  const handlePrintHardware = async () => {
-    if (!bill) return;
-
-    setIsPrinting(true);
-    try {
-      const printerName = settings?.receiptPrinter;
-      const paperWidth = settings?.paperWidth || (printerName?.includes('58mm') ? '58mm' : '80mm');
-      const copies = settings?.receiptCopies === '2' ? 2 : 1;
-
-      const res = await printBillHardware(
-        bill.id,
-        {
-          printerName,
-          paperWidth,
-          copies,
-          cutPaper: settings?.cutPaper ?? true,
-          openCashDrawer: settings?.openCashDrawer ?? false,
-        },
-        bill.businessId || 1
-      );
-
-      if (res?.success) {
-        Alert.alert(
-          'Receipt Printed on PC 🖨️',
-          `Tax Invoice #${bill.billNumber} printed on ${res.printerUsed || 'host printer'}!`,
-          [{ text: 'OK', onPress: onClose }]
-        );
-      } else {
-        Alert.alert(
-          'PC Printer Offline / Warning',
-          res?.message || 'Thermal printer did not respond. Check printer connection with host computer.'
-        );
-      }
-    } catch (e: any) {
-      console.warn('Hardware print error:', e);
+      console.warn('Thermal print error:', err);
       Alert.alert(
-        'PC Print Error',
-        e?.message || 'Failed to dispatch print job. Ensure the billing PC server is reachable.'
+        'Print Error',
+        err?.message || 'Failed to print thermal receipt. Please verify printer connection in Settings.'
       );
     } finally {
       setIsPrinting(false);
@@ -266,35 +193,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
-            {/* Bluetooth Thermal Printer Pill */}
-            <TouchableOpacity
-              style={[styles.btPillWrap, connectedPrinter ? styles.btPillConnected : styles.btPillDisconnected]}
-              onPress={() => setBtModalVisible(true)}
-              activeOpacity={0.7}
-            >
-              <View style={styles.btPillLeft}>
-                <Feather name="bluetooth" size={15} color={connectedPrinter ? '#218653' : '#C18553'} />
-                <View>
-                  <Text style={[styles.btPillText, { color: connectedPrinter ? '#218653' : '#8C5A2C' }]}>
-                    {connectedPrinter ? `Bluetooth: ${connectedPrinter.name}` : 'Connect Bluetooth Thermal Printer'}
-                  </Text>
-                  <Text style={styles.btPillSub}>
-                    {connectedPrinter ? 'Ready for mobile print • Tap to change' : 'Tap to scan and connect printer'}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.btPillRight}>
-                <Text style={[styles.btPillAction, { color: connectedPrinter ? '#218653' : '#C18553' }]}>
-                  {connectedPrinter ? 'Change' : 'Connect'}
-                </Text>
-                <Feather name="chevron-right" size={14} color={connectedPrinter ? '#218653' : '#C18553'} />
-              </View>
-            </TouchableOpacity>
-
             <View style={styles.paperBody}>
               {/* Receipt Header Badge */}
               <View style={styles.paperBadge}>
-                <Text style={styles.paperBadgeText}>{t('ORIGINAL CUSTOMER COPY')}</Text>
+                <Text style={styles.paperBadgeText}>ORIGINAL CUSTOMER COPY</Text>
               </View>
 
               {/* Cafe Branding */}
@@ -314,17 +216,17 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               {/* Invoice & Order Info */}
               <View style={styles.infoGrid}>
                 <View style={styles.infoCol}>
-                  <Text style={styles.monoLabel}>{t('Invoice')}: <Text style={styles.monoVal}>{bill.billNumber}</Text></Text>
-                  <Text style={styles.monoLabel}>{t('Order')}: <Text style={styles.monoVal}>#{bill.orderNumber}</Text></Text>
-                  <Text style={styles.monoLabel}>{t('Type')}: <Text style={styles.monoVal}>{t(bill.orderType || (bill.tableNumber ? 'DINE-IN' : 'TAKEAWAY'))}</Text></Text>
+                  <Text style={styles.monoLabel}>Invoice: <Text style={styles.monoVal}>{bill.billNumber}</Text></Text>
+                  <Text style={styles.monoLabel}>Order: <Text style={styles.monoVal}>#{bill.orderNumber}</Text></Text>
+                  <Text style={styles.monoLabel}>Type: <Text style={styles.monoVal}>{bill.orderType || (bill.tableNumber ? 'DINE-IN' : 'TAKEAWAY')}</Text></Text>
                   {bill.tableNumber ? (
-                    <Text style={styles.monoLabel}>{t('Table')}: <Text style={styles.monoVal}>{t('Table')} {bill.tableNumber}</Text></Text>
+                    <Text style={styles.monoLabel}>Table: <Text style={styles.monoVal}>Table {bill.tableNumber}</Text></Text>
                   ) : null}
                 </View>
                 <View style={[styles.infoCol, { alignItems: 'flex-end' }]}>
-                  <Text style={styles.monoLabel}>{t('Date')}: <Text style={styles.monoVal}>{formattedDate}</Text></Text>
-                  <Text style={styles.monoLabel}>{t('Time')}: <Text style={styles.monoVal}>{formattedTime}</Text></Text>
-                  <Text style={styles.monoLabel}>{t('Guest')}: <Text style={styles.monoVal}>{bill.customerName || t('Walk-in')}</Text></Text>
+                  <Text style={styles.monoLabel}>Date: <Text style={styles.monoVal}>{formattedDate}</Text></Text>
+                  <Text style={styles.monoLabel}>Time: <Text style={styles.monoVal}>{formattedTime}</Text></Text>
+                  <Text style={styles.monoLabel}>Guest: <Text style={styles.monoVal}>{bill.customerName || 'Walk-in'}</Text></Text>
                   {bill.customerPhone ? (
                     <Text style={styles.monoLabel}>Ph: <Text style={styles.monoVal}>{bill.customerPhone}</Text></Text>
                   ) : null}
@@ -335,9 +237,9 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
               {/* Itemized Table Header */}
               <View style={styles.tableHeader}>
-                <Text style={[styles.tableHeadCol, { flex: 2 }]}>{t('ITEM')}</Text>
-                <Text style={[styles.tableHeadCol, { flex: 1.2, textAlign: 'center' }]}>{t('QTY × RATE')}</Text>
-                <Text style={[styles.tableHeadCol, { flex: 1, textAlign: 'right' }]}>{t('TOTAL')}</Text>
+                <Text style={[styles.tableHeadCol, { flex: 2 }]}>ITEM</Text>
+                <Text style={[styles.tableHeadCol, { flex: 1.2, textAlign: 'center' }]}>QTY × RATE</Text>
+                <Text style={[styles.tableHeadCol, { flex: 1, textAlign: 'right' }]}>TOTAL</Text>
               </View>
 
               {/* Items List */}
@@ -368,14 +270,14 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               {/* Bill Totals Breakdown */}
               <View style={styles.totalsBox}>
                 <View style={styles.totRow}>
-                  <Text style={styles.totLabel}>{t('Subtotal')}:</Text>
+                  <Text style={styles.totLabel}>Subtotal:</Text>
                   <Text style={styles.totVal}>₹{subtotal}</Text>
                 </View>
 
                 {discountAmount > 0 ? (
                   <View style={[styles.totRow, styles.discountRow]}>
                     <Text style={styles.discountLabel}>
-                      {t('Discount')} {bill.discountPercentage ? `(${bill.discountPercentage}%)` : 'Flat'}
+                      Discount {bill.discountPercentage ? `(${bill.discountPercentage}%)` : 'Flat'}
                       {bill.discountReason ? ` · ${bill.discountReason}` : ''}:
                     </Text>
                     <Text style={styles.discountVal}>- ₹{discountAmount.toFixed(2)}</Text>
@@ -384,7 +286,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
                 {discountAmount > 0 ? (
                   <View style={styles.totRow}>
-                    <Text style={styles.totSubLabel}>{t('Taxable Amount')}:</Text>
+                    <Text style={styles.totSubLabel}>Net Taxable Base:</Text>
                     <Text style={styles.totSubVal}>₹{taxable}</Text>
                   </View>
                 ) : null}
@@ -404,14 +306,14 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
                 {bill.serviceChargeAmount > 0 ? (
                   <View style={styles.totRow}>
-                    <Text style={styles.totSubLabel}>{t('Service Charge')} ({bill.serviceChargeRate}%):</Text>
+                    <Text style={styles.totSubLabel}>Service Charge ({bill.serviceChargeRate}%):</Text>
                     <Text style={styles.totSubVal}>₹{bill.serviceChargeAmount.toFixed(2)}</Text>
                   </View>
                 ) : null}
 
                 {roundOff !== 0 ? (
                   <View style={styles.totRow}>
-                    <Text style={styles.totSubLabel}>{t('Round Off')}:</Text>
+                    <Text style={styles.totSubLabel}>Round-Off:</Text>
                     <Text style={styles.totSubVal}>{roundOff >= 0 ? '+' : ''}₹{roundOff.toFixed(2)}</Text>
                   </View>
                 ) : null}
@@ -419,7 +321,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                 <View style={styles.solidDivider} />
 
                 <View style={styles.grandTotalRow}>
-                  <Text style={styles.grandTotalLabel}>{t('GRAND TOTAL PAID')}:</Text>
+                  <Text style={styles.grandTotalLabel}>GRAND TOTAL PAID:</Text>
                   <Text style={styles.grandTotalVal}>₹{grandTotal}</Text>
                 </View>
               </View>
@@ -429,24 +331,24 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
               {/* Payment Settlement Card */}
               <View style={styles.paymentBox}>
                 <View style={styles.payRow}>
-                  <Text style={styles.payLabel}>{t('Payment Method')}:</Text>
+                  <Text style={styles.payLabel}>Payment Method:</Text>
                   <View style={styles.successBadge}>
-                    <Text style={styles.successBadgeText}>{t(method)} · {t('SUCCESS')}</Text>
+                    <Text style={styles.successBadgeText}>{method} · SUCCESS</Text>
                   </View>
                 </View>
                 <View style={styles.payRow}>
-                  <Text style={styles.payLabel}>{t('Amount Paid')}:</Text>
+                  <Text style={styles.payLabel}>Amount Paid:</Text>
                   <Text style={styles.payVal}>₹{grandTotal}</Text>
                 </View>
 
                 {(method.toUpperCase().includes('CASH') || (paymentInfo?.method && paymentInfo.method.toUpperCase().includes('CASH'))) && paymentInfo?.tendered ? (
                   <>
                     <View style={styles.payRow}>
-                      <Text style={styles.paySubLabel}>{t('Cash Tendered')}:</Text>
+                      <Text style={styles.paySubLabel}>Cash Tendered:</Text>
                       <Text style={styles.paySubVal}>₹{paymentInfo.tendered.toFixed(2)}</Text>
                     </View>
                     <View style={styles.payRow}>
-                      <Text style={styles.payChangeLabel}>{t('Change Returned')}:</Text>
+                      <Text style={styles.payChangeLabel}>Change Returned:</Text>
                       <Text style={styles.payChangeVal}>₹{(paymentInfo.change || 0).toFixed(2)}</Text>
                     </View>
                   </>
@@ -454,7 +356,7 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
                 {paymentInfo?.txnRef ? (
                   <View style={styles.payRow}>
-                    <Text style={styles.paySubLabel}>{t('Txn Ref')}:</Text>
+                    <Text style={styles.paySubLabel}>Txn Ref:</Text>
                     <Text style={styles.paySubVal}>{paymentInfo.txnRef}</Text>
                   </View>
                 ) : null}
@@ -476,12 +378,12 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                 onPress={handleShareReceipt}
               >
                 <Feather name="share-2" size={16} color="#332218" />
-                <Text style={styles.shareBtnText}>{t('Share')}</Text>
+                <Text style={styles.shareBtnText}>Share</Text>
               </GsapPressable>
 
               <GsapPressable
                 style={styles.printBtn}
-                onPress={handlePrintBluetoothReceipt}
+                onPress={handlePrintReceipt}
                 disabled={isPrinting}
               >
                 {isPrinting ? (
@@ -489,42 +391,28 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                 ) : (
                   <>
                     <Feather name="printer" size={16} color="#FFFFFF" />
-                    <Text style={styles.printBtnText}>{t('Print Receipt (BT)')}</Text>
+                    <Text style={styles.printBtnText}>
+                      Print Receipt ({printerSummary.type === 'BLUETOOTH' ? 'BT' : printerSummary.type === 'WIFI' ? 'Wi-Fi' : 'USB'})
+                    </Text>
                   </>
                 )}
               </GsapPressable>
             </View>
 
-            {/* Optional Fallback to Laptop Spooler */}
-            <TouchableOpacity
-              onPress={handlePrintHardware}
-              style={styles.pcFallbackBtn}
-              disabled={isPrinting}
-            >
-              <Feather name="monitor" size={12} color="#7C6757" />
+            {/* Active Printer Configured in Settings */}
+            <View style={styles.activePrinterTag}>
+              <Feather
+                name={printerSummary.type === 'BLUETOOTH' ? 'bluetooth' : printerSummary.type === 'WIFI' ? 'wifi' : 'printer'}
+                size={12}
+                color="#7C6757"
+              />
               <Text style={styles.pcFallbackText}>
-                {t('Or print via Laptop Spooler')} ({settings?.receiptPrinter || 'PC Default'})
+                Printer: <Text style={{ fontWeight: '800', color: '#332218' }}>{printerSummary.name}</Text> ({printerSummary.detail})
               </Text>
-            </TouchableOpacity>
+            </View>
           </View>
         </View>
       </View>
-
-      {/* Bluetooth Printer Connection & Pairing Modal */}
-      <BluetoothPrinterModal
-        visible={btModalVisible}
-        onClose={() => {
-          setBtModalVisible(false);
-          setConnectedPrinter(bluetoothThermalService.getConnectedPrinter());
-        }}
-        onPrinterConnected={(dev) => setConnectedPrinter(dev)}
-        printTarget={{
-          type: 'BILL',
-          bill,
-          paymentInfo,
-          settings,
-        }}
-      />
     </Modal>
   );
 };
@@ -935,5 +823,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  activePrinterTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 8,
+    paddingVertical: 4,
   },
 });

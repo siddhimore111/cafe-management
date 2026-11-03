@@ -83,12 +83,6 @@ apiClient.interceptors.request.use(
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
       }
-
-      // 3. Dynamic language preference
-      const savedLang = await AsyncStorage.getItem('@cafe_app_language');
-      if (savedLang && config.headers) {
-        config.headers['Accept-Language'] = savedLang;
-      }
     } catch (e) {
       console.warn('[apiClient] Request interceptor warning:', e);
     }

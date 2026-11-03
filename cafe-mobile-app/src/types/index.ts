@@ -279,6 +279,7 @@ export interface CafeSettingsConfig {
   receiptCopies?: string;
   kotCopies?: string;
   printReceiptOnPayment?: boolean;
+  showReceiptOnPayment?: boolean;
   printKotWhenSent?: boolean;
 }
 

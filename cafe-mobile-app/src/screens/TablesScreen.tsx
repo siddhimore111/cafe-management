@@ -1,4 +1,3 @@
-import { useAppTranslation } from '../i18n';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -23,16 +22,12 @@ import { isNonEmpty, isValidPhone } from '../utils/validation';
 import { TablesSkeleton } from '../components/CafeSkeleton';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING, TABLE_STATUS_COLOR } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
-
-import { useDynamicTranslate } from '../services/dynamicTranslateService';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable, GsapPulse, GsapModalContent } from '../components/GsapScreenWrapper';
 
 export const TablesScreen: React.FC = () => {
   const { businessId, token } = useAuth();
   const navigation = useNavigation<any>();
-  const { t } = useAppTranslation();
-  const { dt } = useDynamicTranslate();
 
   const [tables, setTables] = useState<CafeTable[]>([]);
   const [loading, setLoading] = useState(true);
@@ -193,7 +188,7 @@ export const TablesScreen: React.FC = () => {
               onPress={() => setSelectedSection(sec)}
             >
               <Text style={[styles.secPillText, selectedSection === sec && styles.secPillTextActive]}>
-                {sec === 'ALL' ? t('common.all') : dt(sec)}
+                {sec === 'ALL' ? 'All' : sec}
               </Text>
             </GsapPressable>
           ))}
@@ -206,9 +201,9 @@ export const TablesScreen: React.FC = () => {
       ) : filteredTables.length === 0 ? (
         <View style={styles.centerContainer}>
           <Feather name="grid" size={48} color={COLORS.textPlaceholder} />
-          <Text style={styles.emptyTitle}>{t("No tables found")}</Text>
+          <Text style={styles.emptyTitle}>No tables found</Text>
           <GsapPressable style={styles.retryBtn} onPress={loadTables}>
-            <Text style={styles.retryBtnText}>{t("Reload Floor")}</Text>
+            <Text style={styles.retryBtnText}>Reload Floor</Text>
           </GsapPressable>
         </View>
       ) : (
@@ -238,7 +233,7 @@ export const TablesScreen: React.FC = () => {
                     <Text style={styles.tableNumText}>{item.tableNumber}</Text>
                     <GsapPulse active={isOccupied}>
                       <View style={[styles.badgePill, { backgroundColor: meta.bg }]}>
-                        <Text style={[styles.badgePillText, { color: meta.text }]}>{dt(item.status)}</Text>
+                        <Text style={[styles.badgePillText, { color: meta.text }]}>{item.status}</Text>
                       </View>
                     </GsapPulse>
                   </View>
@@ -250,7 +245,7 @@ export const TablesScreen: React.FC = () => {
                     </View>
                     <View style={styles.metaRow}>
                       <Feather name="map-pin" size={13} color={COLORS.textSecondary} />
-                      <Text style={styles.metaText}>{dt(item.section || 'Main Hall')}</Text>
+                      <Text style={styles.metaText}>{item.section || 'Main Hall'}</Text>
                     </View>
                   </View>
 
@@ -270,7 +265,7 @@ export const TablesScreen: React.FC = () => {
                     </View>
                   ) : (
                     <View style={styles.tapActionRow}>
-                      <Text style={styles.tapActionText}>{t("Tap to order")}</Text>
+                      <Text style={styles.tapActionText}>Tap to order</Text>
                       <Feather name="arrow-right" size={12} color={COLORS.primary} />
                     </View>
                   )}
@@ -309,7 +304,7 @@ export const TablesScreen: React.FC = () => {
                     </View>
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <Text style={styles.sheetTableTitle}>{t('Table')} {activeActionTable.tableNumber}</Text>
+                        <Text style={styles.sheetTableTitle}>Table {activeActionTable.tableNumber}</Text>
                         <View
                           style={[
                             styles.sheetStatusPill,
@@ -328,7 +323,7 @@ export const TablesScreen: React.FC = () => {
                               },
                             ]}
                           >
-                            {dt(activeActionTable.status)}
+                            {activeActionTable.status}
                           </Text>
                         </View>
                       </View>
@@ -338,7 +333,7 @@ export const TablesScreen: React.FC = () => {
                         <View style={styles.sheetMetaChip}>
                           <Feather name="users" size={12} color={COLORS.textSecondary} />
                           <Text style={styles.sheetMetaChipText}>
-                            {activeActionTable.seatingCapacity} {t('Seats')}
+                            {activeActionTable.seatingCapacity} Seats
                           </Text>
                         </View>
                         <View style={styles.sheetMetaChip}>
@@ -365,7 +360,7 @@ export const TablesScreen: React.FC = () => {
                   <View style={styles.sheetBody}>
                     <View style={styles.sheetInfoBox}>
                       <Feather name="check-circle" size={16} color={COLORS.success} />
-                      <Text style={styles.sheetInfoText}>{t("Table is vacant and ready for guests.")}</Text>
+                      <Text style={styles.sheetInfoText}>Table is vacant and ready for guests.</Text>
                     </View>
 
                     <View style={styles.sheetActionsStack}>
@@ -378,7 +373,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="coffee" size={18} color="#FFFFFF" />
-                        <Text style={styles.sheetActionBtnPrimaryText}>{t("Take Order (Live POS)")}</Text>
+                        <Text style={styles.sheetActionBtnPrimaryText}>Take Order (Live POS)</Text>
                       </GsapPressable>
 
                       <GsapPressable
@@ -391,7 +386,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="calendar" size={18} color={COLORS.primary} />
-                        <Text style={styles.sheetActionBtnSecondaryText}>{t("Reserve Table")}</Text>
+                        <Text style={styles.sheetActionBtnSecondaryText}>Reserve Table</Text>
                       </GsapPressable>
                     </View>
                   </View>
@@ -423,7 +418,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="plus-circle" size={18} color="#FFFFFF" />
-                        <Text style={styles.sheetActionBtnPrimaryText}>{t("View / Add Items (POS)")}</Text>
+                        <Text style={styles.sheetActionBtnPrimaryText}>View / Add Items (POS)</Text>
                       </GsapPressable>
 
                       <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -437,7 +432,7 @@ export const TablesScreen: React.FC = () => {
                           }}
                         >
                           <Feather name="shuffle" size={16} color={COLORS.primary} />
-                          <Text style={styles.sheetActionBtnSecondaryText}>{t("Transfer Table")}</Text>
+                          <Text style={styles.sheetActionBtnSecondaryText}>Transfer Table</Text>
                         </GsapPressable>
 
                         <GsapPressable
@@ -448,7 +443,7 @@ export const TablesScreen: React.FC = () => {
                           }}
                         >
                           <Feather name="credit-card" size={16} color={COLORS.success} />
-                          <Text style={[styles.sheetActionBtnSecondaryText, { color: COLORS.success }]}>{t("Settle Bill")}</Text>
+                          <Text style={[styles.sheetActionBtnSecondaryText, { color: COLORS.success }]}>Settle Bill</Text>
                         </GsapPressable>
                       </View>
                     </View>
@@ -461,10 +456,10 @@ export const TablesScreen: React.FC = () => {
                       <Feather name="clock" size={16} color={COLORS.info} />
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.sheetInfoTitle, { color: COLORS.info }]}>
-                          {t("Reserved for")} {activeActionTable.note || t("Guest")}
+                          Reserved for {activeActionTable.note || 'Guest'}
                         </Text>
                         <Text style={styles.sheetInfoText}>
-                          {t("Guests")}: {activeActionTable.guests || 2} • {activeActionTable.time ? `${t("Arrival Time")}: ${activeActionTable.time}` : t("Table on hold")}
+                          Guests: {activeActionTable.guests || 2} • {activeActionTable.time ? `Arrival Time: ${activeActionTable.time}` : 'Table on hold'}
                         </Text>
                       </View>
                     </View>
@@ -479,7 +474,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="check-circle" size={18} color="#FFFFFF" />
-                        <Text style={styles.sheetActionBtnPrimaryText}>{t("Seat Guests & Take Order")}</Text>
+                        <Text style={styles.sheetActionBtnPrimaryText}>Seat Guests & Take Order</Text>
                       </GsapPressable>
 
                       <GsapPressable
@@ -492,7 +487,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="x-circle" size={18} color={COLORS.error} />
-                        <Text style={[styles.sheetActionBtnSecondaryText, { color: COLORS.error }]}>{t("Release Reservation")}</Text>
+                        <Text style={[styles.sheetActionBtnSecondaryText, { color: COLORS.error }]}>Release Reservation</Text>
                       </GsapPressable>
                     </View>
                   </View>
@@ -502,7 +497,7 @@ export const TablesScreen: React.FC = () => {
                   <View style={styles.sheetBody}>
                     <View style={styles.sheetInfoBox}>
                       <Feather name="alert-circle" size={16} color="#6B7280" />
-                      <Text style={styles.sheetInfoText}>{t("Table is being cleaned and prepared.")}</Text>
+                      <Text style={styles.sheetInfoText}>Table is being cleaned and prepared.</Text>
                     </View>
 
                     <View style={styles.sheetActionsStack}>
@@ -516,7 +511,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="check" size={18} color="#FFFFFF" />
-                        <Text style={styles.sheetActionBtnPrimaryText}>{t("Mark Clean & Available")}</Text>
+                        <Text style={styles.sheetActionBtnPrimaryText}>Mark Clean & Available</Text>
                       </GsapPressable>
                     </View>
                   </View>
@@ -533,8 +528,8 @@ export const TablesScreen: React.FC = () => {
           <View style={styles.modalBox}>
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle}>{t("Reserve Table")} {targetTable?.tableNumber}</Text>
-                <Text style={styles.modalSubtitle}>{targetTable?.seatingCapacity} {t("seats")} • {targetTable?.section}</Text>
+                <Text style={styles.modalTitle}>Reserve Table {targetTable?.tableNumber}</Text>
+                <Text style={styles.modalSubtitle}>{targetTable?.seatingCapacity} seats • {targetTable?.section}</Text>
               </View>
               <TouchableOpacity onPress={() => setReserveModalVisible(false)}>
                 <Feather name="x" size={22} color={COLORS.textPrimary} />
@@ -542,7 +537,7 @@ export const TablesScreen: React.FC = () => {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>{t("Guest Name *")}</Text>
+              <Text style={styles.inputLabel}>Guest Name *</Text>
               <TextInput
                 style={styles.textInput}
                 placeholder="e.g. Rahul Sharma"
@@ -553,7 +548,7 @@ export const TablesScreen: React.FC = () => {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>{t("Contact Phone")}</Text>
+              <Text style={styles.inputLabel}>Contact Phone</Text>
               <TextInput
                 style={styles.textInput}
                 placeholder="10-digit mobile number"
@@ -566,7 +561,7 @@ export const TablesScreen: React.FC = () => {
 
             <View style={styles.rowInputs}>
               <View style={[styles.inputGroup, { flex: 1 }]}>
-                <Text style={styles.inputLabel}>{t("Guests")}</Text>
+                <Text style={styles.inputLabel}>Guests</Text>
                 <TextInput
                   style={styles.textInput}
                   keyboardType="numeric"
@@ -575,7 +570,7 @@ export const TablesScreen: React.FC = () => {
                 />
               </View>
               <View style={[styles.inputGroup, { flex: 1 }]}>
-                <Text style={styles.inputLabel}>{t("Time")}</Text>
+                <Text style={styles.inputLabel}>Time</Text>
                 <TextInput
                   style={styles.textInput}
                   placeholder="19:30"
@@ -587,7 +582,7 @@ export const TablesScreen: React.FC = () => {
             </View>
 
             <TouchableOpacity style={styles.saveReserveBtn} onPress={submitReservation}>
-              <Text style={styles.saveReserveText}>{t("Confirm Reservation")}</Text>
+              <Text style={styles.saveReserveText}>Confirm Reservation</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -599,34 +594,34 @@ export const TablesScreen: React.FC = () => {
           <View style={styles.modalBox}>
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle}>{t("Transfer Table")} {targetTable?.tableNumber}</Text>
-                <Text style={styles.modalSubtitle}>{t("Move active order to another empty table")}</Text>
+                <Text style={styles.modalTitle}>Transfer {targetTable?.tableNumber}</Text>
+                <Text style={styles.modalSubtitle}>Move active order to another empty table</Text>
               </View>
               <TouchableOpacity onPress={() => setTransferModalVisible(false)}>
                 <Feather name="x" size={22} color={COLORS.textPrimary} />
               </TouchableOpacity>
             </View>
 
-            <Text style={[styles.inputLabel, { marginBottom: 8 }]}>{t("Select Destination Table:")}</Text>
+            <Text style={[styles.inputLabel, { marginBottom: 8 }]}>Select Destination Table:</Text>
             <ScrollView style={{ maxHeight: 200 }}>
               {tables
-                .filter((tbl) => tbl.id !== targetTable?.id && tbl.status === 'AVAILABLE')
-                .map((tbl) => (
+                .filter((t) => t.id !== targetTable?.id && t.status === 'AVAILABLE')
+                .map((t) => (
                   <TouchableOpacity
-                    key={tbl.id}
+                    key={t.id}
                     style={[
                       styles.transferOption,
-                      transferTargetId === tbl.id && styles.transferOptionActive,
+                      transferTargetId === t.id && styles.transferOptionActive,
                     ]}
-                    onPress={() => setTransferTargetId(tbl.id)}
+                    onPress={() => setTransferTargetId(t.id)}
                   >
                     <Text
                       style={[
                         styles.transferOptionText,
-                        transferTargetId === tbl.id && styles.transferOptionTextActive,
+                        transferTargetId === t.id && styles.transferOptionTextActive,
                       ]}
                     >
-                      {t("Table")} {tbl.tableNumber} ({tbl.seatingCapacity} {t("seats")}, {tbl.section})
+                      Table {t.tableNumber} ({t.seatingCapacity} seats, {t.section})
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -637,7 +632,7 @@ export const TablesScreen: React.FC = () => {
               disabled={!transferTargetId}
               onPress={submitTransfer}
             >
-              <Text style={styles.saveReserveText}>{t("Execute Table Transfer")}</Text>
+              <Text style={styles.saveReserveText}>Execute Table Transfer</Text>
             </TouchableOpacity>
           </View>
         </View>

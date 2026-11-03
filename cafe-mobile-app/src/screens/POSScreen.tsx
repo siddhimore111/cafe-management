@@ -1,4 +1,3 @@
-import { useAppTranslation } from '../i18n';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -21,15 +20,12 @@ import { ItemCustomizationModal } from '../components/ItemCustomizationModal';
 import { getItemCustomizations, SelectedCustomization } from '../config/customizationConfig';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
-
-import { useDynamicTranslate } from '../services/dynamicTranslateService';
 import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable, GsapPop } from '../components/GsapScreenWrapper';
 import { SettleBillModal } from '../components/SettleBillModal';
 import { ThermalReceiptModal } from '../components/ThermalReceiptModal';
-import { printKotHardware } from '../services/hardwarePrintService';
-import { bluetoothThermalService } from '../services/bluetoothThermalPrinterService';
+import { thermalPrinterManager } from '../services/thermalPrinterManager';
 import { POSSkeleton } from '../components/CafeSkeleton';
 
 interface CartItem {
@@ -49,8 +45,6 @@ export const POSScreen: React.FC = () => {
   const { businessId, token } = useAuth();
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
-  const { t } = useAppTranslation();
-  const { dt, prefetch } = useDynamicTranslate();
 
   const [menuItems, setMenuItems] = useState<CafeMenuItem[]>([]);
   const [tables, setTables] = useState<CafeTable[]>([]);
@@ -97,15 +91,6 @@ export const POSScreen: React.FC = () => {
       setTables(tList);
       if (cfg) setSettings(cfg);
       setSelectedTable((prev) => prev || (tList.length > 0 ? tList[0] : null));
-
-      // Prefetch dynamic translations for items, categories, and table sections
-      if (mList.length > 0 || tList.length > 0) {
-        prefetch([
-          ...mList.map((m: CafeMenuItem) => m.itemName),
-          ...mList.map((m: CafeMenuItem) => m.categoryName),
-          ...tList.map((t: CafeTable) => t.section),
-        ]);
-      }
     } catch (e) {
       console.warn('POS load error', e);
     } finally {
@@ -168,11 +153,10 @@ export const POSScreen: React.FC = () => {
       const matchSearch =
         !q ||
         m.itemName.toLowerCase().includes(q) ||
-        dt(m.itemName).toLowerCase().includes(q) ||
-        dt(m.categoryName).toLowerCase().includes(q);
+        m.categoryName.toLowerCase().includes(q);
       return matchCat && matchSearch;
     });
-  }, [menuItems, selectedCategory, searchQuery, dt]);
+  }, [menuItems, selectedCategory, searchQuery]);
 
   const handleItemPress = (item: CafeMenuItem) => {
     if (item.available === false) {
@@ -253,7 +237,7 @@ export const POSScreen: React.FC = () => {
 
   const handlePlaceOrder = async (autoSendKot = true) => {
     if (cart.length === 0) {
-      Alert.alert(t('pos.emptyCart'), t('pos.emptyCartSubtitle'));
+      Alert.alert('Empty Cart', 'Please add at least one menu item before placing an order.');
       return;
     }
 
@@ -391,30 +375,28 @@ export const POSScreen: React.FC = () => {
       // Auto-dispatch thermal KOT print if enabled in CafeSettings
       const shouldAutoPrintKot = (settings?.printKotWhenSent ?? true) && (settings?.kotPrinter ?? true);
       if (shouldAutoPrintKot && order?.id) {
-        if (bluetoothThermalService.isPrinterConnected()) {
-          const kotPayload = {
-            id: String(order.id),
-            businessId,
-            orderId: order.id,
-            orderNumber: order.orderNumber,
-            kotNumber: order.orderNumber,
-            tableId: order.tableId,
-            tableNumber: order.tableNumber,
-            orderType: order.orderType,
-            status: 'PENDING' as const,
-            items: (order.items || []).map((it: any) => ({
-              menuItemId: it.menuItemId || 0,
-              itemName: it.itemName,
-              quantity: it.quantity,
-              specialInstructions: it.specialInstructions,
-              notes: it.notes,
-            })),
-            createdAt: new Date().toISOString(),
-          };
-          bluetoothThermalService.printKot(kotPayload, settings).catch((err) => {
-            console.warn('[POSScreen] Auto-dispatch Bluetooth KOT print failed:', err);
-          });
-        }
+        const kotPayload = {
+          id: String(order.id),
+          businessId,
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          kotNumber: order.orderNumber,
+          tableId: order.tableId,
+          tableNumber: order.tableNumber,
+          orderType: order.orderType,
+          status: 'PENDING' as const,
+          items: (order.items || []).map((it: any) => ({
+            menuItemId: it.menuItemId || 0,
+            itemName: it.itemName,
+            quantity: it.quantity,
+            specialInstructions: it.specialInstructions,
+            notes: it.notes,
+          })),
+          createdAt: new Date().toISOString(),
+        };
+        thermalPrinterManager.printKot(kotPayload, settings).catch((err) => {
+          console.warn('[POSScreen] Auto-dispatch thermal KOT print failed:', err);
+        });
       }
     } catch (e: any) {
       Alert.alert('Order Failed', e.message || 'Could not place order');
@@ -433,7 +415,14 @@ export const POSScreen: React.FC = () => {
     setPaymentInfo(payInfo);
     setSettleModalVisible(false);
     tableService.getTables(businessId).then(setTables).catch(() => null);
-    setReceiptModalVisible(true);
+
+    // Only show receipt modal if enabled in settings (default: true)
+    const shouldShowReceipt = settings?.showReceiptOnPayment ?? true;
+    if (shouldShowReceipt) {
+      setReceiptModalVisible(true);
+    } else {
+      Alert.alert('Payment Successful ✅', `Bill #${settledBill.billNumber || settledBill.orderNumber} settled successfully.`);
+    }
   };
 
   const handleResetNewOrder = () => {
@@ -506,7 +495,7 @@ export const POSScreen: React.FC = () => {
               ]}
               numberOfLines={1}
             >
-              {selectedCategory === 'ALL' ? t('menu.category') : dt(selectedCategory)}
+              {selectedCategory === 'ALL' ? 'Category' : selectedCategory}
             </Text>
             <Feather
               name="chevron-down"
@@ -548,7 +537,7 @@ export const POSScreen: React.FC = () => {
           <View style={styles.tableSelectorRow}>
             <View style={styles.tableLabelPill}>
               <Feather name="grid" size={12} color={COLORS.primary} />
-              <Text style={styles.tableLabelText}>{t("Table:")}</Text>
+              <Text style={styles.tableLabelText}>Table:</Text>
             </View>
             <ScrollView
               horizontal
@@ -603,12 +592,12 @@ export const POSScreen: React.FC = () => {
               <View style={styles.occupiedDotLg} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.occupiedNoticeTitle}>
-                  {t('Table')} {selectedTable.tableNumber} {t('is Occupied')}
+                  Table {selectedTable.tableNumber} is Occupied
                 </Text>
                 <Text style={styles.occupiedNoticeSub} numberOfLines={1}>
                   {selectedTable.currentOrderNumber
-                    ? `${t('Order')}: ${selectedTable.currentOrderNumber}`
-                    : t('Bill pending settlement')}
+                    ? `Order: ${selectedTable.currentOrderNumber}`
+                    : 'Bill pending settlement'}
                 </Text>
               </View>
             </View>
@@ -618,7 +607,7 @@ export const POSScreen: React.FC = () => {
               activeOpacity={0.8}
             >
               <Feather name="credit-card" size={13} color={COLORS.textOnPrimary} />
-              <Text style={styles.occupiedSettleBtnText}>{t('pos.settleBill')}</Text>
+              <Text style={styles.occupiedSettleBtnText}>Settle Bill</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -630,14 +619,14 @@ export const POSScreen: React.FC = () => {
       ) : filteredItems.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Feather name="coffee" size={44} color={COLORS.textPlaceholder} />
-          <Text style={styles.emptyTitle}>{t("No Menu Items Found")}</Text>
+          <Text style={styles.emptyTitle}>No Menu Items Found</Text>
           <Text style={styles.emptySubtitle}>
             {searchQuery
               ? 'No matching food or beverage items.'
               : 'Pull down to refresh or check backend connection.'}
           </Text>
           <TouchableOpacity style={styles.retryBtn} onPress={loadInitial}>
-            <Text style={styles.retryBtnText}>{t("Retry Loading")}</Text>
+            <Text style={styles.retryBtnText}>Retry Loading</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -669,13 +658,13 @@ export const POSScreen: React.FC = () => {
                     </View>
                     {hasCustomizations && (
                       <View style={styles.customBadge}>
-                        <Text style={styles.customBadgeText}>{t("Options")}</Text>
+                        <Text style={styles.customBadgeText}>Options</Text>
                       </View>
                     )}
                   </View>
 
                   <Text style={styles.menuName} numberOfLines={2}>
-                    {dt(item.itemName)}
+                    {item.itemName}
                   </Text>
                   <Text style={styles.menuPrice}>₹{item.price}</Text>
 
@@ -706,7 +695,7 @@ export const POSScreen: React.FC = () => {
                         onPress={() => addToCartDirect(item)}
                       >
                         <Feather name="plus" size={12} color={COLORS.textOnPrimary} />
-                        <Text style={styles.btnDefaultMenuText}>{t("Add")}</Text>
+                        <Text style={styles.btnDefaultMenuText}>Add</Text>
                       </GsapPressable>
                     )}
 
@@ -716,7 +705,7 @@ export const POSScreen: React.FC = () => {
                         onPress={() => setCustomizingItem(item)}
                       >
                         <Feather name="sliders" size={12} color={COLORS.primary} />
-                        <Text style={styles.btnCustomMenuText}>{t("Custom")}</Text>
+                        <Text style={styles.btnCustomMenuText}>Custom</Text>
                       </GsapPressable>
                     )}
                   </View>
@@ -743,7 +732,7 @@ export const POSScreen: React.FC = () => {
               <Text style={styles.bottomBarAmount}>₹{totalCartAmount.toFixed(2)}</Text>
             </View>
             <View style={styles.viewCartBtn}>
-              <Text style={styles.viewCartText}>{t("View Order")}</Text>
+              <Text style={styles.viewCartText}>View Order</Text>
               <Feather name="arrow-right" size={18} color={COLORS.textOnPrimary} />
             </View>
           </GsapPressable>
@@ -781,7 +770,7 @@ export const POSScreen: React.FC = () => {
               {cart.map((c) => (
                 <View key={c.id} style={styles.cartRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.cartItemName}>{dt(c.item.itemName)}</Text>
+                    <Text style={styles.cartItemName}>{c.item.itemName}</Text>
                     {c.customizations && c.customizations.length > 0 && (
                       <Text style={styles.cartCustomDesc}>
                         {c.customizations.map((x) => x.optionName).join(' • ')}
@@ -824,7 +813,7 @@ export const POSScreen: React.FC = () => {
 
             <View style={styles.modalFooter}>
               <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>{t("Grand Total:")}</Text>
+                <Text style={styles.totalLabel}>Grand Total:</Text>
                 <Text style={styles.totalValue}>
                   ₹{(placedBill?.grandTotal || totalCartAmount).toFixed(2)}
                 </Text>
@@ -839,7 +828,7 @@ export const POSScreen: React.FC = () => {
                       <Text style={styles.orderSuccessTitle}>
                         Order #{placedOrder.orderNumber} Sent to Kitchen!
                       </Text>
-                      <Text style={styles.orderSuccessSubtitle}>{t("KOT dispatched to kitchen")}</Text>
+                      <Text style={styles.orderSuccessSubtitle}>KOT dispatched to kitchen</Text>
                     </View>
                   </View>
 
@@ -851,7 +840,7 @@ export const POSScreen: React.FC = () => {
                       activeOpacity={0.8}
                     >
                       <Feather name="printer" size={16} color={COLORS.primary} />
-                      <Text style={styles.btnActionPrintText}>{t('pos.printReceipt')}</Text>
+                      <Text style={styles.btnActionPrintText}>Print Receipt</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -868,7 +857,7 @@ export const POSScreen: React.FC = () => {
                         color={COLORS.textOnPrimary}
                       />
                       <Text style={styles.btnActionSettleText}>
-                        {placedBill?.status === 'PAID' ? 'Paid ✓' : t('pos.settleBill')}
+                        {placedBill?.status === 'PAID' ? 'Paid ✓' : 'Settle Bill'}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -884,7 +873,7 @@ export const POSScreen: React.FC = () => {
                   ) : (
                     <View style={styles.placeOrderBtnContent}>
                       <Feather name="send" size={18} color={COLORS.textOnPrimary} />
-                      <Text style={styles.placeOrderText}>{t('pos.sendKot')}</Text>
+                      <Text style={styles.placeOrderText}>Send to Kitchen (KOT)</Text>
                     </View>
                   )}
                 </TouchableOpacity>
@@ -933,7 +922,7 @@ export const POSScreen: React.FC = () => {
             <View style={styles.dropdownModalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Feather name="grid" size={16} color={COLORS.primary} />
-                <Text style={styles.dropdownModalTitle}>{t("Select Category")}</Text>
+                <Text style={styles.dropdownModalTitle}>Select Category</Text>
               </View>
               <TouchableOpacity onPress={() => setCategoryDropdownVisible(false)} style={styles.dropdownCloseBtn}>
                 <Feather name="x" size={16} color={COLORS.textSecondary} />
@@ -971,7 +960,7 @@ export const POSScreen: React.FC = () => {
                           isSelected && styles.categoryOptionTextActive,
                         ]}
                       >
-                        {cat === 'ALL' ? t('pos.allCategories') : dt(cat)}
+                        {cat === 'ALL' ? 'All Categories' : cat}
                       </Text>
                     </View>
                     <View style={styles.categoryCountBadge}>

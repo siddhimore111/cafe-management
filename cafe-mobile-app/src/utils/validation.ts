@@ -1,6 +1,7 @@
 /**
  * Standard Form Validation Utilities for Cafe Mobile App
  * Covers text fields, numbers, currency, percentages, phones, emails, GSTINs, and IP addresses.
+ * Provides real-time field validators with themed feedback.
  */
 
 /**
@@ -49,7 +50,6 @@ export const isValidPercentage = (
 export const isValidPhone = (phone: string | undefined | null): boolean => {
   if (!phone) return false;
   const cleaned = phone.replace(/[\s\-\(\)\+]/g, '');
-  // Allows 10 to 13 digits (standard mobile or with country code like 91)
   return /^\d{10,13}$/.test(cleaned);
 };
 
@@ -94,4 +94,128 @@ export const isValidPin = (pin: string | undefined | null, minDigits = 4, maxDig
   const trimmed = pin.trim();
   const regex = new RegExp(`^\\d{${minDigits},${maxDigits}}$`);
   return regex.test(trimmed);
+};
+
+// =========================================================================
+// Real-Time Form Field Evaluators (Return error string or null)
+// =========================================================================
+
+export const validateRequired = (val: string | undefined | null, fieldName = 'This field'): string | null => {
+  if (!val || !val.trim()) return `${fieldName} is required`;
+  return null;
+};
+
+export const validatePhone = (phone: string | undefined | null, required = true): string | null => {
+  if (!phone || !phone.trim()) {
+    return required ? 'Enter a valid 10-digit mobile number' : null;
+  }
+  const clean = phone.replace(/[\s\-\(\)\+]/g, '');
+  if (!/^\d{10}$/.test(clean)) {
+    return 'Enter a valid 10-digit mobile number';
+  }
+  return null;
+};
+
+export const validateEmail = (email: string | undefined | null, required = false): string | null => {
+  if (!email || !email.trim()) {
+    return required ? 'Enter a valid email address' : null;
+  }
+  if (!isValidEmail(email)) {
+    return 'Enter a valid email address';
+  }
+  return null;
+};
+
+export const validatePincode = (pincode: string | undefined | null, required = false): string | null => {
+  if (!pincode || !pincode.trim()) {
+    return required ? 'Enter a valid 6-digit pincode' : null;
+  }
+  const clean = pincode.trim();
+  if (!/^\d{6}$/.test(clean)) {
+    return 'Enter a valid 6-digit pincode';
+  }
+  return null;
+};
+
+export const validateGstin = (gstin: string | undefined | null, required = false): string | null => {
+  if (!gstin || !gstin.trim()) {
+    return required ? 'Enter a valid 15-character GSTIN' : null;
+  }
+  if (!isValidGstin(gstin)) {
+    return 'Enter a valid 15-character GSTIN';
+  }
+  return null;
+};
+
+export const validateFssai = (fssai: string | undefined | null, required = false): string | null => {
+  if (!fssai || !fssai.trim()) {
+    return required ? 'Enter a valid 14-digit FSSAI license number' : null;
+  }
+  const clean = fssai.trim();
+  if (!/^\d{14}$/.test(clean)) {
+    return 'Enter a valid 14-digit FSSAI license number';
+  }
+  return null;
+};
+
+export const validatePositiveNumber = (val: string | number | undefined | null, fieldName = 'Price'): string | null => {
+  if (val === undefined || val === null || val === '') {
+    return `${fieldName} is required`;
+  }
+  const num = typeof val === 'number' ? val : parseFloat(String(val).trim());
+  if (isNaN(num) || num <= 0) {
+    return `${fieldName} must be greater than 0`;
+  }
+  return null;
+};
+
+export const validatePositiveInt = (val: string | number | undefined | null, fieldName = 'Value'): string | null => {
+  if (val === undefined || val === null || val === '') {
+    return `${fieldName} is required`;
+  }
+  const num = typeof val === 'number' ? val : parseInt(String(val).trim(), 10);
+  if (isNaN(num) || num < 1) {
+    return `${fieldName} must be at least 1`;
+  }
+  return null;
+};
+
+export const validateDateFormat = (dateStr: string | undefined | null): string | null => {
+  if (!dateStr || !dateStr.trim()) return 'Date must be in YYYY-MM-DD format';
+  const clean = dateStr.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+    return 'Date must be in YYYY-MM-DD format';
+  }
+  const d = new Date(clean);
+  if (isNaN(d.getTime())) {
+    return 'Date must be in YYYY-MM-DD format';
+  }
+  return null;
+};
+
+export const validateDateRange = (start: string | undefined | null, end: string | undefined | null): string | null => {
+  const startErr = validateDateFormat(start);
+  if (startErr) return startErr;
+  const endErr = validateDateFormat(end);
+  if (endErr) return endErr;
+  if (start! > end!) {
+    return 'End date must be on or after start date';
+  }
+  return null;
+};
+
+export const validatePin = (pin: string | undefined | null): string | null => {
+  if (!pin || !pin.trim()) return 'PIN must be 4 numeric digits';
+  if (!/^\d{4}$/.test(pin.trim())) {
+    return 'PIN must be 4 numeric digits';
+  }
+  return null;
+};
+
+export const validateIpAddress = (ip: string | undefined | null): string | null => {
+  if (!ip || !ip.trim()) return 'Enter a valid IP address';
+  if (!isValidIpOrHost(ip)) {
+    return 'Enter a valid IP address';
+  }
+  return null;
 };
