@@ -6,12 +6,24 @@ import { LoginPage } from '../auth/LoginPage';
 import { SignupPage } from '../auth/SignupPage';
 import { GetStartedPage } from '../onboarding/GetStartedPage';
 import { IndustryGuard, SharedModuleGuard } from './IndustryGuard';
+import { OwnerGuard, isOwnerUser } from './OwnerGuard';
 
-// Hotel Module
+// Hotel Operational Modules
 import { HotelDashboard } from '../hotel/HotelDashboard';
-import { Tables} from '../hotel/Tables';
+import { Tables } from '../hotel/Tables';
 import { BookingManagement } from '../hotel/BookingManagement';
 import { GuestDirectory } from '../hotel/GuestDirectory';
+
+// Hotel Admin / Owner Suite
+import { OwnerDashboard } from '../owner/OwnerDashboard';
+import { BranchManagementModule } from '../owner/BranchManagementModule';
+import { BranchSalesModule } from '../owner/BranchSalesModule';
+import { ProfitAnalysisModule } from '../owner/ProfitAnalysisModule';
+import { BranchStaffModule } from '../owner/BranchStaffModule';
+import { BillingPerformanceModule } from '../owner/BillingPerformanceModule';
+import { OwnerReportsModule } from '../owner/OwnerReportsModule';
+import { OwnerSettingsModule } from '../owner/OwnerSettingsModule';
+import { SubscriptionOverview } from '../owner/SubscriptionOverview';
 
 // Mess Module
 import { MessDashboard } from '../mess/MessDashboard';
@@ -25,15 +37,12 @@ import { CafeDashboard } from '../cafe/CafeDashboard';
 import { TableLayout } from '../cafe/TableLayout';
 import { LivePOS } from '../cafe/LivePOS';
 import { CafeMenuManagement } from '../cafe/CafeMenuManagement';
-import  KitchenKOT  from '../cafe/KitchenKOT';
+import KitchenKOT from '../cafe/KitchenKOT';
 import { Payments as CafePayments } from '../cafe/Payments';
-import  CafeSettings  from '../cafe/CafeSettings';
-import  CafeReports  from '../cafe/CafeReports';
+import CafeSettings from '../cafe/CafeSettings';
+import CafeReports from '../cafe/CafeReports';
+import { CafeGstReportsSection } from '../cafe/CafeGstReportsSection';
 import { PurchaseDashboard as CafePurchaseDashboard } from '../cafe/PurchaseDashboard';
-import { BranchManagementModule } from '../cafe/BranchManagementModule';
-import { BranchSalesModule } from '../cafe/BranchSalesModule';
-import { ProfitAnalysisModule } from '../cafe/ProfitAnalysisModule';
-import { BranchStaffModule } from '../cafe/BranchStaffModule';
 
 // Shared Business Hub Modules
 import { BillingModule } from '../billing/BillingModule';
@@ -43,15 +52,25 @@ import Expense from '../hotel/Expense';
 import { PaymentModule } from '../payments/PaymentModule';
 import { ReportsModule } from '../reports/ReportsModule';
 import { PricingPlansModule } from '../plans/PricingPlansModule';
-import {PurchaseDashboard}  from '../purchase/PurchaseDashboard';
+import { PurchaseDashboard } from '../purchase/PurchaseDashboard';
 
 // Dynamic Root Redirector
 const DynamicRootRedirect: React.FC = () => {
   const token = localStorage.getItem('ajalkar_token');
   const savedIndustry = (localStorage.getItem('ajalkar_industry') || '').toUpperCase();
+  const rawUser = localStorage.getItem('ajalkar_user');
+  let user = null;
+  try {
+    user = rawUser ? JSON.parse(rawUser) : null;
+  } catch {}
 
-  if (token && ['HOTEL', 'MESS', 'CAFE'].includes(savedIndustry)) {
-    return <Navigate to={`/${savedIndustry.toLowerCase()}/dashboard`} replace />;
+  if (token) {
+    if (isOwnerUser(user)) {
+      return <Navigate to="/owner/dashboard" replace />;
+    }
+    if (['HOTEL', 'MESS', 'CAFE'].includes(savedIndustry)) {
+      return <Navigate to={`/${savedIndustry.toLowerCase()}/dashboard`} replace />;
+    }
   }
 
   if (['HOTEL', 'MESS', 'CAFE'].includes(savedIndustry)) {
@@ -86,7 +105,108 @@ export const AppRoutes: React.FC = () => {
 
       {/* Application Protected Layout */}
       <Route element={<MainLayout />}>
-        {/* ================= HOTEL MODULE (Strictly Isolated) ================= */}
+        {/* ================= HOTEL OWNER / ADMIN SUITE ================= */}
+        <Route
+          path="/owner/dashboard"
+          element={
+            <OwnerGuard>
+              <OwnerDashboard />
+            </OwnerGuard>
+          }
+        />
+        <Route
+          path="/owner/branches"
+          element={
+            <OwnerGuard>
+              <BranchManagementModule />
+            </OwnerGuard>
+          }
+        />
+        <Route
+          path="/owner/sales"
+          element={
+            <OwnerGuard>
+              <BranchSalesModule />
+            </OwnerGuard>
+          }
+        />
+        <Route
+          path="/owner/profit-analysis"
+          element={
+            <OwnerGuard>
+              <ProfitAnalysisModule />
+            </OwnerGuard>
+          }
+        />
+        <Route
+          path="/owner/staff"
+          element={
+            <OwnerGuard>
+              <BranchStaffModule />
+            </OwnerGuard>
+          }
+        />
+        <Route
+          path="/owner/reports"
+          element={
+            <OwnerGuard>
+              <OwnerReportsModule />
+            </OwnerGuard>
+          }
+        />
+        <Route
+          path="/owner/billing-performance"
+          element={
+            <OwnerGuard>
+              <BillingPerformanceModule />
+            </OwnerGuard>
+          }
+        />
+        <Route
+          path="/owner/settings"
+          element={
+            <OwnerGuard>
+              <OwnerSettingsModule />
+            </OwnerGuard>
+          }
+        />
+
+        {/* Hotel Admin Subscription Routes */}
+        <Route
+          path="/hotel/subscription"
+          element={
+            <OwnerGuard>
+              <SubscriptionOverview />
+            </OwnerGuard>
+          }
+        />
+        <Route
+          path="/hotel/subscription/plans"
+          element={
+            <OwnerGuard>
+              <SubscriptionOverview />
+            </OwnerGuard>
+          }
+        />
+        <Route
+          path="/hotel/subscription/payments"
+          element={
+            <OwnerGuard>
+              <SubscriptionOverview />
+            </OwnerGuard>
+          }
+        />
+        <Route
+          path="/hotel/subscription/invoices"
+          element={
+            <OwnerGuard>
+              <SubscriptionOverview />
+            </OwnerGuard>
+          }
+        />
+
+        {/* ================= HOTEL STRICT 10 OPERATIONAL MODULES ================= */}
+        {/* 1. Hotel Dashboard */}
         <Route
           path="/hotel/dashboard"
           element={
@@ -95,6 +215,16 @@ export const AppRoutes: React.FC = () => {
             </IndustryGuard>
           }
         />
+        {/* 2. KOT Management */}
+        <Route
+          path="/hotel/kot"
+          element={
+            <IndustryGuard requiredIndustry="HOTEL">
+              <KitchenKOT />
+            </IndustryGuard>
+          }
+        />
+        {/* 4. Tables Management */}
         <Route
           path="/hotel/Tables"
           element={
@@ -103,6 +233,26 @@ export const AppRoutes: React.FC = () => {
             </IndustryGuard>
           }
         />
+        {/* 7. Staff Management */}
+        <Route
+          path="/hotel/staff"
+          element={
+            <IndustryGuard requiredIndustry="HOTEL">
+              <BranchStaffModule />
+            </IndustryGuard>
+          }
+        />
+        {/* 10. GST Reports */}
+        <Route
+          path="/hotel/gst-reports"
+          element={
+            <IndustryGuard requiredIndustry="HOTEL">
+              <CafeGstReportsSection />
+            </IndustryGuard>
+          }
+        />
+
+        {/* Existing hotel operational subroutes preserved for compatibility */}
         <Route
           path="/hotel/bookings"
           element={
@@ -127,12 +277,11 @@ export const AppRoutes: React.FC = () => {
             </IndustryGuard>
           }
         />
-
-          <Route
+        <Route
           path="/purchase/purchasedashboard"
           element={
             <IndustryGuard requiredIndustry="HOTEL">
-             <PurchaseDashboard />
+              <PurchaseDashboard />
             </IndustryGuard>
           }
         />
@@ -187,7 +336,7 @@ export const AppRoutes: React.FC = () => {
           }
         />
 
-        {/* ================= CAFE MODULE (Strictly Isolated) ================= */}
+        {/* ================= CAFE MODULE ================= */}
         <Route
           path="/cafe/dashboard"
           element={
@@ -245,38 +394,6 @@ export const AppRoutes: React.FC = () => {
           }
         />
         <Route
-          path="/cafe/branches"
-          element={
-            <IndustryGuard requiredIndustry="CAFE">
-              <BranchManagementModule />
-            </IndustryGuard>
-          }
-        />
-        <Route
-          path="/cafe/branch-sales"
-          element={
-            <IndustryGuard requiredIndustry="CAFE">
-              <BranchSalesModule />
-            </IndustryGuard>
-          }
-        />
-        <Route
-          path="/cafe/profit-analysis"
-          element={
-            <IndustryGuard requiredIndustry="CAFE">
-              <ProfitAnalysisModule />
-            </IndustryGuard>
-          }
-        />
-        <Route
-          path="/cafe/staff"
-          element={
-            <IndustryGuard requiredIndustry="CAFE">
-              <BranchStaffModule />
-            </IndustryGuard>
-          }
-        />
-        <Route
           path="/cafe/settings"
           element={
             <IndustryGuard requiredIndustry="CAFE">
@@ -301,7 +418,8 @@ export const AppRoutes: React.FC = () => {
           }
         />
 
-        {/* ================= SHARED CORE MODULES ================= */}
+        {/* ================= SHARED CORE MODULES (Used in Strict 10 Scope) ================= */}
+        {/* 3. Billing / Invoices */}
         <Route
           path="/billing"
           element={
@@ -310,6 +428,44 @@ export const AppRoutes: React.FC = () => {
             </SharedModuleGuard>
           }
         />
+        {/* 5. Payments */}
+        <Route
+          path="/payments"
+          element={
+            <SharedModuleGuard>
+              <PaymentModule />
+            </SharedModuleGuard>
+          }
+        />
+        {/* 6. Purchase Management */}
+        <Route
+          path="/purchase"
+          element={
+            <SharedModuleGuard>
+              <PurchaseDashboard />
+            </SharedModuleGuard>
+          }
+        />
+        {/* 8. Settings */}
+        <Route
+          path="/settings"
+          element={
+            <SharedModuleGuard>
+              <CafeSettings />
+            </SharedModuleGuard>
+          }
+        />
+        {/* 9. Hotel Reports */}
+        <Route
+          path="/reports"
+          element={
+            <SharedModuleGuard>
+              <ReportsModule />
+            </SharedModuleGuard>
+          }
+        />
+
+        {/* Legacy Shared Modules preserved without deletion */}
         <Route
           path="/inventory"
           element={
@@ -326,27 +482,11 @@ export const AppRoutes: React.FC = () => {
             </SharedModuleGuard>
           }
         />
-        <Route 
-  path="/expenses" 
-  element={ 
-    <SharedModuleGuard> 
-      <Expense /> 
-    </SharedModuleGuard> 
-  } 
-/>
         <Route
-          path="/payments"
+          path="/expenses"
           element={
             <SharedModuleGuard>
-              <PaymentModule />
-            </SharedModuleGuard>
-          }
-        />
-        <Route
-          path="/reports"
-          element={
-            <SharedModuleGuard>
-              <ReportsModule />
+              <Expense />
             </SharedModuleGuard>
           }
         />
@@ -358,23 +498,6 @@ export const AppRoutes: React.FC = () => {
             </SharedModuleGuard>
           }
         />
-        <Route
-          path="/purchase"
-          element={
-            <SharedModuleGuard>
-              <PurchaseDashboard />
-            </SharedModuleGuard>
-          }
-        />
-        <Route
-          path="/settings"
-          element={
-            <SharedModuleGuard>
-              <CafeSettings />
-            </SharedModuleGuard>
-          }
-        />
-      
 
         {/* Fallbacks */}
         <Route path="/hotel" element={<Navigate to="/hotel/dashboard" replace />} />
@@ -388,4 +511,3 @@ export const AppRoutes: React.FC = () => {
     </Routes>
   );
 };
-
