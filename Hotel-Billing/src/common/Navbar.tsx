@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { branchService } from '../services/branchService';
+import { CafeBranch } from '../types';
 import { useIndustry } from '../context/IndustryContext';
 import { cafeService } from '../services/cafeService';
 import { CafeTable, CafeMenuItem, CafeOrder, CafeBill } from '../types';
@@ -40,6 +42,9 @@ export const Navbar: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const { selectedBranchId, setSelectedBranchId } = useAuth();
+  const [branches, setBranches] = useState<CafeBranch[]>([]);
+  const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
 
   // Real data for search & notifications
   const [tables, setTables] = useState<CafeTable[]>([]);
@@ -73,6 +78,10 @@ export const Navbar: React.FC = () => {
 
   // Load real cafe data when in CAFE mode
   const loadData = async () => {
+    try {
+      const bRes = await branchService.getBranches(business?.id || 1);
+      if (bRes?.data) setBranches(bRes.data);
+    } catch (e) { /* ignore */ }
     if (activeIndustryCode === 'CAFE') {
       try {
         const [t, m, o, b] = await Promise.all([

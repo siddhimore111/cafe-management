@@ -26,7 +26,8 @@ import {
   ReceiptIndianRupee, 
   ShoppingCart, 
   Settings as SettingsIcon, 
-  GitBranch, 
+  GitBranch,
+  TrendingUp, 
   Flame, 
   X,
 } from 'lucide-react'; 
@@ -372,6 +373,22 @@ export const Sidebar: React.FC = () => {
                   <BarChart3 size={18} /> 
                   <span>{cafeLang === 'Hindi' ? 'रिपोर्ट्स और जीएसटी' : cafeLang === 'Marathi' ? 'अहवाल व जीएसटी' : 'Reports & Analytics'}</span> 
                 </NavLink> 
+                <NavLink to="/cafe/branches" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                  <GitBranch size={18} />
+                  <span>{cafeLang === 'Hindi' ? 'शाखा प्रबंधन' : cafeLang === 'Marathi' ? 'शाखा व्यवस्थापन' : 'Branches & Outlets'}</span>
+                </NavLink>
+                <NavLink to="/cafe/branch-sales" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                  <TrendingUp size={18} />
+                  <span>{cafeLang === 'Hindi' ? 'आउटलेट बिक्री' : cafeLang === 'Marathi' ? 'शाखा विक्री' : 'Outlet Sales'}</span>
+                </NavLink>
+                <NavLink to="/cafe/profit-analysis" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                  <ReceiptIndianRupee size={18} />
+                  <span>{cafeLang === 'Hindi' ? 'लाभ विश्लेषण' : cafeLang === 'Marathi' ? 'नफा विश्लेषण' : 'Profit Analysis'}</span>
+                </NavLink>
+                <NavLink to="/cafe/staff" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                  <Users size={18} />
+                  <span>{cafeLang === 'Hindi' ? 'शाखा कर्मचारी' : cafeLang === 'Marathi' ? 'शाखा कर्मचारी' : 'Branch Staff'}</span>
+                </NavLink>
                 <NavLink to="/cafe/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <SettingsIcon size={18} /> 
                   <span>{cafeLang === 'Hindi' ? 'सेटिंग्स' : cafeLang === 'Marathi' ? 'सेटिंग्ज' : 'Settings'}</span> 

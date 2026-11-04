@@ -9,6 +9,7 @@ import {
   CafePayment,
   CafeSettingsConfig,
   CafeTable,
+  CafeBranch,
 } from '../types';
 
 export const authService = {
@@ -438,5 +439,38 @@ export const hardwarePrinterService = {
   printKOT: async (orderId: number, businessId = 1, req?: any) => {
     const res = await apiClient.post(`/cafe/hardware/print/kot/${orderId}`, req, { params: { businessId } });
     return res.data;
+  },
+};
+
+export const branchService = {
+  getBranches: async (businessId = 1): Promise<CafeBranch[]> => {
+    const res = await apiClient.get('/owner/branches', { params: { businessId } });
+    return res.data?.data ?? res.data ?? [];
+  },
+  createBranch: async (businessId = 1, data: any): Promise<CafeBranch> => {
+    const res = await apiClient.post('/owner/branches', data, { params: { businessId } });
+    return res.data?.data ?? res.data;
+  },
+  toggleBranchStatus: async (branchId: number, status: string, businessId = 1): Promise<CafeBranch> => {
+    const res = await apiClient.patch(`/owner/branches/${branchId}/status`, null, {
+      params: { businessId, status },
+    });
+    return res.data?.data ?? res.data;
+  },
+  getDashboard: async (businessId = 1) => {
+    const res = await apiClient.get('/owner/dashboard', { params: { businessId } });
+    return res.data?.data ?? res.data;
+  },
+  getSales: async (businessId = 1) => {
+    const res = await apiClient.get('/owner/sales', { params: { businessId } });
+    return res.data?.data ?? res.data ?? [];
+  },
+  getProfitAnalysis: async (businessId = 1) => {
+    const res = await apiClient.get('/owner/profit-analysis', { params: { businessId } });
+    return res.data?.data ?? res.data;
+  },
+  getStaff: async (businessId = 1) => {
+    const res = await apiClient.get('/owner/staff', { params: { businessId } });
+    return res.data?.data ?? res.data ?? [];
   },
 };

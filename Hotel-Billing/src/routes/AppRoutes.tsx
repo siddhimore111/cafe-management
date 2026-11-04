@@ -30,6 +30,10 @@ import { Payments as CafePayments } from '../cafe/Payments';
 import  CafeSettings  from '../cafe/CafeSettings';
 import  CafeReports  from '../cafe/CafeReports';
 import { PurchaseDashboard as CafePurchaseDashboard } from '../cafe/PurchaseDashboard';
+import { BranchManagementModule } from '../cafe/BranchManagementModule';
+import { BranchSalesModule } from '../cafe/BranchSalesModule';
+import { ProfitAnalysisModule } from '../cafe/ProfitAnalysisModule';
+import { BranchStaffModule } from '../cafe/BranchStaffModule';
 
 // Shared Business Hub Modules
 import { BillingModule } from '../billing/BillingModule';
@@ -237,6 +241,38 @@ export const AppRoutes: React.FC = () => {
           element={
             <IndustryGuard requiredIndustry="CAFE">
               <CafeReports />
+            </IndustryGuard>
+          }
+        />
+        <Route
+          path="/cafe/branches"
+          element={
+            <IndustryGuard requiredIndustry="CAFE">
+              <BranchManagementModule />
+            </IndustryGuard>
+          }
+        />
+        <Route
+          path="/cafe/branch-sales"
+          element={
+            <IndustryGuard requiredIndustry="CAFE">
+              <BranchSalesModule />
+            </IndustryGuard>
+          }
+        />
+        <Route
+          path="/cafe/profit-analysis"
+          element={
+            <IndustryGuard requiredIndustry="CAFE">
+              <ProfitAnalysisModule />
+            </IndustryGuard>
+          }
+        />
+        <Route
+          path="/cafe/staff"
+          element={
+            <IndustryGuard requiredIndustry="CAFE">
+              <BranchStaffModule />
             </IndustryGuard>
           }
         />

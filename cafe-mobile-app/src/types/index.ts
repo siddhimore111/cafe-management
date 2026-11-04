@@ -316,5 +316,32 @@ export interface AuthUser {
   fullName: string;
   role: UserRole;
   businessId: number;
+  branchId?: number;
+}
+
+export interface CafeBranch {
+  id: number;
+  businessId: number;
+  branchName: string;
+  branchCode?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  phone?: string;
+  managerName?: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  createdAt?: string;
+}
+
+export interface CreateBranchRequest {
+  branchName: string;
+  branchCode?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  phone?: string;
+  managerName?: string;
+  adminUsername?: string;
+  adminPassword?: string;
 }
 

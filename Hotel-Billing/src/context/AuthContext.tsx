@@ -11,6 +11,8 @@ interface AuthContextType {
   register: (payload: RegisterPayload) => Promise<AuthResponse>;
   setSession: (user: User, business: Business, token: string) => void;
   logout: (clearIndustry?: boolean) => void;
+  selectedBranchId: number | null;
+  setSelectedBranchId: (id: number | null) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -27,8 +29,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('ajalkar_token'));
+  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(() => {
+    const saved = localStorage.getItem('ajalkar_selected_branch_id');
+    return saved ? parseInt(saved, 10) : null;
+  });
 
   useEffect(() => {
+    if (selectedBranchId !== null) {
+      localStorage.setItem('ajalkar_selected_branch_id', String(selectedBranchId));
+    } else {
+      localStorage.removeItem('ajalkar_selected_branch_id');
+    }
     if (user) {
       localStorage.setItem('ajalkar_user', JSON.stringify(user));
     }
@@ -174,7 +185,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, business, token, isAuthenticated: !!user, login, register, setSession, logout }}>
+    <AuthContext.Provider value={{ user, business, token, isAuthenticated: !!user, login, register, setSession, logout, selectedBranchId, setSelectedBranchId }}>
       {children}
     </AuthContext.Provider>
   );

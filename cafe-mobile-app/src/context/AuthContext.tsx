@@ -9,6 +9,9 @@ interface AuthContextType {
   token: string | null;
   loading: boolean;
   businessId: number;
+  branchId: number;
+  selectedBranchId: number | null; // null = all branches (Owner view)
+  setSelectedBranchId: (id: number | null) => void;
   login: (u: string, p: string) => Promise<boolean>;
   setSession: (u: AuthUser, token: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -20,6 +23,9 @@ const AuthContext = createContext<AuthContextType>({
   token: null,
   loading: true,
   businessId: 1,
+  branchId: 1,
+  selectedBranchId: null,
+  setSelectedBranchId: () => {},
   login: async () => false,
   setSession: async () => {},
   logout: async () => {},
@@ -30,6 +36,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
 
   const authenticateWithBackend = async () => {
     try {
@@ -120,6 +127,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         token,
         loading,
         businessId: user?.businessId || 1,
+        branchId: user?.branchId || 1,
+        selectedBranchId,
+        setSelectedBranchId,
         login,
         setSession,
         logout,

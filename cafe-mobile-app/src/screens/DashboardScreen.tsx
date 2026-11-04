@@ -12,7 +12,7 @@ import {
   Platform,
 } from 'react-native';
 import { BlurView, BlurTargetView } from 'expo-blur';
-import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle, Rect, Pattern, Text as SvgText } from 'react-native-svg';
 import { useAuth } from '../context/AuthContext';
 import {
   tableService,
@@ -39,6 +39,7 @@ import { DashboardSkeleton } from '../components/CafeSkeleton';
 import { CafeStatCard } from '../components/CafeStatCard';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING, TABLE_STATUS_COLOR } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
+import { LinearGradient as ExpoLinearGradient } from 'expo-linear-gradient';
 
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable } from '../components/GsapScreenWrapper';
@@ -258,6 +259,10 @@ export const DashboardScreen: React.FC = () => {
     return sevenDayTrend.reduce((sum, d) => sum + d.sales, 0);
   }, [sevenDayTrend]);
 
+  const sevenDayAvgRevenue = useMemo(() => {
+    return Math.round(sevenDayTotalRevenue / Math.max(sevenDayTrend.length, 1));
+  }, [sevenDayTotalRevenue, sevenDayTrend]);
+
   // ---------------------------------------------------------------------------
   // 7-DAY SALES TREND (Exact 1:1 with CafeDashboard.tsx)
   // ---------------------------------------------------------------------------
@@ -418,16 +423,6 @@ export const DashboardScreen: React.FC = () => {
                 color={isPrivacyMode ? COLORS.textOnPrimary : COLORS.primary}
               />
             </TouchableOpacity>
-
-            {/* Day Z-Report Button */}
-            <TouchableOpacity
-              onPress={() => setZReportModalVisible(true)}
-              style={styles.headerIconBtn}
-              activeOpacity={0.7}
-              accessibilityLabel="Day Z-Report"
-            >
-              <Feather name="file-text" size={17} color={COLORS.primary} />
-            </TouchableOpacity>
           </View>
         }
       />
@@ -440,110 +435,299 @@ export const DashboardScreen: React.FC = () => {
           >
           <GsapScreenWrapper duration={0.4} slideDistance={14}>
         {/* ========================================================================= */}
-        {/* 1. TOP 4 STAT KPI CARDS                                                    */}
+        {/* 1. OVERVIEW KPI HERO CARD (Dark Coffee Aesthetic Gradient)                   */}
         {/* ========================================================================= */}
         <GsapAnimatedItem index={0}>
-          <View style={styles.statGrid}>
-            <CafeStatCard
-              label="Today's Sales"
-              value={`₹${todaySales.toLocaleString('en-IN')}`}
-              iconName="trending-up"
-              subtitle={`${todayPayments.length} Settled Payments`}
-              variant="success"
-              onPress={() => setZReportModalVisible(true)}
-            />
-            <CafeStatCard
-              label="Completed Orders"
-              value={todayOrdersCount}
-              iconName="shopping-bag"
-              subtitle={`${orders.length} Total orders`}
-              variant="primary"
-              onPress={() => navigation.navigate('POS')}
-            />
-          </View>
+          <ExpoLinearGradient
+            colors={['#2D1C13', '#1A0E08']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.overviewCard, SHADOWS.card]}
+          >
+            <View style={styles.overviewHeader}>
+              <View style={styles.overviewTitleRow}>
+                <View style={styles.overviewTitleDot} />
+                <Text style={styles.overviewTitle}>Business Overview</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.overviewBadge}
+                activeOpacity={0.7}
+                onPress={() => setZReportModalVisible(true)}
+              >
+                <Text style={styles.overviewBadgeText}>Today</Text>
+                <Feather name="chevron-down" size={13} color="#C18553" />
+              </TouchableOpacity>
+            </View>
 
-          <View style={styles.statGrid}>
-            <CafeStatCard
-              label="Avg. Bill Value"
-              value={`₹${averageBillValue.toLocaleString('en-IN')}`}
-              iconName="credit-card"
-              subtitle="Per customer order"
-              variant="info"
-            />
-            <CafeStatCard
-              label="Pending KOTs"
-              value={pendingKOTCount}
-              iconName="clock"
-              subtitle="Live kitchen queue"
-              variant="warning"
-              onPress={() => navigation.navigate('Kitchen')}
-            />
-          </View>
+            <View style={styles.overviewMetricsRow}>
+              {/* Metric 1: Today's Sales */}
+              <TouchableOpacity
+                style={styles.metricColumn}
+                activeOpacity={0.75}
+                onPress={() => setZReportModalVisible(true)}
+              >
+                <Text style={styles.metricLabel} numberOfLines={1}>Today's Sales</Text>
+                <Text style={styles.metricValue} numberOfLines={1}>
+                  ₹{todaySales.toLocaleString('en-IN')}
+                </Text>
+                <View style={styles.metricFooter}>
+                  <Text style={styles.metricUnit} numberOfLines={1}>{todayPayments.length} paid</Text>
+                  <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(33, 134, 83, 0.22)' }]}>
+                    <Feather name="trending-up" size={13} color="#34D399" />
+                  </View>
+                </View>
+              </TouchableOpacity>
+
+              <View style={styles.metricDivider} />
+
+              {/* Metric 2: Completed Orders */}
+              <TouchableOpacity
+                style={styles.metricColumn}
+                activeOpacity={0.75}
+                onPress={() => navigation.navigate('POS')}
+              >
+                <Text style={styles.metricLabel} numberOfLines={1}>Orders</Text>
+                <Text style={styles.metricValue} numberOfLines={1}>
+                  {todayOrdersCount}
+                </Text>
+                <View style={styles.metricFooter}>
+                  <Text style={styles.metricUnit} numberOfLines={1}>total</Text>
+                  <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(193, 133, 83, 0.22)' }]}>
+                    <Feather name="shopping-bag" size={13} color="#E5A672" />
+                  </View>
+                </View>
+              </TouchableOpacity>
+
+              <View style={styles.metricDivider} />
+
+              {/* Metric 3: Average Bill Value */}
+              <View style={styles.metricColumn}>
+                <Text style={styles.metricLabel} numberOfLines={1}>Avg. Bill</Text>
+                <Text style={styles.metricValue} numberOfLines={1}>
+                  ₹{averageBillValue.toLocaleString('en-IN')}
+                </Text>
+                <View style={styles.metricFooter}>
+                  <Text style={styles.metricUnit} numberOfLines={1}>/ ticket</Text>
+                  <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(193, 133, 83, 0.22)' }]}>
+                    <Feather name="credit-card" size={13} color="#F3C298" />
+                  </View>
+                </View>
+              </View>
+            </View>
+          </ExpoLinearGradient>
         </GsapAnimatedItem>
 
-        {/* Quick Operations Hub */}
+        {/* ========================================================================= */}
+        {/* 2. CURRENT TABLE OCCUPANCY HERO CARD (Before Quick Access)                 */}
+        {/* ========================================================================= */}
         <GsapAnimatedItem index={1}>
-          <View style={styles.hubContainer}>
-            <Text style={styles.hubTitle}>Quick Operations</Text>
-            <View style={styles.hubGrid}>
-              <GsapPressable
-                style={[styles.hubCard, SHADOWS.card]}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate('Tables')}
+            style={[styles.occupancyBannerCard, SHADOWS.card]}
+          >
+            {(() => {
+              const displayOccupancy = Math.round(animOccupancy);
+              const circumference = 2 * Math.PI * 38; // r = 38 => ~238.76
+              const strokeOffset = circumference * (1 - Math.min(100, Math.max(0, animOccupancy)) / 100);
+
+              return (
+                <View style={styles.occupancyBannerInner}>
+                  {/* Left Column: Pill Tag, Big Title, Subtitle / Status */}
+                  <View style={styles.occupancyBannerLeft}>
+                    <View style={styles.occupancyTagPill}>
+                      <View style={styles.occupancyTagIconWrap}>
+                        <Feather name="zap" size={11} color="#C18553" />
+                      </View>
+                      <Text style={styles.occupancyTagText}>Live Floor</Text>
+                    </View>
+
+                    <Text style={styles.occupancyBannerTitle}>Table Occupancy</Text>
+
+                    <View style={styles.occupancyStatsRow}>
+                      <Text style={styles.occupancyStatsMain}>
+                        <Text style={styles.occupancyStatsBold}>{occupiedTables}</Text> of {totalTables} occupied
+                      </Text>
+                      <Text style={styles.occupancyStatsDot}>•</Text>
+                      <Text style={styles.occupancyStatsAvail}>
+                        {availableTables} free
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Right Column: Reference Thick Progress Ring with Inner White Circle */}
+                  <View style={styles.bannerGaugeWrap}>
+                    <Svg width={94} height={94} viewBox="0 0 100 100">
+                      {/* Background track circle */}
+                      <Circle
+                        cx="50"
+                        cy="50"
+                        r="38"
+                        stroke="#F6EDE2"
+                        strokeWidth="11"
+                        fill="none"
+                      />
+                      {/* Progress Arc */}
+                      <Circle
+                        cx="50"
+                        cy="50"
+                        r="38"
+                        stroke="#C18553"
+                        strokeWidth="11"
+                        fill="none"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={strokeOffset}
+                        strokeLinecap="round"
+                        transform="rotate(-90 50 50)"
+                      />
+                    </Svg>
+
+                    {/* Inner White Disc with Centered Metric and Subtitle */}
+                    <View style={styles.bannerGaugeCenterDisc}>
+                      <Text style={styles.bannerGaugeCenterValue}>{displayOccupancy}%</Text>
+                      <Text style={styles.bannerGaugeCenterLabel}>active</Text>
+                    </View>
+                  </View>
+                </View>
+              );
+            })()}
+          </TouchableOpacity>
+        </GsapAnimatedItem>
+
+        {/* Quick Access / Operations Hub (Reference Circular Icon Action Card) */}
+        <GsapAnimatedItem index={2}>
+          <View style={[styles.quickAccessCard, SHADOWS.card]}>
+            <Text style={styles.quickAccessTitle}>Quick Access</Text>
+            <View style={styles.quickAccessRow}>
+              {/* Action 1: Kitchen */}
+              <TouchableOpacity
+                style={styles.quickActionItem}
+                activeOpacity={0.7}
                 onPress={() => navigation.navigate('Kitchen')}
               >
-                <View style={[styles.hubIconWrap, { backgroundColor: COLORS.warningBg }]}>
-                  <Feather name="zap" size={20} color={COLORS.warning} />
+                <View style={[styles.quickIconCircle, { backgroundColor: '#F0F5FE' }]}>
+                  <Feather name="zap" size={20} color="#2563EB" />
                 </View>
-                <Text style={styles.hubCardTitle}>Kitchen</Text>
-                <Text style={styles.hubCardSub}>{kots.length} active KOTs</Text>
-              </GsapPressable>
+                <Text style={styles.quickActionLabel} numberOfLines={2}>
+                  Kitchen
+                </Text>
+              </TouchableOpacity>
 
-              <GsapPressable
-                style={[styles.hubCard, SHADOWS.card]}
+              {/* Action 2: Menu & Pricing */}
+              <TouchableOpacity
+                style={styles.quickActionItem}
+                activeOpacity={0.7}
                 onPress={() => navigation.navigate('MenuManagement')}
               >
-                <View style={[styles.hubIconWrap, { backgroundColor: COLORS.subtle }]}>
-                  <Feather name="coffee" size={20} color={COLORS.primary} />
+                <View style={[styles.quickIconCircle, { backgroundColor: '#F8F9FA' }]}>
+                  <Feather name="coffee" size={20} color="#475569" />
                 </View>
-                <Text style={styles.hubCardTitle}>Menu & Pricing</Text>
-                <Text style={styles.hubCardSub}>{menuItems.length} items</Text>
-              </GsapPressable>
+                <Text style={styles.quickActionLabel} numberOfLines={2}>
+                  Menu
+                </Text>
+              </TouchableOpacity>
 
-              <GsapPressable
-                style={[styles.hubCard, SHADOWS.card]}
+              {/* Action 3: Reports */}
+              <TouchableOpacity
+                style={styles.quickActionItem}
+                activeOpacity={0.7}
                 onPress={() => navigation.navigate('Reports')}
               >
-                <View style={[styles.hubIconWrap, { backgroundColor: COLORS.infoBg }]}>
-                  <Feather name="bar-chart-2" size={20} color={COLORS.info} />
+                <View style={[styles.quickIconCircle, { backgroundColor: '#F8F9FA' }]}>
+                  <Feather name="bar-chart-2" size={20} color="#475569" />
                 </View>
-                <Text style={styles.hubCardTitle}>Reports</Text>
-                <Text style={styles.hubCardSub}>GST & Sales</Text>
-              </GsapPressable>
+                <Text style={styles.quickActionLabel} numberOfLines={2}>
+                  Reports
+                </Text>
+              </TouchableOpacity>
+
+              {/* Action 4: Quick Z-Report */}
+              <TouchableOpacity
+                style={styles.quickActionItem}
+                activeOpacity={0.7}
+                onPress={() => setZReportModalVisible(true)}
+              >
+                <View style={[styles.quickIconCircle, { backgroundColor: '#F8F9FA' }]}>
+                  <Feather name="file-text" size={20} color="#475569" />
+                </View>
+                <Text style={styles.quickActionLabel} numberOfLines={2}>
+                  Z-Report
+                </Text>
+              </TouchableOpacity>
+
+              {/* Action 5: Multi-Branch Outlets */}
+              <TouchableOpacity
+                style={styles.quickActionItem}
+                activeOpacity={0.7}
+                onPress={() => navigation.navigate('BranchManagement')}
+              >
+                <View style={[styles.quickIconCircle, { backgroundColor: '#FAF0E4' }]}>
+                  <Feather name="git-branch" size={20} color={COLORS.primary} />
+                </View>
+                <Text style={styles.quickActionLabel} numberOfLines={2}>
+                  Outlets
+                </Text>
+              </TouchableOpacity>
+
+              {/* Action 6: Owner Suite */}
+              <TouchableOpacity
+                style={styles.quickActionItem}
+                activeOpacity={0.7}
+                onPress={() => navigation.navigate('OwnerDashboard')}
+              >
+                <View style={[styles.quickIconCircle, { backgroundColor: '#F0FDF4' }]}>
+                  <Feather name="bar-chart" size={20} color="#16A34A" />
+                </View>
+                <Text style={styles.quickActionLabel} numberOfLines={2}>
+                  Owner
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
         </GsapAnimatedItem>
 
         {/* ========================================================================= */}
-        {/* 2. 7-DAY SALES TREND SVG CHART (With Touch Scrub & Hover Callout)          */}
+        {/* 3. 7-DAY SALES TREND ANALYTICS PILL BAR CHART                             */}
         {/* ========================================================================= */}
-        <GsapAnimatedItem index={2}>
-          <View style={[styles.panelCard, SHADOWS.card]}>
+        <GsapAnimatedItem index={3}>
+          <View style={[styles.analyticsCard, SHADOWS.card]}>
             {(() => {
-              const activePoint = hoveredDayIndex !== null ? chartMath.points[hoveredDayIndex] : null;
+              const activeIndex = hoveredDayIndex;
+              const activeDay = activeIndex !== null ? sevenDayTrend[activeIndex] : null;
+              const peak = Math.max(...sevenDayTrend.map((d) => d.sales), 0);
+              const maxSales = peak > 0 ? peak : 1000;
+              const chartWidth = SCREEN_WIDTH - 64; // card padding accounted for
+              const chartHeight = 160;
+              const count = sevenDayTrend.length; // 7 days
+              const barWidth = 24;
+              const totalBarsWidth = count * barWidth;
+              const availableSpacing = chartWidth - totalBarsWidth;
+              const spacing = availableSpacing / (count + 1);
+
               return (
                 <>
-                  <View style={styles.panelHeader}>
-                    <View style={styles.panelTitleRow}>
-                      <Feather name="calendar" size={16} color={COLORS.primary} />
-                      <Text style={styles.panelTitle}>7-Day Sales Trend</Text>
+                  <View style={styles.analyticsHeader}>
+                    <View>
+                      <Text style={styles.analyticsTitle}>Sales Analytics</Text>
+                      <Text style={styles.analyticsSubtitle}>
+                        Average per day{' '}
+                        <Text style={styles.analyticsSubtitleBold}>
+                          ₹{sevenDayAvgRevenue.toLocaleString('en-IN')}
+                        </Text>
+                      </Text>
                     </View>
-                    {activePoint ? (
-                      <View style={styles.panelTagActive}>
-                        <Text style={styles.panelTagActiveText}>
-                          {activePoint.day.dayLabel}: ₹{activePoint.day.sales.toLocaleString('en-IN')}
+                    {activeDay ? (
+                      <View style={styles.analyticsBadgeActive}>
+                        <Text style={styles.analyticsBadgeActiveText}>
+                          {activeDay.dayLabel}: ₹{activeDay.sales.toLocaleString('en-IN')}
                         </Text>
                       </View>
                     ) : (
-                      <Text style={styles.panelTag}>₹{sevenDayTotalRevenue.toLocaleString('en-IN')}</Text>
+                      <View style={styles.analyticsBadge}>
+                        <Text style={styles.analyticsBadgeText}>
+                          ₹{sevenDayTotalRevenue.toLocaleString('en-IN')}
+                        </Text>
+                      </View>
                     )}
                   </View>
 
@@ -556,105 +740,105 @@ export const DashboardScreen: React.FC = () => {
                     onResponderRelease={handleChartRelease}
                     onResponderTerminate={handleChartRelease}
                   >
-                    <Svg width={SCREEN_WIDTH - 64} height={130} viewBox={`0 0 ${SCREEN_WIDTH - 64} 130`}>
+                    <Svg width={chartWidth} height={chartHeight} viewBox={`0 0 ${chartWidth} ${chartHeight}`}>
                       <Defs>
-                        <LinearGradient id="salesGrad" x1="0" y1="0" x2="0" y2="1">
-                          <Stop offset="0%" stopColor={COLORS.primary} stopOpacity="0.35" />
-                          <Stop offset="90%" stopColor={COLORS.primary} stopOpacity="0.02" />
-                          <Stop offset="100%" stopColor={COLORS.primary} stopOpacity="0.0" />
+                        {/* Diagonal Cross-Hatch Texture matching reference */}
+                        <Pattern
+                          id="diagonalHatch"
+                          width="6"
+                          height="6"
+                          patternTransform="rotate(45 0 0)"
+                          patternUnits="userSpaceOnUse"
+                        >
+                          <Line x1="0" y1="0" x2="0" y2="6" stroke="#4A3427" strokeWidth="1.6" />
+                        </Pattern>
+                        <LinearGradient id="activeBarGrad" x1="0" y1="0" x2="0" y2="1">
+                          <Stop offset="0%" stopColor="#C18553" stopOpacity="1" />
+                          <Stop offset="100%" stopColor="#8C5B3D" stopOpacity="1" />
                         </LinearGradient>
                       </Defs>
 
-                      {/* Gridlines */}
-                      <Line x1="10" y1="20" x2={SCREEN_WIDTH - 74} y2="20" stroke={COLORS.subtle} strokeDasharray="3 3" />
-                      <Line x1="10" y1="70" x2={SCREEN_WIDTH - 74} y2="70" stroke={COLORS.subtle} strokeDasharray="3 3" />
-                      <Line x1="10" y1="120" x2={SCREEN_WIDTH - 74} y2="120" stroke={COLORS.border} />
+                      {/* Subtle dotted horizontal guide lines */}
+                      <Line x1="0" y1="20" x2={chartWidth} y2="20" stroke="#F1E3D4" strokeDasharray="3 4" strokeWidth="1" />
+                      <Line x1="0" y1="65" x2={chartWidth} y2="65" stroke="#F1E3D4" strokeDasharray="3 4" strokeWidth="1" />
+                      <Line x1="0" y1="110" x2={chartWidth} y2="110" stroke="#F1E3D4" strokeDasharray="3 4" strokeWidth="1" />
+                      <Line x1="0" y1="156" x2={chartWidth} y2="156" stroke="#EEDFCF" strokeWidth="1" />
 
-                      {/* Area & Line */}
-                      <Path d={chartMath.areaD} fill="url(#salesGrad)" />
-                      <Path d={chartMath.curveD} fill="none" stroke={COLORS.primary} strokeWidth="2.8" />
+                      {/* Pill Bars */}
+                      {sevenDayTrend.map((d, i) => {
+                        const isHovered = activeIndex === i;
+                        const isToday = i === sevenDayTrend.length - 1;
+                        const ratio = Math.max(0.12, Math.min(1, d.sales / maxSales));
+                        const animatedRatio = ratio * Math.min(1, Math.max(0.1, chartAnim));
+                        const maxBarHeight = 130;
+                        const barHeight = Math.max(barWidth, animatedRatio * maxBarHeight);
+                        const x = spacing + i * (barWidth + spacing);
+                        const y = 156 - barHeight;
+                        const pillRadius = barWidth / 2;
 
-                      {/* Interactive Vertical Guide Line on Hover / Scrub */}
-                      {activePoint && (
-                        <Line
-                          x1={activePoint.x}
-                          y1={14}
-                          x2={activePoint.x}
-                          y2={120}
-                          stroke={COLORS.primary}
-                          strokeWidth="1.5"
-                          strokeDasharray="3 3"
-                          opacity={0.8}
-                        />
-                      )}
-
-                      {/* Data Dots with dynamic scale */}
-                      {chartMath.points.map((pt, i) => {
-                        const isHovered = hoveredDayIndex === i;
                         return (
                           <React.Fragment key={i}>
+                            {/* Base dark solid rounded pill */}
+                            <Rect
+                              x={x}
+                              y={y}
+                              width={barWidth}
+                              height={barHeight}
+                              rx={pillRadius}
+                              ry={pillRadius}
+                              fill={isHovered ? 'url(#activeBarGrad)' : '#2D2018'}
+                            />
+                            {/* Pattern overlay for diagonal hatch texture */}
+                            <Rect
+                              x={x}
+                              y={y}
+                              width={barWidth}
+                              height={barHeight}
+                              rx={pillRadius}
+                              ry={pillRadius}
+                              fill="url(#diagonalHatch)"
+                              opacity={isHovered ? 0.35 : 0.75}
+                            />
+                            {/* Hover highlight border */}
                             {isHovered && (
-                              <Circle
-                                cx={pt.x}
-                                cy={pt.y}
-                                r={9}
-                                fill={COLORS.primary}
-                                opacity={0.25}
+                              <Rect
+                                x={x - 1}
+                                y={y - 1}
+                                width={barWidth + 2}
+                                height={barHeight + 2}
+                                rx={pillRadius + 1}
+                                ry={pillRadius + 1}
+                                fill="none"
+                                stroke="#C18553"
+                                strokeWidth="1.8"
                               />
                             )}
-                            <Circle
-                              cx={pt.x}
-                              cy={pt.y}
-                              r={isHovered ? 5.2 : 3.5 * Math.min(1, Math.max(0, chartAnim))}
-                              fill={COLORS.primary}
-                              stroke={COLORS.surface}
-                              strokeWidth={isHovered ? 2 : 1.5}
-                            />
                           </React.Fragment>
                         );
                       })}
-
-                      {/* Floating Tooltip Bubble on Hover / Scrub */}
-                      {activePoint && (
-                        <>
-                          <Rect
-                            x={Math.max(6, Math.min(SCREEN_WIDTH - 146, activePoint.x - 38))}
-                            y={Math.max(2, activePoint.y - 30)}
-                            width={76}
-                            height={22}
-                            rx={11}
-                            fill={COLORS.primary}
-                            stroke={COLORS.surface}
-                            strokeWidth="1.5"
-                          />
-                          <SvgText
-                            x={Math.max(6, Math.min(SCREEN_WIDTH - 146, activePoint.x - 38)) + 38}
-                            y={Math.max(2, activePoint.y - 30) + 15}
-                            textAnchor="middle"
-                            fontSize="10"
-                            fontWeight="800"
-                            fill={COLORS.textOnPrimary}
-                          >
-                            {`₹${activePoint.day.sales.toLocaleString('en-IN')}`}
-                          </SvgText>
-                        </>
-                      )}
                     </Svg>
 
-                    {/* X-Axis Day Labels */}
-                    <View style={styles.chartLabelsRow}>
+                    {/* X-Axis Day Labels aligned below bars */}
+                    <View style={[styles.chartLabelsRow, { paddingHorizontal: spacing }]}>
                       {sevenDayTrend.map((d, i) => {
-                        const isHovered = hoveredDayIndex === i;
+                        const isHovered = activeIndex === i;
+                        const isToday = i === sevenDayTrend.length - 1;
                         return (
-                          <Text
+                          <TouchableOpacity
                             key={i}
-                            style={[
-                              styles.chartDayText,
-                              isHovered && styles.chartDayTextActive,
-                            ]}
+                            activeOpacity={0.7}
+                            onPress={() => setHoveredDayIndex(i)}
+                            style={{ width: barWidth, alignItems: 'center' }}
                           >
-                            {d.dayLabel}
-                          </Text>
+                            <Text
+                              style={[
+                                styles.analyticsDayText,
+                                (isHovered || isToday) && styles.analyticsDayTextActive,
+                              ]}
+                            >
+                              {d.dayLabel}
+                            </Text>
+                          </TouchableOpacity>
                         );
                       })}
                     </View>
@@ -766,93 +950,6 @@ export const DashboardScreen: React.FC = () => {
                 );
               })
             )}
-          </View>
-        </GsapAnimatedItem>
-
-        {/* ========================================================================= */}
-        {/* 5. CURRENT TABLE OCCUPANCY GAUGE & METRICS                                 */}
-        {/* ========================================================================= */}
-        <GsapAnimatedItem index={5}>
-          <View style={[styles.panelCard, SHADOWS.card]}>
-            {(() => {
-              const displayOccupancy = Math.round(animOccupancy);
-              const currentGaugeColor =
-                displayOccupancy > 80
-                  ? COLORS.error
-                  : displayOccupancy > 50
-                  ? COLORS.warning
-                  : COLORS.success;
-              const strokeOffset = 251.2 * (1 - Math.min(100, Math.max(0, animOccupancy)) / 100);
-
-              return (
-                <>
-                  <View style={styles.panelHeader}>
-                    <View style={styles.panelTitleRow}>
-                      <Feather name="grid" size={16} color={COLORS.primary} />
-                      <Text style={styles.panelTitle}>Table Occupancy</Text>
-                    </View>
-                    <Text
-                      style={[
-                        styles.panelTag,
-                        {
-                          color: currentGaugeColor,
-                        },
-                      ]}
-                    >
-                      {displayOccupancy}% Occupied
-                    </Text>
-                  </View>
-
-                  <View style={styles.occupancyRow}>
-                    {/* Circular Gauge */}
-                    <View style={styles.gaugeBox}>
-                      <Svg width={96} height={96} viewBox="0 0 100 100">
-                        <Circle cx="50" cy="50" r="40" stroke={COLORS.subtle} strokeWidth="10" fill="none" />
-                        <Circle
-                          cx="50"
-                          cy="50"
-                          r="40"
-                          stroke={currentGaugeColor}
-                          strokeWidth="10"
-                          fill="none"
-                          strokeDasharray="251.2"
-                          strokeDashoffset={strokeOffset}
-                          strokeLinecap="round"
-                        />
-                      </Svg>
-                      <View style={styles.gaugeCenter}>
-                        <Text style={styles.gaugePct}>{displayOccupancy}%</Text>
-                        <Text style={styles.gaugeSub}>Floor</Text>
-                      </View>
-                    </View>
-
-                    {/* Metrics Breakdown Pills */}
-                    <View style={styles.occupancyPills}>
-                      <View style={styles.occPill}>
-                        <View style={[styles.occDot, { backgroundColor: COLORS.warning }]} />
-                        <Text style={styles.occLabel}>Occupied:</Text>
-                        <Text style={[styles.occVal, { color: COLORS.warning }]}>{occupiedTables} tables</Text>
-                      </View>
-                      <View style={styles.occPill}>
-                        <View style={[styles.occDot, { backgroundColor: COLORS.success }]} />
-                        <Text style={styles.occLabel}>Available:</Text>
-                        <Text style={[styles.occVal, { color: COLORS.success }]}>{availableTables} tables</Text>
-                      </View>
-                      <View style={styles.occPill}>
-                        <View style={[styles.occDot, { backgroundColor: COLORS.info }]} />
-                        <Text style={styles.occLabel}>Reserved:</Text>
-                        <Text style={[styles.occVal, { color: COLORS.info }]}>{reservedTables} tables</Text>
-                      </View>
-                      <View style={styles.occPill}>
-                        <View style={[styles.occDot, { backgroundColor: COLORS.secondary }]} />
-                        <Text style={styles.occLabel}>Total Capacity:</Text>
-                        <Text style={styles.occVal}>{totalTables} tables</Text>
-                      </View>
-                    </View>
-                  </View>
-                </>
-              );
-            })()}
           </View>
         </GsapAnimatedItem>
         </GsapScreenWrapper>
@@ -1054,54 +1151,213 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#94A3B8',
   },
+  overviewCard: {
+    borderRadius: RADIUS.xl,
+    paddingHorizontal: 18,
+    paddingTop: 20,
+    paddingBottom: 22,
+    marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: '#4A3326', // subtle dark coffee border
+    overflow: 'hidden',
+  },
+  overviewHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  overviewTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  overviewTitleDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#C18553',
+  },
+  overviewTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFF8F0', // warm light cream text
+    letterSpacing: -0.2,
+  },
+  overviewBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 248, 240, 0.08)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(193, 133, 83, 0.35)',
+  },
+  overviewBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#E8CFB8',
+  },
+  overviewMetricsRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    paddingVertical: 4,
+  },
+  metricColumn: {
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  metricDivider: {
+    width: 1,
+    backgroundColor: 'rgba(238, 223, 207, 0.12)',
+    marginHorizontal: 12,
+    alignSelf: 'stretch',
+  },
+  metricLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#BFA898', // soft muted warm cream
+    marginBottom: 10,
+  },
+  metricValue: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#FFF8F0', // crisp white-cream
+    letterSpacing: -0.5,
+    marginBottom: 14,
+  },
+  metricFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 32,
+  },
+  metricUnit: {
+    fontSize: 11,
+    color: '#8E7363', // warm secondary
+    fontWeight: '500',
+    flex: 1,
+    paddingRight: 4,
+  },
+  metricIconCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 0.5,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+  },
   statGrid: {
     flexDirection: 'row',
     marginBottom: SPACING.xs,
   },
-  hubContainer: {
-    marginTop: SPACING.sm,
-    marginBottom: SPACING.md,
-  },
-  hubTitle: {
-    fontSize: FONT_SIZES.xs + 1,
-    fontWeight: '800',
-    color: COLORS.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: SPACING.xs,
-  },
-  hubGrid: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  hubCard: {
-    flex: 1,
+  quickAccessCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.sm + 2,
-    alignItems: 'center',
+    borderRadius: RADIUS.xl,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 18,
+    marginBottom: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  hubIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: RADIUS.pill,
+  quickAccessTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 16,
+    letterSpacing: -0.2,
+  },
+  quickAccessRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+  },
+  quickActionItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  quickIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
   },
-  hubCardTitle: {
-    fontSize: 11,
-    fontWeight: '800',
+  quickActionLabel: {
+    fontSize: 12,
+    fontWeight: '600',
     color: COLORS.textPrimary,
     textAlign: 'center',
+    lineHeight: 16,
   },
-  hubCardSub: {
-    fontSize: 9,
+  analyticsCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: SPACING.md,
+  },
+  analyticsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: SPACING.lg,
+  },
+  analyticsTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+    letterSpacing: -0.2,
+  },
+  analyticsSubtitle: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginTop: 4,
+  },
+  analyticsSubtitleBold: {
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  analyticsBadge: {
+    backgroundColor: COLORS.subtle,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  analyticsBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
+  analyticsBadgeActive: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+  },
+  analyticsBadgeActiveText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.textOnPrimary,
+  },
+  analyticsDayText: {
+    fontSize: 11,
+    fontWeight: '500',
     color: COLORS.textPlaceholder,
     textAlign: 'center',
-    marginTop: 2,
+  },
+  analyticsDayTextActive: {
+    fontWeight: '800',
+    color: COLORS.textPrimary,
   },
   panelCard: {
     backgroundColor: COLORS.surface,
@@ -1296,52 +1552,112 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: 2,
   },
-  occupancyRow: {
+  occupancyBannerCard: {
+    backgroundColor: COLORS.surface, // Clean pure white like Quick Access
+    borderRadius: RADIUS.xl,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: SPACING.md,
+  },
+  occupancyBannerInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.lg,
+    justifyContent: 'space-between',
   },
-  gaugeBox: {
-    position: 'relative',
+  occupancyBannerLeft: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  occupancyTagPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.subtle,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+    gap: 5,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  occupancyTagIconWrap: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  gaugeCenter: {
-    position: 'absolute',
-    alignItems: 'center',
+  occupancyTagText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#332218',
   },
-  gaugePct: {
-    fontSize: FONT_SIZES.md,
+  occupancyBannerTitle: {
+    fontSize: 19,
     fontWeight: '800',
-    color: COLORS.textPrimary,
+    color: '#332218',
+    letterSpacing: -0.4,
+    marginBottom: 6,
   },
-  gaugeSub: {
-    fontSize: 9,
-    color: COLORS.textPlaceholder,
-  },
-  occupancyPills: {
-    flex: 1,
-    gap: 6,
-  },
-  occPill: {
+  occupancyStatsRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 6,
   },
-  occDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+  occupancyStatsMain: {
+    fontSize: 12,
+    color: '#7B6252',
   },
-  occLabel: {
-    fontSize: FONT_SIZES.xs,
-    color: COLORS.textSecondary,
-    flex: 1,
+  occupancyStatsBold: {
+    fontWeight: '800',
+    color: '#C18553',
   },
-  occVal: {
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
+  occupancyStatsDot: {
+    fontSize: 12,
+    color: '#9E8575',
+  },
+  occupancyStatsAvail: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#218653',
+  },
+  bannerGaugeWrap: {
+    position: 'relative',
+    width: 94,
+    height: 94,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bannerGaugeCenterDisc: {
+    position: 'absolute',
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#F6EDE2',
+    shadowColor: '#332218',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  bannerGaugeCenterValue: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#332218',
+  },
+  bannerGaugeCenterLabel: {
+    fontSize: 9,
+    fontWeight: '600',
+    color: '#9E8575',
+    marginTop: -1,
   },
   modalOverlay: {
     flex: 1,

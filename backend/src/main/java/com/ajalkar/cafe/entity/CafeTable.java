@@ -20,6 +20,10 @@ public class CafeTable {
     @Column(nullable = false)
     private Long businessId;
 
+    @Column(name = "branch_id")
+    @Builder.Default
+    private Long branchId = 1L;
+
     @Column(nullable = false)
     private String tableNumber;
 

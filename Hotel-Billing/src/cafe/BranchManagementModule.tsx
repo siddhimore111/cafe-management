@@ -1,0 +1,423 @@
+import React, { useState, useEffect } from 'react';
+import { branchService } from '../services/branchService';
+import { CafeBranch, CreateBranchRequest } from '../types';
+import { useAuth } from '../context/AuthContext';
+import {
+  GitBranch,
+  Plus,
+  MapPin,
+  Phone,
+  User as UserIcon,
+  CheckCircle2,
+  XCircle,
+  X,
+  Building2,
+  ShieldCheck,
+  Search,
+} from 'lucide-react';
+
+export const BranchManagementModule: React.FC = () => {
+  const { business } = useAuth();
+  const businessId = business?.id || 1;
+
+  const [branches, setBranches] = useState<CafeBranch[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Modal
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [form, setForm] = useState<CreateBranchRequest>({
+    branchName: '',
+    branchCode: '',
+    address: '',
+    city: 'Pune',
+    state: 'Maharashtra',
+    phone: '',
+    managerName: '',
+    adminUsername: '',
+    adminPassword: '',
+  });
+
+  const loadBranches = async () => {
+    try {
+      setLoading(true);
+      const res = await branchService.getBranches(businessId);
+      if (res?.data) {
+        setBranches(res.data);
+      }
+    } catch (err) {
+      console.error('Failed to load branches', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadBranches();
+  }, [businessId]);
+
+  const handleCreateBranch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.branchName.trim()) {
+      setErrorMsg('Branch name is required');
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setErrorMsg('');
+      const res = await branchService.createBranch(businessId, form);
+      if (res.success) {
+        setIsModalOpen(false);
+        setForm({
+          branchName: '',
+          branchCode: '',
+          address: '',
+          city: 'Pune',
+          state: 'Maharashtra',
+          phone: '',
+          managerName: '',
+          adminUsername: '',
+          adminPassword: '',
+        });
+        await loadBranches();
+      } else {
+        setErrorMsg(res.message || 'Failed to create branch');
+      }
+    } catch (err: any) {
+      setErrorMsg(err.response?.data?.message || 'Server error creating branch');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggleStatus = async (branch: CafeBranch) => {
+    const next = branch.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    try {
+      await branchService.toggleBranchStatus(branch.id, next, businessId);
+      await loadBranches();
+    } catch (err) {
+      console.error('Error toggling branch status', err);
+    }
+  };
+
+  const filteredBranches = branches.filter((b) =>
+    b.branchName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (b.city && b.city.toLowerCase().includes(searchQuery.toLowerCase())) ||
+    (b.branchCode && b.branchCode.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
+
+  return (
+    <div className="cafe-page-container" style={{ padding: '24px 32px', maxWidth: '1400px', margin: '0 auto' }}>
+      {/* Top Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#FAF0E4', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <GitBranch size={20} color="#C18553" />
+            </div>
+            <div>
+              <h1 style={{ fontSize: '1.45rem', fontWeight: 700, color: '#332218', margin: 0 }}>
+                Cafe Outlets & Branch Management
+              </h1>
+              <p style={{ fontSize: '0.86rem', color: '#7B6252', margin: '3px 0 0' }}>
+                Multi-outlet operations, physical locations and assigned branch credentials
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ background: '#FAF0E4', border: '1px solid #EEDFCF', padding: '6px 14px', borderRadius: '20px', fontSize: '0.82rem', fontWeight: 600, color: '#8C5B3D' }}>
+            Plan Limit: {branches.length} / 10 Outlets Active
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsModalOpen(true)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              backgroundColor: '#C18553',
+              color: '#FFFFFF',
+              border: 'none',
+              padding: '9px 18px',
+              borderRadius: '8px',
+              fontWeight: 600,
+              fontSize: '0.88rem',
+              cursor: 'pointer',
+              boxShadow: '0 2px 4px rgba(193, 133, 83, 0.25)',
+            }}
+          >
+            <Plus size={16} />
+            <span>Add New Outlet</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Search Bar */}
+      <div style={{ display: 'flex', alignItems: 'center', background: '#FFFFFF', border: '1px solid #EEDFCF', borderRadius: '10px', padding: '8px 14px', marginBottom: '24px', maxWidth: '420px' }}>
+        <Search size={16} color="#9E8575" style={{ marginRight: '8px' }} />
+        <input
+          type="text"
+          placeholder="Search by branch name, code or city..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.88rem', color: '#332218' }}
+        />
+      </div>
+
+      {/* Outlets Grid */}
+      {loading ? (
+        <div style={{ padding: '60px 0', textAlign: 'center', color: '#9E8575' }}>
+          Loading cafe branches...
+        </div>
+      ) : filteredBranches.length === 0 ? (
+        <div style={{ padding: '60px 0', textAlign: 'center', background: '#FFFFFF', borderRadius: '12px', border: '1px dashed #EEDFCF' }}>
+          <Building2 size={40} color="#D8C4B4" style={{ marginBottom: '12px' }} />
+          <h3 style={{ fontSize: '1.1rem', color: '#332218', margin: 0 }}>No Outlets Found</h3>
+          <p style={{ fontSize: '0.85rem', color: '#7B6252', marginTop: '6px' }}>Click "Add New Outlet" to provision your first cafe branch location.</p>
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
+          {filteredBranches.map((branch) => {
+            const isActive = branch.status === 'ACTIVE';
+            return (
+              <div
+                key={branch.id}
+                style={{
+                  background: '#FFFFFF',
+                  borderRadius: '14px',
+                  border: '1px solid #EEDFCF',
+                  padding: '20px',
+                  boxShadow: '0 2px 6px rgba(51, 34, 24, 0.04)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
+                    <div>
+                      <h3 style={{ fontSize: '1.12rem', fontWeight: 700, color: '#332218', margin: 0 }}>
+                        {branch.branchName}
+                      </h3>
+                      <span style={{ fontSize: '0.78rem', color: '#8C5B3D', background: '#FAF0E4', padding: '2px 8px', borderRadius: '6px', fontWeight: 600, display: 'inline-block', marginTop: '4px' }}>
+                        {branch.branchCode || `OUTLET-${branch.id}`}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStatus(branch)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: '4px 10px',
+                        borderRadius: '20px',
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        backgroundColor: isActive ? '#EDF5EE' : '#F3F4F6',
+                        color: isActive ? '#218653' : '#6B7280',
+                      }}
+                    >
+                      {isActive ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+                      <span>{branch.status}</span>
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.84rem', color: '#7B6252' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <MapPin size={15} color="#9E8575" />
+                      <span>{branch.address ? `${branch.address}, ` : ''}{branch.city || 'Pune'}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <UserIcon size={15} color="#9E8575" />
+                      <span>Manager: <strong style={{ color: '#332218' }}>{branch.managerName || 'Assigned Branch Lead'}</strong></span>
+                    </div>
+
+                    {branch.phone && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <Phone size={15} color="#9E8575" />
+                        <span>{branch.phone}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ borderTop: '1px solid #F6EDE2', marginTop: '16px', paddingTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', color: '#9E8575' }}>
+                  <span>Created: {branch.createdAt ? new Date(branch.createdAt).toLocaleDateString('en-IN') : 'HQ Default'}</span>
+                  <span style={{ color: '#C18553', fontWeight: 600 }}>Active Database Scope</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add Branch Modal */}
+      {isModalOpen && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(51, 34, 24, 0.45)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999 }}>
+          <div style={{ background: '#FFFFFF', borderRadius: '16px', width: '92%', maxWidth: '540px', padding: '24px 28px', boxShadow: '0 12px 32px rgba(51, 34, 24, 0.18)', border: '1px solid #EEDFCF' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Building2 size={20} color="#C18553" />
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#332218', margin: 0 }}>Add New Cafe Outlet</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9E8575' }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {errorMsg && (
+              <div style={{ background: '#FDF0EE', border: '1px solid #F8CAC4', color: '#C74646', padding: '8px 12px', borderRadius: '8px', fontSize: '0.84rem', marginBottom: '14px' }}>
+                {errorMsg}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateBranch} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#7B6252', marginBottom: '4px' }}>
+                  Branch Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. FC Road Cafe Outlet"
+                  value={form.branchName}
+                  onChange={(e) => setForm({ ...form, branchName: e.target.value })}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #EEDFCF', fontSize: '0.88rem', outline: 'none' }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#7B6252', marginBottom: '4px' }}>
+                    Branch Code
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. FCR-01"
+                    value={form.branchCode}
+                    onChange={(e) => setForm({ ...form, branchCode: e.target.value })}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #EEDFCF', fontSize: '0.88rem', outline: 'none' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#7B6252', marginBottom: '4px' }}>
+                    City
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Pune"
+                    value={form.city}
+                    onChange={(e) => setForm({ ...form, city: e.target.value })}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #EEDFCF', fontSize: '0.88rem', outline: 'none' }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#7B6252', marginBottom: '4px' }}>
+                  Address
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. 102, Deccan Gymkhana"
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #EEDFCF', fontSize: '0.88rem', outline: 'none' }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#7B6252', marginBottom: '4px' }}>
+                    Manager Name
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Amit Sharma"
+                    value={form.managerName}
+                    onChange={(e) => setForm({ ...form, managerName: e.target.value })}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #EEDFCF', fontSize: '0.88rem', outline: 'none' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#7B6252', marginBottom: '4px' }}>
+                    Contact Phone
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="9876543210"
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #EEDFCF', fontSize: '0.88rem', outline: 'none' }}
+                  />
+                </div>
+              </div>
+
+              {/* Branch Admin Credentials Card */}
+              <div style={{ background: '#FAF0E4', borderRadius: '10px', padding: '12px 14px', border: '1px solid #EEDFCF', marginTop: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px' }}>
+                  <ShieldCheck size={16} color="#8C5B3D" />
+                  <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#332218' }}>Provision Branch Admin Login</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.74rem', color: '#7B6252', marginBottom: '3px' }}>Username</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. fcroad_admin"
+                      value={form.adminUsername}
+                      onChange={(e) => setForm({ ...form, adminUsername: e.target.value })}
+                      style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #EEDFCF', fontSize: '0.82rem', background: '#FFFFFF' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.74rem', color: '#7B6252', marginBottom: '3px' }}>Initial Password</label>
+                    <input
+                      type="password"
+                      placeholder="Branch@123"
+                      value={form.adminPassword}
+                      onChange={(e) => setForm({ ...form, adminPassword: e.target.value })}
+                      style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #EEDFCF', fontSize: '0.82rem', background: '#FFFFFF' }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  style={{ padding: '9px 16px', borderRadius: '8px', border: '1px solid #EEDFCF', background: '#FFFFFF', color: '#7B6252', cursor: 'pointer', fontSize: '0.88rem' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  style={{ padding: '9px 20px', borderRadius: '8px', border: 'none', background: '#C18553', color: '#FFFFFF', fontWeight: 600, cursor: 'pointer', fontSize: '0.88rem' }}
+                >
+                  {saving ? 'Creating...' : 'Create Outlet'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

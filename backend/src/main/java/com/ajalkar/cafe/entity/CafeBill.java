@@ -26,6 +26,10 @@ public class CafeBill {
     @Builder.Default
     private Long businessId = 1L;
 
+    @Column(name = "branch_id")
+    @Builder.Default
+    private Long branchId = 1L;
+
     @Column(nullable = false, unique = true)
     private String billNumber;
 

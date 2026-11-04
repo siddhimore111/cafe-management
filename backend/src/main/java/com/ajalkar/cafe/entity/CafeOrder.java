@@ -29,6 +29,10 @@ public class CafeOrder {
     @Column(nullable = false)
     private Long businessId;
 
+    @Column(name = "branch_id")
+    @Builder.Default
+    private Long branchId = 1L;
+
     private Long tableId;
     private String tableNumber;
 
