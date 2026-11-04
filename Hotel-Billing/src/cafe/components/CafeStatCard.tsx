@@ -54,8 +54,8 @@ const VARIANT_COLORS: Record<
     bg: '#FFFFFF',
     text: 'var(--apple-text-primary, #332218)',
     border: 'var(--apple-border, #EEDFCF)',
-    iconBg: '#F3E8FF',
-    iconColor: '#7E22CE',
+    iconBg: '#F5ECE3',
+    iconColor: '#8C5B3D',
   },
   teal: {
     bg: '#FFFFFF',

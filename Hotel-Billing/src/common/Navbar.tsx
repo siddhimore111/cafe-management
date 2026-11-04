@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { isOwnerUser } from '../routes/OwnerGuard';
 import { branchService } from '../services/branchService';
 import { CafeBranch } from '../types';
 import { useIndustry } from '../context/IndustryContext';
@@ -548,8 +549,141 @@ export const Navbar: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. RIGHT SIDE: Bell with badge, Profile box, Logout */}
-      <div className="navbar-right" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+      {/* 2. RIGHT SIDE: Top Badges, Dropdowns, Bell, Profile box, Logout (Image 1 reference) */}
+      <div className="navbar-right" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        {/* Trial Pill */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            background: '#FEF3C7',
+            border: '1px solid #FDE68A',
+            padding: '5px 10px',
+            borderRadius: '8px',
+            fontSize: '0.78rem',
+            fontWeight: 600,
+            color: '#92400E',
+          }}
+        >
+          <span style={{ color: '#D97706' }}>⚡</span>
+          <span>28 Days Free Trial • 21 Days Left</span>
+          <button
+            type="button"
+            onClick={() => navigate('/hotel/subscription')}
+            style={{
+              background: '#D97706',
+              color: '#FFFFFF',
+              border: 'none',
+              padding: '2px 7px',
+              borderRadius: '5px',
+              fontSize: '0.70rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              marginLeft: '2px',
+            }}
+          >
+            Renew
+          </button>
+        </div>
+
+        {/* Branch Switcher Dropdown */}
+        <div style={{ position: 'relative' }}>
+          <button
+            type="button"
+            onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: '#FEF3C7',
+              border: '1px solid #FCD34D',
+              padding: '6px 11px',
+              borderRadius: '8px',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              color: '#92400E',
+              cursor: 'pointer',
+            }}
+          >
+            <Building2 size={13} color="#D97706" />
+            <span>{branches.find((b) => b.id === selectedBranchId)?.branchName || 'Main Branch'}</span>
+            <ChevronDown size={12} color="#92400E" />
+          </button>
+          {isBranchDropdownOpen && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 6px)',
+                right: 0,
+                background: '#FFFFFF',
+                borderRadius: '10px',
+                border: '1px solid #E2E8F0',
+                boxShadow: '0 10px 25px rgba(0,0,0,0.12)',
+                width: '220px',
+                zIndex: 100,
+                overflow: 'hidden',
+              }}
+            >
+              <div style={{ padding: '8px 12px', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontSize: '0.72rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
+                Select Active Outlet
+              </div>
+              <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
+                {branches.length === 0 ? (
+                  <div style={{ padding: '10px 12px', fontSize: '0.80rem', color: '#64748B' }}>
+                    Main Branch (Default)
+                  </div>
+                ) : (
+                  branches.map((b) => (
+                    <div
+                      key={b.id}
+                      onClick={() => {
+                        setSelectedBranchId(b.id);
+                        setIsBranchDropdownOpen(false);
+                        window.location.reload();
+                      }}
+                      style={{
+                        padding: '9px 12px',
+                        cursor: 'pointer',
+                        fontSize: '0.82rem',
+                        fontWeight: selectedBranchId === b.id ? 700 : 500,
+                        color: selectedBranchId === b.id ? '#2563EB' : '#1E293B',
+                        background: selectedBranchId === b.id ? '#EFF6FF' : 'transparent',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#F8FAFC')}
+                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = selectedBranchId === b.id ? '#EFF6FF' : 'transparent')}
+                    >
+                      <span>{b.branchName}</span>
+                      <span style={{ fontSize: '0.70rem', color: '#64748B' }}>{b.city || 'Pune'}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Current Date Display */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            background: '#FFFFFF',
+            border: '1px solid #E2E8F0',
+            padding: '6px 10px',
+            borderRadius: '8px',
+            fontSize: '0.78rem',
+            fontWeight: 600,
+            color: '#475569',
+          }}
+        >
+          <span>{new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+        </div>
+
         {/* Notifications Icon with count & panel */}
         <div ref={notificationRef} style={{ position: 'relative' }}>
           <div

@@ -230,113 +230,122 @@ export const Sidebar: React.FC = () => {
             }}
             style={{ paddingTop: '8px' }}
           > 
+            {/* Prominent Owner Admin Panel Button (Image 1 reference) */}
+            {isOwner && (
+              <div style={{ padding: '4px 10px 12px 10px' }}>
+                <button
+                  type="button"
+                  onClick={() => navigate('/owner/dashboard')}
+                  style={{
+                    width: '100%',
+                    padding: '11px 13px',
+                    borderRadius: '10px',
+                    background: 'linear-gradient(135deg, #2D1A10 0%, #1A110B 100%)',
+                    border: '1.5px solid #D97706',
+                    boxShadow: '0 2px 8px rgba(217, 119, 6, 0.25)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    cursor: 'pointer',
+                    color: '#FFFFFF',
+                    transition: 'all 0.15s ease',
+                    textAlign: 'left',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-1px)';
+                    e.currentTarget.style.boxShadow = '0 4px 14px rgba(217, 119, 6, 0.38)';
+                    e.currentTarget.style.borderColor = '#F59E0B';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'none';
+                    e.currentTarget.style.boxShadow = '0 2px 8px rgba(217, 119, 6, 0.25)';
+                    e.currentTarget.style.borderColor = '#D97706';
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '7px',
+                      background: 'rgba(245, 158, 11, 0.25)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#F59E0B',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Crown size={16} />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#FEF3C7', letterSpacing: '-0.01em' }}>
+                      Owner Admin Panel
+                    </div>
+                    <div style={{ fontSize: '0.65rem', color: '#FBBF24', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Multi-Branch Central ➔
+                    </div>
+                  </div>
+                </button>
+              </div>
+            )}
+
             {/* ================= HOTEL INDUSTRY NAVIGATION ================= */}
             {activeIndustryCode === 'HOTEL' && (
-              isOwner ? (
-                /* HOTEL OWNER / ADMIN SUITE (Owner Persona) */
-                <>
-                  <div style={{ fontSize: '0.66rem', fontWeight: 700, color: '#94A3B8', letterSpacing: '0.06em', textTransform: 'uppercase', padding: '10px 14px 4px' }}>
-                    Owner Oversight
-                  </div>
-                  <NavLink to="/owner/dashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <LayoutDashboard size={18} /> 
-                    <span>Owner Dashboard</span> 
-                  </NavLink> 
-                  <NavLink to="/owner/branches" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <GitBranch size={18} /> 
-                    <span>Branch Management</span> 
-                  </NavLink> 
-                  <NavLink to="/owner/sales" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <TrendingUp size={18} /> 
-                    <span>Branch-wise Sales</span> 
-                  </NavLink> 
-                  <NavLink to="/owner/profit-analysis" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <PieChart size={18} /> 
-                    <span>Profit Analysis</span> 
-                  </NavLink> 
-                  <NavLink to="/owner/staff" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <Users size={18} /> 
-                    <span>Staff Directory</span> 
-                  </NavLink> 
-                  <NavLink to="/owner/reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <BarChart3 size={18} /> 
-                    <span>Consolidated Reports</span> 
-                  </NavLink> 
-                  <NavLink to="/owner/billing-performance" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <Layers size={18} /> 
-                    <span>Billing Performance</span> 
-                  </NavLink> 
-
-                  <div style={{ fontSize: '0.66rem', fontWeight: 700, color: '#94A3B8', letterSpacing: '0.06em', textTransform: 'uppercase', padding: '16px 14px 4px' }}>
-                    License & Config
-                  </div>
-                  <NavLink to="/hotel/subscription" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <ShieldCheck size={18} /> 
-                    <span>Subscription & Trial</span> 
-                  </NavLink> 
-                  <NavLink to="/owner/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <SettingsIcon size={18} /> 
-                    <span>Owner Settings</span> 
-                  </NavLink> 
-                </>
-              ) : (
-                /* STRICT 10 OPERATIONAL MODULES (Branch Persona) */
-                <>
-                  <div style={{ fontSize: '0.66rem', fontWeight: 700, color: '#94A3B8', letterSpacing: '0.06em', textTransform: 'uppercase', padding: '10px 14px 4px' }}>
-                    Branch Operations
-                  </div>
-                  {/* 1. Hotel Dashboard */}
-                  <NavLink to="/hotel/dashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <LayoutDashboard size={18} /> 
-                    <span>Hotel Dashboard</span> 
-                  </NavLink> 
-                  {/* 2. KOT Management */}
-                  <NavLink to="/hotel/kot" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <Flame size={18} /> 
-                    <span>KOT Management</span> 
-                  </NavLink> 
-                  {/* 3. Billing / Invoices */}
-                  <NavLink to="/billing" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <FileText size={18} /> 
-                    <span>Billing / Invoices</span> 
-                  </NavLink> 
-                  {/* 4. Tables Management */}
-                  <NavLink to="/hotel/Tables" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <BedDouble size={18} /> 
-                    <span>Tables Management</span> 
-                  </NavLink> 
-                  {/* 5. Payments */}
-                  <NavLink to="/payments" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <CreditCard size={18} /> 
-                    <span>Payments</span> 
-                  </NavLink> 
-                  {/* 6. Purchase Management */}
-                  <NavLink to="/purchase/purchasedashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <ShoppingCart size={18} /> 
-                    <span>Purchase Management</span> 
-                  </NavLink> 
-                  {/* 7. Staff Management */}
-                  <NavLink to="/hotel/staff" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <Users size={18} /> 
-                    <span>Staff Management</span> 
-                  </NavLink> 
-                  {/* 8. Settings */}
-                  <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <SettingsIcon size={18} /> 
-                    <span>Settings</span> 
-                  </NavLink> 
-                  {/* 9. Hotel Reports */}
-                  <NavLink to="/reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <BarChart3 size={18} /> 
-                    <span>Hotel Reports</span> 
-                  </NavLink> 
-                  {/* 10. GST Reports */}
-                  <NavLink to="/hotel/gst-reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                    <ReceiptIndianRupee size={18} /> 
-                    <span>GST Reports</span> 
-                  </NavLink> 
-                </>
-              )
+              <>
+                <div style={{ fontSize: '0.66rem', fontWeight: 700, color: '#94A3B8', letterSpacing: '0.06em', textTransform: 'uppercase', padding: '6px 14px 4px' }}>
+                  Branch Operations
+                </div>
+                {/* 1. Hotel Dashboard */}
+                <NavLink to="/hotel/dashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
+                  <LayoutDashboard size={18} /> 
+                  <span>Hotel Overview</span> 
+                </NavLink> 
+                {/* 2. KOT Management */}
+                <NavLink to="/hotel/kot" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
+                  <Flame size={18} /> 
+                  <span>KOT</span> 
+                </NavLink> 
+                {/* 3. Billing / Invoices */}
+                <NavLink to="/billing" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
+                  <FileText size={18} /> 
+                  <span>Billing / Invoices</span> 
+                </NavLink> 
+                {/* 4. Tables Management */}
+                <NavLink to="/hotel/Tables" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
+                  <BedDouble size={18} /> 
+                  <span>Tables</span> 
+                </NavLink> 
+                {/* 5. Payments */}
+                <NavLink to="/payments" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
+                  <CreditCard size={18} /> 
+                  <span>Payments</span> 
+                </NavLink> 
+                {/* 6. Purchase Management */}
+                <NavLink to="/purchase/purchasedashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
+                  <ShoppingCart size={18} /> 
+                  <span>Purchase</span> 
+                </NavLink> 
+                {/* 7. Staff Management */}
+                <NavLink to="/hotel/staff" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
+                  <Users size={18} /> 
+                  <span>Staff</span> 
+                </NavLink> 
+                {/* 8. Settings */}
+                <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
+                  <SettingsIcon size={18} /> 
+                  <span>Settings</span> 
+                </NavLink> 
+                {/* 9. Hotel Reports */}
+                <NavLink to="/reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
+                  <BarChart3 size={18} /> 
+                  <span>Hotel Reports</span> 
+                </NavLink> 
+                {/* 10. GST Reports */}
+                <NavLink to="/hotel/gst-reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
+                  <ReceiptIndianRupee size={18} /> 
+                  <span>GST Reports</span> 
+                </NavLink> 
+              </>
             )} 
  
             {/* ================= MESS INDUSTRY NAVIGATION ================= */}

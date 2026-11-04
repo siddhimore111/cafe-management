@@ -24,6 +24,7 @@ import { BillingPerformanceModule } from '../owner/BillingPerformanceModule';
 import { OwnerReportsModule } from '../owner/OwnerReportsModule';
 import { OwnerSettingsModule } from '../owner/OwnerSettingsModule';
 import { SubscriptionOverview } from '../owner/SubscriptionOverview';
+import { OwnerLayout } from '../owner/OwnerLayout';
 
 // Mess Module
 import { MessDashboard } from '../mess/MessDashboard';
@@ -65,9 +66,6 @@ const DynamicRootRedirect: React.FC = () => {
   } catch {}
 
   if (token) {
-    if (isOwnerUser(user)) {
-      return <Navigate to="/owner/dashboard" replace />;
-    }
     if (['HOTEL', 'MESS', 'CAFE'].includes(savedIndustry)) {
       return <Navigate to={`/${savedIndustry.toLowerCase()}/dashboard`} replace />;
     }
@@ -103,107 +101,32 @@ export const AppRoutes: React.FC = () => {
       <Route path="/plan-selection" element={<GetStartedPage />} />
       <Route path="/confirmation" element={<GetStartedPage />} />
 
-      {/* Application Protected Layout */}
-      <Route element={<MainLayout />}>
-        {/* ================= HOTEL OWNER / ADMIN SUITE ================= */}
-        <Route
-          path="/owner/dashboard"
-          element={
-            <OwnerGuard>
-              <OwnerDashboard />
-            </OwnerGuard>
-          }
-        />
-        <Route
-          path="/owner/branches"
-          element={
-            <OwnerGuard>
-              <BranchManagementModule />
-            </OwnerGuard>
-          }
-        />
-        <Route
-          path="/owner/sales"
-          element={
-            <OwnerGuard>
-              <BranchSalesModule />
-            </OwnerGuard>
-          }
-        />
-        <Route
-          path="/owner/profit-analysis"
-          element={
-            <OwnerGuard>
-              <ProfitAnalysisModule />
-            </OwnerGuard>
-          }
-        />
-        <Route
-          path="/owner/staff"
-          element={
-            <OwnerGuard>
-              <BranchStaffModule />
-            </OwnerGuard>
-          }
-        />
-        <Route
-          path="/owner/reports"
-          element={
-            <OwnerGuard>
-              <OwnerReportsModule />
-            </OwnerGuard>
-          }
-        />
-        <Route
-          path="/owner/billing-performance"
-          element={
-            <OwnerGuard>
-              <BillingPerformanceModule />
-            </OwnerGuard>
-          }
-        />
-        <Route
-          path="/owner/settings"
-          element={
-            <OwnerGuard>
-              <OwnerSettingsModule />
-            </OwnerGuard>
-          }
-        />
+      {/* ================= HOTEL OWNER / ADMIN SUITE (Image 2 Dark Executive Layout) ================= */}
+      <Route
+        element={
+          <OwnerGuard>
+            <OwnerLayout />
+          </OwnerGuard>
+        }
+      >
+        <Route path="/owner/dashboard" element={<OwnerDashboard />} />
+        <Route path="/owner/branches" element={<BranchManagementModule />} />
+        <Route path="/owner/sales" element={<BranchSalesModule />} />
+        <Route path="/owner/profit-analysis" element={<ProfitAnalysisModule />} />
+        <Route path="/owner/staff" element={<BranchStaffModule />} />
+        <Route path="/owner/reports" element={<OwnerReportsModule />} />
+        <Route path="/owner/billing-performance" element={<BillingPerformanceModule />} />
+        <Route path="/owner/settings" element={<OwnerSettingsModule />} />
 
         {/* Hotel Admin Subscription Routes */}
-        <Route
-          path="/hotel/subscription"
-          element={
-            <OwnerGuard>
-              <SubscriptionOverview />
-            </OwnerGuard>
-          }
-        />
-        <Route
-          path="/hotel/subscription/plans"
-          element={
-            <OwnerGuard>
-              <SubscriptionOverview />
-            </OwnerGuard>
-          }
-        />
-        <Route
-          path="/hotel/subscription/payments"
-          element={
-            <OwnerGuard>
-              <SubscriptionOverview />
-            </OwnerGuard>
-          }
-        />
-        <Route
-          path="/hotel/subscription/invoices"
-          element={
-            <OwnerGuard>
-              <SubscriptionOverview />
-            </OwnerGuard>
-          }
-        />
+        <Route path="/hotel/subscription" element={<SubscriptionOverview />} />
+        <Route path="/hotel/subscription/plans" element={<SubscriptionOverview />} />
+        <Route path="/hotel/subscription/payments" element={<SubscriptionOverview />} />
+        <Route path="/hotel/subscription/invoices" element={<SubscriptionOverview />} />
+      </Route>
+
+      {/* Application Operational Protected Layout (Image 1 Reference) */}
+      <Route element={<MainLayout />}>
 
         {/* ================= HOTEL STRICT 10 OPERATIONAL MODULES ================= */}
         {/* 1. Hotel Dashboard */}

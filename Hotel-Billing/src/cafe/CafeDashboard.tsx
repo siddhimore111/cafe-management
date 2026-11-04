@@ -720,7 +720,29 @@ export const CafeDashboard: React.FC = () => {
       {/* 1. EXECUTIVE HEADER & ACTIONS                                              */}
       {/* ========================================================================= */}
       <CafePageHeader
+        eyebrow="CAFE & BISTRO MANAGEMENT • LIVE SYNC"
+        badge={
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              padding: '3px 9px',
+              borderRadius: '20px',
+              background: '#EDF3EC',
+              color: '#059669',
+              border: '1px solid #D3E5D2',
+              letterSpacing: '0.02em',
+            }}
+          >
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#059669' }} />
+            Live Sync
+          </span>
+        }
         title={`${greeting}, ${displayName}`}
+        subtitle="Monitor live dining floor seating, kitchen queue pace, sales trends, and payment settlements."
         actions={
           <>
 

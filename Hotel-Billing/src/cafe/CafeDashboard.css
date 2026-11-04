@@ -2535,65 +2535,75 @@ input[type="number"].form-control {
 }
 
 /* -------------------------------------------------------------------------- */
-/* MIDDLE & BOTTOM 2-COLUMN GRIDS                                             */
+/* MIDDLE & BOTTOM 2-COLUMN GRIDS (Refined SaaS Product Hierarchy)     */
 /* -------------------------------------------------------------------------- */
 .cafe-overview-middle-grid,
 .cafe-overview-bottom-grid {
     display: grid;
-    grid-template-columns: 1.45fr 1fr;
-    gap: var(--space-6, 24px);
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 20px;
     width: 100%;
+    box-sizing: border-box;
 }
 
 .cafe-overview-bottom-grid {
-    grid-template-columns: 1.35fr 1fr;
+    grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
 }
 
-@media (max-width: 1024px) {
-
+@media (max-width: 1100px) {
     .cafe-overview-middle-grid,
     .cafe-overview-bottom-grid {
         grid-template-columns: 1fr;
+        gap: 18px;
     }
 }
 
 /* Base Card for Middle/Bottom */
 .cafe-analytics-panel {
-    background: var(--apple-surface, #FFFFFF);
-    border-radius: var(--radius-xl, 12px);
+    background: #FFFFFF;
+    border-radius: 14px;
     padding: 22px 24px;
-    border: 1px solid var(--apple-border, #E9E9E7);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03), 0 1px 2px rgba(0, 0, 0, 0.02);
+    border: 1px solid var(--apple-border, #EEDFCF);
+    box-shadow: 0 1px 3px rgba(51, 34, 24, 0.04), 0 6px 16px -4px rgba(51, 34, 24, 0.02);
     display: flex;
     flex-direction: column;
-    animation: cafeFadeSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+    box-sizing: border-box;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+                box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+                border-color 0.2s ease;
+    animation: cafeFadeSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cafe-analytics-panel:hover {
+    border-color: #DEC3AA;
+    box-shadow: 0 4px 12px rgba(51, 34, 24, 0.06), 0 10px 24px -6px rgba(51, 34, 24, 0.04);
 }
 
 .cafe-overview-middle-grid .cafe-analytics-panel:nth-child(1) {
-    animation-delay: 200ms;
+    animation-delay: 100ms;
 }
 
 .cafe-overview-middle-grid .cafe-analytics-panel:nth-child(2) {
-    animation-delay: 260ms;
+    animation-delay: 160ms;
 }
 
 .cafe-overview-bottom-grid .cafe-analytics-panel:nth-child(1) {
-    animation-delay: 320ms;
+    animation-delay: 220ms;
 }
 
 .cafe-overview-bottom-grid .cafe-analytics-panel:nth-child(2) {
-    animation-delay: 380ms;
+    animation-delay: 280ms;
 }
 
 .cafe-analytics-panel__header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
+    gap: 12px;
     flex-wrap: wrap;
     margin-bottom: 16px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--apple-border-subtle, rgba(51, 34, 24, 0.06));
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(51, 34, 24, 0.06);
 }
 
 .cafe-analytics-panel__title-wrap {
@@ -2603,11 +2613,12 @@ input[type="number"].form-control {
 }
 
 .cafe-analytics-panel__title {
-    font-size: 16px;
-    font-weight: 800;
+    font-size: 15px;
+    font-weight: 750;
     color: var(--apple-text-primary, #332218);
     margin: 0;
     letter-spacing: -0.015em;
+    line-height: 1.25;
 }
 
 .cafe-analytics-panel__subtitle {
@@ -2615,16 +2626,18 @@ input[type="number"].form-control {
     color: var(--apple-text-secondary, #7B6252);
     margin: 2px 0 0;
     font-weight: 450;
+    line-height: 1.35;
 }
 
 .cafe-analytics-panel__tag {
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
-    padding: 4px 10px;
-    border-radius: 6px;
+    padding: 3px 10px;
+    border-radius: 20px;
     background: #FAF0E4;
     color: #7B6252;
-    border: 1px solid #E8CFB8;
+    border: 1px solid #EEDFCF;
+    letter-spacing: 0.02em;
     white-space: nowrap;
 }
 
@@ -2634,7 +2647,8 @@ input[type="number"].form-control {
 .cafe-trend-chart-wrapper {
     position: relative;
     width: 100%;
-    margin-top: 4px;
+    margin-top: 6px;
+    overflow: visible;
 }
 
 .cafe-trend-svg {
@@ -2647,30 +2661,32 @@ input[type="number"].form-control {
 .cafe-trend-line {
     stroke-dasharray: 1400;
     stroke-dashoffset: 1400;
-    animation: cafeTrendLineDraw 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.3s forwards;
+    animation: cafeTrendLineDraw 1.15s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
 }
 
 .cafe-trend-area {
     opacity: 0;
-    animation: cafeAreaFadeIn 0.6s ease 0.65s forwards;
+    animation: cafeAreaFadeIn 0.6s ease 0.5s forwards;
 }
 
 .cafe-trend-point {
     transition: r 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.18s ease;
-    animation: cafePointPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.5s both;
+    animation: cafePointPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.4s both;
 }
 
 /* Chart Tooltip */
 .cafe-chart-floating-tooltip {
     position: absolute;
     pointer-events: none;
-    background: #332218;
+    background: rgba(51, 34, 24, 0.96);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     color: #FFF8F0;
-    border-radius: 8px;
-    border: 1px solid #4B2D2B;
-    padding: 7px 11px;
+    border-radius: 9px;
+    border: 1px solid rgba(222, 195, 170, 0.35);
+    padding: 8px 12px;
     font-size: 11.5px;
-    box-shadow: 0 10px 25px rgba(51, 34, 24, 0.35);
+    box-shadow: 0 12px 28px rgba(51, 34, 24, 0.3);
     transform: translate(-50%, -125%);
     transition: opacity 0.12s ease, transform 0.12s ease;
     z-index: 30;
@@ -2685,25 +2701,27 @@ input[type="number"].form-control {
     transform: translateX(-50%);
     border-width: 5px 5px 0;
     border-style: solid;
-    border-color: #332218 transparent transparent;
+    border-color: rgba(51, 34, 24, 0.96) transparent transparent;
 }
 
 .cafe-chart-floating-tooltip__date {
-    font-size: 10.5px;
+    font-size: 10px;
     color: #DEC3AA;
-    font-weight: 500;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
 .cafe-chart-floating-tooltip__sales {
-    font-size: 14px;
+    font-size: 14.5px;
     font-weight: 850;
-    color: #C18553;
+    color: #FAF0E4;
     margin: 2px 0;
 }
 
 .cafe-chart-floating-tooltip__orders {
-    font-size: 10.5px;
-    color: #EEDFCF;
+    font-size: 11px;
+    color: #DEC3AA;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -2713,10 +2731,10 @@ input[type="number"].form-control {
     display: flex;
     align-items: center;
     justify-content: space-around;
-    gap: 20px;
+    gap: 22px;
     margin-top: 6px;
     flex-wrap: wrap;
-    min-height: 190px;
+    min-height: 195px;
 }
 
 .cafe-donut-wrapper {
@@ -2734,8 +2752,8 @@ input[type="number"].form-control {
 
 .cafe-donut-segment {
     transition: stroke-width 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-        opacity 0.2s ease,
-        transform 0.2s ease;
+                opacity 0.2s ease,
+                transform 0.2s ease;
     cursor: pointer;
 }
 
@@ -2752,10 +2770,10 @@ input[type="number"].form-control {
 }
 
 .cafe-donut-center-label {
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     color: var(--apple-text-secondary, #7B6252);
 }
 
@@ -2766,6 +2784,7 @@ input[type="number"].form-control {
     letter-spacing: -0.02em;
     line-height: 1.15;
     margin: 2px 0;
+    font-variant-numeric: tabular-nums;
 }
 
 .cafe-donut-center-share {
@@ -2779,17 +2798,17 @@ input[type="number"].form-control {
     flex-direction: column;
     gap: 8px;
     flex: 1;
-    min-width: 160px;
+    min-width: 170px;
 }
 
 .cafe-tender-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 12px;
-    border-radius: 8px;
+    padding: 9px 12px;
+    border-radius: 9px;
     background: #FDF9F3;
-    border: 1px solid var(--apple-border-subtle, rgba(51, 34, 24, 0.06));
+    border: 1px solid rgba(51, 34, 24, 0.06);
     transition: all 0.18s ease;
     cursor: pointer;
 }
@@ -2797,8 +2816,8 @@ input[type="number"].form-control {
 .cafe-tender-row:hover,
 .cafe-tender-row--active {
     background: #FFFFFF;
-    border-color: var(--apple-border-hover, #DEC3AA);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    border-color: #DEC3AA;
+    box-shadow: 0 2px 8px rgba(51, 34, 24, 0.05);
     transform: translateX(2px);
 }
 
@@ -2829,13 +2848,15 @@ input[type="number"].form-control {
     font-size: 13px;
     font-weight: 800;
     color: var(--apple-text-primary, #332218);
+    font-variant-numeric: tabular-nums;
 }
 
 .cafe-tender-row__pct {
-    font-size: 11px;
+    font-size: 10.5px;
     color: var(--apple-text-secondary, #7B6252);
     display: block;
     line-height: 1.1;
+    font-weight: 600;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -2844,7 +2865,7 @@ input[type="number"].form-control {
 .cafe-topitems-list {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
     margin-top: 4px;
 }
 
@@ -2855,15 +2876,15 @@ input[type="number"].form-control {
     padding: 9px 12px;
     border-radius: 9px;
     background: #FDF9F3;
-    border: 1px solid var(--apple-border-subtle, rgba(51, 34, 24, 0.06));
+    border: 1px solid rgba(51, 34, 24, 0.06);
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    animation: cafeFadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: cafeFadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .cafe-topitem-row:hover {
     background: #FFFFFF;
-    border-color: var(--apple-border-hover, #DEC3AA);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+    border-color: #DEC3AA;
+    box-shadow: 0 3px 10px rgba(51, 34, 24, 0.05);
     transform: translateY(-1px);
 }
 
@@ -2874,7 +2895,7 @@ input[type="number"].form-control {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 850;
     flex-shrink: 0;
 }
@@ -2886,9 +2907,9 @@ input[type="number"].form-control {
 }
 
 .cafe-topitem-rank--2 {
-    background: #F1F5F9;
-    color: #475569;
-    border: 1px solid #CBD5E1;
+    background: #FAF0E4;
+    color: #7B6252;
+    border: 1px solid #DEC3AA;
 }
 
 .cafe-topitem-rank--3 {
@@ -2898,9 +2919,9 @@ input[type="number"].form-control {
 }
 
 .cafe-topitem-rank--other {
-    background: #F3F4F6;
-    color: #6B7280;
-    border: 1px solid #E5E7EB;
+    background: #FDF9F3;
+    color: #9E8575;
+    border: 1px solid #EEDFCF;
 }
 
 .cafe-topitem-main {
@@ -2932,8 +2953,8 @@ input[type="number"].form-control {
 }
 
 .cafe-topitem-track {
-    height: 5.5px;
-    background: #E5E7EB;
+    height: 5px;
+    background: #FAF0E4;
     border-radius: 3px;
     overflow: hidden;
     margin-top: 5px;
@@ -2955,6 +2976,7 @@ input[type="number"].form-control {
     font-size: 13px;
     font-weight: 800;
     color: var(--apple-text-primary, #332218);
+    font-variant-numeric: tabular-nums;
 }
 
 .cafe-topitem-units {
@@ -3000,7 +3022,7 @@ input[type="number"].form-control {
     stroke-width: 12;
     stroke-linecap: round;
     transition: stroke-dashoffset 0.85s cubic-bezier(0.16, 1, 0.3, 1),
-        stroke 0.3s ease;
+                stroke 0.3s ease;
 }
 
 .cafe-occupancy-gauge-center {
@@ -3019,13 +3041,14 @@ input[type="number"].form-control {
     color: var(--apple-text-primary, #332218);
     letter-spacing: -0.02em;
     line-height: 1;
+    font-variant-numeric: tabular-nums;
 }
 
 .cafe-occupancy-gauge-sub {
     font-size: 10px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     color: var(--apple-text-secondary, #7B6252);
     margin-top: 3px;
 }
@@ -3045,7 +3068,13 @@ input[type="number"].form-control {
     padding: 8px 12px;
     border-radius: 8px;
     background: #FDF9F3;
-    border: 1px solid var(--apple-border-subtle, rgba(51, 34, 24, 0.06));
+    border: 1px solid rgba(51, 34, 24, 0.06);
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.cafe-occupancy-pill:hover {
+    background: #FFFFFF;
+    border-color: #DEC3AA;
 }
 
 .cafe-occupancy-pill__label {
@@ -3075,16 +3104,116 @@ input[type="number"].form-control {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding-top: 12px;
-    border-top: 1px solid var(--apple-border-subtle, rgba(51, 34, 24, 0.06));
+    padding-top: 14px;
+    border-top: 1px solid rgba(51, 34, 24, 0.06);
     margin-top: auto;
+}
+
+/* -------------------------------------------------------------------------- */
+/* FULL RESPONSIVENESS (DESKTOP, TABLET, MOBILE)                              */
+/* -------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+    .cafe-dashboard-container {
+        gap: 16px;
+    }
+
+    .cafe-analytics-panel {
+        padding: 18px 20px;
+    }
+}
+
+@media (max-width: 768px) {
+    .cafe-header-section {
+        padding: 16px;
+        border-radius: 12px;
+    }
+
+    .cafe-header-actions {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        width: 100%;
+        gap: 8px;
+    }
+
+    .cafe-header-actions .cafe-btn--pos {
+        grid-column: 1 / -1;
+        height: 40px;
+    }
+
+    .cafe-analytics-panel {
+        padding: 16px;
+        border-radius: 12px;
+    }
+
+    .cafe-analytics-panel__header {
+        margin-bottom: 12px;
+        padding-bottom: 10px;
+    }
+
+    .cafe-payment-breakdown-body {
+        justify-content: center;
+        gap: 16px;
+    }
+
+    .cafe-donut-wrapper {
+        margin: 0 auto;
+    }
+
+    .cafe-tender-list {
+        width: 100%;
+        min-width: 100%;
+    }
+
+    .cafe-occupancy-body {
+        justify-content: center;
+    }
+
+    .cafe-occupancy-gauge-box {
+        margin: 0 auto;
+    }
+
+    .cafe-occupancy-pills-col {
+        width: 100%;
+        min-width: 100%;
+    }
+
+    .cafe-occupancy-action-row {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .cafe-occupancy-action-row .cafe-btn {
+        width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    .cafe-header-actions {
+        grid-template-columns: 1fr;
+    }
+
+    .cafe-analytics-panel {
+        padding: 14px;
+    }
+
+    .cafe-analytics-panel__title {
+        font-size: 14px;
+    }
+
+    .cafe-topitem-row {
+        padding: 8px 10px;
+        gap: 8px;
+    }
+
+    .cafe-topitem-name {
+        font-size: 12.5px;
+    }
 }
 
 /* -------------------------------------------------------------------------- */
 /* ACCESSIBILITY: PREFERS-REDUCED-MOTION                                      */
 /* -------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
-
     .cafe-overview-kpi-card,
     .cafe-analytics-panel,
     .cafe-overview-kpi-icon,

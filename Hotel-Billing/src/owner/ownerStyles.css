@@ -332,3 +332,445 @@
   font-weight: 700;
   font-size: 0.95rem;
 }
+
+/* Dark Executive Sidebar Navigation (Image 2) */
+.owner-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: #A1A1AA;
+  text-decoration: none;
+  font-size: 0.84rem;
+  font-weight: 500;
+  transition: all 0.15s ease;
+}
+
+.owner-nav-item:hover {
+  background-color: #27272A;
+  color: #FFFFFF;
+}
+
+.owner-nav-item.active {
+  background-color: #27272A;
+  color: #FFFFFF;
+  font-weight: 700;
+  border-left: 3px solid #D97706;
+}
+
+.owner-nav-item.active svg {
+  color: #F59E0B;
+}
+
+
+
+/* ==========================================================================
+   CLEAN & MINIMAL OWNER EXECUTIVE DASHBOARD REDESIGN
+   Stripe / Linear / Apple HIG Minimalism
+   ========================================================================== */
+
+.owner-dashboard-wrapper {
+  padding: 24px 32px;
+  max-width: 1440px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1024px) {
+  .owner-dashboard-wrapper {
+    padding: 20px 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .owner-dashboard-wrapper {
+    padding: 16px;
+  }
+}
+
+/* Page Header */
+.owner-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.owner-page-title {
+  font-size: 1.45rem;
+  font-weight: 750;
+  color: #0F172A;
+  margin: 0;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.owner-page-subtitle {
+  font-size: 0.84rem;
+  color: #64748B;
+  margin: 4px 0 0;
+  font-weight: 450;
+}
+
+.owner-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Subscription Platform Intelligence Section */
+.owner-intel-card {
+  background: #FFFFFF;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03), 0 4px 12px -2px rgba(15, 23, 42, 0.02);
+  margin-bottom: 20px;
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+}
+
+.owner-intel-card:hover {
+  border-color: #CBD5E1;
+}
+
+.owner-intel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 20px;
+  border-bottom: 1px solid #F1F5F9;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.owner-intel-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.owner-intel-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0F172A;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.owner-intel-badge {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #92400E;
+  background: #FEF3C7;
+  border: 1px solid #FDE68A;
+  padding: 2px 7px;
+  border-radius: 20px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.owner-intel-link {
+  background: none;
+  border: none;
+  color: #D97706;
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: all 0.15s ease;
+}
+
+.owner-intel-link:hover {
+  background: #FFFBEB;
+  color: #B45309;
+}
+
+/* 6 Minimal Metric Columns */
+.owner-intel-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  background: #FFFFFF;
+}
+
+@media (max-width: 1080px) {
+  .owner-intel-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .owner-intel-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.owner-intel-cell {
+  padding: 14px 18px;
+  border-right: 1px solid #F1F5F9;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transition: background 0.15s ease;
+}
+
+.owner-intel-cell:last-child {
+  border-right: none;
+}
+
+.owner-intel-cell:hover {
+  background: #FAFCFE;
+}
+
+.owner-intel-label {
+  font-size: 0.70rem;
+  font-weight: 600;
+  color: #64748B;
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+  margin-bottom: 4px;
+}
+
+.owner-intel-val {
+  font-size: 1.30rem;
+  font-weight: 750;
+  color: #0F172A;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.owner-intel-sub {
+  font-size: 0.70rem;
+  color: #94A3B8;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 6 Secondary Operational KPI Cards */
+.owner-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 1240px) {
+  .owner-kpi-row {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .owner-kpi-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .owner-kpi-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.owner-kpi-card-minimal {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 15px 16px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.owner-kpi-card-minimal:hover {
+  transform: translateY(-2px);
+  border-color: #CBD5E1;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.05);
+}
+
+.owner-kpi-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.owner-kpi-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748B;
+  letter-spacing: 0.02em;
+}
+
+.owner-kpi-icon-pill {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F8FAFC;
+  border: 1px solid #F1F5F9;
+  color: #475569;
+}
+
+.owner-kpi-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0F172A;
+  margin: 0;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.owner-kpi-footer {
+  font-size: 0.72rem;
+  color: #64748B;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Branch Performance Comparison Panel */
+.owner-comparison-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 20px 22px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+
+.owner-comparison-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.owner-comparison-title {
+  font-size: 1.0rem;
+  font-weight: 750;
+  color: #0F172A;
+  margin: 0;
+  letter-spacing: -0.015em;
+}
+
+.owner-comparison-subtitle {
+  font-size: 0.80rem;
+  color: #64748B;
+  margin: 3px 0 0;
+}
+
+.owner-comparison-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.76rem;
+  color: #475569;
+}
+
+.owner-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.owner-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* Branch Bar Item */
+.owner-branch-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #FDFEFE;
+  border: 1px solid #F1F5F9;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.owner-branch-item:hover {
+  background: #FFFFFF;
+  border-color: #E2E8F0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.owner-branch-meta {
+  width: 160px;
+  flex-shrink: 0;
+}
+
+.owner-branch-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.owner-branch-sub {
+  font-size: 0.70rem;
+  color: #64748B;
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.owner-branch-bars {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.owner-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.owner-bar-track {
+  flex: 1;
+  height: 7px;
+  background: #F1F5F9;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.owner-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.owner-bar-value {
+  width: 80px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  flex-shrink: 0;
+}
