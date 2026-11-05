@@ -178,14 +178,6 @@ export const OwnerLayout: React.FC = () => {
                 <span>Billing Performance</span>
               </NavLink>
 
-              <NavLink
-                to="/hotel/subscription"
-                className={({ isActive }) => `owner-nav-item ${isActive ? 'active' : ''}`}
-              >
-                <ShieldCheck size={17} />
-                <span>Subscriptions</span>
-              </NavLink>
-
               <div
                 style={{
                   fontSize: '0.66rem',

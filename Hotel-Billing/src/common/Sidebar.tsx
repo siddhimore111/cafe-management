@@ -474,23 +474,7 @@ export const Sidebar: React.FC = () => {
               ? '28-Day Trial: Full Access'
               : 'Valid Till : 31 Dec 2026'} 
           </p> 
-          {activeIndustryCode === 'HOTEL' && isOwner ? (
-            <button 
-              onClick={() => navigate('/hotel/subscription')}
-              className="btn btn-primary"
-              style={{ 
-                width: '100%', 
-                height: '30px', 
-                borderRadius: '6px', 
-                fontSize: '0.78rem', 
-                fontWeight: 600, 
-                background: '#2563EB',
-                borderColor: '#2563EB',
-              }} 
-            > 
-              Manage Subscription 
-            </button> 
-          ) : (
+          
             <button 
               onClick={() => navigate(activeIndustryCode === 'HOTEL' ? '/hotel/plans' : activeIndustryCode === 'MESS' ? '/mess/plans-pricing' : '/cafe/plans')}
               className="btn btn-primary"
@@ -501,10 +485,8 @@ export const Sidebar: React.FC = () => {
                 fontSize: '0.78rem', 
                 fontWeight: 600, 
               }} 
-            > 
-              Upgrade Plan 
-            </button> 
-          )}
+            >Upgrade Plan
+            </button>
         </div> 
 
         {activeIndustryCode === 'CAFE' && (

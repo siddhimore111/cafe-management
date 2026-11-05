@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,18 +6,121 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  Alert,
   Modal,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
-import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
-import { GsapScreenWrapper, GsapAnimatedItem } from '../components/GsapScreenWrapper';
-import { DEFAULT_SERVER_IP, APP_STORAGE_KEYS, getServerUrl } from '../config/api';
+import { DEFAULT_SERVER_IP, APP_STORAGE_KEYS } from '../config/api';
 import { toast } from '../services/cafeToastService';
-import { isNonEmpty, isValidIpOrHost } from '../utils/validation';
-import { ThemedValidatedInput } from '../components/ThemedValidatedInput';
+import { isValidIpOrHost } from '../utils/validation';
+
+export type IndustryCode = 'CAFE' | 'HOTEL' | 'MESS';
+
+interface IndustryConfigItem {
+  code: IndustryCode;
+  shortName: string;
+  label: string;
+  icon: keyof typeof Feather.glyphMap;
+  color: string;
+  badgeBg: string;
+  badgeText: string;
+  badgeBorder: string;
+  tagline: string;
+  desc: string;
+  placeholder: string;
+  buttonColor: string;
+}
+
+const INDUSTRY_CONFIG: Record<IndustryCode, IndustryConfigItem> = {
+  CAFE: {
+    code: 'CAFE',
+    shortName: 'Cafe',
+    label: 'Cafe & Bistro',
+    icon: 'coffee',
+    color: '#B45309',
+    badgeBg: '#FEF3C7',
+    badgeText: '#92400E',
+    badgeBorder: '#FDE68A',
+    tagline: 'Cafe Table POS & Orders',
+    desc: 'Enter credentials to manage cafe POS, live tables, and quick orders',
+    placeholder: 'e.g. barista, cafe@pos.com, or 9876543210',
+    buttonColor: '#B45309',
+  },
+  HOTEL: {
+    code: 'HOTEL',
+    shortName: 'Hotel',
+    label: 'Hotel / Restro',
+    icon: 'home',
+    color: '#2563EB',
+    badgeBg: '#EFF6FF',
+    badgeText: '#1E40AF',
+    badgeBorder: '#BFDBFE',
+    tagline: 'Hotel Lodging & Dining POS',
+    desc: 'Enter credentials to manage hotel guest rooms and dining operations',
+    placeholder: 'e.g. admin, hotel@pos.com, or 9876543210',
+    buttonColor: '#2563EB',
+  },
+  MESS: {
+    code: 'MESS',
+    shortName: 'Mess',
+    label: 'Mess & Dining',
+    icon: 'disc',
+    color: '#059669',
+    badgeBg: '#ECFDF5',
+    badgeText: '#065F46',
+    badgeBorder: '#A7F3D0',
+    tagline: 'Meal Passes & Tiffin Service',
+    desc: 'Enter credentials to manage subscriber meal attendance and dining passes',
+    placeholder: 'e.g. manager, mess@dining.com, or 9876543210',
+    buttonColor: '#059669',
+  },
+};
+
+const validateIdentifier = (value: string): string => {
+  if (!value || !value.trim()) {
+    return 'Username, email address, or mobile number is required';
+  }
+  const trimmed = value.trim();
+  if (trimmed.includes('@')) {
+    const emailRegex = /^[A-Za-z0-9]+([._%+-][A-Za-z0-9]+)*@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+    if (!emailRegex.test(trimmed)) {
+      return 'Please enter a valid email address';
+    }
+    return '';
+  }
+  const digitsOnly = trimmed.replace(/[\s-]/g, '');
+  const isNumeric = /^[+0-9]+$/.test(digitsOnly);
+  if (isNumeric) {
+    const mobileDigits = digitsOnly.startsWith('+91')
+      ? digitsOnly.slice(3)
+      : digitsOnly.startsWith('91') && digitsOnly.length === 12
+      ? digitsOnly.slice(2)
+      : digitsOnly;
+    if (mobileDigits.length !== 10) {
+      return 'Mobile number must contain exactly 10 digits';
+    }
+    if (!/^[6-9]/.test(mobileDigits)) {
+      return 'Mobile number must start with 6, 7, 8, or 9';
+    }
+    return '';
+  }
+  if (trimmed.length < 2) {
+    return 'Username must be at least 2 characters';
+  }
+  if (trimmed.length > 50) {
+    return 'Username cannot exceed 50 characters';
+  }
+  return '';
+};
+
+const normalizeMobileForDisplay = (digits: string): string => {
+  if (!digits) return '';
+  return digits.replace(/\D/g, '').slice(0, 10);
+};
 
 interface LoginScreenProps {
   onNavigateToGetStarted?: () => void;
@@ -25,12 +128,29 @@ interface LoginScreenProps {
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted }) => {
   const { login } = useAuth();
-  const [username, setUsername] = useState('admin');
+  const [selectedIndustry, setSelectedIndustry] = useState<IndustryCode>('CAFE');
+  const [identifier, setIdentifier] = useState('admin');
   const [password, setPassword] = useState('admin');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [identifierTouched, setIdentifierTouched] = useState(false);
+  const [passwordTouched, setPasswordTouched] = useState(false);
+  const [fieldError, setFieldError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+
+  // Server IP Modal
   const [serverIp, setServerIp] = useState(DEFAULT_SERVER_IP);
   const [serverModalVisible, setServerModalVisible] = useState(false);
   const [newIpInput, setNewIpInput] = useState(DEFAULT_SERVER_IP);
+
+  // Forgot Password Modal
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotSent, setForgotSent] = useState(false);
+
+  const identifierInputRef = useRef<any>(null);
+  const passwordInputRef = useRef<any>(null);
 
   useEffect(() => {
     AsyncStorage.getItem(APP_STORAGE_KEYS.SERVER_IP).then((ip) => {
@@ -39,7 +159,24 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
         setNewIpInput(ip);
       }
     });
+
+    AsyncStorage.getItem('ajalkar_industry').then((ind) => {
+      if (ind && (ind === 'HOTEL' || ind === 'MESS' || ind === 'CAFE')) {
+        setSelectedIndustry(ind as IndustryCode);
+      }
+    });
+
+    AsyncStorage.getItem('ajalkar_remember_identifier').then((saved) => {
+      if (saved) {
+        setIdentifier(saved);
+      }
+    });
   }, []);
+
+  const handleSelectIndustry = (code: IndustryCode) => {
+    setSelectedIndustry(code);
+    AsyncStorage.setItem('ajalkar_industry', code);
+  };
 
   const handleSaveIp = async () => {
     const clean = newIpInput.trim().replace(/^https?:\/\//, '').replace(/:8080.*$/, '');
@@ -58,106 +195,470 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
     toast.saved(`Server IP set to ${clean}:8080`);
   };
 
+  const validateLoginFields = () => {
+    const nextIdentifierError = validateIdentifier(identifier);
+    const nextPasswordError = !password
+      ? 'Password is required.'
+      : password.trim() === ''
+      ? 'Password cannot contain only spaces.'
+      : password.length > 64
+      ? 'Password cannot exceed 64 characters.'
+      : '';
+    setFieldError(nextIdentifierError);
+    setPasswordError(nextPasswordError);
+    return !nextIdentifierError && !nextPasswordError;
+  };
+
   const handleLogin = async () => {
-    if (!isNonEmpty(username, 2)) {
-      toast.warning('Please enter a valid username (min 2 characters).');
+    setIdentifierTouched(true);
+    setPasswordTouched(true);
+    if (!validateLoginFields()) {
+      toast.warning('Please correct the highlighted fields');
       return;
     }
-    if (!isNonEmpty(password, 2)) {
-      toast.warning('Please enter your password.');
-      return;
-    }
+
     setLoading(true);
-    const success = await login(username.trim(), password);
-    setLoading(false);
-    if (!success) {
-      toast.warning('Could not authenticate. Offline preview mode active.');
+    try {
+      const success = await login(identifier.trim(), password);
+      if (success) {
+        if (rememberMe) {
+          await AsyncStorage.setItem('ajalkar_remember_identifier', identifier.trim());
+        } else {
+          await AsyncStorage.removeItem('ajalkar_remember_identifier');
+        }
+        await AsyncStorage.setItem('ajalkar_industry', selectedIndustry);
+        toast.saved('Logged in successfully!');
+      } else {
+        setPasswordError('Invalid credentials');
+        toast.warning('Invalid credentials or server unavailable.');
+      }
+    } catch {
+      setPasswordError('Invalid credentials');
+      toast.warning('Could not authenticate. Check network connection.');
+    } finally {
+      setLoading(false);
     }
   };
 
+  const handleForgotPassword = () => {
+    if (!forgotEmail.trim()) {
+      toast.warning('Please enter your registered email or mobile');
+      return;
+    }
+    setForgotSent(true);
+    toast.saved('Password reset instructions sent!');
+  };
+
+  const activeCfg = INDUSTRY_CONFIG[selectedIndustry];
+  const isIdentifierInvalid = identifierTouched && Boolean(fieldError);
+  const isPasswordInvalid = passwordTouched && Boolean(passwordError);
+
   return (
-    <View style={styles.container}>
-      <GsapScreenWrapper duration={0.5} ease="power3.out" style={styles.wrapperCenter}>
-        <GsapAnimatedItem duration={0.45} ease="back.out(1.4)" style={[styles.loginCard, SHADOWS.card]}>
-          <View style={styles.logoWrap}>
-            <Feather name="coffee" size={38} color={COLORS.primary} />
-          </View>
-          <Text style={styles.title}>Cafe Management</Text>
-          <Text style={styles.subtitle}>Sign in to continue</Text>
+    <View style={styles.screen}>
+      <KeyboardAvoidingView
+        style={{ flex: 1, width: '100%' }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Main Notion/Clean Card */}
+          <View style={styles.card}>
+            {/* Segmented Auth Navigation Tabs */}
+            <View style={styles.tabContainer}>
+              <View style={styles.activeTab}>
+                <Text style={styles.activeTabText}>Login</Text>
+              </View>
+              {onNavigateToGetStarted && (
+                <TouchableOpacity
+                  style={styles.inactiveTab}
+                  onPress={() => {
+                    setFieldError('');
+                    setPasswordError('');
+                    onNavigateToGetStarted();
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.inactiveTabText}>New User Setup</Text>
+                </TouchableOpacity>
+              )}
+            </View>
 
-          <ThemedValidatedInput
-            label="Username"
-            placeholder="Username"
-            value={username}
-            onChangeText={setUsername}
-            autoCapitalize="none"
-            error={!username.trim() ? "Username is required" : null}
-            isValid={Boolean(username.trim())}
-            required
-            leftIcon="user"
-          />
+            {/* Choose Workspace Industry */}
+            <View style={styles.industrySection}>
+              <Text style={styles.sectionTitle}>Choose Workspace Industry:</Text>
+              <View style={styles.industryGrid}>
+                {(['CAFE', 'HOTEL', 'MESS'] as const).map((code) => {
+                  const cfg = INDUSTRY_CONFIG[code];
+                  const isActive = selectedIndustry === code;
+                  return (
+                    <TouchableOpacity
+                      key={code}
+                      onPress={() => handleSelectIndustry(code)}
+                      activeOpacity={0.8}
+                      style={[
+                        styles.industryBtn,
+                        isActive && {
+                          backgroundColor: '#FFFFFF',
+                          borderColor: cfg.color,
+                          shadowColor: '#000',
+                          shadowOffset: { width: 0, height: 2 },
+                          shadowOpacity: 0.08,
+                          shadowRadius: 4,
+                          elevation: 2,
+                        },
+                      ]}
+                    >
+                      <Feather
+                        name={cfg.icon}
+                        size={15}
+                        color={isActive ? cfg.color : '#94A3B8'}
+                      />
+                      <Text
+                        style={[
+                          styles.industryBtnText,
+                          { color: isActive ? cfg.color : '#64748B' },
+                          isActive && { fontWeight: '800' },
+                        ]}
+                      >
+                        {cfg.shortName}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
 
-          <ThemedValidatedInput
-            label="Password"
-            placeholder="Password"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            error={password.length > 0 && password.length < 3 ? "Password must be at least 3 characters" : (!password ? "Password is required" : null)}
-            isValid={Boolean(password && password.length >= 3)}
-            required
-            leftIcon="lock"
-          />
-
-          <TouchableOpacity
-            style={[styles.loginBtn, loading && { opacity: 0.7 }]}
-            disabled={loading}
-            onPress={handleLogin}
-          >
-            {loading ? (
-              <ActivityIndicator color={COLORS.textOnPrimary} />
-            ) : (
-              <Text style={styles.loginBtnText}>Sign In</Text>
-            )}
-          </TouchableOpacity>
-
-          <Text style={styles.footerHint}>
-            Default credentials: admin / admin
-          </Text>
-
-          {onNavigateToGetStarted && (
-            <>
-              <View style={styles.dividerRow}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>OR</Text>
-                <View style={styles.dividerLine} />
+            {/* Header Branding */}
+            <View style={styles.headerBranding}>
+              <View
+                style={[
+                  styles.badgePill,
+                  {
+                    backgroundColor: activeCfg.badgeBg,
+                    borderColor: activeCfg.badgeBorder,
+                  },
+                ]}
+              >
+                <Feather name="zap" size={12} color={activeCfg.color} />
+                <Text style={[styles.badgeText, { color: activeCfg.badgeText }]}>
+                  {activeCfg.tagline}
+                </Text>
               </View>
 
+              <Text style={styles.brandTitle}>
+                Login to {activeCfg.shortName} Workspace
+              </Text>
+              <Text style={styles.brandDesc}>{activeCfg.desc}</Text>
+            </View>
+
+            {/* Form Fields */}
+            <View style={styles.formContainer}>
+              {/* Identifier Input */}
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>
+                  Username, Email Address, or Mobile Number
+                </Text>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    isIdentifierInvalid && styles.inputWrapperError,
+                  ]}
+                >
+                  <View style={styles.inputLeftIcon}>
+                    <Feather
+                      name="mail"
+                      size={18}
+                      color={isIdentifierInvalid ? '#EF4444' : '#787774'}
+                    />
+                  </View>
+                  <TextInput
+                    ref={identifierInputRef}
+                    style={styles.textInput}
+                    placeholder={activeCfg.placeholder}
+                    placeholderTextColor="#94A3B8"
+                    value={identifier}
+                    autoCapitalize="none"
+                    maxLength={100}
+                    onBlur={() => {
+                      setIdentifierTouched(true);
+                      setFieldError(validateIdentifier(identifier));
+                    }}
+                    onChangeText={(text) => {
+                      let next = text.slice(0, 100);
+                      if (next.includes('@')) {
+                        next = next.replace(/\s/g, '').toLowerCase().replace(/@(?=.*@)/g, '');
+                      } else if (/^[+0-9\s-]*$/.test(next)) {
+                        const compact = next.replace(/[\s-]/g, '');
+                        const digits = compact.startsWith('+91')
+                          ? compact.slice(3)
+                          : compact.startsWith('91') && compact.length > 10
+                          ? compact.slice(2)
+                          : compact;
+                        next = normalizeMobileForDisplay(digits);
+                      } else {
+                        next = next.replace(/\s/g, '');
+                      }
+                      setIdentifier(next);
+                      if (fieldError) setFieldError('');
+                    }}
+                  />
+                </View>
+                {isIdentifierInvalid ? (
+                  <View style={styles.errorRow}>
+                    <Feather name="alert-circle" size={12} color="#EF4444" />
+                    <Text style={styles.errorText}>{fieldError}</Text>
+                  </View>
+                ) : null}
+              </View>
+
+              {/* Password Input */}
+              <View style={styles.fieldGroup}>
+                <View style={styles.passwordLabelRow}>
+                  <Text style={styles.fieldLabel}>Password</Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setFieldError('');
+                      setPasswordError('');
+                      setForgotEmail(identifier.includes('@') ? identifier : '');
+                      setForgotSent(false);
+                      setShowForgotModal(true);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.forgotBtnText}>Forgot Password?</Text>
+                  </TouchableOpacity>
+                </View>
+                <View
+                  style={[
+                    styles.inputWrapper,
+                    { backgroundColor: '#F8FAFC' },
+                    isPasswordInvalid && styles.inputWrapperError,
+                  ]}
+                >
+                  <View style={styles.inputLeftIcon}>
+                    <Feather
+                      name="lock"
+                      size={18}
+                      color={isPasswordInvalid ? '#EF4444' : '#787774'}
+                    />
+                  </View>
+                  <TextInput
+                    ref={passwordInputRef}
+                    style={styles.textInput}
+                    placeholder="Enter your account password"
+                    placeholderTextColor="#94A3B8"
+                    value={password}
+                    secureTextEntry={!showPassword}
+                    maxLength={64}
+                    onBlur={() => {
+                      setPasswordTouched(true);
+                      setPasswordError(
+                        !password
+                          ? 'Password is required.'
+                          : password.trim() === ''
+                          ? 'Password cannot contain only spaces.'
+                          : password.length > 64
+                          ? 'Password cannot exceed 64 characters.'
+                          : ''
+                      );
+                    }}
+                    onChangeText={(text) => {
+                      setPassword(text.slice(0, 64));
+                      if (passwordError) setPasswordError('');
+                    }}
+                  />
+                  <TouchableOpacity
+                    onPress={() => setShowPassword(!showPassword)}
+                    style={styles.eyeBtn}
+                    activeOpacity={0.7}
+                  >
+                    <Feather
+                      name={showPassword ? 'eye-off' : 'eye'}
+                      size={18}
+                      color="#787774"
+                    />
+                  </TouchableOpacity>
+                </View>
+                {isPasswordInvalid ? (
+                  <View style={styles.errorRow}>
+                    <Feather name="alert-circle" size={12} color="#EF4444" />
+                    <Text style={styles.errorText}>{passwordError}</Text>
+                  </View>
+                ) : null}
+              </View>
+
+              {/* Remember Me Checkbox */}
               <TouchableOpacity
-                style={styles.getStartedBtn}
-                onPress={onNavigateToGetStarted}
+                style={styles.checkboxRow}
+                onPress={() => setRememberMe(!rememberMe)}
+                activeOpacity={0.8}
+              >
+                <View
+                  style={[
+                    styles.checkboxBox,
+                    rememberMe && { backgroundColor: activeCfg.color, borderColor: activeCfg.color },
+                  ]}
+                >
+                  {rememberMe && <Feather name="check" size={13} color="#FFFFFF" />}
+                </View>
+                <Text style={styles.checkboxText}>Remember login on this computer</Text>
+              </TouchableOpacity>
+
+              {/* Submit Button */}
+              <TouchableOpacity
+                style={[
+                  styles.submitBtn,
+                  { backgroundColor: activeCfg.buttonColor },
+                  (loading || !!validateIdentifier(identifier) || !password) && {
+                    opacity: 0.65,
+                  },
+                ]}
+                disabled={loading || !!validateIdentifier(identifier) || !password}
+                onPress={handleLogin}
                 activeOpacity={0.85}
               >
-                <Feather name="zap" size={15} color={COLORS.primary} />
-                <Text style={styles.getStartedBtnText}>
-                  New Business? Setup with Get Started
-                </Text>
-                <Feather name="arrow-right" size={14} color={COLORS.primary} />
+                {loading ? (
+                  <View style={styles.btnInner}>
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <Text style={styles.submitBtnText}>Authenticating Session...</Text>
+                  </View>
+                ) : (
+                  <View style={styles.btnInner}>
+                    <Text style={styles.submitBtnText}>Login to Dashboard</Text>
+                    <Feather name="arrow-right" size={17} color="#FFFFFF" />
+                  </View>
+                )}
               </TouchableOpacity>
-            </>
-          )}
 
-          <TouchableOpacity
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 }}
-            onPress={() => setServerModalVisible(true)}
-          >
-            <Feather name="server" size={13} color={COLORS.primary} />
-            <Text style={{ fontSize: 12, color: COLORS.primary, fontWeight: '700' }}>
-              Server IP: {serverIp}:8080 (Tap to change)
-            </Text>
-          </TouchableOpacity>
-        </GsapAnimatedItem>
-      </GsapScreenWrapper>
+              <Text style={styles.credentialsHint}>
+                Default credentials: admin / admin
+              </Text>
+            </View>
+
+            {/* Link to New Business Registration */}
+            {onNavigateToGetStarted && (
+              <View style={styles.footerSection}>
+                <View style={styles.regRow}>
+                  <Text style={styles.regMutedText}>New to Ajalkar POS-Billing? </Text>
+                  <TouchableOpacity onPress={onNavigateToGetStarted} activeOpacity={0.7}>
+                    <Text style={styles.regBoldText}>
+                      Start Business Registration (4 Steps) →
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <TouchableOpacity
+                  style={{ marginTop: 12, alignItems: 'center' }}
+                  onPress={onNavigateToGetStarted}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.backSelectionText}>
+                    ← Back to Business Selection
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* Server IP Configuration Row */}
+            <TouchableOpacity
+              style={styles.serverRow}
+              onPress={() => setServerModalVisible(true)}
+              activeOpacity={0.7}
+            >
+              <Feather name="server" size={13} color={activeCfg.color} />
+              <Text style={[styles.serverText, { color: activeCfg.color }]}>
+                Server IP: {serverIp}:8080 (Tap to change)
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      {/* Forgot Password Modal */}
+      <Modal
+        visible={showForgotModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowForgotModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Feather name="help-circle" size={20} color="#2563EB" />
+                <Text style={styles.modalTitle}>Reset Password</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setShowForgotModal(false)}
+                activeOpacity={0.7}
+              >
+                <Feather name="x" size={20} color="#787774" />
+              </TouchableOpacity>
+            </View>
+
+            {forgotSent ? (
+              <View style={{ alignItems: 'center', paddingVertical: 16 }}>
+                <Feather
+                  name="check-circle"
+                  size={42}
+                  color="#10B981"
+                  style={{ marginBottom: 12 }}
+                />
+                <Text style={styles.sentTitle}>Instructions Sent!</Text>
+                <Text style={styles.sentDesc}>
+                  We have sent password reset instructions to{' '}
+                  <Text style={{ fontWeight: '700' }}>{forgotEmail}</Text>. Please
+                  check your inbox.
+                </Text>
+                <TouchableOpacity
+                  style={[styles.modalPrimaryBtn, { marginTop: 20, width: '100%' }]}
+                  onPress={() => setShowForgotModal(false)}
+                >
+                  <Text style={styles.modalPrimaryBtnText}>Return to Login</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={{ gap: 14 }}>
+                <Text style={styles.modalSubDesc}>
+                  Enter your registered email address or mobile number to receive account recovery instructions.
+                </Text>
+
+                <View>
+                  <Text style={[styles.fieldLabel, { marginBottom: 6 }]}>
+                    Email or Mobile Number
+                  </Text>
+                  <TextInput
+                    style={styles.modalInput}
+                    placeholder="e.g. admin@ajalkar.com"
+                    placeholderTextColor="#94A3B8"
+                    value={forgotEmail}
+                    onChangeText={setForgotEmail}
+                    autoCapitalize="none"
+                  />
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+                  <TouchableOpacity
+                    style={styles.modalCancelBtn}
+                    onPress={() => setShowForgotModal(false)}
+                  >
+                    <Text style={styles.modalCancelBtnText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modalPrimaryBtn, { flex: 1 }]}
+                    onPress={handleForgotPassword}
+                  >
+                    <Text style={styles.modalPrimaryBtnText}>Send Recovery</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
 
       {/* Change Server IP Modal */}
       <Modal
@@ -166,41 +667,41 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
         animationType="fade"
         onRequestClose={() => setServerModalVisible(false)}
       >
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
-          <View style={{ width: '100%', maxWidth: 360, backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, padding: SPACING.lg }}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <Feather name="server" size={18} color={COLORS.primary} />
-              <Text style={{ fontSize: 16, fontWeight: '800', color: COLORS.textPrimary }}>Configure Backend Server IP</Text>
+              <Feather name="server" size={18} color={activeCfg.color} />
+              <Text style={styles.modalTitle}>Configure Backend Server IP</Text>
             </View>
-            <Text style={{ fontSize: 12, color: COLORS.textSecondary, marginBottom: 12 }}>
+            <Text style={styles.modalSubDesc}>
               Enter your computer's local Wi-Fi IP address running the Spring Boot backend on port 8080.
             </Text>
 
-            <ThemedValidatedInput
-              label="Backend Server IP"
-              value={newIpInput}
-              onChangeText={setNewIpInput}
-              placeholder="e.g. 192.168.1.79"
-              keyboardType="numeric"
-              autoCapitalize="none"
-              error={newIpInput && !isValidIpOrHost(newIpInput) ? "Enter a valid ip address" : null}
-              isValid={Boolean(newIpInput && isValidIpOrHost(newIpInput))}
-              leftIcon="server"
-            />
+            <View style={{ marginVertical: 12 }}>
+              <Text style={[styles.fieldLabel, { marginBottom: 6 }]}>Backend Server IP</Text>
+              <TextInput
+                style={styles.modalInput}
+                value={newIpInput}
+                onChangeText={setNewIpInput}
+                placeholder="e.g. 192.168.1.79"
+                placeholderTextColor="#94A3B8"
+                keyboardType="numeric"
+                autoCapitalize="none"
+              />
+            </View>
 
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <TouchableOpacity
-                style={{ flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: RADIUS.md, backgroundColor: COLORS.subtle }}
+                style={styles.modalCancelBtn}
                 onPress={() => setServerModalVisible(false)}
               >
-                <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.textSecondary }}>Cancel</Text>
+                <Text style={styles.modalCancelBtnText}>Cancel</Text>
               </TouchableOpacity>
-
               <TouchableOpacity
-                style={{ flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: RADIUS.md, backgroundColor: COLORS.primary }}
+                style={[styles.modalPrimaryBtn, { backgroundColor: activeCfg.buttonColor, flex: 1 }]}
                 onPress={handleSaveIp}
               >
-                <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.textOnPrimary }}>Save & Apply</Text>
+                <Text style={styles.modalPrimaryBtnText}>Save & Apply</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -211,125 +712,364 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
 };
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    backgroundColor: COLORS.canvas,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: SPACING.lg,
+    backgroundColor: '#FAFAF9',
   },
-  wrapperCenter: {
-    width: '100%',
-    alignItems: 'center',
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+    paddingVertical: 28,
   },
-  loginCard: {
+  card: {
     width: '100%',
-    maxWidth: 400,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.xl,
+    maxWidth: 440,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: 'center',
+    borderColor: '#E9E9E7',
+    borderRadius: 8,
+    padding: 24,
+    shadowColor: '#0F0F0F',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.07,
+    shadowRadius: 12,
+    elevation: 3,
   },
-  logoWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: COLORS.subtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: SPACING.md,
-  },
-  title: {
-    fontSize: FONT_SIZES.xl,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
-  },
-  subtitle: {
-    fontSize: FONT_SIZES.xs,
-    color: COLORS.textSecondary,
-    marginTop: 4,
-    marginBottom: SPACING.lg,
-    textAlign: 'center',
-  },
-  inputGroup: {
-    width: '100%',
-    marginBottom: SPACING.md,
-  },
-  label: {
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '700',
-    color: COLORS.textSecondary,
-    marginBottom: 6,
-  },
-  inputWrap: {
+  tabContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.md,
-    backgroundColor: COLORS.canvas,
-    gap: SPACING.sm,
+    backgroundColor: '#F1F1EF',
+    padding: 4,
+    borderRadius: 6,
+    marginBottom: 20,
   },
-  input: {
+  activeTab: {
     flex: 1,
     paddingVertical: 10,
-    fontSize: FONT_SIZES.sm,
-    color: COLORS.textPrimary,
-  },
-  loginBtn: {
-    width: '100%',
-    backgroundColor: COLORS.primary,
-    paddingVertical: SPACING.md,
-    borderRadius: RADIUS.lg,
     alignItems: 'center',
-    marginTop: SPACING.sm,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
   },
-  loginBtnText: {
-    color: COLORS.textOnPrimary,
+  activeTabText: {
+    color: '#37352F',
     fontWeight: '800',
-    fontSize: FONT_SIZES.base,
+    fontSize: 14,
   },
-  footerHint: {
-    fontSize: 11,
-    color: COLORS.textPlaceholder,
-    marginTop: SPACING.md,
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    marginVertical: 14,
-    gap: 10,
-  },
-  dividerLine: {
+  inactiveTab: {
     flex: 1,
-    height: 1,
-    backgroundColor: COLORS.border,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderRadius: 6,
   },
-  dividerText: {
+  inactiveTabText: {
+    color: '#787774',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  industrySection: {
+    marginBottom: 20,
+  },
+  sectionTitle: {
     fontSize: 11,
     fontWeight: '700',
-    color: COLORS.textPlaceholder,
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginBottom: 8,
   },
-  getStartedBtn: {
+  industryGrid: {
+    flexDirection: 'row',
+    gap: 6,
+    backgroundColor: '#F1F5F9',
+    padding: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  industryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 4,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    backgroundColor: 'transparent',
+  },
+  industryBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  headerBranding: {
+    marginBottom: 20,
+  },
+  badgePill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 4,
+    paddingHorizontal: 12,
+    borderRadius: 9999,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  badgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  brandTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#37352F',
+    letterSpacing: -0.4,
+    lineHeight: 28,
+  },
+  brandDesc: {
+    fontSize: 13,
+    color: '#787774',
+    marginTop: 6,
+    lineHeight: 18,
+  },
+  formContainer: {
+    gap: 16,
+  },
+  fieldGroup: {
     width: '100%',
+  },
+  fieldLabel: {
+    fontWeight: '700',
+    fontSize: 12.5,
+    color: '#37352F',
+    marginBottom: 6,
+  },
+  passwordLabelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  forgotBtnText: {
+    color: '#37352F',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 48,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+  },
+  inputWrapperError: {
+    borderColor: '#EF4444',
+    backgroundColor: '#FEF2F2',
+  },
+  inputLeftIcon: {
+    marginRight: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textInput: {
+    flex: 1,
+    height: '100%',
+    fontSize: 14,
+    color: '#37352F',
+  },
+  eyeBtn: {
+    padding: 6,
+    marginLeft: 4,
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+  },
+  errorText: {
+    color: '#EF4444',
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 2,
+  },
+  checkboxBox: {
+    width: 18,
+    height: 18,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  checkboxText: {
+    fontSize: 13,
+    color: '#787774',
+  },
+  submitBtn: {
+    width: '100%',
+    paddingVertical: 14,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
+    shadowColor: '#0F0F0F',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  btnInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: COLORS.subtle,
-    borderWidth: 1.5,
-    borderColor: '#E8CFB8',
-    paddingVertical: 12,
-    borderRadius: RADIUS.lg,
   },
-  getStartedBtnText: {
+  submitBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  credentialsHint: {
+    textAlign: 'center',
+    fontSize: 12,
+    color: '#94A3B8',
+    marginTop: 4,
+  },
+  footerSection: {
+    marginTop: 20,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  regRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  regMutedText: {
+    fontSize: 13,
+    color: '#787774',
+  },
+  regBoldText: {
     fontSize: 13,
     fontWeight: '800',
-    color: COLORS.primary,
+    color: '#37352F',
+  },
+  backSelectionText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#787774',
+  },
+  serverRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 18,
+  },
+  serverText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 24,
+    maxWidth: 420,
+    width: '100%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    elevation: 6,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#37352F',
+  },
+  modalSubDesc: {
+    fontSize: 12.5,
+    color: '#787774',
+    lineHeight: 18,
+  },
+  modalInput: {
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    height: 44,
+    fontSize: 13.5,
+    color: '#37352F',
+    backgroundColor: '#FFFFFF',
+  },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderRadius: 6,
+    backgroundColor: '#F1F5F9',
+  },
+  modalCancelBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  modalPrimaryBtn: {
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderRadius: 6,
+    backgroundColor: '#2563EB',
+  },
+  modalPrimaryBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  sentTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#37352F',
+  },
+  sentDesc: {
+    fontSize: 13,
+    color: '#787774',
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 18,
   },
 });

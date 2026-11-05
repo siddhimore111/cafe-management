@@ -61,6 +61,8 @@ export const CafeSidebarDrawer: React.FC = () => {
     if (route) {
       if (route === 'POS') setActiveItemId('pos');
       else if (route === 'Dashboard') setActiveItemId('dashboard');
+      else if (route === 'OwnerDashboard') setActiveItemId('owner');
+      else if (route === 'BranchManagement') setActiveItemId('branches');
       else if (route === 'Tables') setActiveItemId('tables');
       else if (route === 'Kitchen') setActiveItemId('kitchen');
       else if (route === 'Payments') setActiveItemId('payments');
@@ -122,6 +124,14 @@ export const CafeSidebarDrawer: React.FC = () => {
       } else if (item.target) {
         navigate(item.target);
       }
+    }, 180);
+  };
+
+  const handleNavigateToAdmin = () => {
+    setActiveItemId('owner');
+    closeDrawer();
+    setTimeout(() => {
+      navigate('OwnerDashboard');
     }, 180);
   };
 
@@ -287,6 +297,31 @@ export const CafeSidebarDrawer: React.FC = () => {
         >
           {/* Top Section: Nav Items */}
           <View style={styles.topSection}>
+            {/* Prominent Owner Admin Panel Button (Matching Hotel-Billing) */}
+            <View style={styles.adminBannerWrap}>
+              <TouchableOpacity
+                onPress={handleNavigateToAdmin}
+                activeOpacity={0.85}
+                style={[
+                  styles.ownerAdminBtn,
+                  activeItemId === 'owner' && styles.ownerAdminBtnActive,
+                ]}
+              >
+                <View style={styles.ownerCrownBox}>
+                  <Feather name="award" size={17} color="#F59E0B" />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.ownerAdminTitle}>Owner Admin Panel</Text>
+                  <Text style={styles.ownerAdminSubtitle}>Multi-Branch Central ➔</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+
+            {/* Section Header */}
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionHeaderText}>Branch Operations</Text>
+            </View>
+
             <View style={styles.navGroup}>
               {NAV_ITEMS.map((item) => {
                 const isActive = activeItemId === item.id;
@@ -449,6 +484,71 @@ const styles = StyleSheet.create({
   },
   topSection: {
     paddingTop: 8,
+  },
+  adminBannerWrap: {
+    paddingHorizontal: 12,
+    paddingTop: 4,
+    paddingBottom: 6,
+  },
+  ownerAdminBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: '#26170E',
+    borderWidth: 1.5,
+    borderColor: '#D97706',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#D97706',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.28,
+        shadowRadius: 6,
+      },
+      android: {
+        elevation: 3,
+      },
+    }),
+  },
+  ownerAdminBtnActive: {
+    borderColor: '#F59E0B',
+    backgroundColor: '#351F14',
+  },
+  ownerCrownBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 7,
+    backgroundColor: 'rgba(245, 158, 11, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ownerAdminTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#FEF3C7',
+    letterSpacing: -0.2,
+  },
+  ownerAdminSubtitle: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#FBBF24',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginTop: 2,
+  },
+  sectionHeaderRow: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 4,
+  },
+  sectionHeaderText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#A68D7E',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
   },
   navGroup: {
     paddingHorizontal: 12,

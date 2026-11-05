@@ -23,7 +23,6 @@ import { BranchStaffModule } from '../owner/BranchStaffModule';
 import { BillingPerformanceModule } from '../owner/BillingPerformanceModule';
 import { OwnerReportsModule } from '../owner/OwnerReportsModule';
 import { OwnerSettingsModule } from '../owner/OwnerSettingsModule';
-import { SubscriptionOverview } from '../owner/SubscriptionOverview';
 import { OwnerLayout } from '../owner/OwnerLayout';
 
 // Mess Module
@@ -117,12 +116,6 @@ export const AppRoutes: React.FC = () => {
         <Route path="/owner/reports" element={<OwnerReportsModule />} />
         <Route path="/owner/billing-performance" element={<BillingPerformanceModule />} />
         <Route path="/owner/settings" element={<OwnerSettingsModule />} />
-
-        {/* Hotel Admin Subscription Routes */}
-        <Route path="/hotel/subscription" element={<SubscriptionOverview />} />
-        <Route path="/hotel/subscription/plans" element={<SubscriptionOverview />} />
-        <Route path="/hotel/subscription/payments" element={<SubscriptionOverview />} />
-        <Route path="/hotel/subscription/invoices" element={<SubscriptionOverview />} />
       </Route>
 
       {/* Application Operational Protected Layout (Image 1 Reference) */}

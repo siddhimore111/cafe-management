@@ -345,3 +345,52 @@ export interface CreateBranchRequest {
   adminPassword?: string;
 }
 
+export interface DashboardOverview {
+  totalBranches: number;
+  activeBranches: number;
+  todayTotalSales: number;
+  todayTotalOrders: number;
+  monthlyTotalSales: number;
+  collectedPayments: number;
+  totalPurchases: number;
+  estimatedGrossProfit: number;
+  branchRankings: BranchSalesSummary[];
+}
+
+export interface BranchSalesSummary {
+  branchId: number;
+  branchName: string;
+  city: string;
+  status: string;
+  totalSales: number;
+  totalOrders: number;
+  salesSharePercent: number;
+}
+
+export interface ProfitAnalysisResponse {
+  totalRevenue: number;
+  totalPurchases: number;
+  estimatedGrossProfit: number;
+  grossMarginPercent: number;
+  branchBreakdown: {
+    branchId: number;
+    branchName: string;
+    sales: number;
+    purchaseCost: number;
+    estimatedProfit: number;
+  }[];
+}
+
+export interface StaffMemberResponse {
+  id: number;
+  username: string;
+  fullName: string;
+  role: string;
+  active: boolean;
+  branchId: number;
+  branchName: string;
+  phone?: string;
+  email?: string;
+}
+
+
