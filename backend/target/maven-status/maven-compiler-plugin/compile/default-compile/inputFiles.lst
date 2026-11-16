@@ -74,6 +74,7 @@ C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\m
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\dto\ZReportDto.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeBill.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeBranch.java
+C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeExpense.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeGoodsReceipt.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeGstRate.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\entity\CafeHsnCode.java
@@ -103,6 +104,7 @@ C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\m
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\exception\ResourceNotFoundException.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeBillRepository.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeBranchRepository.java
+C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeExpenseRepository.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeGoodsReceiptRepository.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeGstRateRepository.java
 C:\Users\om bharat more\Desktop\CAFE\hotel-billing-cafe-management\backend\src\main\java\com\ajalkar\cafe\repository\CafeHsnCodeRepository.java

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -26,11 +26,16 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable, GsapPulse, GsapModalContent } from '../components/GsapScreenWrapper';
 
 export const TablesScreen: React.FC = () => {
-  const { businessId, token } = useAuth();
+  const { businessId, token, user, selectedBranchId } = useAuth();
+  const effectiveBranchId = useMemo(() => {
+    if (user?.branchId != null) return Number(user.branchId);
+    if (selectedBranchId != null) return Number(selectedBranchId);
+    return 1;
+  }, [user?.branchId, selectedBranchId]);
   const navigation = useNavigation<any>();
 
-  const [tables, setTables] = useState<CafeTable[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [tables, setTables] = useState<CafeTable[]>(() => tableService.getInstantTables(businessId));
+  const [loading, setLoading] = useState(() => tableService.getInstantTables(businessId).length === 0);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedSection, setSelectedSection] = useState<string>('ALL');
 
@@ -44,7 +49,14 @@ export const TablesScreen: React.FC = () => {
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
   const [guestCount, setGuestCount] = useState('2');
-  const [reserveTime, setReserveTime] = useState('19:30');
+  const [reserveTime, setReserveTime] = useState('07:30 PM');
+  const [guestNameError, setGuestNameError] = useState<string | null>(null);
+  const [guestPhoneError, setGuestPhoneError] = useState<string | null>(null);
+  const [reserveTimeError, setReserveTimeError] = useState<string | null>(null);
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
+  const [selectedHour, setSelectedHour] = useState('07');
+  const [selectedMinute, setSelectedMinute] = useState('30');
+  const [selectedPeriod, setSelectedPeriod] = useState<'AM' | 'PM'>('PM');
 
   // Transfer / Merge Modal State
   const [transferModalVisible, setTransferModalVisible] = useState(false);
@@ -52,8 +64,10 @@ export const TablesScreen: React.FC = () => {
 
   const loadTables = useCallback(async () => {
     try {
-      const data = await tableService.getTables(businessId);
-      setTables(data);
+      const data = await tableService.getTables(businessId, undefined, effectiveBranchId);
+      if (Array.isArray(data) && data.length > 0) {
+        setTables(data);
+      }
     } catch (e) {
       console.warn('Load tables failed', e);
     } finally {
@@ -61,10 +75,6 @@ export const TablesScreen: React.FC = () => {
       setRefreshing(false);
     }
   }, [businessId]);
-
-  useEffect(() => {
-    loadTables();
-  }, [loadTables, token]);
 
   useFocusEffect(
     useCallback(() => {
@@ -104,39 +114,148 @@ export const TablesScreen: React.FC = () => {
     setActionSheetVisible(true);
   };
 
+  const quickTimeSlots = useMemo(() => {
+    const slots: { label: string; value: string }[] = [];
+    const now = new Date();
+
+    const formatSlot = (d: Date) => {
+      let h = d.getHours();
+      let m = Math.ceil(d.getMinutes() / 15) * 15;
+      if (m >= 60) {
+        h += 1;
+        m = 0;
+      }
+      const period = h >= 12 && h < 24 ? 'PM' : 'AM';
+      let h12 = h % 12;
+      if (h12 === 0) h12 = 12;
+      return `${h12.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')} ${period}`;
+    };
+
+    const addMins = (mins: number) => {
+      const d = new Date(now.getTime() + mins * 60 * 1000);
+      return formatSlot(d);
+    };
+
+    slots.push({ label: 'Now', value: formatSlot(now) });
+    slots.push({ label: '+30m', value: addMins(30) });
+    slots.push({ label: '+1h', value: addMins(60) });
+    slots.push({ label: '+2h', value: addMins(120) });
+    slots.push({ label: '1:00 PM', value: '01:00 PM' });
+    slots.push({ label: '7:30 PM', value: '07:30 PM' });
+    slots.push({ label: '8:30 PM', value: '08:30 PM' });
+    slots.push({ label: '9:30 PM', value: '09:30 PM' });
+
+    return slots;
+  }, [reserveModalVisible]);
+
+  const syncTimePicker = useCallback((val: string) => {
+    const trimmed = (val || '').trim();
+    const match = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+    if (match) {
+      let h = parseInt(match[1], 10);
+      const m = match[2];
+      let p: 'AM' | 'PM' = 'PM';
+      if (match[3]) {
+        p = match[3].toUpperCase() as 'AM' | 'PM';
+      } else if (h >= 12) {
+        p = 'PM';
+        if (h > 12) h -= 12;
+      } else {
+        p = 'AM';
+        if (h === 0) h = 12;
+      }
+      setSelectedHour(h.toString().padStart(2, '0'));
+      const minNum = parseInt(m, 10);
+      let closestMin = '00';
+      if (minNum >= 38) closestMin = '45';
+      else if (minNum >= 23) closestMin = '30';
+      else if (minNum >= 8) closestMin = '15';
+      else closestMin = '00';
+      setSelectedMinute(closestMin);
+      setSelectedPeriod(p);
+    } else {
+      setSelectedHour('07');
+      setSelectedMinute('30');
+      setSelectedPeriod('PM');
+    }
+  }, []);
+
   const submitReservation = async () => {
     if (!targetTable) {
       toast.warning('Please select a table to reserve.');
       return;
     }
-    if (!isNonEmpty(guestName, 2)) {
+
+    const trimmedName = guestName.trim();
+    if (!trimmedName) {
+      setGuestNameError('Guest name is required');
+      toast.warning('Please enter guest name.');
+      return;
+    }
+    if (trimmedName.length < 2) {
+      setGuestNameError('Name must be at least 2 characters');
       toast.warning('Guest name must be at least 2 characters.');
       return;
     }
-    if (guestPhone.trim() && !isValidPhone(guestPhone)) {
-      toast.warning('Please enter a valid 10-digit phone number.');
+    if (!/^[a-zA-Z\s]+$/.test(trimmedName)) {
+      setGuestNameError('Name can only contain letters and spaces');
+      toast.warning('Please enter a valid guest name (letters only).');
       return;
     }
+    setGuestNameError(null);
+
+    const cleanPhone = guestPhone.replace(/\D/g, '');
+    if (!cleanPhone) {
+      setGuestPhoneError('Contact phone number is required');
+      toast.warning('Please enter customer phone number.');
+      return;
+    }
+    if (cleanPhone.length !== 10) {
+      setGuestPhoneError('Must be a 10-digit mobile number');
+      toast.warning('Phone number must be exactly 10 digits.');
+      return;
+    }
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setGuestPhoneError('Must start with 6, 7, 8, or 9');
+      toast.warning('Mobile number must start with 6, 7, 8, or 9.');
+      return;
+    }
+    setGuestPhoneError(null);
+
     const guests = parseInt(guestCount, 10);
     if (isNaN(guests) || guests < 1 || guests > 50) {
       toast.warning('Guest count must be between 1 and 50.');
       return;
     }
-    if (!reserveTime.trim()) {
+    const trimmedTime = reserveTime.trim();
+    if (!trimmedTime) {
+      setReserveTimeError('Reservation time is required');
       toast.warning('Please select a reservation time.');
       return;
     }
+    const is24Hr = /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(trimmedTime);
+    const is12Hr = /^(0?[1-9]|1[0-2]):[0-5][0-9]\s*(AM|PM)?$/i.test(trimmedTime);
+    if (!is24Hr && !is12Hr) {
+      setReserveTimeError('Invalid time format (e.g. 07:30 PM)');
+      toast.warning('Please select a valid reservation time.');
+      return;
+    }
+    setReserveTimeError(null);
 
     try {
       await tableService.updateTableStatus(targetTable.id, 'RESERVED', {
-        note: `Reserved for ${guestName.trim()} (${guestPhone.trim() || 'No Phone'}) at ${reserveTime}`,
+        note: `Reserved for ${trimmedName} (${cleanPhone}) at ${reserveTime}`,
         guests,
         time: reserveTime,
       });
-      toast.saved(`Table ${targetTable.tableNumber} reserved`);
+      toast.saved(`Table ${targetTable.tableNumber} reserved for ${trimmedName}`);
       setReserveModalVisible(false);
+      setTimePickerVisible(false);
       setGuestName('');
       setGuestPhone('');
+      setGuestNameError(null);
+      setGuestPhoneError(null);
+      setReserveTimeError(null);
       loadTables();
     } catch (e: any) {
       toast.error(e.message || 'Reservation Failed');
@@ -164,7 +283,7 @@ export const TablesScreen: React.FC = () => {
     <View style={styles.container}>
       <CafeHeader
         title="Table Layout"
-        subtitle={`${tables.length} Tables • ${counts.occupied} Occupied • ${counts.available} Available`}
+        subtitle={`${tables.length} Tables â€¢ ${counts.occupied} Occupied â€¢ ${counts.available} Available`}
         rightAction={
           <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
             <Feather name="refresh-cw" size={18} color={COLORS.primary} />
@@ -264,10 +383,17 @@ export const TablesScreen: React.FC = () => {
                       </Text>
                     </View>
                   ) : (
-                    <View style={styles.tapActionRow}>
-                      <Text style={styles.tapActionText}>Tap to order</Text>
+                    <TouchableOpacity
+                      style={styles.tapActionRow}
+                      activeOpacity={0.7}
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        navigation.navigate('POS', { selectedTable: item, tableId: item.id, timestamp: Date.now() });
+                      }}
+                    >
+                      <Text style={styles.tapActionText}>Take Order</Text>
                       <Feather name="arrow-right" size={12} color={COLORS.primary} />
-                    </View>
+                    </TouchableOpacity>
                   )}
                 </GsapPressable>
               </GsapAnimatedItem>
@@ -369,7 +495,7 @@ export const TablesScreen: React.FC = () => {
                         onPress={() => {
                           const tbl = activeActionTable;
                           setActionSheetVisible(false);
-                          navigation.navigate('POS', { selectedTable: tbl });
+                          navigation.navigate('POS', { selectedTable: tbl, tableId: tbl?.id, timestamp: Date.now() });
                         }}
                       >
                         <Feather name="coffee" size={18} color="#FFFFFF" />
@@ -382,6 +508,12 @@ export const TablesScreen: React.FC = () => {
                           const tbl = activeActionTable;
                           setActionSheetVisible(false);
                           setTargetTable(tbl);
+                          setGuestName('');
+                          setGuestPhone('');
+                          setGuestNameError(null);
+                          setGuestPhoneError(null);
+                          setReserveTimeError(null);
+                          setTimePickerVisible(false);
                           setReserveModalVisible(true);
                         }}
                       >
@@ -414,7 +546,7 @@ export const TablesScreen: React.FC = () => {
                         onPress={() => {
                           const tbl = activeActionTable;
                           setActionSheetVisible(false);
-                          navigation.navigate('POS', { selectedTable: tbl });
+                          navigation.navigate('POS', { selectedTable: tbl, tableId: tbl?.id, timestamp: Date.now() });
                         }}
                       >
                         <Feather name="plus-circle" size={18} color="#FFFFFF" />
@@ -459,7 +591,7 @@ export const TablesScreen: React.FC = () => {
                           Reserved for {activeActionTable.note || 'Guest'}
                         </Text>
                         <Text style={styles.sheetInfoText}>
-                          Guests: {activeActionTable.guests || 2} • {activeActionTable.time ? `Arrival Time: ${activeActionTable.time}` : 'Table on hold'}
+                          Guests: {activeActionTable.guests || 2} â€¢ {activeActionTable.time ? `Arrival Time: ${activeActionTable.time}` : 'Table on hold'}
                         </Text>
                       </View>
                     </View>
@@ -470,7 +602,7 @@ export const TablesScreen: React.FC = () => {
                         onPress={() => {
                           const tbl = activeActionTable;
                           setActionSheetVisible(false);
-                          navigation.navigate('POS', { selectedTable: tbl });
+                          navigation.navigate('POS', { selectedTable: tbl, tableId: tbl?.id, timestamp: Date.now() });
                         }}
                       >
                         <Feather name="check-circle" size={18} color="#FFFFFF" />
@@ -529,61 +661,251 @@ export const TablesScreen: React.FC = () => {
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Reserve Table {targetTable?.tableNumber}</Text>
-                <Text style={styles.modalSubtitle}>{targetTable?.seatingCapacity} seats • {targetTable?.section}</Text>
+                <Text style={styles.modalSubtitle}>{targetTable?.seatingCapacity} seats â€¢ {targetTable?.section}</Text>
               </View>
-              <TouchableOpacity onPress={() => setReserveModalVisible(false)}>
+              <TouchableOpacity
+                onPress={() => {
+                  setReserveModalVisible(false);
+                  setTimePickerVisible(false);
+                  setGuestNameError(null);
+                  setGuestPhoneError(null);
+                  setReserveTimeError(null);
+                }}
+              >
                 <Feather name="x" size={22} color={COLORS.textPrimary} />
               </TouchableOpacity>
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Guest Name *</Text>
+              <View style={styles.inputLabelRow}>
+                <Text style={styles.inputLabel}>Guest Name *</Text>
+                {guestNameError ? <Text style={styles.inlineErrorText}>{guestNameError}</Text> : null}
+              </View>
               <TextInput
-                style={styles.textInput}
+                style={[styles.textInput, !!guestNameError && styles.textInputError]}
                 placeholder="e.g. Rahul Sharma"
                 placeholderTextColor={COLORS.textPlaceholder}
                 value={guestName}
-                onChangeText={setGuestName}
+                autoCapitalize="words"
+                onChangeText={(text) => {
+                  const lettersOnly = text.replace(/[^a-zA-Z\s]/g, '');
+                  setGuestName(lettersOnly);
+                  if (guestNameError) {
+                    if (lettersOnly.trim().length >= 2 && /^[a-zA-Z\s]+$/.test(lettersOnly.trim())) {
+                      setGuestNameError(null);
+                    }
+                  }
+                }}
               />
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Contact Phone</Text>
+              <View style={styles.inputLabelRow}>
+                <Text style={styles.inputLabel}>Contact Phone *</Text>
+                {guestPhoneError ? <Text style={styles.inlineErrorText}>{guestPhoneError}</Text> : null}
+              </View>
               <TextInput
-                style={styles.textInput}
+                style={[styles.textInput, !!guestPhoneError && styles.textInputError]}
                 placeholder="10-digit mobile number"
                 placeholderTextColor={COLORS.textPlaceholder}
                 keyboardType="phone-pad"
+                maxLength={10}
                 value={guestPhone}
-                onChangeText={setGuestPhone}
+                onChangeText={(text) => {
+                  const cleaned = text.replace(/\D/g, '').slice(0, 10);
+                  setGuestPhone(cleaned);
+                  if (guestPhoneError) {
+                    if (cleaned.length === 10 && /^[6-9]\d{9}$/.test(cleaned)) {
+                      setGuestPhoneError(null);
+                    }
+                  }
+                }}
               />
             </View>
 
             <View style={styles.rowInputs}>
               <View style={[styles.inputGroup, { flex: 1 }]}>
-                <Text style={styles.inputLabel}>Guests</Text>
+                <View style={styles.inputLabelRow}>
+                  <Text style={styles.inputLabel}>Guests *</Text>
+                </View>
                 <TextInput
                   style={styles.textInput}
                   keyboardType="numeric"
+                  maxLength={2}
                   value={guestCount}
-                  onChangeText={setGuestCount}
+                  onChangeText={(text) => setGuestCount(text.replace(/\D/g, ''))}
                 />
               </View>
-              <View style={[styles.inputGroup, { flex: 1 }]}>
-                <Text style={styles.inputLabel}>Time</Text>
-                <TextInput
-                  style={styles.textInput}
-                  placeholder="19:30"
-                  placeholderTextColor={COLORS.textPlaceholder}
-                  value={reserveTime}
-                  onChangeText={setReserveTime}
-                />
+              <View style={[styles.inputGroup, { flex: 1.4 }]}>
+                <View style={styles.inputLabelRow}>
+                  <Text style={styles.inputLabel}>Time *</Text>
+                  {reserveTimeError ? <Text style={styles.inlineErrorText}>{reserveTimeError}</Text> : null}
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    syncTimePicker(reserveTime);
+                    setTimePickerVisible(true);
+                  }}
+                  style={[
+                    styles.timeSelectorInput,
+                    !!reserveTimeError && styles.textInputError,
+                  ]}
+                >
+                  <Feather name="clock" size={15} color={COLORS.primary} style={{ marginRight: 6 }} />
+                  <Text style={[styles.timeSelectorText, !reserveTime && { color: COLORS.textPlaceholder }]}>
+                    {reserveTime || 'Select Time'}
+                  </Text>
+                  <Feather name="chevron-down" size={14} color={COLORS.textSecondary} style={{ marginLeft: 'auto' }} />
+                </TouchableOpacity>
               </View>
+            </View>
+
+            {/* Quick Time Slots */}
+            <View style={styles.quickTimeSection}>
+              <Text style={styles.quickTimeLabel}>Quick Slots:</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.quickTimeScroll}
+              >
+                {quickTimeSlots.map((slot) => {
+                  const isSelected = reserveTime === slot.value;
+                  return (
+                    <TouchableOpacity
+                      key={slot.label}
+                      activeOpacity={0.7}
+                      style={[styles.quickTimeChip, isSelected && styles.quickTimeChipActive]}
+                      onPress={() => {
+                        setReserveTime(slot.value);
+                        setReserveTimeError(null);
+                      }}
+                    >
+                      <Text style={[styles.quickTimeChipText, isSelected && styles.quickTimeChipTextActive]}>
+                        {slot.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
             </View>
 
             <TouchableOpacity style={styles.saveReserveBtn} onPress={submitReservation}>
               <Text style={styles.saveReserveText}>Confirm Reservation</Text>
             </TouchableOpacity>
+
+            {/* Embedded Time Picker Dialog */}
+            {timePickerVisible && (
+              <View style={styles.timePickerOverlay}>
+                <View style={styles.timePickerCard}>
+                  {/* Header */}
+                  <View style={styles.timePickerHeader}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Feather name="clock" size={18} color={COLORS.primary} />
+                      <Text style={styles.timePickerTitle}>Select Time</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => setTimePickerVisible(false)}
+                      style={styles.timePickerCloseBtn}
+                    >
+                      <Feather name="x" size={18} color={COLORS.textPrimary} />
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Big Digital Clock Display with AM/PM */}
+                  <View style={styles.clockDisplayRow}>
+                    <View style={styles.clockDigitBox}>
+                      <Text style={styles.clockDigitText}>{selectedHour}</Text>
+                      <Text style={styles.clockDigitSub}>HR</Text>
+                    </View>
+                    <Text style={styles.clockColon}>:</Text>
+                    <View style={styles.clockDigitBox}>
+                      <Text style={styles.clockDigitText}>{selectedMinute}</Text>
+                      <Text style={styles.clockDigitSub}>MIN</Text>
+                    </View>
+
+                    <View style={styles.periodToggleBox}>
+                      <TouchableOpacity
+                        style={[styles.periodBtn, selectedPeriod === 'AM' && styles.periodBtnActive]}
+                        onPress={() => setSelectedPeriod('AM')}
+                      >
+                        <Text style={[styles.periodBtnText, selectedPeriod === 'AM' && styles.periodBtnTextActive]}>
+                          AM
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.periodBtn, selectedPeriod === 'PM' && styles.periodBtnActive]}
+                        onPress={() => setSelectedPeriod('PM')}
+                      >
+                        <Text style={[styles.periodBtnText, selectedPeriod === 'PM' && styles.periodBtnTextActive]}>
+                          PM
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  {/* Hours Grid */}
+                  <Text style={styles.pickerSectionLabel}>Select Hour</Text>
+                  <View style={styles.hoursGrid}>
+                    {['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map((h) => {
+                      const isSel = selectedHour === h;
+                      return (
+                        <TouchableOpacity
+                          key={h}
+                          style={[styles.hourChip, isSel && styles.hourChipActive]}
+                          onPress={() => setSelectedHour(h)}
+                        >
+                          <Text style={[styles.hourChipText, isSel && styles.hourChipTextActive]}>
+                            {parseInt(h, 10)}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  {/* Minutes Grid */}
+                  <Text style={styles.pickerSectionLabel}>Select Minutes</Text>
+                  <View style={styles.minutesGrid}>
+                    {['00', '15', '30', '45'].map((m) => {
+                      const isSel = selectedMinute === m;
+                      return (
+                        <TouchableOpacity
+                          key={m}
+                          style={[styles.minChip, isSel && styles.minChipActive]}
+                          onPress={() => setSelectedMinute(m)}
+                        >
+                          <Text style={[styles.minChipText, isSel && styles.minChipTextActive]}>
+                            :{m}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  {/* Action Buttons */}
+                  <View style={styles.timePickerActionRow}>
+                    <TouchableOpacity
+                      style={styles.timePickerCancelBtn}
+                      onPress={() => setTimePickerVisible(false)}
+                    >
+                      <Text style={styles.timePickerCancelText}>Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.timePickerApplyBtn}
+                      onPress={() => {
+                        const formatted = `${selectedHour}:${selectedMinute} ${selectedPeriod}`;
+                        setReserveTime(formatted);
+                        setReserveTimeError(null);
+                        setTimePickerVisible(false);
+                      }}
+                    >
+                      <Feather name="check" size={16} color={COLORS.textOnPrimary} />
+                      <Text style={styles.timePickerApplyText}>Confirm Time</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+            )}
           </View>
         </View>
       </Modal>
@@ -787,6 +1109,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.xl,
     padding: SPACING.lg,
+    position: 'relative',
+    overflow: 'hidden',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -807,6 +1131,17 @@ const styles = StyleSheet.create({
   inputGroup: {
     marginBottom: SPACING.sm,
   },
+  inputLabelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  inlineErrorText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.error,
+  },
   inputLabel: {
     fontSize: FONT_SIZES.xs,
     fontWeight: '700',
@@ -823,6 +1158,11 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     backgroundColor: COLORS.canvas,
   },
+  textInputError: {
+    borderColor: COLORS.error,
+    borderWidth: 1.5,
+    backgroundColor: '#FEF2F2',
+  },
   rowInputs: {
     flexDirection: 'row',
     gap: SPACING.md,
@@ -838,6 +1178,247 @@ const styles = StyleSheet.create({
     color: COLORS.textOnPrimary,
     fontWeight: '800',
     fontSize: FONT_SIZES.base,
+  },
+  timeSelectorInput: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 9,
+    backgroundColor: COLORS.canvas,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  timeSelectorText: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  quickTimeSection: {
+    marginVertical: SPACING.xs,
+  },
+  quickTimeLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    marginBottom: 4,
+  },
+  quickTimeScroll: {
+    gap: 6,
+    paddingVertical: 2,
+  },
+  quickTimeChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.canvas,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  quickTimeChipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  quickTimeChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  quickTimeChipTextActive: {
+    color: COLORS.textOnPrimary,
+  },
+  timePickerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(28, 20, 16, 0.72)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SPACING.sm,
+    zIndex: 999,
+  },
+  timePickerCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.md,
+    width: '100%',
+    ...SHADOWS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  timePickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.sm,
+  },
+  timePickerTitle: {
+    fontSize: FONT_SIZES.sm + 1,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  timePickerCloseBtn: {
+    padding: 4,
+  },
+  clockDisplayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.canvas,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.lg,
+    marginBottom: SPACING.sm,
+    gap: 8,
+  },
+  clockDigitBox: {
+    alignItems: 'center',
+    minWidth: 44,
+  },
+  clockDigitText: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: COLORS.primary,
+    letterSpacing: 1,
+  },
+  clockDigitSub: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    marginTop: -2,
+  },
+  clockColon: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: COLORS.primary,
+    marginBottom: 8,
+  },
+  periodToggleBox: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.sm,
+    padding: 2,
+    marginLeft: 6,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  periodBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm - 2,
+  },
+  periodBtnActive: {
+    backgroundColor: COLORS.primary,
+  },
+  periodBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+  },
+  periodBtnTextActive: {
+    color: COLORS.textOnPrimary,
+  },
+  pickerSectionLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    color: COLORS.textSecondary,
+    marginBottom: 6,
+    marginTop: 2,
+  },
+  hoursGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: SPACING.sm,
+    justifyContent: 'center',
+  },
+  hourChip: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.canvas,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  hourChipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  hourChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  hourChipTextActive: {
+    color: COLORS.textOnPrimary,
+  },
+  minutesGrid: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: SPACING.sm,
+  },
+  minChip: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.canvas,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  minChipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  minChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  minChipTextActive: {
+    color: COLORS.textOnPrimary,
+  },
+  timePickerActionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  timePickerCancelBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.canvas,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  timePickerCancelText: {
+    fontSize: FONT_SIZES.xs + 1,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  timePickerApplyBtn: {
+    flex: 1.5,
+    flexDirection: 'row',
+    paddingVertical: 9,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  timePickerApplyText: {
+    fontSize: FONT_SIZES.xs + 1,
+    fontWeight: '800',
+    color: COLORS.textOnPrimary,
   },
   transferOption: {
     paddingVertical: 10,

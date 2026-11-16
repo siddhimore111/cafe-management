@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useIndustry } from '../context/IndustryContext';
@@ -6,18 +6,13 @@ import {
   Crown,
   LayoutDashboard,
   GitBranch,
-  TrendingUp,
-  PieChart,
-  Users,
   BarChart3,
-  Layers,
-  ShieldCheck,
-  Settings as SettingsIcon,
   LogOut,
-  Plus,
-  ExternalLink,
-  Building2,
-  User as UserIcon,
+  Palette,
+  ArrowLeft,
+  Coffee,
+  Menu,
+  X,
 } from 'lucide-react';
 import './ownerStyles.css';
 
@@ -27,8 +22,96 @@ export const OwnerLayout: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const businessName = business?.name || 'Royal Palace Hotel';
-  const displayName = user?.fullName || user?.username || 'Rahul Patil';
+  // Mobile sidebar drawer state
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
+
+  // Load profile and theme from storage or fallbacks
+  const [profile, setProfile] = useState<{
+    brandName: string;
+    ownerName: string;
+    logo?: string;
+  }>({
+    brandName: business?.name || 'AJALKAR Cafe & Bistro',
+    ownerName: user?.fullName || user?.username || 'Owner Admin',
+    logo: '',
+  });
+
+  const [accentColor, setAccentColor] = useState<string>('#D97706');
+
+  const syncSettings = () => {
+    try {
+      const rawProfile = localStorage.getItem('ajalkar_owner_profile');
+      if (rawProfile) {
+        const parsed = JSON.parse(rawProfile);
+        setProfile((prev) => ({
+          ...prev,
+          brandName: parsed.brandName || prev.brandName,
+          ownerName: parsed.ownerName || prev.ownerName,
+          logo: parsed.logo || '',
+        }));
+      }
+
+      const rawTheme = localStorage.getItem('ajalkar_owner_theme');
+      let loadedMode = 'system';
+      if (rawTheme) {
+        const parsedTheme = JSON.parse(rawTheme);
+        if (parsedTheme.accentColor) {
+          setAccentColor(parsedTheme.accentColor);
+          document.documentElement.style.setProperty('--owner-theme-accent', parsedTheme.accentColor);
+        }
+        if (parsedTheme.themeMode) {
+          loadedMode = parsedTheme.themeMode;
+        }
+      }
+
+      // Apply Dark / Light / System Mode
+      let resolvedMode = loadedMode;
+      if (loadedMode === 'system') {
+        resolvedMode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', resolvedMode);
+    } catch (e) {
+      console.error('Error syncing owner settings', e);
+    }
+  };
+
+  useEffect(() => {
+    syncSettings();
+    window.addEventListener('owner_profile_updated', syncSettings);
+    window.addEventListener('owner_theme_updated', syncSettings);
+
+    const mediaQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    const handleSystemChange = () => {
+      try {
+        const rawTheme = localStorage.getItem('ajalkar_owner_theme');
+        const mode = rawTheme ? JSON.parse(rawTheme).themeMode || 'system' : 'system';
+        if (mode === 'system' && mediaQuery) {
+          const resolved = mediaQuery.matches ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', resolved);
+        }
+      } catch (e) {
+        // ignore
+      }
+    };
+
+    if (mediaQuery?.addEventListener) {
+      mediaQuery.addEventListener('change', handleSystemChange);
+    }
+
+    return () => {
+      window.removeEventListener('owner_profile_updated', syncSettings);
+      window.removeEventListener('owner_theme_updated', syncSettings);
+      if (mediaQuery?.removeEventListener) {
+        mediaQuery.removeEventListener('change', handleSystemChange);
+      }
+    };
+  }, []);
+
+  // Close mobile drawer on route change
+  useEffect(() => {
+    setIsMobileOpen(false);
+  }, [location.pathname]);
+
   const returnIndustry = (activeIndustryCode || business?.industryType || 'CAFE').toLowerCase();
 
   const handleSignOut = () => {
@@ -37,147 +120,153 @@ export const OwnerLayout: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: '#F8FAFC' }}>
-      {/* 1. DARK EXECUTIVE SIDEBAR (Image 2 Reference) */}
-      <aside
-        style={{
-          width: '260px',
-          backgroundColor: '#18181B',
-          color: '#FFFFFF',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          flexShrink: 0,
-          borderRight: '1px solid #27272A',
-          zIndex: 40,
-        }}
-      >
-        <div>
-          {/* Header Brand */}
+    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--owner-bg-canvas, #F8FAFC)', flexDirection: 'column' }}>
+      {/* MOBILE TOP BAR (Shown on <= 1024px screens) */}
+      <header className="owner-mobile-topbar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div
             style={{
-              padding: '20px 18px',
-              borderBottom: '1px solid #27272A',
+              width: '32px',
+              height: '32px',
+              borderRadius: '8px',
+              background: accentColor,
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
+              justifyContent: 'center',
+              color: '#FFFFFF',
+              overflow: 'hidden',
+              flexShrink: 0,
             }}
           >
-            <div
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '8px',
-                background: '#D97706',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#FFFFFF',
-                boxShadow: '0 2px 6px rgba(217, 119, 6, 0.4)',
-              }}
-            >
-              <Crown size={20} />
+            {profile.logo ? (
+              <img src={profile.logo} alt="Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            ) : (
+              <Crown size={18} />
+            )}
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '0.90rem', fontWeight: 750, color: '#FFFFFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {profile.brandName}
             </div>
-            <div style={{ minWidth: 0 }}>
-              <div
-                style={{
-                  fontSize: '0.94rem',
-                  fontWeight: 700,
-                  color: '#FFFFFF',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {businessName}
-              </div>
-              <span
-                style={{
-                  fontSize: '0.66rem',
-                  color: '#F59E0B',
-                  fontWeight: 700,
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase',
-                }}
-              >
-                Owner Admin
-              </span>
+            <div style={{ fontSize: '0.64rem', color: accentColor, fontWeight: 700, textTransform: 'uppercase' }}>
+              Admin Panel
             </div>
           </div>
+        </div>
 
-          {/* Central Management Navigation */}
-          <div style={{ padding: '16px 12px' }}>
+        <button
+          type="button"
+          className="owner-hamburger-btn"
+          onClick={() => setIsMobileOpen((prev) => !prev)}
+          aria-label={isMobileOpen ? 'Close Navigation Menu' : 'Open Navigation Menu'}
+        >
+          {isMobileOpen ? <X size={22} /> : <Menu size={22} />}
+        </button>
+      </header>
+
+      <div style={{ display: 'flex', flex: 1, minHeight: 'calc(100vh - 56px)', position: 'relative' }}>
+        {/* MOBILE SIDEBAR BACKDROP */}
+        <div
+          className={`owner-sidebar-backdrop ${isMobileOpen ? 'active' : ''}`}
+          onClick={() => setIsMobileOpen(false)}
+          aria-hidden="true"
+        />
+
+        {/* 1. DARK EXECUTIVE SIDEBAR (Responsive Drawer on Mobile) */}
+        <aside
+          className={`owner-sidebar-wrapper ${isMobileOpen ? 'mobile-open' : ''}`}
+          style={{
+            width: '260px',
+            backgroundColor: '#18181B',
+            color: '#FFFFFF',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            flexShrink: 0,
+            borderRight: '1px solid #27272A',
+            zIndex: 100,
+          }}
+        >
+          <div>
+            {/* Header Brand */}
             <div
               style={{
-                fontSize: '0.66rem',
-                fontWeight: 700,
-                color: '#71717A',
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                padding: '0 12px 10px',
+                padding: '20px 18px',
+                borderBottom: '1px solid #27272A',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
               }}
             >
-              Central Management
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                <div
+                  style={{
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '8px',
+                    background: accentColor,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#FFFFFF',
+                    boxShadow: `0 2px 8px ${accentColor}66`,
+                    overflow: 'hidden',
+                    flexShrink: 0,
+                  }}
+                >
+                  {profile.logo ? (
+                    <img
+                      src={profile.logo}
+                      alt="Logo"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                  ) : (
+                    <Crown size={20} />
+                  )}
+                </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div
+                    style={{
+                      fontSize: '0.94rem',
+                      fontWeight: 700,
+                      color: '#FFFFFF',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                    title={profile.brandName}
+                  >
+                    {profile.brandName}
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '0.66rem',
+                      color: accentColor,
+                      fontWeight: 700,
+                      letterSpacing: '0.06em',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Multi-Branch Admin
+                  </span>
+                </div>
+              </div>
+
+              {/* Close Button on Mobile Drawer */}
+              <button
+                type="button"
+                onClick={() => setIsMobileOpen(false)}
+                className="owner-hamburger-btn mobile-only"
+                style={{ display: isMobileOpen ? 'flex' : 'none' }}
+                aria-label="Close drawer"
+              >
+                <X size={18} />
+              </button>
             </div>
 
-            <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <NavLink
-                to="/owner/dashboard"
-                end
-                className={({ isActive }) => `owner-nav-item ${isActive ? 'active' : ''}`}
-              >
-                <LayoutDashboard size={17} />
-                <span>Dashboard</span>
-              </NavLink>
-
-              <NavLink
-                to="/owner/branches"
-                className={({ isActive }) => `owner-nav-item ${isActive ? 'active' : ''}`}
-              >
-                <GitBranch size={17} />
-                <span>Branch Management</span>
-              </NavLink>
-
-              <NavLink
-                to="/owner/sales"
-                className={({ isActive }) => `owner-nav-item ${isActive ? 'active' : ''}`}
-              >
-                <TrendingUp size={17} />
-                <span>Branch-wise Sales</span>
-              </NavLink>
-
-              <NavLink
-                to="/owner/profit-analysis"
-                className={({ isActive }) => `owner-nav-item ${isActive ? 'active' : ''}`}
-              >
-                <PieChart size={17} />
-                <span>Profit Analysis</span>
-              </NavLink>
-
-              <NavLink
-                to="/owner/staff"
-                className={({ isActive }) => `owner-nav-item ${isActive ? 'active' : ''}`}
-              >
-                <Users size={17} />
-                <span>Staff Management</span>
-              </NavLink>
-
-              <NavLink
-                to="/owner/reports"
-                className={({ isActive }) => `owner-nav-item ${isActive ? 'active' : ''}`}
-              >
-                <BarChart3 size={17} />
-                <span>Reports</span>
-              </NavLink>
-
-              <NavLink
-                to="/owner/billing-performance"
-                className={({ isActive }) => `owner-nav-item ${isActive ? 'active' : ''}`}
-              >
-                <Layers size={17} />
-                <span>Billing Performance</span>
-              </NavLink>
-
+            {/* Central Navigation */}
+            <div style={{ padding: '16px 12px' }}>
               <div
                 style={{
                   fontSize: '0.66rem',
@@ -185,205 +274,237 @@ export const OwnerLayout: React.FC = () => {
                   color: '#71717A',
                   letterSpacing: '0.08em',
                   textTransform: 'uppercase',
-                  padding: '16px 12px 8px',
+                  padding: '0 12px 10px',
                 }}
               >
-                Preferences
+                Admin Modules
               </div>
 
-              <NavLink
-                to="/owner/settings"
-                className={({ isActive }) => `owner-nav-item ${isActive ? 'active' : ''}`}
-              >
-                <SettingsIcon size={17} />
-                <span>Settings & Themes</span>
-              </NavLink>
-            </nav>
-          </div>
-        </div>
+              <nav style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {/* 1. Overview */}
+                <NavLink
+                  to="/owner/dashboard"
+                  end
+                  className={({ isActive }) => `owner-nav-item ${isActive ? 'active' : ''}`}
+                  style={({ isActive }) =>
+                    isActive
+                      ? {
+                          backgroundColor: '#27272A',
+                          color: '#FFFFFF',
+                          borderLeft: `3px solid ${accentColor}`,
+                        }
+                      : {}
+                  }
+                >
+                  <LayoutDashboard size={18} style={{ color: (location.pathname === '/owner/dashboard' || location.pathname === '/owner') ? accentColor : '#94A3B8' }} />
+                  <span>Overview</span>
+                </NavLink>
 
-        {/* Bottom Return Button to Branch POS */}
-        <div style={{ padding: '16px 14px', borderTop: '1px solid #27272A' }}>
-          <button
-            type="button"
-            onClick={() => navigate(`/${returnIndustry}/dashboard`)}
-            style={{
-              width: '100%',
-              padding: '10px 14px',
-              borderRadius: '8px',
-              background: '#27272A',
-              color: '#FEF3C7',
-              border: '1px solid #3F3F46',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              transition: 'all 0.15s ease',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = '#D97706';
-              e.currentTarget.style.color = '#FFFFFF';
-              e.currentTarget.style.borderColor = '#D97706';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = '#27272A';
-              e.currentTarget.style.color = '#FEF3C7';
-              e.currentTarget.style.borderColor = '#3F3F46';
-            }}
-          >
-            <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Building2 size={16} />
-              <span>Open {returnIndustry.toUpperCase()} Billing</span>
-            </span>
-            <ExternalLink size={14} />
-          </button>
-        </div>
-      </aside>
+                {/* 2. Branch Management */}
+                <NavLink
+                  to="/owner/branches"
+                  className={({ isActive }) => `owner-nav-item ${isActive ? 'active' : ''}`}
+                  style={({ isActive }) =>
+                    isActive
+                      ? {
+                          backgroundColor: '#27272A',
+                          color: '#FFFFFF',
+                          borderLeft: `3px solid ${accentColor}`,
+                        }
+                      : {}
+                  }
+                >
+                  <GitBranch size={18} style={{ color: location.pathname.includes('/branches') ? accentColor : '#94A3B8' }} />
+                  <span>Branch Management</span>
+                </NavLink>
 
-      {/* 2. MAIN CONTENT AREA WITH OWNER TOPBAR */}
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        {/* Top Navbar */}
-        <header
-          style={{
-            height: '60px',
-            backgroundColor: '#FFFFFF',
-            borderBottom: '1px solid #E2E8F0',
-            padding: '0 32px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            position: 'sticky',
-            top: 0,
-            zIndex: 30,
-          }}
-        >
-          {/* Left Title */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0F172A' }}>
-              Owner Administration Panel
-            </span>
-            <span
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                color: '#92400E',
-                background: '#FEF3C7',
-                border: '1px solid #FCD34D',
-                padding: '3px 9px',
-                borderRadius: '6px',
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em',
-              }}
-            >
-              Multi-Branch Central
-            </span>
+                {/* 3. Reports & Analytics */}
+                <NavLink
+                  to="/owner/reports"
+                  className={({ isActive }) => `owner-nav-item ${isActive ? 'active' : ''}`}
+                  style={({ isActive }) =>
+                    isActive
+                      ? {
+                          backgroundColor: '#27272A',
+                          color: '#FFFFFF',
+                          borderLeft: `3px solid ${accentColor}`,
+                        }
+                      : {}
+                  }
+                >
+                  <BarChart3 size={18} style={{ color: location.pathname.includes('/reports') ? accentColor : '#94A3B8' }} />
+                  <span>Reports &amp; Analytics</span>
+                </NavLink>
+
+                {/* 4. Settings & Theme */}
+                <NavLink
+                  to="/owner/settings"
+                  className={({ isActive }) => `owner-nav-item ${isActive ? 'active' : ''}`}
+                  style={({ isActive }) =>
+                    isActive
+                      ? {
+                          backgroundColor: '#27272A',
+                          color: '#FFFFFF',
+                          borderLeft: `3px solid ${accentColor}`,
+                        }
+                      : {}
+                  }
+                >
+                  <Palette size={18} style={{ color: location.pathname.includes('/settings') ? accentColor : '#94A3B8' }} />
+                  <span>Settings &amp; Theme</span>
+                </NavLink>
+              </nav>
+            </div>
           </div>
 
-          {/* Right Controls */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          {/* Bottom Actions */}
+          <div style={{ padding: '16px 14px', borderTop: '1px solid #27272A', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {/* Return Button to Branch POS */}
             <button
               type="button"
-              onClick={() => navigate('/owner/branches')}
+              onClick={() => navigate(`/${returnIndustry}/dashboard`)}
               style={{
-                background: '#FFFBEB',
-                color: '#92400E',
-                border: '1px solid #FDE68A',
-                padding: '6px 12px',
+                width: '100%',
+                padding: '9px 12px',
                 borderRadius: '8px',
+                background: '#27272A',
+                color: '#F4F4F5',
+                border: '1px solid #3F3F46',
                 fontSize: '0.80rem',
-                fontWeight: 650,
+                fontWeight: 600,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '6px',
+                justifyContent: 'space-between',
                 transition: 'all 0.15s ease',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = '#FEF3C7';
-                e.currentTarget.style.borderColor = '#FCD34D';
+                e.currentTarget.style.backgroundColor = accentColor;
+                e.currentTarget.style.color = '#FFFFFF';
+                e.currentTarget.style.borderColor = accentColor;
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = '#FFFBEB';
-                e.currentTarget.style.borderColor = '#FDE68A';
+                e.currentTarget.style.backgroundColor = '#27272A';
+                e.currentTarget.style.color = '#F4F4F5';
+                e.currentTarget.style.borderColor = '#3F3F46';
               }}
             >
-              <GitBranch size={13} color="#D97706" />
-              <span>Branch Hub</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                <ArrowLeft size={14} />
+                Return to Cafe POS
+              </span>
+              <span style={{ fontSize: '0.70rem', opacity: 0.7 }}>Outlet</span>
             </button>
 
+            {/* Admin Sign Out */}
+            <button
+              type="button"
+              onClick={handleSignOut}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                borderRadius: '8px',
+                background: 'transparent',
+                color: '#A1A1AA',
+                border: 'none',
+                fontSize: '0.78rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                transition: 'all 0.15s ease',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.color = '#EF4444';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.color = '#A1A1AA';
+              }}
+            >
+              <LogOut size={14} />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </aside>
+
+        {/* 2. MAIN CONTENT VIEW */}
+        <main style={{ flex: 1, minWidth: 0, overflowY: 'auto', maxHeight: 'calc(100vh - 56px)', display: 'flex', flexDirection: 'column' }}>
+          {/* Executive Top Bar with Trial Pill for Admin Suite */}
+          <div
+            style={{
+              padding: '12px 24px',
+              background: 'var(--owner-bg-surface, #FFFFFF)',
+              borderBottom: '1px solid var(--owner-border, #E2E8F0)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '16px',
+              flexShrink: 0,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span
+                style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  color: accentColor,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  background: `${accentColor}18`,
+                  padding: '3px 10px',
+                  borderRadius: '6px',
+                }}
+              >
+                ADMIN SUITE
+              </span>
+              <span style={{ fontSize: '0.80rem', color: '#64748B', fontWeight: 500 }}>
+                {location.pathname.includes('/branches')
+                  ? 'Branch Outlet Management'
+                  : location.pathname.includes('/reports')
+                  ? 'Reports & Chain Intelligence'
+                  : location.pathname.includes('/settings')
+                  ? 'Theme & Profile Settings'
+                  : 'Executive Dashboard'}
+              </span>
+            </div>
+
+            {/* Trial Pill (Admin Page) */}
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
+                background: '#FEF3C7',
+                border: '1px solid #FDE68A',
                 padding: '5px 12px',
                 borderRadius: '8px',
-                background: '#F8FAFC',
-                border: '1px solid #E2E8F0',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                color: '#92400E',
               }}
             >
-              <div
+              <span style={{ color: '#D97706' }}>⚡</span>
+              <span>28 Days Free Trial • 21 Days Left</span>
+              <button
+                type="button"
+                onClick={() => navigate('/hotel/plans')}
                 style={{
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: '50%',
-                  background: '#FEF3C7',
-                  color: '#B45309',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  background: '#D97706',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  padding: '3px 9px',
+                  borderRadius: '5px',
+                  fontSize: '0.72rem',
                   fontWeight: 700,
-                  fontSize: '0.82rem',
+                  cursor: 'pointer',
+                  marginLeft: '4px',
                 }}
               >
-                <UserIcon size={14} />
-              </div>
-              <div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#1E293B', lineHeight: 1.1 }}>
-                  {displayName} (Owner)
-                </div>
-                <div style={{ fontSize: '0.68rem', color: '#64748B' }}>Business Owner</div>
-              </div>
+                Renew
+              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={handleSignOut}
-              title="Logout"
-              style={{
-                background: 'none',
-                border: '1px solid #E2E8F0',
-                padding: '6px 10px',
-                borderRadius: '8px',
-                color: '#64748B',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '0.80rem',
-                fontWeight: 600,
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = '#FEF2F2';
-                e.currentTarget.style.color = '#DC2626';
-                e.currentTarget.style.borderColor = '#FCA5A5';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'transparent';
-                e.currentTarget.style.color = '#64748B';
-                e.currentTarget.style.borderColor = '#E2E8F0';
-              }}
-            >
-              <LogOut size={14} />
-              <span>Logout</span>
-            </button>
           </div>
-        </header>
 
-        {/* Content Outlet */}
-        <main style={{ flex: 1 }}>
           <Outlet />
         </main>
       </div>

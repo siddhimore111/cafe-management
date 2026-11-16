@@ -14,6 +14,7 @@ import java.util.List;
 @AllArgsConstructor
 public class SendKotRequestDto {
     private Long businessId;
+    private Long branchId;
     private Long orderId;
     private Long existingOrderId;
     private Long tableId;

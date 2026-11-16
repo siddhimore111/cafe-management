@@ -25,6 +25,7 @@ public class CafeAuthServiceImpl implements CafeAuthService {
     private final CafeUserRepository userRepository;
     private final CafeSettingService settingService;
     private final com.ajalkar.cafe.repository.CafeSettingRepository settingRepository;
+    private final com.ajalkar.cafe.repository.CafeBranchRepository branchRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
 
@@ -42,8 +43,16 @@ public class CafeAuthServiceImpl implements CafeAuthService {
             throw new IllegalArgumentException("Invalid username or password");
         }
 
+        if (user.getBranchId() != null && !"admin".equalsIgnoreCase(user.getUsername()) && !"owner".equalsIgnoreCase(user.getUsername())) {
+            branchRepository.findById(user.getBranchId()).ifPresent(branch -> {
+                if ("INACTIVE".equalsIgnoreCase(branch.getStatus())) {
+                    throw new IllegalArgumentException("Branch outlet '" + branch.getBranchName() + "' has been deactivated by administration. Login is not permitted.");
+                }
+            });
+        }
+
         if (Boolean.FALSE.equals(user.getActive())) {
-            throw new IllegalArgumentException("User account is inactive");
+            throw new IllegalArgumentException("User account is inactive. Please contact administrator.");
         }
 
         String rawPassword = request.getPassword();
@@ -206,6 +215,7 @@ public class CafeAuthServiceImpl implements CafeAuthService {
         return UserDto.builder()
                 .id(user.getId())
                 .businessId(user.getBusinessId())
+                .branchId(user.getBranchId())
                 .username(user.getUsername())
                 .email(user.getEmail())
                 .fullName(user.getFullName())

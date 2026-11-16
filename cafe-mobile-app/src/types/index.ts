@@ -38,6 +38,8 @@ export type UserRole =
   | 'OWNER'
   | 'MANAGER'
   | 'CAFE_ADMIN'
+  | 'BRANCH_ADMIN'
+  | 'BRANCH_USER'
   | 'CASHIER'
   | 'KITCHEN'
   | 'WAITER';
@@ -45,6 +47,7 @@ export type UserRole =
 export interface CafeTable {
   id: number;
   businessId: number;
+  branchId?: number | null;
   tableNumber: string;
   seatingCapacity: number;
   status: TableStatus;
@@ -331,6 +334,8 @@ export interface CafeBranch {
   managerName?: string;
   status: 'ACTIVE' | 'INACTIVE';
   createdAt?: string;
+  adminUsername?: string;
+  adminPassword?: string;
 }
 
 export interface CreateBranchRequest {
@@ -381,16 +386,19 @@ export interface ProfitAnalysisResponse {
   }[];
 }
 
-export interface StaffMemberResponse {
-  id: number;
-  username: string;
-  fullName: string;
-  role: string;
-  active: boolean;
-  branchId: number;
-  branchName: string;
-  phone?: string;
-  email?: string;
+export interface PerformanceMetrics {
+  avgBillValue: number;
+  completedOrders: number;
+  totalBills: number;
+  activeTables: number;
+  branchPerformance: {
+    branchId: number;
+    branchName: string;
+    ordersCount: number;
+    revenue: number;
+    avgTicketSize: number;
+  }[];
 }
+
 
 

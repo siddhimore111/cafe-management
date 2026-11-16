@@ -2,27 +2,95 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL, APP_STORAGE_KEYS, getServerUrl } from '../config/api';
 
+let memToken: string | null = null;
+let refreshPromise: Promise<string | null> | null = null;
+let authInFlight: Promise<string | null> | null = null;
+
+export const setCachedToken = (token: string | null) => {
+  memToken = token;
+};
+
+export const getCachedToken = (): string | null => {
+  return memToken;
+};
+
+/**
+ * Validates whether a token string is a well-formed JWT and has not expired.
+ */
+export const isTokenValid = (token: string | null | undefined): boolean => {
+  if (!token || typeof token !== 'string') return false;
+  // Offline mock tokens should not be sent to real backend
+  if (token.startsWith('dev_') || token.startsWith('admin_dev_') || token.startsWith('local_branch_')) {
+    return false;
+  }
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+
+  try {
+    const base64Url = parts[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    let decodedJson = '';
+    if (typeof atob === 'function') {
+      decodedJson = decodeURIComponent(
+        atob(base64)
+          .split('')
+          .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+          .join('')
+      );
+    } else {
+      // Pure JS base64 decode for React Native Hermes / JSC
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=';
+      const str = base64.replace(/=+$/, '');
+      let output = '';
+      for (let bc = 0, bs = 0, buffer = 0, idx = 0; idx < str.length; idx++) {
+        buffer = chars.indexOf(str.charAt(idx));
+        if (~buffer) {
+          bs = bc % 4 ? bs * 64 + buffer : buffer;
+          if (bc++ % 4) {
+            output += String.fromCharCode(255 & (bs >> ((-2 * bc) & 6)));
+          }
+        }
+      }
+      decodedJson = output;
+    }
+    const payload = JSON.parse(decodedJson);
+    if (payload.exp && typeof payload.exp === 'number') {
+      // Allow 30 seconds buffer before expiry
+      return payload.exp * 1000 > Date.now() + 30000;
+    }
+    return true;
+  } catch {
+    return true; // If decoding fails unexpectedly, let backend validate
+  }
+};
+
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 12000,
+  timeout: 6000, // Fast 6s timeout so UI falls back promptly instead of hanging
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
   },
 });
 
-let authInFlight: Promise<string | null> | null = null;
-
 /**
- * Ensures a valid JWT token exists in AsyncStorage.
- * If missing, automatically authenticates with the default backend administrator account.
+ * Ensures a valid JWT token exists in memory and AsyncStorage.
+ * If missing or expired, automatically authenticates with the default backend administrator account.
  */
-export const ensureAuthToken = async (targetBaseUrl?: string): Promise<string | null> => {
-  try {
-    const existingToken = await AsyncStorage.getItem(APP_STORAGE_KEYS.TOKEN);
-    if (existingToken) return existingToken;
-  } catch (e) {
-    // ignore
+export const ensureAuthToken = async (targetBaseUrl?: string, forceRefresh = false): Promise<string | null> => {
+  if (!forceRefresh) {
+    if (memToken && isTokenValid(memToken)) {
+      return memToken;
+    }
+    try {
+      const existingToken = await AsyncStorage.getItem(APP_STORAGE_KEYS.TOKEN);
+      if (existingToken && isTokenValid(existingToken)) {
+        memToken = existingToken;
+        return existingToken;
+      }
+    } catch (e) {
+      // ignore
+    }
   }
 
   if (authInFlight) return authInFlight;
@@ -36,10 +104,11 @@ export const ensureAuthToken = async (targetBaseUrl?: string): Promise<string | 
           username: 'admin',
           password: 'admin',
         },
-        { timeout: 8000 }
+        { timeout: 6000 }
       );
       const token = res.data?.token || res.data?.data?.token;
       if (token) {
+        memToken = token;
         await AsyncStorage.setItem(APP_STORAGE_KEYS.TOKEN, token);
         const resolvedRole = (res.data?.user as any)?.role || 'ADMIN';
         await AsyncStorage.setItem(
@@ -55,7 +124,7 @@ export const ensureAuthToken = async (targetBaseUrl?: string): Promise<string | 
         return token;
       }
     } catch (e) {
-      console.warn('[apiClient] Auto-auth fallback attempt failed:', e);
+      console.warn('[apiClient] Auto-auth attempt failed:', e);
     } finally {
       authInFlight = null;
     }
@@ -68,16 +137,21 @@ export const ensureAuthToken = async (targetBaseUrl?: string): Promise<string | 
 apiClient.interceptors.request.use(
   async (config) => {
     try {
-      // 1. Dynamic host resolution (handles WiFi IP or custom server IP)
+      // 1. Instant in-memory baseUrl resolution
       const dynamicBaseUrl = await getServerUrl();
       if (dynamicBaseUrl) {
         config.baseURL = dynamicBaseUrl;
       }
 
-      // 2. Token injection & Auto-auth if missing
-      let token = await AsyncStorage.getItem(APP_STORAGE_KEYS.TOKEN);
-      if (!token && !config.url?.includes('/auth/login')) {
-        token = await ensureAuthToken(dynamicBaseUrl);
+      // 2. Token injection (0ms memory check first)
+      let token = memToken;
+      if (!token || !isTokenValid(token)) {
+        token = await AsyncStorage.getItem(APP_STORAGE_KEYS.TOKEN);
+        if (token && isTokenValid(token)) {
+          memToken = token;
+        } else if (!config.url?.includes('/auth/login')) {
+          token = await ensureAuthToken(dynamicBaseUrl);
+        }
       }
 
       if (token && config.headers) {
@@ -95,7 +169,7 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    // Auto-recovery on 401: clear cached token, re-login, and retry the request once
+    // Auto-recovery on 401 with synchronized mutex
     if (
       error.response?.status === 401 &&
       originalRequest &&
@@ -104,8 +178,20 @@ apiClient.interceptors.response.use(
     ) {
       originalRequest._retry = true;
       try {
-        await AsyncStorage.removeItem(APP_STORAGE_KEYS.TOKEN);
-        const freshToken = await ensureAuthToken();
+        if (!refreshPromise) {
+          refreshPromise = (async () => {
+            try {
+              memToken = null;
+              await AsyncStorage.removeItem(APP_STORAGE_KEYS.TOKEN);
+              const freshToken = await ensureAuthToken(undefined, true);
+              return freshToken;
+            } finally {
+              refreshPromise = null;
+            }
+          })();
+        }
+
+        const freshToken = await refreshPromise;
         if (freshToken && originalRequest.headers) {
           originalRequest.headers.Authorization = `Bearer ${freshToken}`;
           return apiClient(originalRequest);
@@ -115,7 +201,10 @@ apiClient.interceptors.response.use(
       }
     }
 
-    const message = error.response?.data?.message || error.message || 'API request failed';
+    let message = error.response?.data?.message || error.message || 'API request failed';
+    if (message === 'Network Error' || error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED') {
+      message = 'Network connection unavailable. Operating in offline/cached mode.';
+    }
     return Promise.reject(new Error(message));
   }
 );

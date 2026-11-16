@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -24,7 +24,12 @@ import { KitchenSkeleton } from '../components/CafeSkeleton';
 
 export const KitchenScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { businessId, token } = useAuth();
+  const { businessId, token, user, selectedBranchId } = useAuth();
+  const effectiveBranchId = useMemo(() => {
+    if (user?.branchId != null) return Number(user.branchId);
+    if (selectedBranchId != null) return Number(selectedBranchId);
+    return 1;
+  }, [user?.branchId, selectedBranchId]);
   const [kots, setKots] = useState<CafeKOT[]>([]);
   const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,7 +49,7 @@ export const KitchenScreen: React.FC = () => {
   const loadData = useCallback(async () => {
     try {
       const [kotData, settingsData] = await Promise.all([
-        kotService.getKOTs(businessId),
+        kotService.getKOTs(businessId, undefined, undefined, effectiveBranchId),
         settingsService.getSettings(businessId).catch(() => null),
       ]);
       // Exclude cancelled tickets
@@ -60,8 +65,6 @@ export const KitchenScreen: React.FC = () => {
 
   useEffect(() => {
     loadData();
-    const interval = setInterval(loadData, 10000);
-    return () => clearInterval(interval);
   }, [loadData, token]);
 
   useFocusEffect(
@@ -96,7 +99,7 @@ export const KitchenScreen: React.FC = () => {
 
       if (res?.success) {
         Alert.alert(
-          'KOT Printed 🖨️',
+          'KOT Printed ðŸ–¨ï¸',
           `Ticket ${ticketNum} dispatched to ${res.printerName}!`,
           [{ text: 'OK', onPress: () => setPrintingKot(null) }]
         );
@@ -170,7 +173,7 @@ export const KitchenScreen: React.FC = () => {
                         )}
                       </View>
                       <Text style={styles.kotMeta}>
-                        Station: {item.station || 'KITCHEN'} •{' '}
+                        Station: {item.station || 'KITCHEN'} â€¢{' '}
                         {new Date(item.createdAt).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',

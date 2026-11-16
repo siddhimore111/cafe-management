@@ -31,7 +31,7 @@ public class CafeGstController {
         return ResponseEntity.ok(rates);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
     @PostMapping("/tax-rates")
     public ResponseEntity<CafeGstRate> saveTaxRate(@RequestBody CafeGstRate rate) {
         Long bId = SecurityUtils.validateAndGetBusinessId(rate.getBusinessId());
@@ -54,7 +54,7 @@ public class CafeGstController {
         return ResponseEntity.ok(gstRateRepository.save(rate));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
     @DeleteMapping("/tax-rates/{id}")
     public ResponseEntity<Void> deleteTaxRate(@PathVariable Long id) {
         CafeGstRate rate = gstRateRepository.findById(id)
@@ -74,7 +74,7 @@ public class CafeGstController {
         return ResponseEntity.ok(codes);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
     @PostMapping("/hsn-codes")
     public ResponseEntity<CafeHsnCode> saveHsnCode(@RequestBody CafeHsnCode code) {
         Long bId = SecurityUtils.validateAndGetBusinessId(code.getBusinessId());
@@ -82,7 +82,7 @@ public class CafeGstController {
         return ResponseEntity.ok(hsnCodeRepository.save(code));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
     @DeleteMapping("/hsn-codes/{id}")
     public ResponseEntity<Void> deleteHsnCode(@PathVariable Long id) {
         CafeHsnCode code = hsnCodeRepository.findById(id)

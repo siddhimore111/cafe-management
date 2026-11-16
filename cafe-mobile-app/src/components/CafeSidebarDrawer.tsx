@@ -47,7 +47,7 @@ interface NavItem {
 export const CafeSidebarDrawer: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { isOpen, closeDrawer } = useDrawer();
-  const { user, logout } = useAuth();
+  const { user, isOwner, logout } = useAuth();
 
   const [visible, setVisible] = useState(false);
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
@@ -297,25 +297,27 @@ export const CafeSidebarDrawer: React.FC = () => {
         >
           {/* Top Section: Nav Items */}
           <View style={styles.topSection}>
-            {/* Prominent Owner Admin Panel Button (Matching Hotel-Billing) */}
-            <View style={styles.adminBannerWrap}>
-              <TouchableOpacity
-                onPress={handleNavigateToAdmin}
-                activeOpacity={0.85}
-                style={[
-                  styles.ownerAdminBtn,
-                  activeItemId === 'owner' && styles.ownerAdminBtnActive,
-                ]}
-              >
-                <View style={styles.ownerCrownBox}>
-                  <Feather name="award" size={17} color="#F59E0B" />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.ownerAdminTitle}>Owner Admin Panel</Text>
-                  <Text style={styles.ownerAdminSubtitle}>Multi-Branch Central ➔</Text>
-                </View>
-              </TouchableOpacity>
-            </View>
+            {/* Prominent Owner Admin Panel Button (Restricted to Central Owner Only) */}
+            {isOwner && (
+              <View style={styles.adminBannerWrap}>
+                <TouchableOpacity
+                  onPress={handleNavigateToAdmin}
+                  activeOpacity={0.85}
+                  style={[
+                    styles.ownerAdminBtn,
+                    activeItemId === 'owner' && styles.ownerAdminBtnActive,
+                  ]}
+                >
+                  <View style={styles.ownerCrownBox}>
+                    <Feather name="award" size={17} color="#F59E0B" />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.ownerAdminTitle}>Owner Admin Panel</Text>
+                    <Text style={styles.ownerAdminSubtitle}>Multi-Branch Central</Text>
+                  </View>
+                </TouchableOpacity>
+              </View>
+            )}
 
             {/* Section Header */}
             <View style={styles.sectionHeaderRow}>

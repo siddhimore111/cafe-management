@@ -24,9 +24,21 @@ public class CafeTableController {
     @GetMapping
     public ResponseEntity<List<CafeTable>> getAllTables(
             @RequestParam(required = false) Long businessId,
+            @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) String status) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
         List<CafeTable> tables = tableService.getAllTablesByBusinessId(bId);
+        if (branchId != null) {
+            List<CafeTable> branchTables = tables.stream()
+                    .filter(t -> {
+                        Long br = t.getBranchId() != null ? t.getBranchId() : 1L;
+                        return branchId.equals(br);
+                    })
+                    .toList();
+            if (!branchTables.isEmpty()) {
+                tables = branchTables;
+            }
+        }
         if (status != null && !status.equalsIgnoreCase("ALL")) {
             tables = tables.stream()
                     .filter(t -> t.getStatus() != null && t.getStatus().name().equalsIgnoreCase(status))
@@ -46,31 +58,37 @@ public class CafeTableController {
         }
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
     @PostMapping
     public ResponseEntity<CafeTable> createTable(@Valid @RequestBody CreateTableRequestDto request) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(request.getBusinessId());
         CafeTable table = new CafeTable();
         table.setBusinessId(bId);
+        if (request.getBranchId() != null) {
+            table.setBranchId(request.getBranchId());
+        }
         table.setTableNumber(request.getTableNumber());
         table.setSeatingCapacity(request.getSeatingCapacity());
         table.setSection(request.getSection());
         return ResponseEntity.ok(tableService.createTable(table));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
     @PutMapping("/{id}")
     public ResponseEntity<CafeTable> updateTable(@PathVariable Long id, @Valid @RequestBody CreateTableRequestDto request) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(request.getBusinessId());
         CafeTable table = new CafeTable();
         table.setBusinessId(bId);
+        if (request.getBranchId() != null) {
+            table.setBranchId(request.getBranchId());
+        }
         table.setTableNumber(request.getTableNumber());
         table.setSeatingCapacity(request.getSeatingCapacity());
         table.setSection(request.getSection());
         return ResponseEntity.ok(tableService.updateTable(id, table));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteTable(@PathVariable Long id) {
         tableService.deleteTable(id);

@@ -25,9 +25,11 @@ public class CafeDataInitializer implements CommandLineRunner {
     private final CafeBillRepository billRepository;
     private final CafePaymentRepository paymentRepository;
     private final AppProperties appProperties;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     @Override
     public void run(String... args) {
+        normalizeBranchIds();
         seedSettings();
         seedTables();
         seedMenuItems();
@@ -35,6 +37,22 @@ public class CafeDataInitializer implements CommandLineRunner {
             seedOrdersAndPayments();
         } else {
             log.info("Production mode: automatic dummy Cafe orders and payments seeding is disabled (app.seed-demo-data=false).");
+        }
+    }
+
+    private void normalizeBranchIds() {
+        try {
+            jdbcTemplate.update("UPDATE cafe_orders SET branch_id = 1 WHERE branch_id IS NULL");
+            jdbcTemplate.update("UPDATE cafe_bills b SET b.branch_id = (SELECT o.branch_id FROM cafe_orders o WHERE o.id = b.order_id) WHERE b.order_id IS NOT NULL AND EXISTS (SELECT 1 FROM cafe_orders o WHERE o.id = b.order_id AND o.branch_id IS NOT NULL)");
+            jdbcTemplate.update("UPDATE cafe_bills SET branch_id = 1 WHERE branch_id IS NULL");
+            jdbcTemplate.update("UPDATE cafe_payments p SET p.branch_id = (SELECT o.branch_id FROM cafe_orders o WHERE o.id = p.order_id) WHERE p.order_id IS NOT NULL AND EXISTS (SELECT 1 FROM cafe_orders o WHERE o.id = p.order_id AND o.branch_id IS NOT NULL)");
+            jdbcTemplate.update("UPDATE cafe_payments SET branch_id = 1 WHERE branch_id IS NULL");
+            jdbcTemplate.update("UPDATE cafe_kots k SET k.branch_id = (SELECT o.branch_id FROM cafe_orders o WHERE o.id = k.order_id) WHERE k.order_id IS NOT NULL AND EXISTS (SELECT 1 FROM cafe_orders o WHERE o.id = k.order_id AND o.branch_id IS NOT NULL)");
+            jdbcTemplate.update("UPDATE cafe_kots SET branch_id = 1 WHERE branch_id IS NULL");
+            jdbcTemplate.update("UPDATE cafe_tables SET branch_id = 1 WHERE branch_id IS NULL");
+            log.info("Successfully normalized and synchronized branch_id records across orders, bills, payments, and kots.");
+        } catch (Exception ex) {
+            log.warn("Could not normalize branch IDs: {}", ex.getMessage());
         }
     }
 
@@ -47,18 +65,18 @@ public class CafeDataInitializer implements CommandLineRunner {
 
         log.info("Seeding initial Cafe Floor Tables (T1 - T12)...");
         List<CafeTable> tables = List.of(
-                CafeTable.builder().businessId(1L).tableNumber("T1").seatingCapacity(2).status(TableStatus.AVAILABLE).section("Main Hall").build(),
-                CafeTable.builder().businessId(1L).tableNumber("T2").seatingCapacity(2).status(TableStatus.AVAILABLE).section("Main Hall").build(),
-                CafeTable.builder().businessId(1L).tableNumber("T3").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Main Hall").build(),
-                CafeTable.builder().businessId(1L).tableNumber("T4").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Main Hall").build(),
-                CafeTable.builder().businessId(1L).tableNumber("T5").seatingCapacity(6).status(TableStatus.AVAILABLE).section("Main Hall").build(),
-                CafeTable.builder().businessId(1L).tableNumber("T6").seatingCapacity(2).status(TableStatus.AVAILABLE).section("Main Hall").build(),
-                CafeTable.builder().businessId(1L).tableNumber("T7").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Terrace").build(),
-                CafeTable.builder().businessId(1L).tableNumber("T8").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Terrace").build(),
-                CafeTable.builder().businessId(1L).tableNumber("T9").seatingCapacity(2).status(TableStatus.AVAILABLE).section("Terrace").build(),
-                CafeTable.builder().businessId(1L).tableNumber("T10").seatingCapacity(8).status(TableStatus.AVAILABLE).section("Private Dining").build(),
-                CafeTable.builder().businessId(1L).tableNumber("T11").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Private Dining").build(),
-                CafeTable.builder().businessId(1L).tableNumber("T12").seatingCapacity(6).status(TableStatus.AVAILABLE).section("Private Dining").build()
+                CafeTable.builder().businessId(1L).branchId(1L).tableNumber("T1").seatingCapacity(2).status(TableStatus.AVAILABLE).section("Main Hall").build(),
+                CafeTable.builder().businessId(1L).branchId(1L).tableNumber("T2").seatingCapacity(2).status(TableStatus.AVAILABLE).section("Main Hall").build(),
+                CafeTable.builder().businessId(1L).branchId(1L).tableNumber("T3").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Main Hall").build(),
+                CafeTable.builder().businessId(1L).branchId(1L).tableNumber("T4").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Main Hall").build(),
+                CafeTable.builder().businessId(1L).branchId(1L).tableNumber("T5").seatingCapacity(6).status(TableStatus.AVAILABLE).section("Main Hall").build(),
+                CafeTable.builder().businessId(1L).branchId(1L).tableNumber("T6").seatingCapacity(2).status(TableStatus.AVAILABLE).section("Main Hall").build(),
+                CafeTable.builder().businessId(1L).branchId(1L).tableNumber("T7").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Terrace").build(),
+                CafeTable.builder().businessId(1L).branchId(1L).tableNumber("T8").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Terrace").build(),
+                CafeTable.builder().businessId(1L).branchId(1L).tableNumber("T9").seatingCapacity(2).status(TableStatus.AVAILABLE).section("Terrace").build(),
+                CafeTable.builder().businessId(1L).branchId(1L).tableNumber("T10").seatingCapacity(8).status(TableStatus.AVAILABLE).section("Private Dining").build(),
+                CafeTable.builder().businessId(1L).branchId(1L).tableNumber("T11").seatingCapacity(4).status(TableStatus.AVAILABLE).section("Private Dining").build(),
+                CafeTable.builder().businessId(1L).branchId(1L).tableNumber("T12").seatingCapacity(6).status(TableStatus.AVAILABLE).section("Private Dining").build()
         );
 
         tableRepository.saveAll(tables);
@@ -163,6 +181,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // Order 1 (Today): Dine In - T3 (Rohan Sharma)
         CafeOrder o1 = CafeOrder.builder()
                 .businessId(1L)
+                .branchId(1L)
                 .tableId(3L)
                 .tableNumber("T3")
                 .orderNumber("ORD-1001")
@@ -190,6 +209,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         o1 = orderRepository.save(o1);
 
         CafeBill b1 = CafeBill.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("BILL-1001")
                 .billNumber("INV-1001")
                 .orderId(o1.getId())
@@ -223,6 +244,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         billRepository.save(b1);
 
         paymentRepository.save(CafePayment.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("PAY-1001")
                 .paymentId("PAY-1001")
                 .billId("BILL-1001")
@@ -246,6 +269,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // Order 2 (Today): Takeaway (Pooja Kulkarni)
         CafeOrder o2 = CafeOrder.builder()
                 .businessId(1L)
+                .branchId(1L)
                 .tableId(null)
                 .tableNumber("Takeaway")
                 .orderNumber("ORD-1002")
@@ -274,6 +298,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         o2 = orderRepository.save(o2);
 
         CafeBill b2 = CafeBill.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("BILL-1002")
                 .billNumber("INV-1002")
                 .orderId(o2.getId())
@@ -302,6 +328,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         billRepository.save(b2);
 
         paymentRepository.save(CafePayment.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("PAY-1002")
                 .paymentId("PAY-1002")
                 .billId("BILL-1002")
@@ -323,6 +351,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // Order 3 (Today): Dine In - T7 (Aditya Patil)
         CafeOrder o3 = CafeOrder.builder()
                 .businessId(1L)
+                .branchId(1L)
                 .tableId(7L)
                 .tableNumber("T7")
                 .orderNumber("ORD-1003")
@@ -349,6 +378,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         o3 = orderRepository.save(o3);
 
         CafeBill b3 = CafeBill.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("BILL-1003")
                 .billNumber("INV-1003")
                 .orderId(o3.getId())
@@ -377,6 +408,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         billRepository.save(b3);
 
         paymentRepository.save(CafePayment.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("PAY-1003")
                 .paymentId("PAY-1003")
                 .billId("BILL-1003")
@@ -400,6 +433,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // Order 4 (Yesterday): Dine In - T5 (Sameer Joshi)
         CafeOrder o4 = CafeOrder.builder()
                 .businessId(1L)
+                .branchId(1L)
                 .tableId(5L)
                 .tableNumber("T5")
                 .orderNumber("ORD-1004")
@@ -425,6 +459,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         o4 = orderRepository.save(o4);
 
         CafeBill b4 = CafeBill.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("BILL-1004")
                 .billNumber("INV-1004")
                 .orderId(o4.getId())
@@ -453,6 +489,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         billRepository.save(b4);
 
         paymentRepository.save(CafePayment.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("PAY-1004")
                 .paymentId("PAY-1004")
                 .billId("BILL-1004")
@@ -476,6 +514,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // Order 5 (Yesterday): Delivery (Ananya Sen)
         CafeOrder o5 = CafeOrder.builder()
                 .businessId(1L)
+                .branchId(1L)
                 .tableId(null)
                 .tableNumber("Delivery")
                 .orderNumber("ORD-1005")
@@ -500,6 +539,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         o5 = orderRepository.save(o5);
 
         CafeBill b5 = CafeBill.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("BILL-1005")
                 .billNumber("INV-1005")
                 .orderId(o5.getId())
@@ -526,6 +567,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         billRepository.save(b5);
 
         paymentRepository.save(CafePayment.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("PAY-1005")
                 .paymentId("PAY-1005")
                 .billId("BILL-1005")
@@ -547,6 +590,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // Order 6 (3 Days Ago): Dine In - T1 (Kunal Roy)
         CafeOrder o6 = CafeOrder.builder()
                 .businessId(1L)
+                .branchId(1L)
                 .tableId(1L)
                 .tableNumber("T1")
                 .orderNumber("ORD-1006")
@@ -572,6 +616,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         o6 = orderRepository.save(o6);
 
         CafeBill b6 = CafeBill.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("BILL-1006")
                 .billNumber("INV-1006")
                 .orderId(o6.getId())
@@ -600,6 +646,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         billRepository.save(b6);
 
         paymentRepository.save(CafePayment.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("PAY-1006")
                 .paymentId("PAY-1006")
                 .billId("BILL-1006")
@@ -623,6 +671,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // Order 7 (4 Days Ago): Dine In - T10 (Vikram Mehta - Corporate Nexus IT)
         CafeOrder o7 = CafeOrder.builder()
                 .businessId(1L)
+                .branchId(1L)
                 .tableId(10L)
                 .tableNumber("T10")
                 .orderNumber("ORD-1007")
@@ -648,6 +697,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         o7 = orderRepository.save(o7);
 
         CafeBill b7 = CafeBill.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("BILL-1007")
                 .billNumber("INV-1007")
                 .orderId(o7.getId())
@@ -676,6 +727,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         billRepository.save(b7);
 
         paymentRepository.save(CafePayment.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("PAY-1007")
                 .paymentId("PAY-1007")
                 .billId("BILL-1007")
@@ -699,6 +752,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // Order 8 (5 Days Ago): Dine In - T4 (Neha Gupta)
         CafeOrder o8 = CafeOrder.builder()
                 .businessId(1L)
+                .branchId(1L)
                 .tableId(4L)
                 .tableNumber("T4")
                 .orderNumber("ORD-1008")
@@ -724,6 +778,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         o8 = orderRepository.save(o8);
 
         CafeBill b8 = CafeBill.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("BILL-1008")
                 .billNumber("INV-1008")
                 .orderId(o8.getId())
@@ -751,6 +807,8 @@ public class CafeDataInitializer implements CommandLineRunner {
         billRepository.save(b8);
 
         paymentRepository.save(CafePayment.builder()
+                .businessId(1L)
+                .branchId(1L)
                 .id("PAY-1008")
                 .paymentId("PAY-1008")
                 .billId("BILL-1008")

@@ -5,6 +5,7 @@ import { cafeSettingsI18n, CafeLanguage, localizedCafeDefaults } from './cafeSet
 import { setStoredCafeLanguage } from './useCafeLanguage';
 import { useToast } from '../context/ToastContext';
 import { useTenant } from '../hooks/useTenant';
+import { useAuth } from '../context/AuthContext';
 import './CafeSettings.css';
 
 // Modular Settings Subcomponents
@@ -27,6 +28,8 @@ import { Save, RotateCcw, RefreshCw, Check, AlertCircle, ChevronDown, Menu } fro
 
 export const CafeSettings: React.FC = () => {
   const businessId = useTenant();
+  const { user, selectedBranchId } = useAuth();
+  const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : (user?.branchId != null ? Number(user.branchId) : 1);
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('business');
@@ -83,7 +86,7 @@ export const CafeSettings: React.FC = () => {
     try {
       const [fetchedSettings, fetchedTables] = await Promise.all([
         cafeService.getSettings(),
-        cafeService.getTables(businessId),
+        cafeService.getTables(businessId, undefined, effectiveBranchId),
       ]);
 
       const initialSettings = { ...DEFAULT_CAFE_SETTINGS, ...(fetchedSettings || {}) };
@@ -247,6 +250,7 @@ export const CafeSettings: React.FC = () => {
     try {
       const created = await cafeService.createTable({
         businessId: Number(businessId) || 1,
+        branchId: effectiveBranchId,
         tableNumber: number,
         seatingCapacity: capacity,
         section,

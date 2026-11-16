@@ -8,6 +8,7 @@ import java.util.List;
 
 public interface CafePaymentService {
     List<CafePaymentResponseDto> getAllPayments(Long businessId, String status);
+    List<CafePaymentResponseDto> getAllPayments(Long businessId, Long branchId, String status);
     CafePaymentResponseDto getPaymentById(String id);
     ProcessPaymentResponseDto processPayment(ProcessPaymentRequestDto request);
 }

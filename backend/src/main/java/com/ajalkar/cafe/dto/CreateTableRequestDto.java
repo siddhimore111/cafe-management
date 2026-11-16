@@ -9,6 +9,7 @@ import lombok.Data;
 @Data
 public class CreateTableRequestDto {
     private Long businessId = 1L;
+    private Long branchId;
 
     @NotBlank(message = "Table number is required")
     private String tableNumber;

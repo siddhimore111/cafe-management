@@ -44,6 +44,12 @@ public class CafeBranch {
     @Column(length = 100)
     private String managerName;
 
+    @Column(length = 100)
+    private String adminUsername;
+
+    @Column(length = 255)
+    private String adminPassword;
+
     @Builder.Default
     @Column(nullable = false, length = 30)
     private String status = "ACTIVE"; // ACTIVE, INACTIVE

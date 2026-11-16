@@ -39,10 +39,14 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(CafeUser user) {
-        return generateToken(user.getUsername(), user.getId(), user.getBusinessId(), user.getRole(), user.getFullName());
+        return generateToken(user.getUsername(), user.getId(), user.getBusinessId(), user.getRole(), user.getFullName(), user.getBranchId());
     }
 
     public String generateToken(String username, Long userId, Long businessId, String role, String fullName) {
+        return generateToken(username, userId, businessId, role, fullName, null);
+    }
+
+    public String generateToken(String username, Long userId, Long businessId, String role, String fullName, Long branchId) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
@@ -51,16 +55,20 @@ public class JwtTokenProvider {
             normalizedRole = "ROLE_" + normalizedRole;
         }
 
-        return Jwts.builder()
+        var builder = Jwts.builder()
                 .subject(username)
                 .claim("userId", userId)
                 .claim("businessId", businessId != null ? businessId : 1L)
                 .claim("role", normalizedRole)
                 .claim("fullName", fullName != null ? fullName : username)
                 .issuedAt(now)
-                .expiration(expiryDate)
-                .signWith(signingKey)
-                .compact();
+                .expiration(expiryDate);
+
+        if (branchId != null) {
+            builder.claim("branchId", branchId);
+        }
+
+        return builder.signWith(signingKey).compact();
     }
 
     public boolean validateToken(String token) {
@@ -110,5 +118,13 @@ public class JwtTokenProvider {
     public String getRoleFromToken(String token) {
         Object val = getClaims(token).get("role");
         return val != null ? val.toString() : "ROLE_ADMIN";
+    }
+
+    public Long getBranchIdFromToken(String token) {
+        Object val = getClaims(token).get("branchId");
+        if (val instanceof Number) {
+            return ((Number) val).longValue();
+        }
+        return null;
     }
 }

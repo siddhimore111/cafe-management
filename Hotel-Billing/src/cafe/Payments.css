@@ -286,6 +286,92 @@
 }
 
 /* ==========================================================================
+   3B. NAVIGATION TABS (Pending Bills vs All Bills vs Completed)
+   ========================================================================== */
+.payments-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--apple-surface, #FFFFFF);
+  padding: 6px;
+  border-radius: var(--radius-lg, 10px);
+  border: 1px solid var(--apple-border, #EEDFCF);
+  box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
+  flex-wrap: wrap;
+}
+
+.payments-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--apple-text-secondary, #7B6252);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.payments-tab-btn:hover {
+  background: var(--cafe-primary-subtle, #FAF0E4);
+  color: var(--cafe-primary, #C18553);
+}
+
+.payments-tab-btn--active {
+  background: var(--cafe-primary, #C18553) !important;
+  color: #FFFFFF !important;
+  border-color: var(--cafe-primary, #C18553);
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(193, 133, 83, 0.28);
+}
+
+.payments-tab-btn--active.payments-tab-btn--pending {
+  background: #9B620C !important;
+  border-color: #9B620C !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(155, 98, 12, 0.28);
+}
+
+.payments-tab-btn--active.payments-tab-btn--completed {
+  background: #218653 !important;
+  border-color: #218653 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(33, 134, 83, 0.28);
+}
+
+.payments-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill, 9999px);
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: #F1F5F9;
+  color: #475569;
+  min-width: 18px;
+  line-height: 1.2;
+}
+
+.payments-tab-badge--active {
+  background: rgba(255, 255, 255, 0.28) !important;
+  color: #FFFFFF !important;
+}
+
+.payments-tab-badge--pending {
+  background: #FBEDD6;
+  color: #9B620C;
+}
+
+.payments-tab-badge--success {
+  background: #EDF3EC;
+  color: #2A6836;
+}
+
+/* ==========================================================================
    4. TOOLBAR (SEARCH + MULTI-FILTER DROPDOWNS)
    ========================================================================== */
 .payments-table-card {

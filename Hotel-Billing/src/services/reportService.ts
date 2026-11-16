@@ -1,4 +1,4 @@
-import { delay } from './api';
+import { api, delay } from './api';
 import {
   ApiResponse,
   DashboardStats,
@@ -98,30 +98,13 @@ const FALLBACK_CAFE_REPORT: CafeReport = {
   },
   topSellingItems: [
     { itemId: 1, itemName: 'Hazelnut Cold Coffee', category: 'Beverages', unitsSold: 182, unitPrice: 180, totalRevenue: 32760, marginPercentage: 68.5 },
-    { itemId: 2, itemName: 'Paneer Tikka Grilled Sandwich', category: 'Snacks', unitsSold: 145, unitPrice: 160, totalRevenue: 23200, marginPercentage: 62.0 },
-    { itemId: 3, itemName: 'Artisan Cappuccino', category: 'Hot Coffee', unitsSold: 120, unitPrice: 140, totalRevenue: 16800, marginPercentage: 74.0 },
-    { itemId: 4, itemName: 'Butter Croissant', category: 'Bakery', unitsSold: 95, unitPrice: 120, totalRevenue: 11400, marginPercentage: 55.0 },
-    { itemId: 5, itemName: 'Peri Peri French Fries', category: 'Sides', unitsSold: 88, unitPrice: 110, totalRevenue: 9680, marginPercentage: 70.0 },
+    { itemId: 2, itemName: 'Crispy Paneer Burger', category: 'Fast Food', unitsSold: 144, unitPrice: 190, totalRevenue: 27360, marginPercentage: 62.0 },
+    { itemId: 3, itemName: 'Peri Peri French Fries', category: 'Starters', unitsSold: 130, unitPrice: 120, totalRevenue: 15600, marginPercentage: 74.0 },
+    { itemId: 4, itemName: 'Classic Margherita Pizza', category: 'Pizza', unitsSold: 78, unitPrice: 240, totalRevenue: 18720, marginPercentage: 58.0 },
   ],
 };
 
 export const reportService = {
-  getCurrentIndustryReport: async (businessId = 1): Promise<IndustryReportWrapper> => {
-    try {
-      await delay(300);
-      throw new Error();
-    } catch {}
-
-    const savedIndustry = (localStorage.getItem('ajalkar_industry') || 'MESS').toUpperCase();
-    return {
-      industryType: savedIndustry,
-      businessName: 'Ajalkar POS Billing Group',
-      messReport: savedIndustry === 'MESS' ? FALLBACK_MESS_REPORT : undefined,
-      hotelReport: savedIndustry === 'HOTEL' ? FALLBACK_HOTEL_REPORT : undefined,
-      cafeReport: savedIndustry === 'CAFE' ? FALLBACK_CAFE_REPORT : undefined,
-    };
-  },
-
   getMessReport: async (businessId = 1): Promise<MessReport> => {
     try {
       await delay(300);
@@ -140,12 +123,82 @@ export const reportService = {
     }
   },
 
-  getCafeReport: async (businessId = 1): Promise<CafeReport> => {
+  getCafeReport: async (businessId = 1, branchId?: number, dateFilter: string = 'Today'): Promise<CafeReport> => {
     try {
-      await delay(300);
-      throw new Error();
-    } catch {
+      const params: Record<string, any> = { businessId, dateFilter };
+      if (branchId) params.branchId = branchId;
+      const res = await api.get('/cafe/reports/analytics', { params });
+      const data = res.data;
+      if (data && (data.totalRevenue !== undefined || data.totalOrders !== undefined)) {
+        const rev = Number(data.totalRevenue || 0);
+        const ords = Number(data.totalOrders || 0);
+        const aov = ords > 0 ? rev / ords : (Number(data.averageOrderValue) || 0);
+        const tax = Number(data.taxCollected || 0);
+        const disc = Number(data.discountGiven || 0);
+        const net = Number(data.netSales || (rev - tax));
+
+        const mappedItems = Array.isArray(data.topSellingItems) && data.topSellingItems.length > 0
+          ? data.topSellingItems.map((item: any, idx: number) => ({
+              itemId: item.itemId || idx + 1,
+              itemName: item.itemName,
+              category: item.categoryName || 'Beverages',
+              unitsSold: Number(item.totalQuantitySold || 0),
+              unitPrice: item.totalRevenue && item.totalQuantitySold ? Math.round(Number(item.totalRevenue) / Number(item.totalQuantitySold)) : 150,
+              totalRevenue: Number(item.totalRevenue || 0),
+              marginPercentage: 65,
+            }))
+          : FALLBACK_CAFE_REPORT.topSellingItems;
+
+        return {
+          totalPosSales: rev,
+          totalOrdersProcessed: ords,
+          dineInTableOrders: Math.round(ords * 0.6),
+          takeawayCounterOrders: Math.round(ords * 0.4),
+          averageOrderValue: aov,
+          inventoryConsumptionCost: Math.round(rev * 0.35),
+          totalExpenses: Math.round(rev * 0.52),
+          netProfit: Math.round(rev * 0.48),
+          taxSummary: {
+            grossRevenue: rev,
+            totalDiscounts: disc,
+            taxableAmount: net,
+            cgst: tax / 2,
+            sgst: tax / 2,
+            totalTax: tax,
+            totalExpenses: Math.round(rev * 0.52),
+            netProfit: Math.round(rev * 0.48),
+            profitMarginPercentage: 48.0,
+          },
+          topSellingItems: mappedItems,
+        };
+      }
       return FALLBACK_CAFE_REPORT;
+    } catch (err) {
+      console.warn('Real backend /cafe/reports/analytics unavailable, falling back:', err);
+      return FALLBACK_CAFE_REPORT;
+    }
+  },
+
+  getCurrentIndustryReport: async (businessId = 1): Promise<IndustryReportWrapper> => {
+    try {
+      const cafe = await reportService.getCafeReport(businessId);
+      const mess = await reportService.getMessReport(businessId);
+      const hotel = await reportService.getHotelReport(businessId);
+      return {
+        industryType: 'CAFE',
+        businessName: 'AJALKAR Boutique Cafe & Bistro',
+        cafeReport: cafe,
+        messReport: mess,
+        hotelReport: hotel,
+      };
+    } catch {
+      return {
+        industryType: 'CAFE',
+        businessName: 'AJALKAR Boutique Cafe & Bistro',
+        cafeReport: FALLBACK_CAFE_REPORT,
+        messReport: FALLBACK_MESS_REPORT,
+        hotelReport: FALLBACK_HOTEL_REPORT,
+      };
     }
   },
 

@@ -14,7 +14,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/cafe/purchase")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
 public class CafePurchaseController {
 
     private final CafePurchaseService purchaseService;

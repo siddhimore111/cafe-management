@@ -18,6 +18,7 @@ public class CafeUserPrincipal implements UserDetails {
 
     private final Long id;
     private final Long businessId;
+    private final Long branchId;
     private final String username;
     private final String password;
     private final String role;
@@ -34,6 +35,7 @@ public class CafeUserPrincipal implements UserDetails {
         return CafeUserPrincipal.builder()
                 .id(user.getId())
                 .businessId(user.getBusinessId() != null ? user.getBusinessId() : 1L)
+                .branchId(user.getBranchId())
                 .username(user.getUsername())
                 .password(user.getPassword())
                 .role(roleStr)

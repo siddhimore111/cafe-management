@@ -55,8 +55,14 @@ const getLocalDateKey = (d: Date): string => {
 };
 
 export const DashboardScreen: React.FC = () => {
-  const { businessId, user, token } = useAuth();
+  const { businessId, user, token, selectedBranchId } = useAuth();
   const navigation = useNavigation<any>();
+
+  const effectiveBranchId = useMemo(() => {
+    if (user?.branchId != null) return Number(user.branchId);
+    if (selectedBranchId != null) return Number(selectedBranchId);
+    return 1;
+  }, [user?.branchId, selectedBranchId]);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -110,11 +116,11 @@ export const DashboardScreen: React.FC = () => {
   const loadData = useCallback(async () => {
     try {
       const [tData, oData, kData, bData, pData, mData, sData, dMetrics] = await Promise.all([
-        tableService.getTables(businessId).catch(() => []),
-        orderService.getOrders(businessId).catch(() => []),
-        kotService.getKOTs(businessId).catch(() => []),
-        billService.getBills(businessId).catch(() => []),
-        paymentService.getPayments(businessId).catch(() => []),
+        tableService.getTables(businessId, undefined, effectiveBranchId).catch(() => []),
+        orderService.getOrders(businessId, undefined, undefined, effectiveBranchId).catch(() => []),
+        kotService.getKOTs(businessId, undefined, undefined, effectiveBranchId).catch(() => []),
+        billService.getBills(businessId, undefined, effectiveBranchId).catch(() => []),
+        paymentService.getPayments(businessId, undefined, effectiveBranchId).catch(() => []),
         menuService.getMenuItems(businessId).catch(() => []),
         settingsService.getSettings(businessId).catch(() => null),
         dashboardService.getMetrics(businessId).catch(() => null),
@@ -133,11 +139,7 @@ export const DashboardScreen: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [businessId]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData, token]);
+  }, [businessId, effectiveBranchId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -162,35 +164,71 @@ export const DashboardScreen: React.FC = () => {
   // ---------------------------------------------------------------------------
   const todayKey = useMemo(() => getLocalDateKey(new Date()), []);
 
+  // Branch-isolated collections:
+  const branchOrders = useMemo(() => {
+    return orders.filter((o) => {
+      const bId = (o as any).branchId != null ? Number((o as any).branchId) : 1;
+      return bId === effectiveBranchId;
+    });
+  }, [orders, effectiveBranchId]);
+
+  const branchPayments = useMemo(() => {
+    return payments.filter((p) => {
+      const bId = (p as any).branchId != null ? Number((p as any).branchId) : 1;
+      return bId === effectiveBranchId;
+    });
+  }, [payments, effectiveBranchId]);
+
+  const branchBills = useMemo(() => {
+    return bills.filter((b) => {
+      const bId = (b as any).branchId != null ? Number((b as any).branchId) : 1;
+      return bId === effectiveBranchId;
+    });
+  }, [bills, effectiveBranchId]);
+
+  const branchKots = useMemo(() => {
+    return kots.filter((k) => {
+      const bId = (k as any).branchId != null ? Number((k as any).branchId) : 1;
+      return bId === effectiveBranchId;
+    });
+  }, [kots, effectiveBranchId]);
+
+  const branchTables = useMemo(() => {
+    return tables.filter((t) => {
+      const bId = (t as any).branchId != null ? Number((t as any).branchId) : 1;
+      return bId === effectiveBranchId;
+    });
+  }, [tables, effectiveBranchId]);
+
   // Today's Sales
   const todayPayments = useMemo(() => {
-    return payments.filter((p) => {
+    return branchPayments.filter((p) => {
       if (p.status !== 'SUCCESS') return false;
       const raw = p.completedAt || p.createdAt;
       if (!raw) return false;
       const d = new Date(raw);
       return !isNaN(d.getTime()) && getLocalDateKey(d) === todayKey;
     });
-  }, [payments, todayKey]);
+  }, [branchPayments, todayKey]);
 
   const todaySales = useMemo(() => {
     const paymentSum = todayPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
     if (paymentSum > 0) return paymentSum;
-    const billSum = bills
+    const billSum = branchBills
       .filter((b) => b.status === 'PAID' && (b.paidAt || b.createdAt) && getLocalDateKey(new Date(b.paidAt || b.createdAt)) === todayKey)
       .reduce((acc, b) => acc + (b.grandTotal || 0), 0);
     return billSum;
-  }, [todayPayments, bills, todayKey]);
+  }, [todayPayments, branchBills, todayKey]);
 
   // Today's Orders
   const todayOrders = useMemo(() => {
-    return orders.filter((o) => {
+    return branchOrders.filter((o) => {
       if (o.status === 'CANCELLED') return false;
       if (!o.createdAt) return false;
       const d = new Date(o.createdAt);
       return !isNaN(d.getTime()) && getLocalDateKey(d) === todayKey;
     });
-  }, [orders, todayKey]);
+  }, [branchOrders, todayKey]);
 
   const todayOrdersCount = useMemo(() => {
     return Math.max(todayOrders.length, todayPayments.length);
@@ -204,14 +242,14 @@ export const DashboardScreen: React.FC = () => {
 
   // Pending KOTs
   const pendingKOTCount = useMemo(() => {
-    return kots.filter((k) => k.status === 'PENDING').length;
-  }, [kots]);
+    return branchKots.filter((k) => k.status === 'PENDING').length;
+  }, [branchKots]);
 
   // Occupancy
-  const totalTables = tables.length;
-  const occupiedTables = tables.filter((t) => t.status === 'OCCUPIED' || t.status === 'BILLING').length;
-  const availableTables = tables.filter((t) => t.status === 'AVAILABLE').length;
-  const reservedTables = tables.filter((t) => t.status === 'RESERVED').length;
+  const totalTables = branchTables.length;
+  const occupiedTables = branchTables.filter((t) => t.status === 'OCCUPIED' || t.status === 'BILLING').length;
+  const availableTables = branchTables.filter((t) => t.status === 'AVAILABLE').length;
+  const reservedTables = branchTables.filter((t) => t.status === 'RESERVED').length;
   const occupancyRate = totalTables > 0 ? Math.round((occupiedTables / totalTables) * 100) : 0;
 
   // ---------------------------------------------------------------------------
@@ -227,7 +265,7 @@ export const DashboardScreen: React.FC = () => {
       const isCurrent = i === 0;
       const weekday = target.toLocaleDateString('en-IN', { weekday: 'short' });
 
-      const dayPayments = payments.filter((p) => {
+      const dayPayments = branchPayments.filter((p) => {
         if (p.status !== 'SUCCESS') return false;
         const raw = p.completedAt || p.createdAt;
         if (!raw) return false;
@@ -237,7 +275,7 @@ export const DashboardScreen: React.FC = () => {
 
       let daySales = dayPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
       if (daySales === 0) {
-        const dayBills = bills.filter((b) => {
+        const dayBills = branchBills.filter((b) => {
           if (b.status !== 'PAID') return false;
           const raw = b.paidAt || b.createdAt;
           if (!raw) return false;
@@ -253,7 +291,7 @@ export const DashboardScreen: React.FC = () => {
       });
     }
     return days;
-  }, [payments, bills]);
+  }, [branchPayments, branchBills]);
 
   const sevenDayTotalRevenue = useMemo(() => {
     return sevenDayTrend.reduce((sum, d) => sum + d.sales, 0);
@@ -302,22 +340,22 @@ export const DashboardScreen: React.FC = () => {
   // PAYMENT TENDER SPLIT (UPI, Card, Cash)
   // ---------------------------------------------------------------------------
   const upiTotal = useMemo(() => {
-    return payments
+    return branchPayments
       .filter((p) => p.status === 'SUCCESS' && p.paymentMethod?.toUpperCase().includes('UPI'))
       .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [payments]);
+  }, [branchPayments]);
 
   const cardTotal = useMemo(() => {
-    return payments
+    return branchPayments
       .filter((p) => p.status === 'SUCCESS' && (p.paymentMethod?.toUpperCase().includes('CARD') || p.paymentMethod?.toUpperCase().includes('POS')))
       .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [payments]);
+  }, [branchPayments]);
 
   const cashTotal = useMemo(() => {
-    return payments
+    return branchPayments
       .filter((p) => p.status === 'SUCCESS' && p.paymentMethod?.toUpperCase().includes('CASH'))
       .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [payments]);
+  }, [branchPayments]);
 
   const totalTender = upiTotal + cardTotal + cashTotal;
 
@@ -411,6 +449,20 @@ export const DashboardScreen: React.FC = () => {
         subtitle="Live Sales & Floor Overview"
         rightAction={
           <View style={styles.headerRightActions}>
+            {/* Day-End Settlement Z-Report Button */}
+            <TouchableOpacity
+              onPress={() => setZReportModalVisible(true)}
+              style={styles.headerIconBtn}
+              activeOpacity={0.7}
+              accessibilityLabel="Daily Settlement Z-Report"
+            >
+              <Feather
+                name="file-text"
+                size={17}
+                color={COLORS.primary}
+              />
+            </TouchableOpacity>
+
             {/* Privacy Mode Toggle Button */}
             <TouchableOpacity
               onPress={() => setIsPrivacyMode((prev) => !prev)}
@@ -449,14 +501,9 @@ export const DashboardScreen: React.FC = () => {
                 <View style={styles.overviewTitleDot} />
                 <Text style={styles.overviewTitle}>Business Overview</Text>
               </View>
-              <TouchableOpacity
-                style={styles.overviewBadge}
-                activeOpacity={0.7}
-                onPress={() => setZReportModalVisible(true)}
-              >
+              <View style={styles.overviewBadge}>
                 <Text style={styles.overviewBadgeText}>Today</Text>
-                <Feather name="chevron-down" size={13} color="#C18553" />
-              </TouchableOpacity>
+              </View>
             </View>
 
             <View style={styles.overviewMetricsRow}>
@@ -464,7 +511,7 @@ export const DashboardScreen: React.FC = () => {
               <TouchableOpacity
                 style={styles.metricColumn}
                 activeOpacity={0.75}
-                onPress={() => setZReportModalVisible(true)}
+                onPress={() => navigation.navigate('Payments')}
               >
                 <Text style={styles.metricLabel} numberOfLines={1}>Today's Sales</Text>
                 <Text style={styles.metricValue} numberOfLines={1}>
@@ -641,48 +688,7 @@ export const DashboardScreen: React.FC = () => {
                 </Text>
               </TouchableOpacity>
 
-              {/* Action 4: Quick Z-Report */}
-              <TouchableOpacity
-                style={styles.quickActionItem}
-                activeOpacity={0.7}
-                onPress={() => setZReportModalVisible(true)}
-              >
-                <View style={[styles.quickIconCircle, { backgroundColor: '#F8F9FA' }]}>
-                  <Feather name="file-text" size={20} color="#475569" />
-                </View>
-                <Text style={styles.quickActionLabel} numberOfLines={2}>
-                  Z-Report
-                </Text>
-              </TouchableOpacity>
-
-              {/* Action 5: Multi-Branch Outlets */}
-              <TouchableOpacity
-                style={styles.quickActionItem}
-                activeOpacity={0.7}
-                onPress={() => navigation.navigate('BranchManagement')}
-              >
-                <View style={[styles.quickIconCircle, { backgroundColor: '#FAF0E4' }]}>
-                  <Feather name="git-branch" size={20} color={COLORS.primary} />
-                </View>
-                <Text style={styles.quickActionLabel} numberOfLines={2}>
-                  Outlets
-                </Text>
-              </TouchableOpacity>
-
-              {/* Action 6: Owner Suite */}
-              <TouchableOpacity
-                style={styles.quickActionItem}
-                activeOpacity={0.7}
-                onPress={() => navigation.navigate('OwnerDashboard')}
-              >
-                <View style={[styles.quickIconCircle, { backgroundColor: '#F0FDF4' }]}>
-                  <Feather name="bar-chart" size={20} color="#16A34A" />
-                </View>
-                <Text style={styles.quickActionLabel} numberOfLines={2}>
-                  Owner
-                </Text>
-              </TouchableOpacity>
-            </View>
+              </View>
           </View>
         </GsapAnimatedItem>
 

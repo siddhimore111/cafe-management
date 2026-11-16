@@ -33,7 +33,14 @@ import { ThemedValidatedInput } from '../components/ThemedValidatedInput';
 import { GsapScreenWrapper } from '../components/GsapScreenWrapper';
 import { SettingsSkeleton } from '../components/CafeSkeleton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DEFAULT_SERVER_IP, APP_STORAGE_KEYS, getServerUrl } from '../config/api';
+import {
+  DEFAULT_SERVER_IP,
+  APP_STORAGE_KEYS,
+  STALE_SERVER_IPS,
+  getDefaultHost,
+  setCachedServerUrl,
+  getServerUrl,
+} from '../config/api';
 import {
   getHardwarePrinters,
   triggerHardwareTestPrint,
@@ -297,21 +304,28 @@ export const SettingsScreen: React.FC = () => {
 
   useEffect(() => {
     AsyncStorage.getItem(APP_STORAGE_KEYS.SERVER_IP).then((ip) => {
-      if (ip) setServerIpInput(ip);
+      if (ip && !STALE_SERVER_IPS.has(ip)) {
+        setServerIpInput(ip);
+      } else {
+        const defaultHost = getDefaultHost();
+        setServerIpInput(defaultHost);
+        AsyncStorage.setItem(APP_STORAGE_KEYS.SERVER_IP, defaultHost);
+      }
     });
-    getServerUrl().then(setActiveServerUrl);
+    getServerUrl(true).then(setActiveServerUrl);
   }, []);
 
   const handleSaveServerIp = async () => {
     const cleanIp = serverIpInput.trim().replace(/^https?:\/\//, '').replace(/:8080.*$/, '');
     if (!isValidIpOrHost(cleanIp)) {
-      toast.warning('Please enter a valid IP address or hostname (e.g. 192.168.1.79)');
+      toast.warning('Please enter a valid IP address or hostname (e.g. 192.168.1.55)');
       return;
     }
     setTestingServer(true);
     try {
       await AsyncStorage.setItem(APP_STORAGE_KEYS.SERVER_IP, cleanIp);
-      const url = await getServerUrl();
+      setCachedServerUrl(null);
+      const url = await getServerUrl(true);
       setActiveServerUrl(url);
       await loadData();
       toast.saved(`Linked to backend server at ${cleanIp}:8080`);
@@ -2312,7 +2326,7 @@ export const SettingsScreen: React.FC = () => {
                   label="Billing Computer WiFi IP"
                   value={serverIpInput}
                   onChangeText={setServerIpInput}
-                  placeholder="192.168.1.79"
+                  placeholder="192.168.1.55"
                   keyboardType="numeric"
                   autoCapitalize="none"
                   error={serverIpInput && !isValidIpOrHost(serverIpInput) ? "Enter a valid ip address" : null}

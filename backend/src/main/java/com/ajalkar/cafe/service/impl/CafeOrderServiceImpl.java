@@ -35,8 +35,22 @@ public class CafeOrderServiceImpl implements CafeOrderService {
     @Override
     @Transactional(readOnly = true)
     public List<CafeOrder> getAllOrders(Long businessId, String status, Long tableId) {
+        return getAllOrders(businessId, null, status, tableId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CafeOrder> getAllOrders(Long businessId, Long branchId, String status, Long tableId) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
         List<CafeOrder> orders = orderRepository.findByBusinessId(bId);
+        if (branchId != null) {
+            orders = orders.stream()
+                    .filter(o -> {
+                        Long oBranch = o.getBranchId() != null ? o.getBranchId() : 1L;
+                        return oBranch.equals(branchId);
+                    })
+                    .collect(Collectors.toList());
+        }
         if (status != null && !status.equalsIgnoreCase("ALL")) {
             orders = orders.stream().filter(o -> status.equalsIgnoreCase(o.getStatus().name())).collect(Collectors.toList());
         }
@@ -88,6 +102,9 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         order.setOrderNumber("ORD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         order.setStatus(OrderStatus.OPEN);
         order.setCreatedAt(LocalDateTime.now());
+        if (order.getBranchId() == null) {
+            order.setBranchId(1L);
+        }
         
         CafeSetting settings = settingService.getSettings(order.getBusinessId());
         if (order.getItems() != null && !order.getItems().isEmpty()) {
@@ -112,6 +129,8 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         if (savedOrder.getItems() != null && !savedOrder.getItems().isEmpty()) {
             createAutoKOT(savedOrder, savedOrder.getItems());
         }
+
+        syncRunningBill(savedOrder, recalculateOrderTotals(savedOrder, settings), settings);
         
         return savedOrder;
     }
@@ -141,28 +160,8 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         BillingCalculationResult calc = recalculateOrderTotals(order, settings);
         CafeOrder savedOrder = orderRepository.save(order);
 
-        // Update existing running bill if present
-        if (billOpt.isPresent()) {
-            CafeBill currentBill = billOpt.get();
-            currentBill.setSubtotal(calc.getSubtotal());
-            currentBill.setTaxableAmount(calc.getTaxableAmount());
-            currentBill.setGstRate(calc.getGstRate());
-            currentBill.setGstAmount(calc.getGstAmount());
-            currentBill.setCgstRate(calc.getCgstRate());
-            currentBill.setCgstAmount(calc.getCgstAmount());
-            currentBill.setSgstRate(calc.getSgstRate());
-            currentBill.setSgstAmount(calc.getSgstAmount());
-            currentBill.setIgstRate(calc.getIgstRate());
-            currentBill.setIgstAmount(calc.getIgstAmount());
-            currentBill.setServiceChargeRate(calc.getServiceChargeRate());
-            currentBill.setServiceChargeAmount(calc.getServiceChargeAmount());
-            currentBill.setDiscountAmount(calc.getDiscountAmount());
-            currentBill.setRoundOff(calc.getRoundOff());
-            currentBill.setGrandTotal(calc.getGrandTotal());
-            billRepository.save(currentBill);
-        }
-
         createAutoKOT(savedOrder, newItems);
+        syncRunningBill(savedOrder, calc, settings);
         return savedOrder;
     }
 
@@ -316,6 +315,11 @@ public class CafeOrderServiceImpl implements CafeOrderService {
             if (request.getCustomerPhone() != null) currentOrder.setCustomerPhone(request.getCustomerPhone());
             if (request.getCustomerGstin() != null) currentOrder.setCustomerGstin(request.getCustomerGstin());
             if (request.getDeliveryAddress() != null) currentOrder.setDeliveryAddress(request.getDeliveryAddress());
+            if (request.getBranchId() != null) {
+                currentOrder.setBranchId(request.getBranchId());
+            } else if (currentOrder.getBranchId() == null) {
+                currentOrder.setBranchId(1L);
+            }
 
             calc = recalculateOrderTotals(currentOrder, settings);
             currentOrder.setStatus(OrderStatus.OPEN);
@@ -326,8 +330,11 @@ public class CafeOrderServiceImpl implements CafeOrderService {
             String prefix = settings.getOrderPrefix() != null ? settings.getOrderPrefix() : "ORD";
             String orderNumber = prefix + "-" + (System.currentTimeMillis() % 1000000L) + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
 
+            Long effectiveBranchId = request.getBranchId() != null ? request.getBranchId() : 1L;
+
             currentOrder = CafeOrder.builder()
                     .businessId(targetBizId)
+                    .branchId(effectiveBranchId)
                     .tableId(effectiveTableId)
                     .tableNumber(effectiveTableNumber)
                     .orderNumber(orderNumber)
@@ -378,6 +385,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         CafeKOT kot = CafeKOT.builder()
                 .id(kotId)
                 .businessId(targetBizId)
+                .branchId(currentOrder.getBranchId() != null ? currentOrder.getBranchId() : 1L)
                 .kotNumber(kotNumber)
                 .orderId(currentOrder.getId())
                 .orderNumber(currentOrder.getOrderNumber())
@@ -417,6 +425,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
             currentBill = CafeBill.builder()
                     .id(invPrefix + "-" + nextInv)
                     .businessId(targetBizId)
+                    .branchId(currentOrder.getBranchId() != null ? currentOrder.getBranchId() : 1L)
                     .billNumber(invPrefix + "-" + nextInv)
                     .orderId(currentOrder.getId())
                     .orderNumber(currentOrder.getOrderNumber())
@@ -451,6 +460,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
                     .createdAt(LocalDateTime.now())
                     .build();
         } else {
+            currentBill.setBranchId(currentOrder.getBranchId() != null ? currentOrder.getBranchId() : 1L);
             currentBill.setSubtotal(calc.getSubtotal());
             currentBill.setTaxableAmount(calc.getTaxableAmount());
             currentBill.setGstRate(calc.getGstRate());
@@ -538,6 +548,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         CafeKOT kot = new CafeKOT();
         kot.setId("KOT-" + (System.currentTimeMillis() % 10000000L));
         kot.setBusinessId(order.getBusinessId());
+        kot.setBranchId(order.getBranchId() != null ? order.getBranchId() : 1L);
         kot.setKotNumber("KOT-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         kot.setOrderId(order.getId());
         kot.setOrderNumber(order.getOrderNumber());
@@ -564,5 +575,79 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         
         kot.setItems(kotItems);
         kotRepository.save(kot);
+    }
+
+    private CafeBill syncRunningBill(CafeOrder order, BillingCalculationResult calc, CafeSetting settings) {
+        CafeBill currentBill = billRepository.findByOrderId(order.getId()).orElse(null);
+        if (currentBill == null) {
+            String invPrefix = settings.getInvoicePrefix() != null ? settings.getInvoicePrefix() : "INV";
+            Long nextInv = settingService.getAndIncrementNextInvoice(order.getBusinessId());
+
+            currentBill = CafeBill.builder()
+                    .id(invPrefix + "-" + nextInv)
+                    .businessId(order.getBusinessId())
+                    .branchId(order.getBranchId() != null ? order.getBranchId() : 1L)
+                    .billNumber(invPrefix + "-" + nextInv)
+                    .orderId(order.getId())
+                    .orderNumber(order.getOrderNumber())
+                    .tableId(order.getTableId())
+                    .tableNumber(order.getTableNumber())
+                    .orderType(order.getOrderType() != null ? order.getOrderType().name() : "DINE_IN")
+                    .customerName(order.getCustomerName())
+                    .customerPhone(order.getCustomerPhone())
+                    .deliveryAddress(order.getDeliveryAddress())
+                    .subtotal(calc.getSubtotal())
+                    .taxableAmount(calc.getTaxableAmount())
+                    .gstRate(calc.getGstRate())
+                    .gstAmount(calc.getGstAmount())
+                    .cgstRate(calc.getCgstRate())
+                    .cgstAmount(calc.getCgstAmount())
+                    .sgstRate(calc.getSgstRate())
+                    .sgstAmount(calc.getSgstAmount())
+                    .igstRate(calc.getIgstRate())
+                    .igstAmount(calc.getIgstAmount())
+                    .invoiceType(calc.getInvoiceType())
+                    .placeOfSupply(calc.getPlaceOfSupply())
+                    .registrationType(calc.getInvoiceType())
+                    .legalName(settings.getLegalName() != null ? settings.getLegalName() : settings.getRestaurantName())
+                    .tradeName(settings.getTradeName() != null ? settings.getTradeName() : settings.getRestaurantName())
+                    .stateCode(settings.getStateCode() != null ? settings.getStateCode() : "27")
+                    .serviceChargeRate(calc.getServiceChargeRate())
+                    .serviceChargeAmount(calc.getServiceChargeAmount())
+                    .discountAmount(calc.getDiscountAmount())
+                    .roundOff(calc.getRoundOff())
+                    .grandTotal(calc.getGrandTotal())
+                    .status(BillStatus.PENDING)
+                    .createdAt(LocalDateTime.now())
+                    .build();
+        } else {
+            currentBill.setBranchId(order.getBranchId() != null ? order.getBranchId() : 1L);
+            currentBill.setSubtotal(calc.getSubtotal());
+            currentBill.setTaxableAmount(calc.getTaxableAmount());
+            currentBill.setGstRate(calc.getGstRate());
+            currentBill.setGstAmount(calc.getGstAmount());
+            currentBill.setCgstRate(calc.getCgstRate());
+            currentBill.setCgstAmount(calc.getCgstAmount());
+            currentBill.setSgstRate(calc.getSgstRate());
+            currentBill.setSgstAmount(calc.getSgstAmount());
+            currentBill.setIgstRate(calc.getIgstRate());
+            currentBill.setIgstAmount(calc.getIgstAmount());
+            currentBill.setInvoiceType(calc.getInvoiceType());
+            currentBill.setPlaceOfSupply(calc.getPlaceOfSupply());
+            currentBill.setServiceChargeRate(calc.getServiceChargeRate());
+            currentBill.setServiceChargeAmount(calc.getServiceChargeAmount());
+            currentBill.setDiscountAmount(calc.getDiscountAmount());
+            currentBill.setRoundOff(calc.getRoundOff());
+            currentBill.setGrandTotal(calc.getGrandTotal());
+            if (order.getCustomerName() != null) currentBill.setCustomerName(order.getCustomerName());
+            if (order.getCustomerPhone() != null) currentBill.setCustomerPhone(order.getCustomerPhone());
+            if (order.getDeliveryAddress() != null) currentBill.setDeliveryAddress(order.getDeliveryAddress());
+        }
+        CafeBill savedBill = billRepository.save(currentBill);
+        if (order.getBillId() == null || !order.getBillId().equals(savedBill.getId())) {
+            order.setBillId(savedBill.getId());
+            orderRepository.save(order);
+        }
+        return savedBill;
     }
 }

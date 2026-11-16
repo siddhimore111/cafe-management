@@ -28,21 +28,137 @@ import {
   Check,
   Menu,
   ChevronDown,
+  Plus,
+  Edit2,
+  Trash2,
+  Eye,
+  ChevronLeft,
+  Tag,
+  Zap,
+  Users,
+  Home,
+  Wrench,
+  Truck,
+  Droplets,
+  Wifi,
+  Megaphone,
+  Hash,
+  User,
 } from 'lucide-react';
 import { cafeService } from '../services/cafeService';
 import { CafeOrder, CafePayment, CafeMenuItem, CafeSettingsConfig } from '../types';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 import { useCafeLanguage } from './useCafeLanguage';
 import { CafeGstReportsSection } from './CafeGstReportsSection';
 import { useTenant } from '../hooks/useTenant';
 import { CafeStatCard, CafeStatGrid, CafeSearchBar, CafeTable, CafeBadge } from './components';
 import './CafeReports.css';
 
-interface CafeReportsProps {
-  onNavigateToMenu?: () => void;
+export interface CafeExpense {
+  id: string; // e.g. "EXP-001"
+  date: string; // "YYYY-MM-DD" e.g. "2026-11-02"
+  category: string;
+  name: string;
+  description?: string;
+  amount: number;
+  paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Bank Transfer';
+  paidTo?: string;
+  notes?: string;
+  createdAt?: string;
 }
 
-type MainTab = 'Overview' | 'Sales' | 'Payments' | 'Items' | 'GST Reports';
+export const EXPENSE_CATEGORIES = [
+  'Rent',
+  'Electricity',
+  'Salary',
+  'Maintenance',
+  'Transport',
+  'Cleaning',
+  'Internet',
+  'Marketing',
+  'Miscellaneous',
+] as const;
+
+export const EXPENSE_PAYMENT_METHODS: ('Cash' | 'UPI' | 'Card' | 'Bank Transfer')[] = [
+  'Cash',
+  'UPI',
+  'Card',
+  'Bank Transfer',
+];
+
+export const INITIAL_EXPENSES: CafeExpense[] = [];
+
+export const generateNextExpenseId = (list: CafeExpense[]): string => {
+  let maxIdNum = 0;
+  for (const item of list) {
+    const match = (item.id || '').match(/EXP-(\d+)/i);
+    if (match && match[1]) {
+      const num = parseInt(match[1], 10);
+      if (!isNaN(num) && num > maxIdNum) {
+        maxIdNum = num;
+      }
+    }
+  }
+  const nextNum = maxIdNum + 1;
+  return `EXP-${String(nextNum).padStart(3, '0')}`;
+};
+
+export const getCategoryIcon = (cat: string) => {
+  switch (cat) {
+    case 'Electricity':
+      return <Zap size={14} />;
+    case 'Salary':
+      return <Users size={14} />;
+    case 'Rent':
+      return <Home size={14} />;
+    case 'Maintenance':
+      return <Wrench size={14} />;
+    case 'Transport':
+      return <Truck size={14} />;
+    case 'Cleaning':
+      return <Droplets size={14} />;
+    case 'Internet':
+      return <Wifi size={14} />;
+    case 'Marketing':
+      return <Megaphone size={14} />;
+    default:
+      return <Tag size={14} />;
+  }
+};
+
+export const getCategoryColor = (cat: string): string => {
+  switch (cat) {
+    case 'Electricity':
+      return '#D97706';
+    case 'Salary':
+      return '#4338CA';
+    case 'Rent':
+      return '#7C3AED';
+    case 'Maintenance':
+      return '#DC2626';
+    case 'Transport':
+      return '#2563EB';
+    case 'Cleaning':
+      return '#0D9488';
+    case 'Internet':
+      return '#0284C7';
+    case 'Marketing':
+      return '#EA580C';
+    default:
+      return '#3366CC';
+  }
+};
+
+export interface CafeReportsProps {
+  onNavigateToMenu?: () => void;
+  branchId?: number | 'ALL';
+  branchName?: string;
+  initialDateFilter?: DateFilter;
+  hideHeaderNavigation?: boolean;
+}
+
+type MainTab = 'Overview' | 'Expenses' | 'Sales' | 'Payments' | 'Items' | 'GST Reports';
 type DateFilter = 'Today' | 'Yesterday' | 'Last 7 Days' | 'This Month' | 'Custom';
 
 interface TrendBar {
@@ -136,7 +252,21 @@ const useCountUp = (endValue: number, duration = 750): number => {
   return displayValue;
 };
 
-const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
+export const CafeReports: React.FC<CafeReportsProps> = ({
+  onNavigateToMenu,
+  branchId: branchIdProp,
+  branchName,
+  initialDateFilter,
+  hideHeaderNavigation = false,
+}) => {
+  const { user, selectedBranchId } = useAuth();
+  const branchId = useMemo(() => {
+    if (branchIdProp !== undefined && branchIdProp !== null) return branchIdProp;
+    if (selectedBranchId != null) return Number(selectedBranchId);
+    if (user?.branchId != null) return Number(user.branchId);
+    return 1;
+  }, [branchIdProp, user?.branchId, selectedBranchId]);
+
   const { language, t: dict } = useCafeLanguage();
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -168,6 +298,12 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
           label: dict.reports.tabOverview || 'Overview',
           icon: <BarChart3 size={15} />,
           desc: 'Sales volume trend, KPI summary & top selling items',
+        },
+        {
+          id: 'Expenses' as MainTab,
+          label: 'Expenses',
+          icon: <Receipt size={15} />,
+          desc: 'Daily & monthly expense history, vouchers, and operating costs',
         },
         {
           id: 'Sales' as MainTab,
@@ -217,7 +353,13 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
   }, [reportTabs, activeTab]);
 
   // Date Filter State
-  const [dateFilter, setDateFilter] = useState<DateFilter>('Today');
+  const [dateFilter, setDateFilter] = useState<DateFilter>(initialDateFilter || 'Today');
+
+  useEffect(() => {
+    if (initialDateFilter) {
+      setDateFilter(initialDateFilter);
+    }
+  }, [initialDateFilter]);
   const [startDate, setStartDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [endDate, setEndDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
 
@@ -234,13 +376,94 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date>(new Date());
   const [isReportModalOpen, setIsReportModalOpen] = useState<boolean>(false);
 
+  // Expenses State & Storage (Aligned with ReportsScreen.tsx)
+  const [expenses, setExpenses] = useState<CafeExpense[]>([]);
+  const [expenseSearchQuery, setExpenseSearchQuery] = useState('');
+  const [expenseCategoryFilter, setExpenseCategoryFilter] = useState('ALL');
+  const [expensePaymentFilter, setExpensePaymentFilter] = useState('ALL');
+  const [expensePage, setExpensePage] = useState(1);
+  const EXPENSES_PER_PAGE = 7;
+
+  // Add / Edit Expense Modal State
+  const [expenseModalVisible, setExpenseModalVisible] = useState(false);
+  const [expenseModalMode, setExpenseModalMode] = useState<'ADD' | 'EDIT'>('ADD');
+  const [formExpenseId, setFormExpenseId] = useState('');
+  const [formExpenseDate, setFormExpenseDate] = useState('');
+  const [formExpenseCategory, setFormExpenseCategory] = useState<string>('Electricity');
+  const [formExpenseCustomCategory, setFormExpenseCustomCategory] = useState('');
+  const [formExpenseName, setFormExpenseName] = useState('');
+  const [formExpenseAmount, setFormExpenseAmount] = useState('');
+  const [formExpensePaymentMethod, setFormExpensePaymentMethod] = useState<'Cash' | 'UPI' | 'Card' | 'Bank Transfer'>('Cash');
+  const [formExpensePaidTo, setFormExpensePaidTo] = useState('');
+  const [formExpenseDescription, setFormExpenseDescription] = useState('');
+  const [formExpenseNotes, setFormExpenseNotes] = useState('');
+
+  // View Expense Modal State
+  const [viewExpenseModalVisible, setViewExpenseModalVisible] = useState(false);
+  const [selectedExpense, setSelectedExpense] = useState<CafeExpense | null>(null);
+
+  const expenseStorageKey = useMemo(() => {
+    return `@cafe_expenses_${businessId || 'default'}_branch_${branchId || 'ALL'}`;
+  }, [businessId, branchId]);
+
+  const loadExpenses = () => {
+    try {
+      const stored = localStorage.getItem(expenseStorageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          setExpenses(parsed);
+          return;
+        }
+      }
+      // ONLY branch 1 / HQ / ALL gets initial demo expenses if not present; any NEW branch starts with EMPTY []
+      const isNewBranch = branchId && branchId !== 'ALL' && Number(branchId) !== 1;
+      const initial = isNewBranch ? [] : INITIAL_EXPENSES;
+      setExpenses(initial);
+      localStorage.setItem(expenseStorageKey, JSON.stringify(initial));
+    } catch (err) {
+      console.warn('Failed to load expenses from localStorage:', err);
+      setExpenses([]);
+    }
+  };
+
+  const saveExpenses = (newExpenses: CafeExpense[]) => {
+    setExpenses(newExpenses);
+    try {
+      localStorage.setItem(expenseStorageKey, JSON.stringify(newExpenses));
+      window.dispatchEvent(new Event('cafe_expenses_updated'));
+    } catch (err) {
+      console.warn('Failed to save expenses to localStorage:', err);
+    }
+  };
+
+  useEffect(() => {
+    loadExpenses();
+    const handleExpenseSync = () => {
+      try {
+        const stored = localStorage.getItem(expenseStorageKey);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) setExpenses(parsed);
+        }
+      } catch (err) {
+        console.warn('Failed to sync expenses:', err);
+      }
+    };
+    window.addEventListener('cafe_expenses_updated', handleExpenseSync);
+    return () => {
+      window.removeEventListener('cafe_expenses_updated', handleExpenseSync);
+    };
+  }, [expenseStorageKey]);
+
   // Load real cafe data
   const loadData = async () => {
     try {
       setLoading(true);
+      const bParam = (branchId && branchId !== 'ALL') ? Number(branchId) : undefined;
       const [orderList, paymentList, menuList, settingsData] = await Promise.all([
-        cafeService.getOrders(businessId),
-        cafeService.getPayments(),
+        cafeService.getOrders(businessId, undefined, bParam),
+        cafeService.getPayments(undefined, bParam),
         cafeService.getMenuItems(businessId),
         cafeService.getSettings(),
       ]);
@@ -249,6 +472,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
       setPayments(paymentList || []);
       setMenuItems(menuList || []);
       setSettings(settingsData || null);
+      loadExpenses();
       setLastRefreshedAt(new Date());
     } catch (err) {
       console.error('Failed to load Cafe Reports data:', err);
@@ -288,14 +512,16 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
     return () => {
       window.removeEventListener('cafe_data_updated', handleUpdate);
     };
-  }, []);
+  }, [branchId]);
 
-  // Keyboard shortcut (Escape) & background scroll lock for Report Modal
+  // Keyboard shortcut (Escape) & background scroll lock for Report Modal & Expense Modals
   useEffect(() => {
-    if (!isReportModalOpen) return;
+    if (!isReportModalOpen && !expenseModalVisible && !viewExpenseModalVisible) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setIsReportModalOpen(false);
+        if (expenseModalVisible) setExpenseModalVisible(false);
+        else if (viewExpenseModalVisible) setViewExpenseModalVisible(false);
+        else if (isReportModalOpen) setIsReportModalOpen(false);
       }
     };
     const prevOverflow = document.body.style.overflow;
@@ -305,7 +531,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isReportModalOpen]);
+  }, [isReportModalOpen, expenseModalVisible, viewExpenseModalVisible]);
 
   // Compute timestamp boundaries for active date filter
   const filterRange = useMemo(() => {
@@ -357,10 +583,16 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
     return t >= filterRange.start && t <= filterRange.end;
   };
 
-  // Filter orders by selected date range
+  // Filter orders by selected date range and branch
   const filteredOrders = useMemo(() => {
-    return orders.filter((o) => isDateInRange(o.createdAt || o.updatedAt));
-  }, [orders, filterRange]);
+    return orders.filter((o) => {
+      if (branchId && branchId !== 'ALL') {
+        const oBranch = (o as any).branchId != null ? Number((o as any).branchId) : 1;
+        if (oBranch !== Number(branchId)) return false;
+      }
+      return isDateInRange(o.createdAt || o.updatedAt);
+    });
+  }, [orders, filterRange, branchId]);
 
   // Non-cancelled and completed order subsets
   const nonCancelledOrders = useMemo(() => {
@@ -371,10 +603,16 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
     return filteredOrders.filter((o) => ['COMPLETED', 'PAID'].includes(o.status));
   }, [filteredOrders]);
 
-  // Filter payments by selected date range
+  // Filter payments by selected date range and branch
   const filteredPayments = useMemo(() => {
-    return payments.filter((p) => isDateInRange(p.createdAt || p.completedAt));
-  }, [payments, filterRange]);
+    return payments.filter((p) => {
+      if (branchId && branchId !== 'ALL') {
+        const pBranch = (p as any).branchId != null ? Number((p as any).branchId) : 1;
+        if (pBranch !== Number(branchId)) return false;
+      }
+      return isDateInRange(p.createdAt || p.completedAt);
+    });
+  }, [payments, filterRange, branchId]);
 
   const successfulPayments = useMemo(() => {
     return filteredPayments.filter((p) => p.status === 'SUCCESS');
@@ -646,6 +884,206 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
     ];
   }, [nonCancelledOrders]);
 
+  // Dynamic Expense Metrics (Today & Monthly totals)
+  const expenseMetrics = useMemo(() => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const currentMonthPrefix = todayStr.substring(0, 7); // "YYYY-MM"
+
+    let todayTotal = 0;
+    let monthlyTotal = 0;
+
+    for (const exp of expenses) {
+      const amt = Number(exp.amount) || 0;
+      if (exp.date === todayStr) {
+        todayTotal += amt;
+      }
+      if (exp.date && exp.date.startsWith(currentMonthPrefix)) {
+        monthlyTotal += amt;
+      }
+    }
+
+    return { todayTotal, monthlyTotal };
+  }, [expenses]);
+
+  // Expenses in active date filter range
+  const dateFilteredExpenses = useMemo(() => {
+    return expenses.filter((exp) => {
+      if (!exp.date) return false;
+      const t = new Date(exp.date + 'T12:00:00').getTime();
+      return t >= filterRange.start && t <= filterRange.end;
+    });
+  }, [expenses, filterRange]);
+
+  const totalPeriodExpenses = useMemo(() => {
+    return dateFilteredExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  }, [dateFilteredExpenses]);
+
+  const netOperatingSurplus = useMemo(() => {
+    return Math.round(totalRevenue - totalPeriodExpenses);
+  }, [totalRevenue, totalPeriodExpenses]);
+
+  // Filtered Expenses for List/Table (Search Query + Category + Payment Method + Date Range)
+  const filteredExpenses = useMemo(() => {
+    const q = expenseSearchQuery.trim().toLowerCase();
+
+    return expenses.filter((exp) => {
+      // 1. Search Query: ID, Name, Category, or Paid To
+      if (q) {
+        const idMatch = (exp.id || '').toLowerCase().includes(q);
+        const nameMatch = (exp.name || '').toLowerCase().includes(q);
+        const catMatch = (exp.category || '').toLowerCase().includes(q);
+        const paidToMatch = (exp.paidTo || '').toLowerCase().includes(q);
+        if (!idMatch && !nameMatch && !catMatch && !paidToMatch) return false;
+      }
+
+      // 2. Category Filter
+      if (expenseCategoryFilter !== 'ALL' && exp.category !== expenseCategoryFilter) {
+        return false;
+      }
+
+      // 3. Payment Method Filter
+      if (expensePaymentFilter !== 'ALL' && exp.paymentMethod !== expensePaymentFilter) {
+        return false;
+      }
+
+      // 4. Date Range Filter
+      if (exp.date) {
+        const expTime = new Date(exp.date + 'T12:00:00').getTime();
+        if (expTime < filterRange.start || expTime > filterRange.end) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [expenses, expenseSearchQuery, expenseCategoryFilter, expensePaymentFilter, filterRange]);
+
+  const totalExpensePages = Math.max(1, Math.ceil(filteredExpenses.length / EXPENSES_PER_PAGE));
+  const paginatedExpenses = useMemo(() => {
+    const startIdx = (expensePage - 1) * EXPENSES_PER_PAGE;
+    return filteredExpenses.slice(startIdx, startIdx + EXPENSES_PER_PAGE);
+  }, [filteredExpenses, expensePage]);
+
+  // Animated Expense KPI values
+  const animatedTodayExpense = useCountUp(expenseMetrics.todayTotal, 700);
+  const animatedMonthlyExpense = useCountUp(expenseMetrics.monthlyTotal, 700);
+  const animatedNetOperatingSurplus = useCountUp(Math.abs(netOperatingSurplus), 700);
+
+  // Expense Handlers
+  const handleOpenAddExpense = () => {
+    const nextId = generateNextExpenseId(expenses);
+    setExpenseModalMode('ADD');
+    setFormExpenseId(nextId);
+    setFormExpenseDate(new Date().toISOString().split('T')[0]);
+    setFormExpenseCategory('Electricity');
+    setFormExpenseCustomCategory('');
+    setFormExpenseName('');
+    setFormExpenseAmount('');
+    setFormExpensePaymentMethod('Cash');
+    setFormExpensePaidTo('');
+    setFormExpenseDescription('');
+    setFormExpenseNotes('');
+    setExpenseModalVisible(true);
+  };
+
+  const handleOpenEditExpense = (exp: CafeExpense) => {
+    setExpenseModalMode('EDIT');
+    setFormExpenseId(exp.id);
+    setFormExpenseDate(exp.date);
+    const isPredefined = (EXPENSE_CATEGORIES as readonly string[]).includes(exp.category as any);
+    if (isPredefined) {
+      setFormExpenseCategory(exp.category);
+      setFormExpenseCustomCategory('');
+    } else {
+      setFormExpenseCategory('Custom');
+      setFormExpenseCustomCategory(exp.category);
+    }
+    setFormExpenseName(exp.name);
+    setFormExpenseAmount(String(exp.amount));
+    setFormExpensePaymentMethod(exp.paymentMethod || 'Cash');
+    setFormExpensePaidTo(exp.paidTo || '');
+    setFormExpenseDescription(exp.description || '');
+    setFormExpenseNotes(exp.notes || '');
+    setViewExpenseModalVisible(false);
+    setExpenseModalVisible(true);
+  };
+
+  const handleSaveExpense = () => {
+    const cleanDate = formExpenseDate.trim();
+    if (!cleanDate) {
+      showToast('error', 'Expense Date is mandatory.');
+      return;
+    }
+    const amt = parseFloat(formExpenseAmount);
+    if (isNaN(amt) || amt <= 0) {
+      showToast('error', 'Amount must be greater than zero.');
+      return;
+    }
+
+    const finalCategory =
+      formExpenseCategory === 'Custom'
+        ? formExpenseCustomCategory.trim() || 'Miscellaneous'
+        : formExpenseCategory;
+
+    // Expense Name is optional; if left empty, defaults to selected category or "General Expense"
+    const finalName = formExpenseName.trim() || finalCategory || 'General Expense';
+
+    if (expenseModalMode === 'ADD') {
+      const newExp: CafeExpense = {
+        id: formExpenseId || generateNextExpenseId(expenses),
+        date: cleanDate,
+        category: finalCategory,
+        name: finalName,
+        amount: Math.round(amt),
+        paymentMethod: formExpensePaymentMethod,
+        paidTo: formExpensePaidTo.trim() || undefined,
+        description: formExpenseDescription.trim() || undefined,
+        notes: formExpenseNotes.trim() || undefined,
+        createdAt: new Date().toISOString(),
+      };
+      const updated = [newExp, ...expenses];
+      saveExpenses(updated);
+      showToast('success', `Expense ${newExp.id} added successfully`);
+    } else {
+      const updated = expenses.map((exp) => {
+        if (exp.id === formExpenseId) {
+          return {
+            ...exp,
+            date: cleanDate,
+            category: finalCategory,
+            name: finalName,
+            amount: Math.round(amt),
+            paymentMethod: formExpensePaymentMethod,
+            paidTo: formExpensePaidTo.trim() || undefined,
+            description: formExpenseDescription.trim() || undefined,
+            notes: formExpenseNotes.trim() || undefined,
+          };
+        }
+        return exp;
+      });
+      saveExpenses(updated);
+      showToast('success', `Expense ${formExpenseId} updated successfully`);
+    }
+    setExpenseModalVisible(false);
+  };
+
+  const handleDeleteExpense = (exp: CafeExpense) => {
+    if (window.confirm(`Are you sure you want to permanently delete expense "${exp.id} - ${exp.name}"?`)) {
+      const updated = expenses.filter((e) => e.id !== exp.id);
+      saveExpenses(updated);
+      if (selectedExpense?.id === exp.id) {
+        setViewExpenseModalVisible(false);
+        setSelectedExpense(null);
+      }
+      showToast('success', `Expense ${exp.id} deleted`);
+    }
+  };
+
+  const handleOpenViewExpense = (exp: CafeExpense) => {
+    setSelectedExpense(exp);
+    setViewExpenseModalVisible(true);
+  };
+
   // Open Executive Report Modal
   const handleOpenReportModal = () => {
     setIsReportModalOpen(true);
@@ -670,6 +1108,8 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
         ['Average Order Value (AOV)', formatMoney(averageOrderValue)],
         ['Tax / GST Collected', formatMoney(totalTaxCollected)],
         ['Total Items Dispensed', totalItemsSold],
+        ['Total Operating Expenses', formatMoney(totalPeriodExpenses)],
+        ['Net Operating Balance (Revenue - Expenses)', `${netOperatingSurplus < 0 ? '-' : ''}${formatMoney(Math.abs(netOperatingSurplus))}`],
         [],
         ['2. PAYMENT TENDER RECONCILIATION'],
         ['Payment Method', 'Transactions Count', 'Amount (INR)', 'Share %'],
@@ -695,6 +1135,21 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
           o.totalAmount,
           ['COMPLETED', 'PAID'].includes(o.status) ? 'PAID' : o.status,
         ]),
+        [],
+        ['6. OPERATING EXPENSES & COST LEDGER'],
+        ['Voucher ID', 'Date', 'Category', 'Expense Name', 'Payment Mode', 'Paid To', 'Amount (INR)', 'Description / Notes'],
+        ...(dateFilteredExpenses.length === 0
+          ? [['No operating expenses recorded for this period', '', '', '', '', '', '', '']]
+          : dateFilteredExpenses.map((exp) => [
+              exp.id,
+              exp.date,
+              exp.category,
+              exp.name,
+              exp.paymentMethod,
+              exp.paidTo || '—',
+              exp.amount,
+              exp.description || exp.notes || '',
+            ])),
       ];
 
       const csvContent = 'data:text/csv;charset=utf-8,' + rows.map((e) => e.map(val => `"${String(val).replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -835,11 +1290,11 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
               onChange={(e) => setDateFilter(e.target.value as DateFilter)}
               style={styles.dateSelect}
             >
-              <option value="Today">{dict.purchase.filterToday}</option>
-              <option value="Yesterday">{dict.purchase.filterYesterday}</option>
-              <option value="Last 7 Days">{dict.purchase.filterLast7Days}</option>
-              <option value="This Month">{dict.purchase.filterThisMonth}</option>
-              <option value="Custom">{dict.purchase.filterCustom}</option>
+              <option value="Today">{dict.reports.filterToday}</option>
+              <option value="Yesterday">{dict.reports.filterYesterday}</option>
+              <option value="Last 7 Days">{dict.reports.filterLast7Days}</option>
+              <option value="This Month">{dict.reports.filterThisMonth}</option>
+              <option value="Custom">{dict.reports.filterCustom}</option>
             </select>
           </div>
 
@@ -1339,7 +1794,344 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
         </div>
       )}
 
-      {/* TAB 2: SALES */}
+      {/* TAB 2: EXPENSES (Aligned with ReportsScreen.tsx) */}
+      {activeTab === 'Expenses' && (
+        <div key="expenses-tab" style={styles.tabContentStack} className="reports-expenses-tab-content">
+          {/* 1. Top 3 Metric Summary Cards */}
+          <div style={styles.kpiGrid} className="reports-kpi-grid">
+            <div style={styles.kpiCard} className="reports-kpi-card">
+              <div style={styles.kpiHeader}>
+                <span style={styles.kpiLabel}>{"Today's Expenses"}</span>
+                <div style={{ ...styles.kpiIconWrapper, backgroundColor: '#FEF2F2', color: '#DC2626', padding: '8px', borderRadius: '8px' }}>
+                  <Calendar size={17} />
+                </div>
+              </div>
+              <div style={{ ...styles.kpiValue, color: '#DC2626' }}>
+                {formatMoney(animatedTodayExpense)}
+              </div>
+              <div style={styles.kpiSub}>Recorded for today</div>
+            </div>
+
+            <div style={styles.kpiCard} className="reports-kpi-card">
+              <div style={styles.kpiHeader}>
+                <span style={styles.kpiLabel}>{"Monthly Expenses"}</span>
+                <div style={{ ...styles.kpiIconWrapper, backgroundColor: '#FFFBEB', color: '#D97706', padding: '8px', borderRadius: '8px' }}>
+                  <Receipt size={17} />
+                </div>
+              </div>
+              <div style={{ ...styles.kpiValue, color: '#D97706' }}>
+                {formatMoney(animatedMonthlyExpense)}
+              </div>
+              <div style={styles.kpiSub}>Current month total</div>
+            </div>
+
+            <div style={styles.kpiCard} className="reports-kpi-card">
+              <div style={styles.kpiHeader}>
+                <span style={styles.kpiLabel}>Net Operating Balance</span>
+                <div style={{ ...styles.kpiIconWrapper, backgroundColor: netOperatingSurplus >= 0 ? '#ECFDF5' : '#FEF2F2', color: netOperatingSurplus >= 0 ? '#059669' : '#DC2626', padding: '8px', borderRadius: '8px' }}>
+                  <TrendingUp size={17} />
+                </div>
+              </div>
+              <div style={{ ...styles.kpiValue, color: netOperatingSurplus >= 0 ? '#059669' : '#DC2626' }}>
+                {netOperatingSurplus < 0 ? '-' : ''}{formatMoney(animatedNetOperatingSurplus)}
+              </div>
+              <div style={styles.kpiSub}>Revenue minus period expenses</div>
+            </div>
+          </div>
+
+          {/* 2. Search Bar with Dual Filter Dropdowns & Add Expense Button */}
+          <div className="reports-expense-search-row">
+            <div className="reports-expense-search-box">
+              <Search size={15} color="#94A3B8" />
+              <input
+                type="text"
+                className="reports-expense-search-input"
+                placeholder="Search ID, Name, Category, or Paid To..."
+                value={expenseSearchQuery}
+                onChange={(e) => {
+                  setExpenseSearchQuery(e.target.value);
+                  setExpensePage(1);
+                }}
+              />
+              {expenseSearchQuery.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpenseSearchQuery('');
+                    setExpensePage(1);
+                  }}
+                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', padding: 0, color: '#94A3B8', display: 'flex' }}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            <div className="reports-expense-filters-row">
+              {/* Category Filter */}
+              <select
+                className="reports-expense-select"
+                value={expenseCategoryFilter}
+                onChange={(e) => {
+                  setExpenseCategoryFilter(e.target.value);
+                  setExpensePage(1);
+                }}
+                title="Filter by Category"
+              >
+                <option value="ALL">All Categories</option>
+                {EXPENSE_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+
+              {/* Payment Method Filter */}
+              <select
+                className="reports-expense-select"
+                value={expensePaymentFilter}
+                onChange={(e) => {
+                  setExpensePaymentFilter(e.target.value);
+                  setExpensePage(1);
+                }}
+                title="Filter by Payment Method"
+              >
+                <option value="ALL">All Payments</option>
+                {EXPENSE_PAYMENT_METHODS.map((pm) => (
+                  <option key={pm} value={pm}>{pm}</option>
+                ))}
+              </select>
+
+              {/* Add Expense Button */}
+              <button
+                type="button"
+                className="reports-expense-btn-add"
+                onClick={handleOpenAddExpense}
+              >
+                <Plus size={15} />
+                <span>Add Expense</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 3. Expense History Table Card */}
+          <div style={styles.card} className="reports-analytics-panel">
+            <div style={styles.cardHeader}>
+              <div>
+                <h3 style={styles.cardTitle}>Expense History</h3>
+                <p style={styles.cardSubtitle}>
+                  {filteredExpenses.length} records • {filterRange.label}
+                </p>
+              </div>
+              <span className="reports-nav-pill-badge">{dateFilter}</span>
+            </div>
+
+            {filteredExpenses.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '40px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                <FileText size={38} color="#CBD5E1" />
+                <div style={{ fontSize: '0.96rem', fontWeight: 700, color: '#1E293B' }}>No Expenses Found</div>
+                <div style={{ fontSize: '0.8rem', color: '#64748B', maxWidth: '360px' }}>
+                  No expense records match your current filters and date range.
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenAddExpense}
+                  className="reports-expense-btn-add"
+                  style={{ marginTop: '8px' }}
+                >
+                  <Plus size={14} />
+                  <span>Add New Expense</span>
+                </button>
+              </div>
+            ) : (
+              <div className="reports-expense-table-container">
+                <table className="reports-expense-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '100px' }}>Voucher ID</th>
+                      <th style={{ width: '110px' }}>Date</th>
+                      <th style={{ width: '140px' }}>Category</th>
+                      <th>Expense Details</th>
+                      <th>Paid To</th>
+                      <th style={{ width: '110px' }}>Mode</th>
+                      <th style={{ textAlign: 'right', width: '120px' }}>Amount (₹)</th>
+                      <th style={{ textAlign: 'center', width: '110px' }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginatedExpenses.map((exp) => (
+                      <tr key={exp.id} className="reports-expense-row">
+                        <td>
+                          <span className="reports-expense-badge-id">{exp.id}</span>
+                        </td>
+                        <td style={{ color: '#64748B', whiteSpace: 'nowrap' }}>{exp.date}</td>
+                        <td>
+                          <span
+                            className="reports-expense-category-pill"
+                            style={{
+                              backgroundColor: `${getCategoryColor(exp.category)}18`,
+                              color: getCategoryColor(exp.category),
+                            }}
+                          >
+                            {getCategoryIcon(exp.category)}
+                            <span>{exp.category}</span>
+                          </span>
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 650, color: '#0F172A' }}>{exp.name}</div>
+                          {exp.description && (
+                            <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '2px', lineHeight: '1.4' }}>
+                              {exp.description}
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ color: '#475569' }}>{exp.paidTo || '—'}</td>
+                        <td>
+                          <span
+                            style={{
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              fontSize: '0.75rem',
+                              fontWeight: 650,
+                              background:
+                                exp.paymentMethod === 'UPI'
+                                  ? '#EFF6FF'
+                                  : exp.paymentMethod === 'Cash'
+                                  ? '#ECFDF5'
+                                  : exp.paymentMethod === 'Card'
+                                  ? '#F5F3FF'
+                                  : '#F8FAFC',
+                              color:
+                                exp.paymentMethod === 'UPI'
+                                  ? '#2563EB'
+                                  : exp.paymentMethod === 'Cash'
+                                  ? '#059669'
+                                  : exp.paymentMethod === 'Card'
+                                  ? '#7C3AED'
+                                  : '#475569',
+                            }}
+                          >
+                            {exp.paymentMethod}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right', fontWeight: 800, color: '#DC2626' }}>
+                          ₹{Number(exp.amount).toLocaleString('en-IN')}
+                        </td>
+                        <td style={{ textAlign: 'center' }}>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                            <button
+                              type="button"
+                              className="reports-expense-action-btn"
+                              onClick={() => handleOpenViewExpense(exp)}
+                              title="View details"
+                            >
+                              <Eye size={13} color="var(--primary, #3366CC)" />
+                            </button>
+                            <button
+                              type="button"
+                              className="reports-expense-action-btn"
+                              onClick={() => handleOpenEditExpense(exp)}
+                              title="Edit expense"
+                            >
+                              <Edit2 size={13} color="#2563EB" />
+                            </button>
+                            <button
+                              type="button"
+                              className="reports-expense-action-btn delete"
+                              onClick={() => handleDeleteExpense(exp)}
+                              title="Delete expense"
+                            >
+                              <Trash2 size={13} color="#DC2626" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                {/* Pagination Controls */}
+                {totalExpensePages > 1 && (
+                  <div className="reports-expense-pagination">
+                    <button
+                      type="button"
+                      className="reports-expense-page-btn"
+                      disabled={expensePage <= 1}
+                      onClick={() => setExpensePage((p) => Math.max(1, p - 1))}
+                    >
+                      <ChevronLeft size={14} />
+                      <span>Prev</span>
+                    </button>
+
+                    <span>
+                      Page <strong>{expensePage}</strong> of <strong>{totalExpensePages}</strong> ({filteredExpenses.length} records)
+                    </span>
+
+                    <button
+                      type="button"
+                      className="reports-expense-page-btn"
+                      disabled={expensePage >= totalExpensePages}
+                      onClick={() => setExpensePage((p) => Math.min(totalExpensePages, p + 1))}
+                    >
+                      <span>Next</span>
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 4. Expense Reconciliation Card (Matching ReportsScreen.tsx) */}
+          <div style={styles.card} className="reports-analytics-panel">
+            <h3 style={styles.cardTitle}>Expense Reconciliation</h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.86rem', marginTop: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
+                <span style={{ color: '#64748B' }}>Total Operating Expenses ({filterRange.label}):</span>
+                <span style={{ fontWeight: 800, color: '#DC2626' }}>{formatMoney(totalPeriodExpenses)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
+                <span style={{ color: '#64748B' }}>Net Operating Balance (Revenue - Expenses):</span>
+                <span style={{ fontWeight: 800, color: netOperatingSurplus >= 0 ? '#059669' : '#DC2626' }}>
+                  {netOperatingSurplus < 0 ? '-' : ''}{formatMoney(Math.abs(netOperatingSurplus))}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ color: '#64748B' }}>Status:</span>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#ECFDF5', color: '#059669', padding: '3px 9px', borderRadius: '12px', fontSize: '0.78rem', fontWeight: 700 }}>
+                  <CheckCircle size={13} color="#059669" />
+                  <span>Recorded & Logged</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 5. Bottom Quick Download Button (Matching ReportsScreen.tsx) */}
+          <button
+            type="button"
+            onClick={() => setIsReportModalOpen(true)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              padding: '12px 20px',
+              backgroundColor: 'var(--primary, #3366CC)',
+              color: '#FFFFFF',
+              border: 'none',
+              borderRadius: '10px',
+              fontSize: '0.9rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              boxShadow: '0 2px 8px rgba(51, 102, 204, 0.25)',
+              transition: 'all 0.15s ease',
+              marginTop: '4px',
+            }}
+          >
+            <Download size={17} />
+            <span>Download Date-Wise Expense & Sales Report</span>
+          </button>
+        </div>
+      )}
+
       {activeTab === 'Sales' && (
         <div style={styles.tabContentStack}>
           {/* Order Types Cards */}
@@ -2173,7 +2965,7 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(4, 1fr)',
+                    gridTemplateColumns: 'repeat(3, 1fr)',
                     gap: '12px',
                   }}
                 >
@@ -2240,6 +3032,40 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                     </div>
                     <div style={{ fontSize: '10px', color: '#94A3B8', marginTop: '2px' }}>
                       {totalItemsSold} items sold
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      backgroundColor: '#FEF2F2',
+                      border: '1px solid #FECDD3',
+                      borderRadius: '8px',
+                      padding: '12px 14px',
+                    }}
+                  >
+                    <div style={{ fontSize: '11px', color: '#991B1B', fontWeight: 600 }}>Total Operating Expenses</div>
+                    <div style={{ fontSize: '20px', fontWeight: 800, color: '#DC2626', marginTop: '4px' }}>
+                      {formatMoney(totalPeriodExpenses)}
+                    </div>
+                    <div style={{ fontSize: '10px', color: '#991B1B', marginTop: '2px' }}>
+                      {dateFilteredExpenses.length} vouchers recorded
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      backgroundColor: netOperatingSurplus >= 0 ? '#ECFDF5' : '#FEF2F2',
+                      border: netOperatingSurplus >= 0 ? '1px solid #A7F3D0' : '1px solid #FECDD3',
+                      borderRadius: '8px',
+                      padding: '12px 14px',
+                    }}
+                  >
+                    <div style={{ fontSize: '11px', color: netOperatingSurplus >= 0 ? '#065F46' : '#991B1B', fontWeight: 600 }}>Net Operating Balance</div>
+                    <div style={{ fontSize: '20px', fontWeight: 800, color: netOperatingSurplus >= 0 ? '#059669' : '#DC2626', marginTop: '4px' }}>
+                      {netOperatingSurplus < 0 ? '-' : ''}{formatMoney(Math.abs(netOperatingSurplus))}
+                    </div>
+                    <div style={{ fontSize: '10px', color: netOperatingSurplus >= 0 ? '#065F46' : '#991B1B', marginTop: '2px' }}>
+                      Revenue minus expenses
                     </div>
                   </div>
                 </div>
@@ -2563,7 +3389,110 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                 )}
               </div>
 
-              {/* 6. Certification & Sign-off Block */}
+              {/* 6. Operating Expense History & Cost Ledger */}
+              <div style={{ marginBottom: '28px' }} className="page-break-avoid">
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '10px',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
+                      color: 'var(--primary, #3366CC)',
+                    }}
+                  >
+                    6. Operating Expense History & Cost Ledger
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#64748B' }}>
+                    {dateFilteredExpenses.length} expense vouchers recorded for {filterRange.label}
+                  </div>
+                </div>
+                <div
+                  style={{
+                    border: '1px solid #E2E8F0',
+                    borderRadius: '8px',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
+                    <thead>
+                      <tr style={{ backgroundColor: '#FAF7F2', borderBottom: '1px solid #E2E8F0', color: '#475569' }}>
+                        <th style={{ textAlign: 'left', padding: '9px 12px', fontWeight: 700, fontSize: '0.82rem' }}>Voucher ID</th>
+                        <th style={{ textAlign: 'left', padding: '9px 12px', fontWeight: 700, fontSize: '0.82rem' }}>Date</th>
+                        <th style={{ textAlign: 'left', padding: '9px 12px', fontWeight: 700, fontSize: '0.82rem' }}>Category</th>
+                        <th style={{ textAlign: 'left', padding: '9px 12px', fontWeight: 700, fontSize: '0.82rem' }}>Expense Details</th>
+                        <th style={{ textAlign: 'left', padding: '9px 12px', fontWeight: 700, fontSize: '0.82rem' }}>Paid To</th>
+                        <th style={{ textAlign: 'left', padding: '9px 12px', fontWeight: 700, fontSize: '0.82rem' }}>Mode</th>
+                        <th style={{ textAlign: 'right', padding: '9px 12px', fontWeight: 700, fontSize: '0.82rem' }}>Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dateFilteredExpenses.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} style={{ textAlign: 'center', padding: '16px', color: '#94A3B8' }}>
+                            No operating expenses recorded for this period
+                          </td>
+                        </tr>
+                      ) : (
+                        dateFilteredExpenses.map((exp, idx) => (
+                          <tr
+                            key={exp.id}
+                            style={{
+                              borderBottom: idx === dateFilteredExpenses.length - 1 ? 'none' : '1px solid #F1F5F9',
+                            }}
+                          >
+                            <td style={{ padding: '9px 12px', fontWeight: 700, color: '#2563EB', fontFamily: 'monospace' }}>
+                              {exp.id}
+                            </td>
+                            <td style={{ padding: '9px 12px', color: '#64748B' }}>{exp.date}</td>
+                            <td style={{ padding: '9px 12px' }}>
+                              <span style={{ backgroundColor: '#F1F5F9', padding: '3px 8px', borderRadius: '4px', fontSize: '0.78rem', fontWeight: 650, color: '#475569' }}>
+                                {exp.category}
+                              </span>
+                            </td>
+                            <td style={{ padding: '9px 12px', fontWeight: 600, color: '#0F172A' }}>
+                              <div>{exp.name}</div>
+                              {exp.description && <div style={{ fontSize: '0.72rem', color: '#64748B' }}>{exp.description}</div>}
+                            </td>
+                            <td style={{ padding: '9px 12px', color: '#64748B' }}>{exp.paidTo || '—'}</td>
+                            <td style={{ padding: '9px 12px', color: '#475569' }}>{exp.paymentMethod}</td>
+                            <td style={{ textAlign: 'right', padding: '9px 12px', fontWeight: 750, color: '#DC2626' }}>
+                              ₹{Number(exp.amount).toLocaleString('en-IN')}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                    <tfoot>
+                      <tr style={{ background: '#FEF2F2', borderTop: '1.5px solid #FECDD3', fontWeight: 700 }}>
+                        <td colSpan={6} style={{ padding: '9px 12px', color: '#991B1B' }}>
+                          Total Operating Expenses
+                        </td>
+                        <td style={{ textAlign: 'right', padding: '9px 12px', color: '#DC2626', fontWeight: 800 }}>
+                          {formatMoney(totalPeriodExpenses)}
+                        </td>
+                      </tr>
+                      <tr style={{ background: netOperatingSurplus >= 0 ? '#ECFDF5' : '#FEF2F2', borderTop: '1px solid #E2E8F0', fontWeight: 800 }}>
+                        <td colSpan={6} style={{ padding: '9px 12px', color: netOperatingSurplus >= 0 ? '#065F46' : '#991B1B' }}>
+                          Net Operating Balance (Revenue - Expenses)
+                        </td>
+                        <td style={{ textAlign: 'right', padding: '9px 12px', color: netOperatingSurplus >= 0 ? '#059669' : '#DC2626', fontWeight: 850 }}>
+                          {netOperatingSurplus < 0 ? '-' : ''}{formatMoney(Math.abs(netOperatingSurplus))}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+
+              {/* 7. Certification & Sign-off Block */}
               <div
                 style={{
                   borderTop: '2px solid #E2E8F0',
@@ -2673,6 +3602,340 @@ const CafeReports: React.FC<CafeReportsProps> = ({ onNavigateToMenu }) => {
                 <span>Print / Save as PDF</span>
               </button>
             </div>
+          </div>
+        </div>
+      </div>,
+      document.body
+    )}
+
+    {/* Add / Edit Expense Modal (Portal) */}
+    {expenseModalVisible && createPortal(
+      <div
+        className="reports-expense-modal-backdrop"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setExpenseModalVisible(false);
+        }}
+      >
+        <div className="reports-expense-modal-card" onClick={(e) => e.stopPropagation()}>
+          <div className="reports-expense-modal-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: '#EFF6FF', color: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                {expenseModalMode === 'ADD' ? <Plus size={16} /> : <Edit2 size={15} />}
+              </div>
+              <h3 className="reports-expense-modal-title">
+                {expenseModalMode === 'ADD' ? 'Add New Expense' : `Edit Expense (${formExpenseId})`}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExpenseModalVisible(false)}
+              className="reports-expense-action-btn"
+              title="Close"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="reports-expense-modal-body">
+            {/* Row 1: Voucher ID & Date */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: '12px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                  Expense ID
+                </label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 10px', background: '#F1F5F9', border: '1px solid #E2E8F0', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 700, color: '#2563EB', fontFamily: 'monospace' }}>
+                  <Hash size={14} />
+                  <span>{formExpenseId}</span>
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                  Expense Date <span style={{ color: '#DC2626' }}>*</span>
+                </label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', background: '#FFFFFF' }}>
+                  <Calendar size={14} color="#64748B" />
+                  <input
+                    type="date"
+                    value={formExpenseDate}
+                    onChange={(e) => setFormExpenseDate(e.target.value)}
+                    style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.84rem', color: '#1E293B', background: 'transparent' }}
+                    required
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Row 2: Expense Name & Amount */}
+            <div>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                Expense Name <span style={{ fontWeight: 500, color: '#94A3B8' }}>(optional)</span>
+              </label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', background: '#FFFFFF' }}>
+                <Tag size={14} color="#64748B" />
+                <input
+                  type="text"
+                  placeholder="e.g. Light Bill (defaults to category)"
+                  value={formExpenseName}
+                  onChange={(e) => setFormExpenseName(e.target.value)}
+                  style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.84rem', color: '#1E293B', background: 'transparent' }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                Amount (₹) <span style={{ color: '#DC2626' }}>*</span>
+              </label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', background: '#FFFFFF' }}>
+                <span style={{ fontWeight: 800, color: '#1E293B' }}>₹</span>
+                <input
+                  type="number"
+                  min="1"
+                  step="any"
+                  placeholder="e.g. 2500"
+                  value={formExpenseAmount}
+                  onChange={(e) => setFormExpenseAmount(e.target.value)}
+                  style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.9rem', fontWeight: 700, color: '#1E293B', background: 'transparent' }}
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Row 3: Expense Category Chips */}
+            <div>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '7px' }}>
+                Expense Category <span style={{ color: '#DC2626' }}>*</span>
+              </label>
+              <div className="reports-expense-chip-group">
+                {[...EXPENSE_CATEGORIES, 'Custom'].map((cat) => {
+                  const isSel = formExpenseCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setFormExpenseCategory(cat)}
+                      className={`reports-expense-chip ${isSel ? 'active' : ''}`}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {formExpenseCategory === 'Custom' && (
+                <div style={{ marginTop: '8px' }}>
+                  <input
+                    type="text"
+                    placeholder="Enter custom category name..."
+                    value={formExpenseCustomCategory}
+                    onChange={(e) => setFormExpenseCustomCategory(e.target.value)}
+                    style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '0.84rem', outline: 'none', boxSizing: 'border-box' }}
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Row 4: Payment Method Chips */}
+            <div>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '7px' }}>
+                Payment Method <span style={{ color: '#DC2626' }}>*</span>
+              </label>
+              <div className="reports-expense-chip-group">
+                {EXPENSE_PAYMENT_METHODS.map((pm) => {
+                  const isSel = formExpensePaymentMethod === pm;
+                  return (
+                    <button
+                      key={pm}
+                      type="button"
+                      onClick={() => setFormExpensePaymentMethod(pm)}
+                      className={`reports-expense-chip ${isSel ? 'active' : ''}`}
+                    >
+                      {pm}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Row 5: Paid To */}
+            <div>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                Paid To <span style={{ fontWeight: 500, color: '#94A3B8' }}>(Vendor or Person - optional)</span>
+              </label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', background: '#FFFFFF' }}>
+                <User size={14} color="#64748B" />
+                <input
+                  type="text"
+                  placeholder="e.g. MSEDCL, CleanMart, Suresh..."
+                  value={formExpensePaidTo}
+                  onChange={(e) => setFormExpensePaidTo(e.target.value)}
+                  style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.84rem', color: '#1E293B', background: 'transparent' }}
+                />
+              </div>
+            </div>
+
+            {/* Row 6: Description */}
+            <div>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                Description <span style={{ fontWeight: 500, color: '#94A3B8' }}>(optional)</span>
+              </label>
+              <textarea
+                rows={2}
+                placeholder="Details about the expense..."
+                value={formExpenseDescription}
+                onChange={(e) => setFormExpenseDescription(e.target.value)}
+                style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '0.84rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit' }}
+              />
+            </div>
+
+            {/* Row 7: Notes */}
+            <div>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                Internal Notes <span style={{ fontWeight: 500, color: '#94A3B8' }}>(optional)</span>
+              </label>
+              <textarea
+                rows={2}
+                placeholder="Internal remarks, voucher #, receipt info..."
+                value={formExpenseNotes}
+                onChange={(e) => setFormExpenseNotes(e.target.value)}
+                style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '0.84rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit' }}
+              />
+            </div>
+          </div>
+
+          <div className="reports-expense-modal-footer">
+            <button
+              type="button"
+              onClick={() => setExpenseModalVisible(false)}
+              style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #D1D5DB', background: '#FFFFFF', color: '#475569', fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveExpense}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 18px', borderRadius: '8px', border: 'none', background: 'var(--primary, #3366CC)', color: '#FFFFFF', fontSize: '0.84rem', fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 6px rgba(51, 102, 204, 0.25)' }}
+            >
+              <Check size={15} />
+              <span>{expenseModalMode === 'ADD' ? 'Save Expense' : 'Update Expense'}</span>
+            </button>
+          </div>
+        </div>
+      </div>,
+      document.body
+    )}
+
+    {/* View Expense Details Modal (Portal) */}
+    {viewExpenseModalVisible && selectedExpense && createPortal(
+      <div
+        className="reports-expense-modal-backdrop"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setViewExpenseModalVisible(false);
+        }}
+      >
+        <div className="reports-expense-modal-card" style={{ maxWidth: '460px' }} onClick={(e) => e.stopPropagation()}>
+          <div className="reports-expense-modal-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span className="reports-expense-badge-id">{selectedExpense.id}</span>
+              <span
+                className="reports-expense-category-pill"
+                style={{
+                  backgroundColor: `${getCategoryColor(selectedExpense.category)}18`,
+                  color: getCategoryColor(selectedExpense.category),
+                }}
+              >
+                {getCategoryIcon(selectedExpense.category)}
+                <span>{selectedExpense.category}</span>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setViewExpenseModalVisible(false)}
+              className="reports-expense-action-btn"
+              title="Close"
+            >
+              <X size={16} />
+            </button>
+          </div>
+
+          <div className="reports-expense-modal-body" style={{ gap: '16px' }}>
+            {/* Big Amount Card */}
+            <div
+              style={{
+                background: 'linear-gradient(135deg, #FEF2F2 0%, #FFF1F2 100%)',
+                border: '1px solid #FECDD3',
+                borderRadius: '10px',
+                padding: '16px',
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#9F1239', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                Expense Amount
+              </div>
+              <div style={{ fontSize: '1.8rem', fontWeight: 850, color: '#DC2626', marginTop: '4px' }}>
+                ₹{Number(selectedExpense.amount).toLocaleString('en-IN')}
+              </div>
+              <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#1E293B', marginTop: '2px' }}>
+                {selectedExpense.name}
+              </div>
+            </div>
+
+            {/* Details List */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.84rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
+                <span style={{ color: '#64748B', fontWeight: 600 }}>Date:</span>
+                <span style={{ fontWeight: 700, color: '#1E293B' }}>{selectedExpense.date}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
+                <span style={{ color: '#64748B', fontWeight: 600 }}>Payment Method:</span>
+                <span style={{ fontWeight: 700, color: '#1E293B' }}>{selectedExpense.paymentMethod}</span>
+              </div>
+              {selectedExpense.paidTo && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
+                  <span style={{ color: '#64748B', fontWeight: 600 }}>Paid To:</span>
+                  <span style={{ fontWeight: 700, color: '#1E293B' }}>{selectedExpense.paidTo}</span>
+                </div>
+              )}
+              {selectedExpense.description && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
+                  <span style={{ color: '#64748B', fontWeight: 600 }}>Description:</span>
+                  <span style={{ color: '#334155', lineHeight: '1.5' }}>{selectedExpense.description}</span>
+                </div>
+              )}
+              {selectedExpense.notes && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ color: '#64748B', fontWeight: 600 }}>Internal Notes:</span>
+                  <span style={{ color: '#334155', lineHeight: '1.5', background: '#F8FAFC', padding: '8px 10px', borderRadius: '6px' }}>{selectedExpense.notes}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="reports-expense-modal-footer">
+            <button
+              type="button"
+              onClick={() => handleOpenEditExpense(selectedExpense)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#2563EB', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
+            >
+              <Edit2 size={13} />
+              <span>Edit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDeleteExpense(selectedExpense)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 14px', borderRadius: '8px', border: '1px solid #FCA5A5', background: '#FEF2F2', color: '#DC2626', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
+            >
+              <Trash2 size={13} />
+              <span>Delete</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewExpenseModalVisible(false)}
+              style={{ padding: '7px 16px', borderRadius: '8px', border: 'none', background: '#334155', color: '#FFFFFF', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Close
+            </button>
           </div>
         </div>
       </div>,

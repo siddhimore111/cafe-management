@@ -9,8 +9,7 @@ import {
   Coffee, 
   LayoutDashboard, 
   BedDouble, 
-  CalendarCheck, 
-  Users, 
+  CalendarCheck,
   ScrollText, 
   Clock, 
   Truck, 
@@ -324,12 +323,7 @@ export const Sidebar: React.FC = () => {
                 <NavLink to="/purchase/purchasedashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <ShoppingCart size={18} /> 
                   <span>Purchase</span> 
-                </NavLink> 
-                {/* 7. Staff Management */}
-                <NavLink to="/hotel/staff" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                  <Users size={18} /> 
-                  <span>Staff</span> 
-                </NavLink> 
+                </NavLink>
                 {/* 8. Settings */}
                 <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <SettingsIcon size={18} /> 
@@ -428,10 +422,6 @@ export const Sidebar: React.FC = () => {
                 <NavLink to="/cafe/payments" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <CreditCard size={18} /> 
                   <span>{cafeLang === 'Hindi' ? 'भुगतान एवं रसीदें' : cafeLang === 'Marathi' ? 'पेमेंट आणि पावत्या' : 'Payments'}</span> 
-                </NavLink> 
-                <NavLink to="/cafe/purchase" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
-                  <ShoppingCart size={18} /> 
-                  <span>{cafeLang === 'Hindi' ? 'खरीद और स्टॉक' : cafeLang === 'Marathi' ? 'खरेदी आणि स्टॉक' : 'Purchases & Orders'}</span> 
                 </NavLink> 
                 <NavLink to="/cafe/reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <BarChart3 size={18} /> 

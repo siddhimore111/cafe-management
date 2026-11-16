@@ -12,12 +12,6 @@ import {
   CafePaymentMethodConfig,
   CafeReceiptItem,
   CafeReceiptPreview,
-  CafeSupplier,
-  CafePurchaseOrder,
-  CafeGoodsReceipt,
-  CafeSupplierInvoice,
-  CafePurchaseReturn,
-  CafePurchaseSummary,
   CafeGstRate,
   CafeHsnCode,
   SalesGstReport,
@@ -475,33 +469,62 @@ const dedupeRequest = <T>(key: string, requestFn: () => Promise<T>): Promise<T> 
 
 export const cafeService = {
   // 1. TABLES
-  getTables: async (_businessId = 1, _status?: string): Promise<CafeTable[]> => {
-    const cacheKey = `tables_${_businessId}_${_status || 'ALL'}`;
+  getTables: async (_businessId = 1, _status?: string, branchId?: number): Promise<CafeTable[]> => {
+    const cacheKey = `tables_${_businessId}_${_status || 'ALL'}_branch_${branchId ?? 'ALL'}`;
     return dedupeRequest(cacheKey, async () => {
       try {
         const res = await api.get('/cafe/tables', {
           params: {
             businessId: _businessId,
             status: _status && _status !== 'ALL' ? _status : undefined,
+            branchId: branchId != null ? branchId : undefined,
           },
         });
-        const data = unwrapData<CafeTable[]>(res);
-        if (Array.isArray(data)) {
+        let data = unwrapData<CafeTable[]>(res);
+        // If branch query returned 0 tables (e.g. branch doesn't have dedicated tables yet),
+        // fallback to fetching all business tables configured in Settings
+        if (branchId != null && (!Array.isArray(data) || data.length === 0)) {
+          try {
+            const fallbackRes = await api.get('/cafe/tables', {
+              params: {
+                businessId: _businessId,
+                status: _status && _status !== 'ALL' ? _status : undefined,
+              },
+            });
+            const fallbackData = unwrapData<CafeTable[]>(fallbackRes);
+            if (Array.isArray(fallbackData) && fallbackData.length > 0) {
+              data = fallbackData;
+            }
+          } catch (fbErr) {
+            // ignore fallback error
+          }
+        }
+        if (Array.isArray(data) && data.length > 0) {
           state.tables = data;
           persistState(false);
-          if (_status && _status !== 'ALL') {
-            return data.filter((t) => t.status?.toUpperCase() === _status.toUpperCase());
+          let filtered = data;
+          if (branchId != null) {
+            const branchSpecific = filtered.filter((t) => ((t as any).branchId != null ? Number((t as any).branchId) : 1) === Number(branchId));
+            filtered = branchSpecific.length > 0 ? branchSpecific : [...data];
           }
-          return [...data];
+          if (_status && _status !== 'ALL') {
+            return filtered.filter((t) => t.status?.toUpperCase() === _status.toUpperCase());
+          }
+          return [...filtered];
         }
         return state.tables ? [...state.tables] : [];
       } catch (err: any) {
         console.warn('Backend getTables failed, using cached tables:', err?.message);
         if (state.tables && state.tables.length > 0) {
-          if (_status && _status !== 'ALL') {
-            return state.tables.filter((t) => t.status?.toUpperCase() === _status.toUpperCase());
+          let filtered = state.tables;
+          if (branchId != null) {
+            const branchSpecific = filtered.filter((t) => ((t as any).branchId != null ? Number((t as any).branchId) : 1) === Number(branchId));
+            filtered = branchSpecific.length > 0 ? branchSpecific : [...state.tables];
           }
-          return [...state.tables];
+          if (_status && _status !== 'ALL') {
+            return filtered.filter((t) => t.status?.toUpperCase() === _status.toUpperCase());
+          }
+          return [...filtered];
         }
         throw new Error(err?.response?.data?.message || err?.message || 'Unable to connect to backend tables service');
       }
@@ -1006,30 +1029,45 @@ export const cafeService = {
   },
 
   // 3. ORDERS & KOTS
-  getOrders: async (_businessId = 1, status?: string): Promise<CafeOrder[]> => {
-    const cacheKey = `orders_${_businessId}_${status || 'ALL'}`;
+  getOrders: async (_businessId = 1, status?: string, branchId?: number): Promise<CafeOrder[]> => {
+    const cacheKey = `orders_${_businessId}_${status || 'ALL'}_branch_${branchId ?? 'ALL'}`;
     return dedupeRequest(cacheKey, async () => {
       try {
         const res = await api.get('/cafe/orders', {
           params: {
             businessId: _businessId,
             status: status && status !== 'ALL' ? status : undefined,
+            branchId: branchId != null ? branchId : undefined,
           },
         });
         const data = unwrapData<CafeOrder[]>(res);
         if (Array.isArray(data)) {
           state.orders = data;
           persistState(false);
-          return [...data];
+          let filtered = data;
+          if (branchId != null) {
+            filtered = filtered.filter((o) => {
+              const bId = (o as any).branchId != null ? Number((o as any).branchId) : 1;
+              return bId === Number(branchId) || (Number(branchId) === 1 && (o as any).branchId == null);
+            });
+          }
+          if (status && status !== 'ALL') {
+            return filtered.filter((o) => o.status === status);
+          }
+          return [...filtered];
         }
         return state.orders ? [...state.orders] : [];
       } catch (err: any) {
         console.warn('Backend getOrders failed, using cached orders:', err?.message);
         if (state.orders) {
-          if (status && status !== 'ALL') {
-            return state.orders.filter((o) => o.status === status);
+          let filtered = state.orders;
+          if (branchId != null) {
+            filtered = filtered.filter((o) => ((o as any).branchId != null ? Number((o as any).branchId) : 1) === Number(branchId));
           }
-          return [...state.orders];
+          if (status && status !== 'ALL') {
+            return filtered.filter((o) => o.status === status);
+          }
+          return [...filtered];
         }
         return [];
       }
@@ -1118,6 +1156,7 @@ export const cafeService = {
    * 6. KOT is sent to Kitchen.
    */
   sendKOT: async (params: {
+    branchId?: number | null;
     orderId?: number | null;
     existingOrderId?: number | null;
     tableId?: number | null;
@@ -1142,6 +1181,11 @@ export const cafeService = {
       const res = await api.post('/cafe/orders/send-kot', params);
       const backendResp = unwrapData<any>(res);
       if (backendResp && backendResp.order && backendResp.kot) {
+        const assignedBranchId = backendResp.order.branchId || params.branchId || 1;
+        if (backendResp.order) backendResp.order.branchId = assignedBranchId;
+        if (backendResp.bill) backendResp.bill.branchId = assignedBranchId;
+        if (backendResp.kot) backendResp.kot.branchId = assignedBranchId;
+
         // Merge into local cache
         const ordIdx = state.orders.findIndex((o) => o.id === backendResp.order.id);
         if (ordIdx >= 0) state.orders[ordIdx] = backendResp.order;
@@ -1461,23 +1505,43 @@ export const cafeService = {
   },
 
   // 4. KOTs
-  getKOTs: async (status?: string): Promise<CafeKOT[]> => {
-    const cacheKey = `kots_${status || 'ALL'}`;
+  getKOTs: async (status?: string, branchId?: number): Promise<CafeKOT[]> => {
+    const cacheKey = `kots_${status || 'ALL'}_branch_${branchId ?? 'ALL'}`;
     return dedupeRequest(cacheKey, async () => {
       try {
         const res = await api.get('/cafe/kots', {
-          params: { status: status && status !== 'ALL' ? status : undefined },
+          params: {
+            status: status && status !== 'ALL' ? status : undefined,
+            branchId: branchId != null ? branchId : undefined,
+          },
         });
         const data = unwrapData<CafeKOT[]>(res);
         if (Array.isArray(data)) {
           state.kots = data;
           persistState(false);
-          return [...data];
+          let filtered = data;
+          if (branchId != null) {
+            filtered = filtered.filter((k) => ((k as any).branchId != null ? Number((k as any).branchId) : 1) === Number(branchId));
+          }
+          if (status && status !== 'ALL') {
+            return filtered.filter((k) => k.status === status);
+          }
+          return [...filtered];
         }
         return state.kots ? [...state.kots] : [];
       } catch (err: any) {
         console.warn('Backend getKOTs failed, using cached KOTs:', err?.message);
-        return state.kots ? [...state.kots] : [];
+        if (state.kots) {
+          let filtered = state.kots;
+          if (branchId != null) {
+            filtered = filtered.filter((k) => ((k as any).branchId != null ? Number((k as any).branchId) : 1) === Number(branchId));
+          }
+          if (status && status !== 'ALL') {
+            return filtered.filter((k) => k.status === status);
+          }
+          return [...filtered];
+        }
+        return [];
       }
     });
   },
@@ -1704,23 +1768,46 @@ export const cafeService = {
     return { ...bill, items: bill.items.map((item) => ({ ...item })) };
   },
 
-  getBills: async (status?: string): Promise<CafeBill[]> => {
-    const cacheKey = `bills_${status || 'ALL'}`;
+  getBills: async (status?: string, branchId?: number): Promise<CafeBill[]> => {
+    const cacheKey = `bills_${status || 'ALL'}_branch_${branchId ?? 'ALL'}`;
     return dedupeRequest(cacheKey, async () => {
       try {
         const res = await api.get('/cafe/bills', {
-          params: { status: status && status !== 'ALL' ? status : undefined },
+          params: {
+            status: status && status !== 'ALL' ? status : undefined,
+            branchId: branchId != null ? branchId : undefined,
+          },
         });
         const data = unwrapData<CafeBill[]>(res);
         if (Array.isArray(data)) {
           state.bills = data;
           persistState(false);
-          return [...data];
+          let filtered = data;
+          if (branchId != null) {
+            filtered = filtered.filter((b) => {
+              const bId = (b as any).branchId != null ? Number((b as any).branchId) : 1;
+              return bId === Number(branchId) || (Number(branchId) === 1 && (b as any).branchId == null);
+            });
+          }
+          if (status && status !== 'ALL') {
+            return filtered.filter((b) => b.status === status);
+          }
+          return [...filtered];
         }
         return state.bills ? [...state.bills] : [];
       } catch (err: any) {
         console.warn('Backend getBills failed, using cached bills:', err?.message);
-        return state.bills ? [...state.bills] : [];
+        if (state.bills) {
+          let filtered = state.bills;
+          if (branchId != null) {
+            filtered = filtered.filter((b) => ((b as any).branchId != null ? Number((b as any).branchId) : 1) === Number(branchId));
+          }
+          if (status && status !== 'ALL') {
+            return filtered.filter((b) => b.status === status);
+          }
+          return [...filtered];
+        }
+        return [];
       }
     });
   },
@@ -1752,23 +1839,46 @@ export const cafeService = {
   },
 
   // 6. PAYMENTS
-  getPayments: async (status?: string): Promise<CafePayment[]> => {
-    const cacheKey = `payments_${status || 'ALL'}`;
+  getPayments: async (status?: string, branchId?: number): Promise<CafePayment[]> => {
+    const cacheKey = `payments_${status || 'ALL'}_branch_${branchId ?? 'ALL'}`;
     return dedupeRequest(cacheKey, async () => {
       try {
         const res = await api.get('/cafe/payments', {
-          params: { status: status && status !== 'ALL' ? status : undefined },
+          params: {
+            status: status && status !== 'ALL' ? status : undefined,
+            branchId: branchId != null ? branchId : undefined,
+          },
         });
         const data = unwrapData<CafePayment[]>(res);
         if (Array.isArray(data)) {
           state.payments = data;
           persistState(false);
-          return [...data];
+          let filtered = data;
+          if (branchId != null) {
+            filtered = filtered.filter((p) => {
+              const bId = (p as any).branchId != null ? Number((p as any).branchId) : 1;
+              return bId === Number(branchId) || (Number(branchId) === 1 && (p as any).branchId == null);
+            });
+          }
+          if (status && status !== 'ALL') {
+            return filtered.filter((p) => p.status === status);
+          }
+          return [...filtered];
         }
         return state.payments ? [...state.payments] : [];
       } catch (err: any) {
         console.warn('Backend getPayments failed, using cached payments:', err?.message);
-        return state.payments ? [...state.payments] : [];
+        if (state.payments) {
+          let filtered = state.payments;
+          if (branchId != null) {
+            filtered = filtered.filter((p) => ((p as any).branchId != null ? Number((p as any).branchId) : 1) === Number(branchId));
+          }
+          if (status && status !== 'ALL') {
+            return filtered.filter((p) => p.status === status);
+          }
+          return [...filtered];
+        }
+        return [];
       }
     });
   },
@@ -2165,315 +2275,6 @@ export const cafeService = {
     }
     const order = state.orders.find((o) => o.id === Number(orderId) || o.orderNumber === String(orderId));
     return buildLocalReceiptPreview(state.settings, paperWidth, order?.orderType || 'DINE_IN');
-  },
-
-  // 11. PURCHASE & PROCUREMENT (Strict Backend Integration)
-  getSuppliers: async (businessId = 1): Promise<CafeSupplier[]> => {
-    try {
-      const res = await api.get('/cafe/purchase/suppliers', { params: { businessId } });
-      const data = unwrapData<CafeSupplier[]>(res);
-      if (Array.isArray(data)) return data;
-      return [];
-    } catch (err: any) {
-      console.error('Backend getSuppliers failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to connect to backend purchase suppliers (http://localhost:8080/api/cafe/purchase/suppliers)');
-    }
-  },
-
-  saveSupplier: async (supplier: Partial<CafeSupplier>): Promise<CafeSupplier> => {
-    try {
-      const res = await api.post('/cafe/purchase/suppliers', supplier);
-      const data = unwrapData<CafeSupplier>(res);
-      if (data) return data;
-      throw new Error('Failed to save supplier');
-    } catch (err: any) {
-      console.error('Backend saveSupplier failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to save supplier to backend');
-    }
-  },
-
-  deleteSupplier: async (id: number): Promise<void> => {
-    try {
-      await api.delete(`/cafe/purchase/suppliers/${id}`);
-    } catch (err: any) {
-      console.error('Backend deleteSupplier failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to delete supplier');
-    }
-  },
-
-  getPurchaseOrders: async (businessId = 1): Promise<CafePurchaseOrder[]> => {
-    try {
-      const res = await api.get('/cafe/purchase/orders', { params: { businessId } });
-      const data = unwrapData<any[]>(res);
-      if (Array.isArray(data)) {
-        return data.map((d) => ({
-          ...d,
-          items: typeof d.itemsJson === 'string' ? JSON.parse(d.itemsJson || '[]') : (d.items || []),
-        }));
-      }
-      return [];
-    } catch (err: any) {
-      console.error('Backend getPurchaseOrders failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to connect to backend purchase orders (http://localhost:8080/api/cafe/purchase/orders)');
-    }
-  },
-
-  savePurchaseOrder: async (po: Partial<CafePurchaseOrder>): Promise<CafePurchaseOrder> => {
-    try {
-      const payload = {
-        ...po,
-        itemsJson: po.items ? JSON.stringify(po.items) : (po as any).itemsJson || '[]',
-      };
-      const res = await api.post('/cafe/purchase/orders', payload);
-      const data = unwrapData<any>(res);
-      if (data) {
-        return {
-          ...data,
-          items: typeof data.itemsJson === 'string' ? JSON.parse(data.itemsJson || '[]') : (data.items || []),
-        };
-      }
-      throw new Error('Failed to save purchase order');
-    } catch (err: any) {
-      console.error('Backend savePurchaseOrder failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to save purchase order to backend');
-    }
-  },
-
-  deletePurchaseOrder: async (id: number): Promise<void> => {
-    try {
-      await api.delete(`/cafe/purchase/orders/${id}`);
-    } catch (err: any) {
-      console.error('Backend deletePurchaseOrder failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to delete purchase order');
-    }
-  },
-
-  updatePurchaseOrderStatus: async (id: number, status: string): Promise<CafePurchaseOrder> => {
-    try {
-      const res = await api.put(`/cafe/purchase/orders/${id}/status`, { status });
-      const data = unwrapData<any>(res);
-      if (data) {
-        return {
-          ...data,
-          items: typeof data.itemsJson === 'string' ? JSON.parse(data.itemsJson || '[]') : (data.items || []),
-        };
-      }
-      throw new Error('Failed to update purchase order status');
-    } catch (err: any) {
-      console.error('Backend updatePurchaseOrderStatus failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to update purchase order status in backend');
-    }
-  },
-
-  getGoodsReceipts: async (businessId = 1): Promise<CafeGoodsReceipt[]> => {
-    try {
-      const res = await api.get('/cafe/purchase/receipts', { params: { businessId } });
-      const data = unwrapData<any[]>(res);
-      if (Array.isArray(data)) {
-        return data.map((d) => ({
-          ...d,
-          grnDate: d.receivedDate || d.grnDate,
-          receivedDate: d.receivedDate || d.grnDate,
-          status: d.qualityStatus || d.status || 'Approved',
-          qualityStatus: d.qualityStatus || d.status || 'Approved',
-          items: typeof d.itemsJson === 'string' ? JSON.parse(d.itemsJson || '[]') : (d.items || []),
-        }));
-      }
-      return [];
-    } catch (err: any) {
-      console.error('Backend getGoodsReceipts failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to connect to backend goods receipts (http://localhost:8080/api/cafe/purchase/receipts)');
-    }
-  },
-
-  saveGoodsReceipt: async (grn: Partial<CafeGoodsReceipt>): Promise<CafeGoodsReceipt> => {
-    try {
-      const payload = {
-        ...grn,
-        receivedDate: grn.receivedDate || grn.grnDate || new Date().toISOString().split('T')[0],
-        qualityStatus: grn.qualityStatus || grn.status || 'Approved',
-        itemsJson: grn.items ? JSON.stringify(grn.items) : (grn as any).itemsJson || '[]',
-      };
-      const res = await api.post('/cafe/purchase/receipts', payload);
-      const data = unwrapData<any>(res);
-      if (data) {
-        return {
-          ...data,
-          grnDate: data.receivedDate || data.grnDate,
-          receivedDate: data.receivedDate || data.grnDate,
-          status: data.qualityStatus || data.status || 'Approved',
-          qualityStatus: data.qualityStatus || data.status || 'Approved',
-          items: typeof data.itemsJson === 'string' ? JSON.parse(data.itemsJson || '[]') : (data.items || []),
-        };
-      }
-      throw new Error('Failed to save goods receipt');
-    } catch (err: any) {
-      console.error('Backend saveGoodsReceipt failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to save goods receipt to backend');
-    }
-  },
-
-  deleteGoodsReceipt: async (id: number): Promise<void> => {
-    try {
-      await api.delete(`/cafe/purchase/receipts/${id}`);
-    } catch (err: any) {
-      console.error('Backend deleteGoodsReceipt failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to delete goods receipt');
-    }
-  },
-
-  getSupplierInvoices: async (businessId = 1): Promise<any[]> => {
-    try {
-      const res = await api.get('/cafe/purchase/invoices', { params: { businessId } });
-      const data = unwrapData<any[]>(res);
-      if (Array.isArray(data)) {
-        return data.map((d) => ({
-          ...d,
-          invoiceNo: d.invoiceNumber || d.invoiceNo,
-          invoiceNumber: d.invoiceNumber || d.invoiceNo,
-          amountPayable: Number(d.totalAmount ?? d.amountPayable ?? 0),
-          totalAmount: Number(d.totalAmount ?? d.amountPayable ?? 0),
-          amountPaid: Number(d.paidAmount ?? d.amountPaid ?? 0),
-          paidAmount: Number(d.paidAmount ?? d.amountPaid ?? 0),
-          amountOutstanding: Number(d.balanceDue ?? d.amountOutstanding ?? 0),
-          balanceDue: Number(d.balanceDue ?? d.amountOutstanding ?? 0),
-          status: d.paymentStatus || d.status || 'Unpaid',
-          paymentStatus: d.paymentStatus || d.status || 'Unpaid',
-          paymentMethod: d.paymentMethod || 'Bank Transfer',
-          referenceNo: d.referenceNo || '-',
-        }));
-      }
-      return [];
-    } catch (err: any) {
-      console.error('Backend getSupplierInvoices failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to connect to backend supplier invoices (http://localhost:8080/api/cafe/purchase/invoices)');
-    }
-  },
-
-  saveSupplierInvoice: async (inv: any): Promise<any> => {
-    try {
-      const payload = {
-        id: inv.id,
-        businessId: inv.businessId || 1,
-        invoiceNumber: inv.invoiceNumber || inv.invoiceNo,
-        grnNumber: inv.grnNumber,
-        poNumber: inv.poNumber,
-        supplier: inv.supplier,
-        invoiceDate: inv.invoiceDate,
-        dueDate: inv.dueDate,
-        totalAmount: inv.totalAmount ?? inv.amountPayable ?? 0,
-        paidAmount: inv.paidAmount ?? inv.amountPaid ?? 0,
-        balanceDue: inv.balanceDue ?? inv.amountOutstanding ?? 0,
-        paymentStatus: inv.paymentStatus || inv.status || 'Unpaid',
-      };
-      const res = await api.post('/cafe/purchase/invoices', payload);
-      const data = unwrapData<any>(res);
-      if (data) {
-        return {
-          ...data,
-          invoiceNo: data.invoiceNumber || data.invoiceNo,
-          invoiceNumber: data.invoiceNumber || data.invoiceNo,
-          amountPayable: Number(data.totalAmount ?? data.amountPayable ?? 0),
-          totalAmount: Number(data.totalAmount ?? data.amountPayable ?? 0),
-          amountPaid: Number(data.paidAmount ?? data.amountPaid ?? 0),
-          paidAmount: Number(data.paidAmount ?? data.amountPaid ?? 0),
-          amountOutstanding: Number(data.balanceDue ?? data.amountOutstanding ?? 0),
-          balanceDue: Number(data.balanceDue ?? data.amountOutstanding ?? 0),
-          status: data.paymentStatus || data.status || 'Unpaid',
-          paymentStatus: data.paymentStatus || data.status || 'Unpaid',
-          paymentMethod: inv.paymentMethod || 'Bank Transfer',
-          referenceNo: inv.referenceNo || '-',
-        };
-      }
-      throw new Error('Failed to save supplier invoice');
-    } catch (err: any) {
-      console.error('Backend saveSupplierInvoice failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to save supplier invoice to backend');
-    }
-  },
-
-  deleteSupplierInvoice: async (id: number): Promise<void> => {
-    try {
-      await api.delete(`/cafe/purchase/invoices/${id}`);
-    } catch (err: any) {
-      console.error('Backend deleteSupplierInvoice failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to delete supplier invoice');
-    }
-  },
-
-  getPurchaseReturns: async (businessId = 1): Promise<any[]> => {
-    try {
-      const res = await api.get('/cafe/purchase/returns', { params: { businessId } });
-      const data = unwrapData<any[]>(res);
-      if (Array.isArray(data)) {
-        return data.map((d) => ({
-          ...d,
-          returnNo: d.returnNumber || d.returnNo,
-          returnNumber: d.returnNumber || d.returnNo,
-          totalAmount: Number(d.creditAmount ?? d.totalAmount ?? 0),
-          creditAmount: Number(d.creditAmount ?? d.totalAmount ?? 0),
-          items: typeof d.itemsJson === 'string' ? JSON.parse(d.itemsJson || '[]') : (d.items || []),
-        }));
-      }
-      return [];
-    } catch (err: any) {
-      console.error('Backend getPurchaseReturns failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to connect to backend purchase returns (http://localhost:8080/api/cafe/purchase/returns)');
-    }
-  },
-
-  savePurchaseReturn: async (ret: any): Promise<any> => {
-    try {
-      const payload = {
-        id: ret.id,
-        businessId: ret.businessId || 1,
-        returnNumber: ret.returnNumber || ret.returnNo,
-        grnNumber: ret.grnNumber,
-        supplier: ret.supplier,
-        returnDate: ret.returnDate,
-        reason: ret.reason,
-        creditAmount: ret.creditAmount ?? ret.totalAmount ?? 0,
-        status: ret.status || 'Credit Note Received',
-        itemsJson: ret.items ? JSON.stringify(ret.items) : (ret as any).itemsJson || '[]',
-      };
-      const res = await api.post('/cafe/purchase/returns', payload);
-      const data = unwrapData<any>(res);
-      if (data) {
-        return {
-          ...data,
-          returnNo: data.returnNumber || data.returnNo,
-          returnNumber: data.returnNumber || data.returnNo,
-          totalAmount: Number(data.creditAmount ?? data.totalAmount ?? 0),
-          creditAmount: Number(data.creditAmount ?? data.totalAmount ?? 0),
-          items: typeof data.itemsJson === 'string' ? JSON.parse(data.itemsJson || '[]') : (data.items || []),
-        };
-      }
-      throw new Error('Failed to save purchase return');
-    } catch (err: any) {
-      console.error('Backend savePurchaseReturn failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to save purchase return to backend');
-    }
-  },
-
-  deletePurchaseReturn: async (id: number): Promise<void> => {
-    try {
-      await api.delete(`/cafe/purchase/returns/${id}`);
-    } catch (err: any) {
-      console.error('Backend deletePurchaseReturn failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to delete purchase return');
-    }
-  },
-
-  getPurchaseSummary: async (businessId = 1): Promise<CafePurchaseSummary> => {
-    try {
-      const res = await api.get('/cafe/purchase/summary', { params: { businessId } });
-      const data = unwrapData<CafePurchaseSummary>(res);
-      if (data) return data;
-      throw new Error('Empty summary from backend');
-    } catch (err: any) {
-      console.error('Backend getPurchaseSummary failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to connect to backend purchase summary (http://localhost:8080/api/cafe/purchase/summary)');
-    }
   },
 
   // 14. GST TAX MASTER & HSN/SAC MASTER

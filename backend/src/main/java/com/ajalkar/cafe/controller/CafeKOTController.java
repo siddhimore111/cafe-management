@@ -4,6 +4,7 @@ import com.ajalkar.cafe.dto.CafeKOTResponseDto;
 import com.ajalkar.cafe.dto.SendKotRequestDto;
 import com.ajalkar.cafe.dto.SendKotResponseDto;
 import com.ajalkar.cafe.dto.UpdateStatusRequestDto;
+import com.ajalkar.cafe.entity.CafeKOT;
 import com.ajalkar.cafe.security.SecurityUtils;
 import com.ajalkar.cafe.service.CafeKOTService;
 import com.ajalkar.cafe.service.CafeOrderService;
@@ -27,11 +28,20 @@ public class CafeKOTController {
     @GetMapping
     public ResponseEntity<List<CafeKOTResponseDto>> getKOTs(
             @RequestParam(required = false) Long businessId,
+            @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) String station,
             @RequestParam(required = false) String status) {
         Long bId = SecurityUtils.validateAndGetBusinessId(businessId);
-        return ResponseEntity.ok(kotService.getAllKOTs(bId, station, status)
-                .stream().map(CafeMapper::mapToKOTDto).collect(Collectors.toList()));
+        List<CafeKOT> kots = kotService.getAllKOTs(bId, station, status);
+        if (branchId != null) {
+            kots = kots.stream()
+                    .filter(k -> {
+                        Long br = k.getBranchId() != null ? k.getBranchId() : 1L;
+                        return branchId.equals(br);
+                    })
+                    .collect(Collectors.toList());
+        }
+        return ResponseEntity.ok(kots.stream().map(CafeMapper::mapToKOTDto).collect(Collectors.toList()));
     }
 
     @GetMapping("/{id}")

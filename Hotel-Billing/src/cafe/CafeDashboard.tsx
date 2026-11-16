@@ -94,8 +94,14 @@ const useCountUp = (endValue: number, duration = 750): number => {
 };
 
 export const CafeDashboard: React.FC = () => {
-  const { user } = useAuth();
+  const { user, selectedBranchId } = useAuth();
   const { showToast } = useToast();
+
+  const effectiveBranchId = useMemo(() => {
+    if (selectedBranchId != null) return Number(selectedBranchId);
+    if (user?.branchId != null) return Number(user.branchId);
+    return 1;
+  }, [user?.branchId, selectedBranchId]);
   const navigate = useNavigate();
   const { language, t: dict } = useCafeLanguage();
 
@@ -136,6 +142,8 @@ export const CafeDashboard: React.FC = () => {
         error = 'Guest name is required.';
       } else if (name.length < 2) {
         error = 'Guest name must be at least 2 characters.';
+      } else if (!/^[a-zA-Z\s]+$/.test(name)) {
+        error = 'Guest name can only contain letters and spaces.';
       } else if (name.length > 60) {
         error = 'Guest name cannot exceed 60 characters.';
       }
@@ -165,6 +173,7 @@ export const CafeDashboard: React.FC = () => {
     const name = reserveForm.guestName.trim();
     if (!name) errors.guestName = 'Guest name is required.';
     else if (name.length < 2) errors.guestName = 'Guest name must be at least 2 characters.';
+    else if (!/^[a-zA-Z\s]+$/.test(name)) errors.guestName = 'Guest name can only contain letters and spaces.';
 
     const phone = reserveForm.guestPhone.trim().replace(/\D/g, '');
     if (!phone) errors.guestPhone = 'Contact phone number is required.';
@@ -181,11 +190,11 @@ export const CafeDashboard: React.FC = () => {
   const loadData = async (includeStatic = true) => {
     try {
       const fetchPromises: Promise<any>[] = [
-        cafeService.getTables(1),
-        cafeService.getOrders(1),
-        cafeService.getKOTs(),
-        cafeService.getBills(),
-        cafeService.getPayments(),
+        cafeService.getTables(1, undefined, effectiveBranchId),
+        cafeService.getOrders(1, undefined, effectiveBranchId),
+        cafeService.getKOTs(undefined, effectiveBranchId),
+        cafeService.getBills(undefined, effectiveBranchId),
+        cafeService.getPayments(undefined, effectiveBranchId),
       ];
       if (includeStatic || menuItems.length === 0 || !settings) {
         fetchPromises.push(cafeService.getMenuItems(1));
@@ -248,6 +257,9 @@ export const CafeDashboard: React.FC = () => {
 
   useEffect(() => {
     loadData(true);
+  }, [effectiveBranchId]);
+
+  useEffect(() => {
 
     // Event-based real-time reactivity
     const handleUpdate = () => {
@@ -287,19 +299,55 @@ export const CafeDashboard: React.FC = () => {
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
   const [hoveredTenderKey, setHoveredTenderKey] = useState<string | null>(null);
 
+  // Branch-isolated data collections:
+  const branchOrders = useMemo(() => {
+    return orders.filter((o) => {
+      const bId = (o as any).branchId != null ? Number((o as any).branchId) : 1;
+      return bId === effectiveBranchId;
+    });
+  }, [orders, effectiveBranchId]);
+
+  const branchPayments = useMemo(() => {
+    return payments.filter((p) => {
+      const bId = (p as any).branchId != null ? Number((p as any).branchId) : 1;
+      return bId === effectiveBranchId;
+    });
+  }, [payments, effectiveBranchId]);
+
+  const branchBills = useMemo(() => {
+    return bills.filter((b) => {
+      const bId = (b as any).branchId != null ? Number((b as any).branchId) : 1;
+      return bId === effectiveBranchId;
+    });
+  }, [bills, effectiveBranchId]);
+
+  const branchKots = useMemo(() => {
+    return kots.filter((k) => {
+      const bId = (k as any).branchId != null ? Number((k as any).branchId) : 1;
+      return bId === effectiveBranchId;
+    });
+  }, [kots, effectiveBranchId]);
+
+  const branchTables = useMemo(() => {
+    return tables.filter((t) => {
+      const bId = (t as any).branchId != null ? Number((t as any).branchId) : 1;
+      return bId === effectiveBranchId;
+    });
+  }, [tables, effectiveBranchId]);
+
   // Active running tab total (active orders currently dining)
   const runningTabTotal = useMemo(() => {
-    return orders
+    return branchOrders
       .filter((o) => ['OPEN', 'PREPARING', 'READY', 'SERVED', 'BILL_REQUESTED'].includes(o.status))
       .reduce((acc, o) => acc + (o.totalAmount || 0), 0);
-  }, [orders]);
+  }, [branchOrders]);
 
   // Set of all orders or bills whose payment has already been collected (strictly identical to KitchenKOT.tsx)
   const paidOrderIdentifiers = useMemo(() => {
     const set = new Set<string>();
 
     // 1. From successful Payments
-    payments
+    branchPayments
       .filter((p) => p.status === 'SUCCESS')
       .forEach((p) => {
         if (p.orderId) set.add(String(p.orderId));
@@ -308,7 +356,7 @@ export const CafeDashboard: React.FC = () => {
       });
 
     // 2. From paid Bills
-    bills
+    branchBills
       .filter((b) => b.status === 'PAID')
       .forEach((b) => {
         if (b.orderId) set.add(String(b.orderId));
@@ -316,7 +364,7 @@ export const CafeDashboard: React.FC = () => {
       });
 
     // 3. From orders marked COMPLETED, PAID, or CANCELLED
-    orders
+    branchOrders
       .filter((o) => ['COMPLETED', 'PAID', 'CANCELLED'].includes(o.status?.toUpperCase()))
       .forEach((o) => {
         set.add(String(o.id));
@@ -324,24 +372,24 @@ export const CafeDashboard: React.FC = () => {
       });
 
     return set;
-  }, [payments, bills, orders]);
+  }, [branchPayments, branchBills, branchOrders]);
 
   // Map of table statuses by tableNumber and tableId (identical to KitchenKOT.tsx)
   const tableStatusMap = useMemo(() => {
     const map = new Map<string, string>();
-    tables.forEach((t) => {
+    branchTables.forEach((t) => {
       if (t.id) map.set(String(t.id), t.status?.toUpperCase() || 'AVAILABLE');
       if (t.tableNumber) map.set(t.tableNumber.toUpperCase(), t.status?.toUpperCase() || 'AVAILABLE');
     });
     return map;
-  }, [tables]);
+  }, [branchTables]);
 
   // Active kitchen KOTs only (strictly identical criteria to KitchenKOT.tsx)
   // 1. Not SERVED or CANCELLED
   // 2. Payment not collected (neither via payment, paid bill, nor completed order)
   // 3. For DINE_IN, the table MUST be OCCUPIED
   const activeKots = useMemo(() => {
-    return kots.filter((kot) => {
+    return branchKots.filter((kot) => {
       const s = kot.status?.toUpperCase();
       if (s === 'SERVED' || s === 'CANCELLED') return false;
 
@@ -377,42 +425,42 @@ export const CafeDashboard: React.FC = () => {
 
   // Metric 1: Today's Sales
   const todayPayments = useMemo(() => {
-    return payments.filter((p) => {
+    return branchPayments.filter((p) => {
       if (p.status !== 'SUCCESS') return false;
       const raw = p.completedAt || p.createdAt;
       if (!raw) return false;
       const d = new Date(raw);
       return !isNaN(d.getTime()) && getLocalDateKey(d) === todayKey;
     });
-  }, [payments, todayKey]);
+  }, [branchPayments, todayKey]);
 
   const todaySales = useMemo(() => {
     const paymentSum = todayPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
     if (paymentSum > 0) return paymentSum;
 
     // Fallback to bills paid today if direct payment records are not separate
-    const billSum = bills
+    const billSum = branchBills
       .filter((b) => b.status === 'PAID' && (b.paidAt || b.createdAt) && getLocalDateKey(new Date(b.paidAt || b.createdAt)) === todayKey)
       .reduce((acc, b) => acc + (b.grandTotal || 0), 0);
     return billSum;
-  }, [todayPayments, bills, todayKey]);
+  }, [todayPayments, branchBills, todayKey]);
 
   const totalRevenue = useMemo(() => {
-    const sum = payments
+    const sum = branchPayments
       .filter((p) => p.status === 'SUCCESS' && new Date(p.completedAt || p.createdAt).getTime() >= todayStart)
       .reduce((acc, p) => acc + (p.amount || 0), 0);
     return sum > 0 ? sum : todaySales;
-  }, [payments, todayStart, todaySales]);
+  }, [branchPayments, todayStart, todaySales]);
 
   // Metric 2: Today's Orders
   const todayOrders = useMemo(() => {
-    return orders.filter((o) => {
+    return branchOrders.filter((o) => {
       if (o.status === 'CANCELLED') return false;
       if (!o.createdAt) return false;
       const d = new Date(o.createdAt);
       return !isNaN(d.getTime()) && getLocalDateKey(d) === todayKey;
     });
-  }, [orders, todayKey]);
+  }, [branchOrders, todayKey]);
 
   const todayOrdersCount = useMemo(() => {
     return Math.max(todayOrders.length, todayPayments.length);
@@ -452,7 +500,7 @@ export const CafeDashboard: React.FC = () => {
       const dayOfMonth = target.getDate();
 
       // Sales for this day from payments
-      const dayPayments = payments.filter((p) => {
+      const dayPayments = branchPayments.filter((p) => {
         if (p.status !== 'SUCCESS') return false;
         const raw = p.completedAt || p.createdAt;
         if (!raw) return false;
@@ -463,7 +511,7 @@ export const CafeDashboard: React.FC = () => {
       let daySales = dayPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
 
       if (daySales === 0) {
-        const dayBills = bills.filter((b) => {
+        const dayBills = branchBills.filter((b) => {
           if (b.status !== 'PAID') return false;
           const raw = b.paidAt || b.createdAt;
           if (!raw) return false;
@@ -473,7 +521,7 @@ export const CafeDashboard: React.FC = () => {
         daySales = dayBills.reduce((sum, b) => sum + (b.grandTotal || 0), 0);
       }
 
-      const dayOrders = orders.filter((o) => {
+      const dayOrders = branchOrders.filter((o) => {
         if (o.status === 'CANCELLED') return false;
         if (!o.createdAt) return false;
         const d = new Date(o.createdAt);
@@ -490,7 +538,7 @@ export const CafeDashboard: React.FC = () => {
     }
 
     return days;
-  }, [payments, bills, orders]);
+  }, [branchPayments, branchBills, branchOrders]);
 
   const sevenDayTotalRevenue = useMemo(() => {
     return sevenDayTrend.reduce((sum, d) => sum + d.sales, 0);
@@ -499,7 +547,7 @@ export const CafeDashboard: React.FC = () => {
   // Metric 5: Top-Selling Items (TOP 5)
   const topSellingItems = useMemo(() => {
     const itemCounts: Record<string, { name: string; category: string; count: number; revenue: number }> = {};
-    const validOrders = orders.filter((o) => o.status !== 'CANCELLED');
+    const validOrders = branchOrders.filter((o) => o.status !== 'CANCELLED');
 
     validOrders.forEach((ord) => {
       ord.items?.forEach((item) => {
@@ -520,7 +568,7 @@ export const CafeDashboard: React.FC = () => {
 
     const list = Object.values(itemCounts).sort((a, b) => b.count - a.count);
     return list.slice(0, 5);
-  }, [orders, menuItems]);
+  }, [branchOrders, menuItems]);
 
   const maxUnitsSold = useMemo(() => {
     return Math.max(topSellingItems[0]?.count || 1, 1);
@@ -528,28 +576,28 @@ export const CafeDashboard: React.FC = () => {
 
   // Metric 6: Payment Breakdown (Cash, UPI, Card, Wallet if supported)
   const upiTotal = useMemo(() => {
-    return payments
+    return branchPayments
       .filter((p) => p.status === 'SUCCESS' && p.paymentMethod?.toUpperCase().includes('UPI'))
       .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [payments]);
+  }, [branchPayments]);
 
   const cardTotal = useMemo(() => {
-    return payments
+    return branchPayments
       .filter((p) => p.status === 'SUCCESS' && (p.paymentMethod?.toUpperCase().includes('CARD') || p.paymentMethod?.toUpperCase().includes('POS')))
       .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [payments]);
+  }, [branchPayments]);
 
   const cashTotal = useMemo(() => {
-    return payments
+    return branchPayments
       .filter((p) => p.status === 'SUCCESS' && p.paymentMethod?.toUpperCase().includes('CASH'))
       .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [payments]);
+  }, [branchPayments]);
 
   const walletTotal = useMemo(() => {
-    return payments
+    return branchPayments
       .filter((p) => p.status === 'SUCCESS' && p.paymentMethod?.toUpperCase().includes('WALLET'))
       .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [payments]);
+  }, [branchPayments]);
 
   const paymentBreakdown = useMemo(() => {
     const total = upiTotal + cardTotal + cashTotal + walletTotal;
@@ -1383,7 +1431,7 @@ export const CafeDashboard: React.FC = () => {
               placeholder="e.g. Priya Sharma"
               value={reserveForm.guestName}
               onChange={(e) => {
-                const val = e.target.value;
+                const val = e.target.value.replace(/[^a-zA-Z\s]/g, '');
                 setReserveForm({ ...reserveForm, guestName: val });
                 if (reserveTouched.guestName) validateReserveField('guestName', val);
               }}

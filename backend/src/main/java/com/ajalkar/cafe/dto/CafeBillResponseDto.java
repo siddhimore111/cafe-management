@@ -19,6 +19,7 @@ import java.util.List;
 public class CafeBillResponseDto {
     private String id;
     private Long businessId;
+    private Long branchId;
     private String billNumber;
     private Long orderId;
     private String orderNumber;

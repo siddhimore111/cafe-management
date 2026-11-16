@@ -80,6 +80,12 @@ public class CafeReportsServiceImpl implements CafeReportsService {
     @Override
     @Transactional(readOnly = true)
     public CafeAnalyticsResponseDto getAnalytics(Long businessId, String dateFilter, String startDateStr, String endDateStr) {
+        return getAnalytics(businessId, null, dateFilter, startDateStr, endDateStr);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CafeAnalyticsResponseDto getAnalytics(Long businessId, Long branchId, String dateFilter, String startDateStr, String endDateStr) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
         LocalDate start = LocalDate.now();
         LocalDate end = LocalDate.now();
@@ -116,7 +122,10 @@ public class CafeReportsServiceImpl implements CafeReportsService {
         final LocalDate finalEnd = end;
 
         // 1. Successful payments in date range
-        List<CafePayment> payments = paymentRepository.findByBusinessId(bId).stream()
+        List<CafePayment> rawPayments = (branchId != null)
+                ? paymentRepository.findByBusinessIdAndBranchId(bId, branchId)
+                : paymentRepository.findByBusinessId(bId);
+        List<CafePayment> payments = rawPayments.stream()
                 .filter(p -> "SUCCESS".equalsIgnoreCase(p.getStatus()))
                 .filter(p -> {
                     LocalDateTime dt = p.getCompletedAt() != null ? p.getCompletedAt() : p.getCreatedAt();
@@ -132,7 +141,10 @@ public class CafeReportsServiceImpl implements CafeReportsService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         // 2. Orders in date range
-        List<CafeOrder> allOrders = orderRepository.findByBusinessId(bId).stream()
+        List<CafeOrder> rawOrders = (branchId != null)
+                ? orderRepository.findByBusinessIdAndBranchId(bId, branchId)
+                : orderRepository.findByBusinessId(bId);
+        List<CafeOrder> allOrders = rawOrders.stream()
                 .filter(o -> {
                     if (o.getCreatedAt() == null) return false;
                     LocalDate d = o.getCreatedAt().toLocalDate();

@@ -118,6 +118,11 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  useEffect(() => {
+    if (searchParams.get('deactivated') === 'true') {
+      showToast('error', 'This branch outlet has been deactivated by administration. Session terminated.');
+    }
+  }, [searchParams]);
   const [loading, setLoading] = useState(false);
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
@@ -189,8 +194,9 @@ export const LoginPage: React.FC = () => {
       }
     } catch (err: any) {
       setPassword('');
-      setPasswordError('Invalid credentials');
-      showToast('error', 'Invalid credentials');
+      const msg = err?.message || err?.response?.data?.message || 'Invalid credentials';
+      setPasswordError(msg);
+      showToast('error', msg);
     } finally {
       setLoading(false);
     }
@@ -217,6 +223,33 @@ export const LoginPage: React.FC = () => {
           boxShadow: 'var(--shadow-md, 0 4px 12px rgba(15, 15, 15, 0.07))',
         }}
       >
+        {searchParams.get('deactivated') === 'true' && (
+          <div
+            style={{
+              backgroundColor: '#FEF2F2',
+              border: '1px solid #FCA5A5',
+              borderRadius: '8px',
+              padding: '12px 14px',
+              marginBottom: '20px',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '10px',
+              color: '#991B1B',
+            }}
+          >
+            <span style={{ fontSize: '1.25rem', lineHeight: 1 }}>⚠️</span>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>
+                {searchParams.get('branch')
+                  ? `शाखा "${searchParams.get('branch')}" निष्क्रिय करण्यात आली आहे`
+                  : 'शाखा आउटलेट निष्क्रिय करण्यात आले आहे (Branch Deactivated)'}
+              </div>
+              <div style={{ fontSize: '0.78rem', color: '#B91C1C', marginTop: '3px', lineHeight: 1.4 }}>
+                ही शाखा ॲडमिनद्वारे निष्क्रिय (deactivated) करण्यात आली आहे. या शाखेचे सत्र समाप्त केले असून लॉगिन करण्याची परवानगी नाही.
+              </div>
+            </div>
+          </div>
+        )}
         {/* Segmented Auth Navigation Tabs */}
         <div
           style={{
@@ -563,7 +596,7 @@ export const LoginPage: React.FC = () => {
         {/* Back Link to Welcome */}
         <div style={{ textAlign: 'center', marginTop: '14px' }}>
           <Link to="/get-started?step=1" style={{ color: 'var(--text-secondary, #787774)', fontSize: '0.84rem', textDecoration: 'none', fontWeight: 600 }}>
-            ← Back to Business Selection
+            â† Back to Business Selection
           </Link>
         </div>
       </div>

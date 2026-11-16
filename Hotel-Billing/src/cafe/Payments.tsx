@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { cafeService } from '../services/cafeService';
 import { CafePayment, CafeBill, CafeSettingsConfig } from '../types';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 import { Modal } from '../common/Modal';
 import {
   CreditCard,
@@ -68,6 +69,12 @@ export const Payments: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { showToast } = useToast();
   const { language, t: dict } = useCafeLanguage();
+  const { user, selectedBranchId } = useAuth();
+  const effectiveBranchId = useMemo(() => {
+    if (selectedBranchId != null) return Number(selectedBranchId);
+    if (user?.branchId != null) return Number(user.branchId);
+    return 1;
+  }, [user?.branchId, selectedBranchId]);
 
   const [payments, setPayments] = useState<CafePayment[]>([]);
   const [bills, setBills] = useState<CafeBill[]>([]);
@@ -77,6 +84,8 @@ export const Payments: React.FC = () => {
   const isRefreshingRef = React.useRef(false);
   const [backendConnected, setBackendConnected] = useState(true);
   const [backendError, setBackendError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<PaymentTab>('PENDING');
+  const hasUserSelectedTab = useRef(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPaymentMethods, setSelectedPaymentMethods] = useState<string[]>(['ALL']);
   const [discountFilter, setDiscountFilter] = useState<'ALL' | 'WITH_DISCOUNT' | 'NO_DISCOUNT'>('ALL');
@@ -91,7 +100,7 @@ export const Payments: React.FC = () => {
   // Collect Payment Modal
   const [isCollectModalOpen, setIsCollectModalOpen] = useState(false);
   const [selectedBillToPay, setSelectedBillToPay] = useState<CafeBill | null>(null);
-  const [selectedMethod, setSelectedMethod] = useState<string>('CASH');
+  const [selectedMethod, setSelectedMethod] = useState<string>('UPI');
   const [transactionRef, setTransactionRef] = useState('');
   const [paymentNotes, setPaymentNotes] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -134,8 +143,8 @@ export const Payments: React.FC = () => {
   const loadData = async (): Promise<boolean> => {
     try {
       const [payList, billList, sett] = await Promise.all([
-        cafeService.getPayments(),
-        cafeService.getBills(),
+        cafeService.getPayments(undefined, effectiveBranchId),
+        cafeService.getBills(undefined, effectiveBranchId),
         cafeService.getSettings(),
       ]);
       setPayments(Array.isArray(payList) ? payList : []);
@@ -180,6 +189,7 @@ export const Payments: React.FC = () => {
     if (isRefreshing || isRefreshingRef.current) return;
     isRefreshingRef.current = true;
     setIsRefreshing(true);
+    hasUserSelectedTab.current = false;
     try {
       const ok = await loadData();
       if (ok) {
@@ -316,8 +326,9 @@ export const Payments: React.FC = () => {
     setPaymentNotes('');
     setPaymentFormErrors({});
 
-    const firstMethod = availablePaymentMethods[0]?.id || 'CASH';
-    setSelectedMethod(firstMethod);
+    const upiMethod = availablePaymentMethods.find(m => m.id?.toUpperCase() === 'UPI')?.id;
+    const defaultMethod = upiMethod || availablePaymentMethods[0]?.id || 'UPI';
+    setSelectedMethod(defaultMethod);
     setIsCollectModalOpen(true);
   };
 
@@ -410,6 +421,9 @@ export const Payments: React.FC = () => {
       window.dispatchEvent(new Event('cafe_data_updated'));
 
       await loadData();
+      if (pendingBills.length <= 1 && activeTab === 'PENDING') {
+        setActiveTab('ALL');
+      }
     } catch (err: any) {
       showToast('error', err?.message || 'Payment processing failed');
     } finally {
@@ -936,9 +950,9 @@ export const Payments: React.FC = () => {
 
   // Helper: check if date falls in selected filter
   const isDateInFilter = (dateString?: string): boolean => {
-    if (!dateString) return false;
+    if (!dateString) return true;
     const date = new Date(dateString);
-    if (isNaN(date.getTime())) return false;
+    if (isNaN(date.getTime())) return true;
 
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1010,6 +1024,7 @@ export const Payments: React.FC = () => {
     return bills.filter((b) => {
       const isPending = b.status === 'BILL_REQUESTED' || (b.status as string) === 'PENDING';
       if (!isPending) return false;
+      if (dateFilter === 'TODAY' || dateFilter === 'ALL') return true;
       return isDateInFilter(b.createdAt);
     });
   }, [bills, dateFilter]);
@@ -1020,6 +1035,34 @@ export const Payments: React.FC = () => {
 
   const animatedTotalCollected = useCountUp(totalCollected, 750);
   const animatedPendingAmount = useCountUp(pendingAmount, 700);
+
+  // Auto-default: Fix pending bills as default if pending bills exist; if not pending then open all bills
+  useEffect(() => {
+    if (!loading) {
+      if (pendingBills.length > 0) {
+        if (!hasUserSelectedTab.current) {
+          setActiveTab('PENDING');
+        }
+      } else {
+        // If bills are NOT pending and user hasn't chosen a tab, open all bills
+        if (!hasUserSelectedTab.current) {
+          setActiveTab('ALL');
+        }
+      }
+    }
+  }, [loading, pendingBills.length]);
+
+  const displayedPendingBills = useMemo(() => {
+    if (!searchQuery.trim()) return pendingBills;
+    const q = searchQuery.toLowerCase();
+    return pendingBills.filter(
+      (b) =>
+        b.billNumber?.toLowerCase().includes(q) ||
+        b.orderNumber?.toLowerCase().includes(q) ||
+        (b.tableNumber && b.tableNumber.toLowerCase().includes(q)) ||
+        (b.customerName && b.customerName.toLowerCase().includes(q))
+    );
+  }, [pendingBills, searchQuery]);
 
   const billMap = useMemo(() => {
     const map = new Map<string, CafeBill>();
@@ -1111,6 +1154,10 @@ export const Payments: React.FC = () => {
           (p.notes && p.notes.toLowerCase().includes(q))
       );
     }
+
+
+
+
     return list;
   }, [dateFilteredPayments, isMethodFilterActive, selectedPaymentMethods, discountFilter, searchQuery, billMap]);
 
@@ -1120,7 +1167,7 @@ export const Payments: React.FC = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedPaymentMethods, discountFilter, searchQuery, payments]);
+  }, [selectedPaymentMethods, discountFilter, searchQuery, payments, activeTab]);
 
   const totalPages = Math.max(1, Math.ceil(filteredPayments.length / pageSize));
   const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
@@ -1294,6 +1341,11 @@ export const Payments: React.FC = () => {
       {/* 2. KPI Metrics Cards */}
       <CafeStatGrid minWidth="280px">
         <CafeStatCard
+          style={{ cursor: 'pointer' }}
+          onClick={() => {
+            hasUserSelectedTab.current = true;
+            setActiveTab('COMPLETED');
+          }}
           label={dict.payments.totalCollections}
           value={`₹${animatedTotalCollected.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           variant="green"
@@ -1309,6 +1361,11 @@ export const Payments: React.FC = () => {
         />
 
         <CafeStatCard
+          style={{ cursor: 'pointer' }}
+          onClick={() => {
+            hasUserSelectedTab.current = true;
+            setActiveTab('PENDING');
+          }}
           label={dict.payments.dueCreditLedger}
           value={`₹${animatedPendingAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           variant="amber"
@@ -1331,70 +1388,158 @@ export const Payments: React.FC = () => {
         />
       </CafeStatGrid>
 
-      {/* 3. Unpaid Bills Queue if any */}
-      {pendingBills.length > 0 && (
-        <div key={`queue-${dateFilter}`} className="payments-queue-card animate-fade-slide-up">
-          <div className="payments-queue-header">
-            <h3 className="payments-queue-title">
-              <span>Unpaid Bills Queue ({pendingBills.length})</span>
-            </h3>
-            <span style={{ fontSize: '0.80rem', color: 'var(--apple-text-secondary)' }}>
-              Click Collect to finalize payment and generate invoice
-            </span>
-          </div>
+      {/* 3. Navigation Tabs: Pending Bills vs All Bills vs Completed */}
+      <div className="payments-tabs-bar animate-fade-slide-up">
+        <button
+          type="button"
+          onClick={() => {
+            hasUserSelectedTab.current = true;
+            setActiveTab('PENDING');
+          }}
+          className={`payments-tab-btn ${activeTab === 'PENDING' ? 'payments-tab-btn--active payments-tab-btn--pending' : ''}`}
+          title="View pending guest bills awaiting settlement"
+        >
+          <Clock size={15} />
+          <span>Pending Bills</span>
+          <span className={`payments-tab-badge ${activeTab === 'PENDING' ? 'payments-tab-badge--active' : 'payments-tab-badge--pending'}`}>
+            {pendingBills.length}
+          </span>
+        </button>
 
-          <div className="payments-queue-grid">
-            {pendingBills.map((b) => (
-              <div key={b.id} className="payments-bill-tile">
-                <div>
-                  <div className="payments-bill-tile__top">
-                    <span className="payments-bill-tile__number">{b.billNumber}</span>
-                    <span className="payments-bill-tile__badge">
-                      {b.tableNumber ? `Table ${b.tableNumber}` : b.orderType || 'Counter'}
-                    </span>
-                  </div>
-                  <div className="payments-bill-tile__meta">
-                    Order #{b.orderNumber} • {b.items.length} items
-                  </div>
-                  <div className="payments-bill-tile__amount">
-                    ₹{b.grandTotal.toFixed(2)}
-                  </div>
-                </div>
+        <button
+          type="button"
+          onClick={() => {
+            hasUserSelectedTab.current = true;
+            setActiveTab('ALL');
+          }}
+          className={`payments-tab-btn ${activeTab === 'ALL' ? 'payments-tab-btn--active' : ''}`}
+          title="View all bills and transactions"
+        >
+          <FileText size={15} />
+          <span>All Bills & Transactions</span>
+          <span className={`payments-tab-badge ${activeTab === 'ALL' ? 'payments-tab-badge--active' : ''}`}>
+            {dateFilteredPayments.length + pendingBills.length}
+          </span>
+        </button>
 
-                <div className="payments-bill-tile__actions">
-                  <button
-                    onClick={() => openCollectModal(b)}
-                    className="cafe-btn cafe-btn--pos cafe-btn--sm"
-                    style={{ flex: 1 }}
-                  >
-                    Collect Payment
-                  </button>
-                  <button
-                    onClick={() => viewReceiptForBill(b)}
-                    className="cafe-btn cafe-btn--outline cafe-btn--sm"
-                    title="Preview Invoice"
-                  >
-                    <FileText size={14} />
-                  </button>
-                  <button
-                    onClick={async () => {
-                      showToast('info', `Generating PDF for ${b.billNumber}...`);
-                      await shareBillReceiptPdf(b, null, settings);
-                    }}
-                    className="cafe-btn cafe-btn--outline cafe-btn--sm"
-                    title="Share Invoice (PDF)"
-                  >
-                    <Share2 size={14} />
-                  </button>
-                </div>
+        <button
+          type="button"
+          onClick={() => {
+            hasUserSelectedTab.current = true;
+            setActiveTab('COMPLETED');
+          }}
+          className={`payments-tab-btn ${activeTab === 'COMPLETED' ? 'payments-tab-btn--active payments-tab-btn--completed' : ''}`}
+          title="View settled and completed payments"
+        >
+          <CheckCircle size={15} />
+          <span>Completed / Settled</span>
+          <span className={`payments-tab-badge ${activeTab === 'COMPLETED' ? 'payments-tab-badge--active' : 'payments-tab-badge--success'}`}>
+            {todaySuccessfulPayments.length}
+          </span>
+        </button>
+      </div>
+
+      {/* 4. Unpaid Bills Queue (Shown when on PENDING tab or when on ALL tab with pending bills) */}
+      {(activeTab === 'PENDING' || (activeTab === 'ALL' && pendingBills.length > 0)) && (
+        pendingBills.length > 0 ? (
+          <div key={`queue-${dateFilter}`} className="payments-queue-card animate-fade-slide-up">
+            <div className="payments-queue-header">
+              <div>
+                <h3 className="payments-queue-title">
+                  <span>Unpaid Bills Queue ({displayedPendingBills.length})</span>
+                </h3>
+                <span style={{ fontSize: '0.80rem', color: 'var(--apple-text-secondary)' }}>
+                  Click Collect to finalize payment and generate invoice
+                </span>
               </div>
-            ))}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <CafeSearchBar
+                  placeholder="Filter pending bills..."
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  maxWidth="260px"
+                />
+              </div>
+            </div>
+
+            <div className="payments-queue-grid">
+              {displayedPendingBills.map((b) => (
+                <div key={b.id} className="payments-bill-tile">
+                  <div>
+                    <div className="payments-bill-tile__top">
+                      <span className="payments-bill-tile__number">{b.billNumber}</span>
+                      <span className="payments-bill-tile__badge">
+                        {b.tableNumber ? `Table ${b.tableNumber}` : b.orderType || 'Counter'}
+                      </span>
+                    </div>
+                    <div className="payments-bill-tile__meta">
+                      Order #{b.orderNumber} • {b.items.length} items
+                    </div>
+                    <div className="payments-bill-tile__amount">
+                      ₹{b.grandTotal.toFixed(2)}
+                    </div>
+                  </div>
+
+                  <div className="payments-bill-tile__actions">
+                    <button
+                      onClick={() => openCollectModal(b)}
+                      className="cafe-btn cafe-btn--pos cafe-btn--sm"
+                      style={{ flex: 1 }}
+                    >
+                      Collect Payment
+                    </button>
+                    <button
+                      onClick={() => viewReceiptForBill(b)}
+                      className="cafe-btn cafe-btn--outline cafe-btn--sm"
+                      title="Preview Invoice"
+                    >
+                      <FileText size={14} />
+                    </button>
+                    <button
+                      onClick={async () => {
+                        showToast('info', `Generating PDF for ${b.billNumber}...`);
+                        await shareBillReceiptPdf(b, null, settings);
+                      }}
+                      className="cafe-btn cafe-btn--outline cafe-btn--sm"
+                      title="Share Invoice (PDF)"
+                    >
+                      <Share2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        ) : activeTab === 'PENDING' ? (
+          <div className="payments-queue-card animate-fade-slide-up" style={{ textAlign: 'center', padding: '48px 24px' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '56px', height: '56px', borderRadius: '50%', background: '#EDF3EC', marginBottom: '14px' }}>
+              <CheckCircle size={28} color="#2A6836" />
+            </div>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 750, margin: '0 0 6px 0', color: 'var(--apple-text-primary)' }}>
+              No Pending Bills
+            </h3>
+            <p style={{ fontSize: '0.86rem', color: 'var(--apple-text-secondary)', margin: '0 0 16px 0', maxWidth: '440px', marginLeft: 'auto', marginRight: 'auto' }}>
+              All guest orders and bills for this period are settled. You're completely up to date!
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                hasUserSelectedTab.current = true;
+                setActiveTab('ALL');
+              }}
+              className="cafe-btn cafe-btn--primary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', margin: '0 auto' }}
+            >
+              <FileText size={15} />
+              <span>Open All Bills & Transactions</span>
+            </button>
+          </div>
+        ) : null
       )}
 
-      {/* 4. Main Payment History Table */}
-      <div key={`table-${dateFilter}-${searchQuery ? 's' : 'a'}-${selectedPaymentMethods.join('-')}-${discountFilter}-${currentPage}`} className="payments-table-card animate-fade-slide-up">
+      {/* 5. Main Payment History Table (Shown when on ALL or COMPLETED tab) */}
+      {(activeTab === 'ALL' || activeTab === 'COMPLETED') && (
+        <div key={`table-${dateFilter}-${searchQuery ? 's' : 'a'}-${selectedPaymentMethods.join('-')}-${discountFilter}-${currentPage}`} className="payments-table-card animate-fade-slide-up">
         {/* Controls Bar: Search Bar on Left, Filters on Right */}
         <div className="payments-toolbar">
           {/* Left Side: Search Bar */}
@@ -1680,6 +1825,7 @@ export const Payments: React.FC = () => {
           ]}
         />
       </div>
+      )}
 
       {/* COLLECT PAYMENT MODAL */}
       <Modal

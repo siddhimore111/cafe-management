@@ -14,6 +14,8 @@ import {
   Building2,
   ShieldCheck,
   Search,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 
 export const BranchManagementModule: React.FC = () => {
@@ -28,6 +30,9 @@ export const BranchManagementModule: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [branchToDelete, setBranchToDelete] = useState<CafeBranch | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [form, setForm] = useState<CreateBranchRequest>({
     branchName: '',
     branchCode: '',
@@ -100,6 +105,34 @@ export const BranchManagementModule: React.FC = () => {
       await loadBranches();
     } catch (err) {
       console.error('Error toggling branch status', err);
+    }
+  };
+
+  const handleDeleteClick = (branch: CafeBranch) => {
+    if (branch.id === 1 || branch.branchCode === 'HQ-01') {
+      alert('The primary headquarters branch (HQ-01) cannot be deleted.');
+      return;
+    }
+    if (branches.length <= 1) {
+      alert('Cannot delete the only remaining branch.');
+      return;
+    }
+    setDeleteError('');
+    setBranchToDelete(branch);
+  };
+
+  const executeDeleteBranch = async () => {
+    if (!branchToDelete) return;
+    try {
+      setDeleting(true);
+      setDeleteError('');
+      await branchService.deleteBranch(branchToDelete.id, businessId);
+      setBranches((prev) => prev.filter((b) => b.id !== branchToDelete.id));
+      setBranchToDelete(null);
+    } catch (err: any) {
+      setDeleteError(err.response?.data?.message || err.message || 'Failed to delete branch');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -210,26 +243,52 @@ export const BranchManagementModule: React.FC = () => {
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleToggleStatus(branch)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        padding: '4px 10px',
-                        borderRadius: '20px',
-                        border: 'none',
-                        cursor: 'pointer',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        backgroundColor: isActive ? '#EDF5EE' : '#F3F4F6',
-                        color: isActive ? '#218653' : '#6B7280',
-                      }}
-                    >
-                      {isActive ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
-                      <span>{branch.status}</span>
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStatus(branch)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          padding: '4px 10px',
+                          borderRadius: '20px',
+                          border: 'none',
+                          cursor: 'pointer',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          backgroundColor: isActive ? '#EDF5EE' : '#F3F4F6',
+                          color: isActive ? '#218653' : '#6B7280',
+                        }}
+                      >
+                        {isActive ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
+                        <span>{branch.status}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteClick(branch)}
+                        disabled={branch.id === 1 || branch.branchCode === 'HQ-01'}
+                        title={branch.id === 1 || branch.branchCode === 'HQ-01' ? 'Primary HQ branch cannot be deleted' : 'Delete branch'}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          padding: '4px 8px',
+                          borderRadius: '8px',
+                          border: '1px solid #FECACA',
+                          cursor: (branch.id === 1 || branch.branchCode === 'HQ-01') ? 'not-allowed' : 'pointer',
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          backgroundColor: '#FEF2F2',
+                          color: (branch.id === 1 || branch.branchCode === 'HQ-01') ? '#94A3B8' : '#DC2626',
+                          opacity: (branch.id === 1 || branch.branchCode === 'HQ-01') ? 0.45 : 1,
+                        }}
+                      >
+                        <Trash2 size={12} />
+                        <span>Delete</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.84rem', color: '#7B6252' }}>
@@ -415,6 +474,52 @@ export const BranchManagementModule: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Branch Confirmation Modal */}
+      {branchToDelete && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(51, 34, 24, 0.45)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999 }}>
+          <div style={{ background: '#FFFFFF', borderRadius: '16px', width: '92%', maxWidth: '440px', padding: '24px 28px', boxShadow: '0 12px 32px rgba(51, 34, 24, 0.18)', border: '1px solid #EEDFCF' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', marginBottom: '16px' }}>
+              <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#FEF2F2', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#DC2626', flexShrink: 0 }}>
+                <Trash2 size={20} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#332218' }}>
+                  Delete Outlet "{branchToDelete.branchName}"?
+                </h3>
+                <p style={{ margin: '6px 0 0', fontSize: '0.84rem', color: '#7B6252', lineHeight: 1.45 }}>
+                  Are you sure you want to permanently delete this branch? All counter login credentials and outlet configurations will be removed.
+                </p>
+                {deleteError && (
+                  <div style={{ marginTop: '10px', padding: '8px 12px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', fontSize: '0.8rem', color: '#DC2626' }}>
+                    {deleteError}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px' }}>
+              <button
+                type="button"
+                onClick={() => setBranchToDelete(null)}
+                disabled={deleting}
+                style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #D8C4B4', background: '#FFFFFF', color: '#332218', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={executeDeleteBranch}
+                disabled={deleting}
+                style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: '#DC2626', color: '#FFFFFF', fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Trash2 size={14} />
+                <span>{deleting ? 'Deleting...' : 'Delete Branch'}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

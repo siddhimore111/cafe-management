@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { cafeService } from '../services/cafeService';
 import { CafeKOT, CafeOrder, CafeSettingsConfig, CafePayment, CafeBill, CafeTable } from '../types';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 import { useTenant } from '../hooks/useTenant';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -43,6 +44,12 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { language, t: dict } = useCafeLanguage();
+  const { user, selectedBranchId } = useAuth();
+  const effectiveBranchId = useMemo(() => {
+    if (selectedBranchId != null) return Number(selectedBranchId);
+    if (user?.branchId != null) return Number(user.branchId);
+    return 1;
+  }, [user?.branchId, selectedBranchId]);
 
   const [tables, setTables] = useState<CafeTable[]>([]);
   const [kots, setKots] = useState<CafeKOT[]>([]);
@@ -122,11 +129,11 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
   const loadData = async (): Promise<boolean> => {
     try {
       const [tableList, kotList, orderList, paymentList, billList, settingsData] = await Promise.all([
-        cafeService.getTables(businessId).catch(() => []),
-        cafeService.getKOTs(),
-        cafeService.getOrders(businessId),
-        cafeService.getPayments().catch(() => []),
-        cafeService.getBills().catch(() => []),
+        cafeService.getTables(businessId, undefined, effectiveBranchId).catch(() => []),
+        cafeService.getKOTs(undefined, effectiveBranchId),
+        cafeService.getOrders(businessId, undefined, effectiveBranchId),
+        cafeService.getPayments(undefined, effectiveBranchId).catch(() => []),
+        cafeService.getBills(undefined, effectiveBranchId).catch(() => []),
         cafeService.getSettings(),
       ]);
 

@@ -12,6 +12,7 @@ public interface CafeBillService {
     CafeBill payBill(String billId, PaymentMethod method);
     List<CafeBill> getAllBills(String status);
     List<CafeBill> getAllBills(Long businessId, String status);
+    List<CafeBill> getAllBills(Long businessId, Long branchId, String status);
     CafeBill getBillById(String billId);
     CafeBill getBillByOrderId(Long orderId);
     CafeBill applyDiscount(String billId, java.math.BigDecimal discountAmount, String discountReason);

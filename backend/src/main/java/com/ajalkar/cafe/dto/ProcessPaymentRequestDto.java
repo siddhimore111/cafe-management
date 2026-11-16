@@ -34,5 +34,6 @@ public class ProcessPaymentRequestDto {
     private String discountReason;
     private String idempotencyKey;
     private Long businessId;
+    private Long branchId;
     private Boolean autoFreeTable;
 }

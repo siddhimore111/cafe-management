@@ -1,4 +1,7 @@
 backend/target/
+backend/data/
+*.mv.db
+*.lock.db
 Hotel-Billing/dist/
 Hotel-Billing/node_modules/
 cafe-mobile-app/node_modules/

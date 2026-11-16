@@ -18,4 +18,19 @@ export const branchService = {
     });
     return res.data;
   },
+
+  updateBranch: async (branchId: number, data: Partial<CreateBranchRequest>, businessId = 1): Promise<ApiResponse<CafeBranch>> => {
+    const res = await api.put(`/owner/branches/${branchId}`, data, { params: { businessId } });
+    return res.data;
+  },
+
+  getBranchStatus: async (branchId: number, businessId = 1): Promise<ApiResponse<CafeBranch>> => {
+    const res = await api.get(`/cafe/branches/status/${branchId}`, { params: { businessId } });
+    return res.data;
+  },
+
+  deleteBranch: async (branchId: number, businessId = 1): Promise<ApiResponse<void>> => {
+    const res = await api.delete(`/owner/branches/${branchId}`, { params: { businessId } });
+    return res.data;
+  },
 };

@@ -1,0 +1,4 @@
+-- V22: ADD ADMIN CREDENTIALS COLUMNS TO CAFE_BRANCHES
+
+ALTER TABLE cafe_branches ADD admin_username VARCHAR(100);
+ALTER TABLE cafe_branches ADD admin_password VARCHAR(255);

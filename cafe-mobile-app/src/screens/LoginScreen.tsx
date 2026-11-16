@@ -14,7 +14,14 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
 import { Feather } from '@expo/vector-icons';
-import { DEFAULT_SERVER_IP, APP_STORAGE_KEYS } from '../config/api';
+import {
+  DEFAULT_SERVER_IP,
+  APP_STORAGE_KEYS,
+  STALE_SERVER_IPS,
+  getDefaultHost,
+  setCachedServerUrl,
+  getServerUrl,
+} from '../config/api';
 import { toast } from '../services/cafeToastService';
 import { isValidIpOrHost } from '../utils/validation';
 
@@ -154,9 +161,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
 
   useEffect(() => {
     AsyncStorage.getItem(APP_STORAGE_KEYS.SERVER_IP).then((ip) => {
-      if (ip) {
+      if (ip && !STALE_SERVER_IPS.has(ip)) {
         setServerIp(ip);
         setNewIpInput(ip);
+      } else {
+        const defaultHost = getDefaultHost();
+        setServerIp(defaultHost);
+        setNewIpInput(defaultHost);
+        AsyncStorage.setItem(APP_STORAGE_KEYS.SERVER_IP, defaultHost);
       }
     });
 
@@ -185,11 +197,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
       return;
     }
     if (!isValidIpOrHost(clean)) {
-      toast.warning('Invalid format. Enter a valid IP (e.g. 192.168.1.79)');
+      toast.warning('Invalid format. Enter a valid IP (e.g. 192.168.1.55)');
       return;
     }
 
     await AsyncStorage.setItem(APP_STORAGE_KEYS.SERVER_IP, clean);
+    setCachedServerUrl(null);
+    await getServerUrl(true);
     setServerIp(clean);
     setServerModalVisible(false);
     toast.saved(`Server IP set to ${clean}:8080`);
@@ -232,9 +246,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
         setPasswordError('Invalid credentials');
         toast.warning('Invalid credentials or server unavailable.');
       }
-    } catch {
-      setPasswordError('Invalid credentials');
-      toast.warning('Could not authenticate. Check network connection.');
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Could not authenticate. Check network connection.';
+      setPasswordError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -556,7 +571,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                   activeOpacity={0.7}
                 >
                   <Text style={styles.backSelectionText}>
-                    ← Back to Business Selection
+                    â† Back to Business Selection
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -683,7 +698,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                 style={styles.modalInput}
                 value={newIpInput}
                 onChangeText={setNewIpInput}
-                placeholder="e.g. 192.168.1.79"
+                placeholder="e.g. 192.168.1.55"
                 placeholderTextColor="#94A3B8"
                 keyboardType="numeric"
                 autoCapitalize="none"

@@ -10,6 +10,7 @@ public interface CafeOrderService {
     CafeOrder placeOrder(CafeOrder order, Integer guests);
     CafeOrder updateOrderStatus(Long orderId, String status);
     List<CafeOrder> getAllOrders(Long businessId, String status, Long tableId);
+    List<CafeOrder> getAllOrders(Long businessId, Long branchId, String status, Long tableId);
     CafeOrder getOrderById(Long orderId);
     CafeOrder getOrderByTableId(Long tableId, String tableNumber);
     CafeOrder addRoundToOrder(Long orderId, List<CafeOrderItem> newItems);

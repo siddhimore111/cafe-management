@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/cafe/reports")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'BRANCH_STAFF', 'CASHIER')")
 public class CafeReportsController {
 
     private final CafeReportsService reportsService;
@@ -19,19 +19,21 @@ public class CafeReportsController {
     @GetMapping("/analytics")
     public ResponseEntity<CafeAnalyticsResponseDto> getAnalytics(
             @RequestParam(required = false) Long businessId,
+            @RequestParam(required = false) Long branchId,
             @RequestParam(required = false, defaultValue = "Today") String dateFilter,
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
-        return ResponseEntity.ok(reportsService.getAnalytics(businessId, dateFilter, startDate, endDate));
+        return ResponseEntity.ok(reportsService.getAnalytics(businessId, branchId, dateFilter, startDate, endDate));
     }
 
     @GetMapping("/summary")
     public ResponseEntity<CafeAnalyticsResponseDto> getSummary(
             @RequestParam(required = false) Long businessId,
+            @RequestParam(required = false) Long branchId,
             @RequestParam(required = false, defaultValue = "Today") String dateFilter,
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
-        return ResponseEntity.ok(reportsService.getAnalytics(businessId, dateFilter, startDate, endDate));
+        return ResponseEntity.ok(reportsService.getAnalytics(businessId, branchId, dateFilter, startDate, endDate));
     }
 
     @GetMapping("/z-report")

@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:cafedb;DB_CLOSE_DELAY=-1;MODE=MSSQLServer
+    url: jdbc:h2:file:./data/cafedb;DB_CLOSE_DELAY=-1;MODE=MSSQLServer;AUTO_SERVER=TRUE
     username: sa
     password: 
     driver-class-name: org.h2.Driver
@@ -23,7 +23,7 @@ spring:
       path: /h2-console
 
 app:
-  seed-demo-data: true
+  seed-demo-data: false
 
 
 security:

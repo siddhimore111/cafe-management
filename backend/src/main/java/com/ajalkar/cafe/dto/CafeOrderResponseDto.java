@@ -20,6 +20,7 @@ import java.util.List;
 public class CafeOrderResponseDto {
     private Long id;
     private Long businessId;
+    private Long branchId;
     private Long tableId;
     private String tableNumber;
     private String orderNumber;

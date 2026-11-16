@@ -30,6 +30,8 @@ export interface CafeBranch {
   managerName?: string;
   status: 'ACTIVE' | 'INACTIVE';
   createdAt?: string;
+  adminUsername?: string;
+  adminPassword?: string;
 }
 
 export interface CreateBranchRequest {
@@ -236,6 +238,7 @@ export interface CafeHsnCode {
 export interface CafeTable {
   id: number;
   businessId: number;
+  branchId?: number | null;
   tableNumber: string;
   seatingCapacity: number;
   status: 'AVAILABLE' | 'OCCUPIED' | 'BILLING' | 'CLEANING' | 'OUT_OF_SERVICE' | 'RESERVED' | string;
@@ -821,134 +824,6 @@ export interface DashboardStats {
   todayCafeSales: number;
 
   revenueByIndustry: IndustryRevenue[];
-}
-
-export interface CafeSupplier {
-  id: number;
-  businessId?: number;
-  name: string;
-  contact?: string;
-  phone?: string;
-  email?: string;
-  category?: string;
-  gstin?: string;
-  state?: string;
-  stateCode?: string;
-  address?: string;
-  status?: 'Active' | 'Inactive' | string;
-}
-
-export interface CafePurchaseOrderItem {
-  id: number;
-  name: string;
-  unit: string;
-  qty: number;
-  rate: number;
-  tax: number;
-  discount: number;
-  amount: number;
-}
-
-export interface CafePurchaseOrder {
-  id: number;
-  businessId?: number;
-  poNumber: string;
-  supplier: string;
-  orderDate: string;
-  expectedDelivery?: string;
-  status: 'Pending' | 'Approved' | 'Received' | 'Cancelled' | string;
-  totalAmount: number;
-  taxAmount: number;
-  discountAmount: number;
-  notes?: string;
-  items: CafePurchaseOrderItem[];
-}
-
-export interface CafeGoodsReceiptItem {
-  id: number;
-  name: string;
-  orderedQty: number;
-  receivedQty: number;
-  unit: string;
-  acceptedQty: number;
-  rejectedQty: number;
-  condition: string;
-}
-
-export interface CafeGoodsReceipt {
-  id: number;
-  businessId?: number;
-  grnNumber: string;
-  poNumber: string;
-  supplier: string;
-  receivedDate: string;
-  grnDate?: string;
-  challanNumber?: string;
-  receivedBy?: string;
-  qualityStatus: 'Approved' | 'Partial' | 'Rejected' | string;
-  status?: string;
-  totalReceivedAmount: number;
-  notes?: string;
-  items: CafeGoodsReceiptItem[];
-}
-
-export interface CafeSupplierInvoice {
-  id: number;
-  businessId?: number;
-  invoiceNumber: string;
-  grnNumber?: string;
-  poNumber?: string;
-  supplier: string;
-  supplierGstin?: string;
-  invoiceDate: string;
-  dueDate?: string;
-  taxableAmount?: number;
-  taxRate?: number;
-  cgstAmount?: number;
-  sgstAmount?: number;
-  igstAmount?: number;
-  totalAmount: number;
-  paidAmount: number;
-  balanceDue: number;
-  paymentStatus: 'Paid' | 'Partial' | 'Unpaid' | string;
-  itcEligibility?: 'ELIGIBLE' | 'INELIGIBLE_17_5' | 'INELIGIBLE_OTHER' | string;
-  itcStatus?: 'CLAIMED' | 'REVERSED' | 'PENDING' | string;
-  gstr2bMatchStatus?: 'MATCHED' | 'MISMATCH' | 'NOT_IN_2B' | 'PENDING' | string;
-  placeOfSupply?: string;
-}
-
-export interface CafePurchaseReturnItem {
-  id: number;
-  name: string;
-  qty: number;
-  unit: string;
-  rate: number;
-  amount: number;
-}
-
-export interface CafePurchaseReturn {
-  id: number;
-  businessId?: number;
-  returnNumber: string;
-  grnNumber?: string;
-  supplier: string;
-  returnDate: string;
-  reason?: string;
-  creditAmount: number;
-  status: 'Credit Note Received' | 'Pending' | string;
-  items: CafePurchaseReturnItem[];
-}
-
-export interface CafePurchaseSummary {
-  totalSuppliers: number;
-  totalPurchaseOrders: number;
-  pendingPurchaseOrders: number;
-  totalGoodsReceipts: number;
-  totalInvoices: number;
-  totalSpend: number;
-  totalCleared: number;
-  outstandingLiabilities: number;
-  totalCreditsClaimed: number;
 }
 
 /* --- GST Reports Types --- */

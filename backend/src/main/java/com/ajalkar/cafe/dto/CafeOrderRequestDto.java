@@ -8,6 +8,7 @@ import com.ajalkar.cafe.entity.enums.PaymentMethod;
 @Data
 public class CafeOrderRequestDto {
     private Long businessId;
+    private Long branchId;
     private Long tableId;
     private String tableNumber;
     private OrderType orderType;

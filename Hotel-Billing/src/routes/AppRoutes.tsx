@@ -19,7 +19,6 @@ import { OwnerDashboard } from '../owner/OwnerDashboard';
 import { BranchManagementModule } from '../owner/BranchManagementModule';
 import { BranchSalesModule } from '../owner/BranchSalesModule';
 import { ProfitAnalysisModule } from '../owner/ProfitAnalysisModule';
-import { BranchStaffModule } from '../owner/BranchStaffModule';
 import { BillingPerformanceModule } from '../owner/BillingPerformanceModule';
 import { OwnerReportsModule } from '../owner/OwnerReportsModule';
 import { OwnerSettingsModule } from '../owner/OwnerSettingsModule';
@@ -42,7 +41,6 @@ import { Payments as CafePayments } from '../cafe/Payments';
 import CafeSettings from '../cafe/CafeSettings';
 import CafeReports from '../cafe/CafeReports';
 import { CafeGstReportsSection } from '../cafe/CafeGstReportsSection';
-import { PurchaseDashboard as CafePurchaseDashboard } from '../cafe/PurchaseDashboard';
 
 // Shared Business Hub Modules
 import { BillingModule } from '../billing/BillingModule';
@@ -108,13 +106,14 @@ export const AppRoutes: React.FC = () => {
           </OwnerGuard>
         }
       >
+        <Route path="/owner" element={<OwnerDashboard />} />
         <Route path="/owner/dashboard" element={<OwnerDashboard />} />
+        <Route path="/owner/overview" element={<OwnerDashboard />} />
         <Route path="/owner/branches" element={<BranchManagementModule />} />
-        <Route path="/owner/sales" element={<BranchSalesModule />} />
-        <Route path="/owner/profit-analysis" element={<ProfitAnalysisModule />} />
-        <Route path="/owner/staff" element={<BranchStaffModule />} />
+        <Route path="/owner/sales" element={<Navigate to="/owner/reports" replace />} />
+        <Route path="/owner/profit-analysis" element={<Navigate to="/owner/reports" replace />} />
         <Route path="/owner/reports" element={<OwnerReportsModule />} />
-        <Route path="/owner/billing-performance" element={<BillingPerformanceModule />} />
+        <Route path="/owner/billing-performance" element={<Navigate to="/owner/reports" replace />} />
         <Route path="/owner/settings" element={<OwnerSettingsModule />} />
       </Route>
 
@@ -146,15 +145,6 @@ export const AppRoutes: React.FC = () => {
           element={
             <IndustryGuard requiredIndustry="HOTEL">
               <Tables />
-            </IndustryGuard>
-          }
-        />
-        {/* 7. Staff Management */}
-        <Route
-          path="/hotel/staff"
-          element={
-            <IndustryGuard requiredIndustry="HOTEL">
-              <BranchStaffModule />
             </IndustryGuard>
           }
         />
@@ -314,14 +304,6 @@ export const AppRoutes: React.FC = () => {
           element={
             <IndustryGuard requiredIndustry="CAFE">
               <CafeSettings />
-            </IndustryGuard>
-          }
-        />
-        <Route
-          path="/cafe/purchase"
-          element={
-            <IndustryGuard requiredIndustry="CAFE">
-              <CafePurchaseDashboard />
             </IndustryGuard>
           }
         />

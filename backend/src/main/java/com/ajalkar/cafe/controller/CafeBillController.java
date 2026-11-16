@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @RestController
 @RequestMapping("/api/cafe/bills")
-@PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'CASHIER')")
+@PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'BRANCH_STAFF', 'CASHIER', 'WAITER')")
 public class CafeBillController {
 
     private final CafeBillService billService;
@@ -64,9 +64,10 @@ public class CafeBillController {
     @GetMapping
     public ResponseEntity<List<CafeBillResponseDto>> getAllBills(
             @RequestParam(required = false) Long businessId,
+            @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) String status) {
         Long bId = SecurityUtils.validateAndGetBusinessId(businessId);
-        List<CafeBill> bills = billService.getAllBills(bId, status);
+        List<CafeBill> bills = billService.getAllBills(bId, branchId, status);
         if (bills == null || bills.isEmpty()) {
             return ResponseEntity.ok(Collections.emptyList());
         }

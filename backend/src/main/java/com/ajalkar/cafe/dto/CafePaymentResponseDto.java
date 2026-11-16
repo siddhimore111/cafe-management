@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 public class CafePaymentResponseDto {
     private String id;
     private Long businessId;
+    private Long branchId;
     private String paymentId;
     private String billId;
     private String billNumber;

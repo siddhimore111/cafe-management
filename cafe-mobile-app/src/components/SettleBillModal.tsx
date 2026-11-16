@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View,
@@ -15,10 +15,11 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { CafeBill, CafeSettingsConfig, CafePaymentMethodConfig, PaymentMethod } from '../types';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
-import { billService, paymentService, tableService } from '../services/cafeApi';
+import { billService, paymentService, tableService, orderService } from '../services/cafeApi';
 import { GsapPressable } from './GsapScreenWrapper';
 import { thermalPrinterManager } from '../services/thermalPrinterManager';
 import { toast } from '../services/cafeToastService';
+import { useAuth } from '../context/AuthContext';
 
 interface SettleBillModalProps {
   visible: boolean;
@@ -57,13 +58,14 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
   onSuccess,
   onPrint,
 }) => {
+  const { user, selectedBranchId } = useAuth();
   // Discount State
   const [discountType, setDiscountType] = useState<'PERCENT' | 'FLAT'>('PERCENT');
   const [discountValue, setDiscountValue] = useState<string>('');
   const [discountReason, setDiscountReason] = useState<string>('');
 
-  // Payment Method State
-  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('CASH');
+  // Payment Method State (UPI as default)
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('UPI');
   const [cashTendered, setCashTendered] = useState<string>('');
   const [transactionRef, setTransactionRef] = useState<string>('');
   const [paymentNotes, setPaymentNotes] = useState<string>('');
@@ -74,6 +76,46 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
   // Printing state
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
+
+  // Ordered Menu Items state (Web-parity)
+  const [billItems, setBillItems] = useState<any[]>(bill?.items || []);
+
+  useEffect(() => {
+    if (bill) {
+      if (Array.isArray(bill.items) && bill.items.length > 0) {
+        setBillItems(bill.items);
+      } else {
+        const orderId = bill.orderId;
+        const tableId = bill.tableId;
+        const tableNumber = bill.tableNumber;
+
+        if (orderId) {
+          orderService
+            .getOrders(businessId || 1)
+            .then((orders) => {
+              const matched = orders.find(
+                (o) => o.id === Number(orderId) || o.orderNumber === bill.orderNumber
+              );
+              if (matched && Array.isArray(matched.items) && matched.items.length > 0) {
+                setBillItems(matched.items);
+              }
+            })
+            .catch(() => null);
+        } else if (tableId || tableNumber) {
+          orderService
+            .getOrderByTable(tableId ? Number(tableId) : undefined, tableNumber || undefined)
+            .then((ord) => {
+              if (ord && Array.isArray(ord.items) && ord.items.length > 0) {
+                setBillItems(ord.items);
+              }
+            })
+            .catch(() => null);
+        }
+      }
+    } else {
+      setBillItems([]);
+    }
+  }, [bill, businessId]);
 
   // Reset or initialize when bill opens
   useEffect(() => {
@@ -89,7 +131,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
         setDiscountValue('');
       }
       setDiscountReason(bill.discountReason || '');
-      setSelectedMethod('CASH');
+      setSelectedMethod('UPI');
       setTransactionRef('');
       setPaymentNotes(bill.notes || '');
       setValidationError('');
@@ -111,7 +153,16 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
       };
     }
 
-    const subtotal = bill.subtotal || 0;
+    let subtotal = Number(bill.subtotal || 0);
+    if (subtotal <= 0 && billItems.length > 0) {
+      subtotal = billItems.reduce(
+        (acc, it) =>
+          acc +
+          (Number(it.totalPrice) ||
+            Number(it.quantity || 1) * Number(it.unitPrice || it.price || 0)),
+        0
+      );
+    }
     let discAmount = 0;
     const numVal = parseFloat(discountValue) || 0;
 
@@ -146,7 +197,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
       roundOff: rOff,
       grandTotal: gTotal,
     };
-  }, [bill, discountType, discountValue, settings]);
+  }, [bill, discountType, discountValue, settings, billItems]);
 
   const [localPaymentMethods, setLocalPaymentMethods] = useState<CafePaymentMethodConfig[]>([]);
 
@@ -238,15 +289,22 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
     ];
   }, [effectiveMethodItems, settings?.paymentMethods, settings?.onlinePaymentMethods]);
 
-  // Auto-select first available method if selectedMethod is not available
+  // Auto-select UPI by default, or fallback to first available method
   useEffect(() => {
     if (availableMethods.length > 0) {
       const isAvailable = availableMethods.some((m) => m.id === selectedMethod);
       if (!isAvailable) {
-        setSelectedMethod(availableMethods[0].id as PaymentMethod);
+        const upi = availableMethods.find(
+          (m) => m.id === 'UPI' || m.id.toUpperCase().includes('UPI')
+        );
+        if (upi) {
+          setSelectedMethod(upi.id as PaymentMethod);
+        } else {
+          setSelectedMethod(availableMethods[0].id as PaymentMethod);
+        }
       }
     }
-  }, [availableMethods]);
+  }, [availableMethods, selectedMethod]);
 
   const activeMethodObj = useMemo(() => {
     return availableMethods.find((m) => m.id === selectedMethod) || availableMethods[0];
@@ -285,7 +343,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
     if (isCash) {
       const tendered = parseFloat(cashTendered) || 0;
       if (tendered < computed.grandTotal) {
-        setValidationError(`Cash received (₹${tendered}) cannot be less than Grand Total (₹${computed.grandTotal}).`);
+        setValidationError(`Cash received (â‚¹${tendered}) cannot be less than Grand Total (â‚¹${computed.grandTotal}).`);
         return;
       }
     }
@@ -298,7 +356,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
         return;
       }
       if (discountType === 'FLAT' && (dNum < 0 || dNum > computed.subtotal)) {
-        setValidationError(`Flat discount cannot exceed subtotal (₹${computed.subtotal.toFixed(2)}).`);
+        setValidationError(`Flat discount cannot exceed subtotal (â‚¹${computed.subtotal.toFixed(2)}).`);
         return;
       }
     }
@@ -327,8 +385,10 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
       // 1. Process payment with full payload
       try {
+        const effBranchId = (bill as any)?.branchId || (user as any)?.branchId || selectedBranchId || 1;
         await paymentService.processPayment({
           businessId,
+          branchId: effBranchId,
           orderId: bill.orderId,
           billId: activeBillId,
           amount: computed.grandTotal,
@@ -339,6 +399,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
           discountAmount: computed.discountAmount,
           discountPercentage: discountType === 'PERCENT' ? parseFloat(discountValue) || undefined : undefined,
           discountReason: discountReason.trim() || undefined,
+          autoFreeTable: true,
         });
       } catch (payErr) {
         console.warn('processPayment fallback to payBill:', payErr);
@@ -346,8 +407,26 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
       }
 
       // 2. Free up table if occupied
-      if (bill.tableId) {
-        await tableService.freeTable(bill.tableId).catch(() => null);
+      try {
+        if (bill.tableId) {
+          await tableService.freeTable(bill.tableId);
+        }
+        if (bill.tableNumber) {
+          await tableService.freeTableByNumber(bill.tableNumber, businessId);
+        }
+        const instantTables = tableService.getInstantTables(businessId);
+        const matchingTable = instantTables.find(
+          (t) =>
+            (bill.tableId && t.id === Number(bill.tableId)) ||
+            (bill.tableNumber && t.tableNumber?.toUpperCase() === bill.tableNumber?.toUpperCase()) ||
+            (bill.orderNumber && t.currentOrderNumber === bill.orderNumber) ||
+            (bill.orderId && t.currentOrderId === Number(bill.orderId))
+        );
+        if (matchingTable) {
+          await tableService.freeTable(matchingTable.id);
+        }
+      } catch (tableErr) {
+        console.warn('Error freeing table after settlement:', tableErr);
       }
 
       const settledBillRecord: CafeBill = {
@@ -455,10 +534,10 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
           <View style={styles.header}>
             <View>
               <Text style={styles.headerTitle}>
-                Settle Bill · {bill.tableNumber ? `Table ${bill.tableNumber}` : bill.orderType || 'Order'}
+                Settle Bill Â· {bill.tableNumber ? `Table ${bill.tableNumber}` : bill.orderType || 'Order'}
               </Text>
               <Text style={styles.headerSubtitle}>
-                Invoice {bill.billNumber} • Order #{bill.orderNumber}
+                Invoice {bill.billNumber} â€¢ Order #{bill.orderNumber}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -469,39 +548,101 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
             {/* Bill Summary Banner */}
             <View style={styles.summaryBanner}>
+              {/* Invoice & Order Header Row */}
+              <View style={styles.summaryHeaderRow}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Feather name="file-text" size={14} color="#5C4A3C" />
+                  <Text style={styles.summaryInvoiceText}>
+                    Invoice {bill.billNumber || bill.id}
+                  </Text>
+                </View>
+                <Text style={styles.summaryOrderText}>
+                  Order #{bill.orderNumber || bill.orderId}
+                </Text>
+              </View>
+
+              {/* Ordered Menu Items List (Web-parity) */}
+              {billItems.length > 0 ? (
+                <View style={styles.billItemsBox}>
+                  <View style={styles.billItemsHeader}>
+                    <Text style={styles.billItemsHeading}>
+                      Ordered Items ({billItems.length})
+                    </Text>
+                    <Text style={styles.billItemsHeadingAmt}>Price</Text>
+                  </View>
+                  <View style={styles.billItemsList}>
+                    {billItems.map((item, idx) => {
+                      const qty = item.quantity || 1;
+                      const price = Number(
+                        item.totalPrice ??
+                          (item.unitPrice
+                            ? item.unitPrice * qty
+                            : item.price
+                            ? item.price * qty
+                            : 0)
+                      );
+                      const name = item.itemName || item.name || 'Menu Item';
+                      const variant = item.variant ? ` (${item.variant})` : '';
+
+                      return (
+                        <View
+                          key={item.id ? `bi_${item.id}_${idx}` : `item_${idx}`}
+                          style={styles.billItemRow}
+                        >
+                          <View style={{ flex: 1, paddingRight: 8 }}>
+                            <Text style={styles.billItemName} numberOfLines={1}>
+                              <Text style={styles.billItemQty}>{qty}Ã—</Text> {name}
+                              {variant}
+                            </Text>
+                            {item.specialInstructions || item.notes ? (
+                              <Text style={styles.billItemNotes} numberOfLines={1}>
+                                â€¢ {item.specialInstructions || item.notes}
+                              </Text>
+                            ) : null}
+                          </View>
+                          <Text style={styles.billItemPrice}>â‚¹{price.toFixed(2)}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
+
               <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>Subtotal ({bill.items?.length || 1} items):</Text>
-                <Text style={styles.summaryVal}>₹{computed.subtotal.toFixed(2)}</Text>
+                <Text style={styles.summaryLabel}>
+                  Subtotal ({billItems.length > 0 ? billItems.length : (bill.items?.length || 1)} items):
+                </Text>
+                <Text style={styles.summaryVal}>â‚¹{computed.subtotal.toFixed(2)}</Text>
               </View>
 
               {computed.discountAmount > 0 ? (
                 <View style={[styles.summaryRow, { marginTop: 4 }]}>
                   <Text style={styles.discountLabel}>
                     Discount {discountType === 'PERCENT' ? `(${discountValue}%)` : '(Flat)'}
-                    {discountReason ? ` · ${discountReason}` : ''}:
+                    {discountReason ? ` Â· ${discountReason}` : ''}:
                   </Text>
-                  <Text style={styles.discountVal}>- ₹{computed.discountAmount.toFixed(2)}</Text>
+                  <Text style={styles.discountVal}>- â‚¹{computed.discountAmount.toFixed(2)}</Text>
                 </View>
               ) : null}
 
               {computed.discountAmount > 0 ? (
                 <View style={[styles.summaryRow, { marginTop: 2 }]}>
                   <Text style={styles.taxableLabel}>Net Taxable Base:</Text>
-                  <Text style={styles.taxableVal}>₹{computed.taxable.toFixed(2)}</Text>
+                  <Text style={styles.taxableVal}>â‚¹{computed.taxable.toFixed(2)}</Text>
                 </View>
               ) : null}
 
               {computed.gstRate > 0 ? (
                 <View style={[styles.summaryRow, { marginTop: 4 }]}>
                   <Text style={styles.summarySubLabel}>GST ({computed.gstRate}%):</Text>
-                  <Text style={styles.summarySubVal}>₹{computed.gstAmount.toFixed(2)}</Text>
+                  <Text style={styles.summarySubVal}>â‚¹{computed.gstAmount.toFixed(2)}</Text>
                 </View>
               ) : null}
 
               {computed.serviceChargeAmount > 0 ? (
                 <View style={[styles.summaryRow, { marginTop: 4 }]}>
                   <Text style={styles.summarySubLabel}>Service Charge ({computed.serviceChargeRate}%):</Text>
-                  <Text style={styles.summarySubVal}>₹{computed.serviceChargeAmount.toFixed(2)}</Text>
+                  <Text style={styles.summarySubVal}>â‚¹{computed.serviceChargeAmount.toFixed(2)}</Text>
                 </View>
               ) : null}
 
@@ -509,7 +650,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                 <View style={[styles.summaryRow, { marginTop: 4 }]}>
                   <Text style={styles.summarySubLabel}>Round-Off:</Text>
                   <Text style={styles.summarySubVal}>
-                    {computed.roundOff >= 0 ? '+' : ''}₹{computed.roundOff.toFixed(2)}
+                    {computed.roundOff >= 0 ? '+' : ''}â‚¹{computed.roundOff.toFixed(2)}
                   </Text>
                 </View>
               ) : null}
@@ -518,7 +659,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
               <View style={styles.grandTotalRow}>
                 <Text style={styles.grandTotalLabel}>Grand Total Due:</Text>
-                <Text style={styles.grandTotalVal}>₹{computed.grandTotal.toFixed(2)}</Text>
+                <Text style={styles.grandTotalVal}>â‚¹{computed.grandTotal.toFixed(2)}</Text>
               </View>
             </View>
 
@@ -531,7 +672,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                 </View>
                 {computed.discountAmount > 0 ? (
                   <View style={styles.savedBadge}>
-                    <Text style={styles.savedBadgeText}>- ₹{computed.discountAmount.toFixed(2)} Saved</Text>
+                    <Text style={styles.savedBadgeText}>- â‚¹{computed.discountAmount.toFixed(2)} Saved</Text>
                   </View>
                 ) : null}
               </View>
@@ -551,12 +692,12 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                     style={[styles.modeBtn, discountType === 'FLAT' && styles.modeBtnActive]}
                     onPress={() => setDiscountType('FLAT')}
                   >
-                    <Text style={[styles.modeBtnText, discountType === 'FLAT' && styles.modeBtnTextActive]}>₹ Flat</Text>
+                    <Text style={[styles.modeBtnText, discountType === 'FLAT' && styles.modeBtnTextActive]}>â‚¹ Flat</Text>
                   </TouchableOpacity>
                 </View>
 
                 <View style={styles.valueInputWrap}>
-                  <Text style={styles.valuePrefix}>{discountType === 'PERCENT' ? '%' : '₹'}</Text>
+                  <Text style={styles.valuePrefix}>{discountType === 'PERCENT' ? '%' : 'â‚¹'}</Text>
                   <TextInput
                     style={styles.valueInput}
                     keyboardType="numeric"
@@ -580,7 +721,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                       onPress={() => setDiscountValue(String(val))}
                     >
                       <Text style={[styles.presetBtnText, isSelected && styles.presetBtnTextActive]}>
-                        {discountType === 'PERCENT' ? `${val}%` : `₹${val}`}
+                        {discountType === 'PERCENT' ? `${val}%` : `â‚¹${val}`}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -642,7 +783,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
             {/* Contextual Input Based on Method */}
             {isCash ? (
               <View style={styles.cashContextBox}>
-                <Text style={styles.cashBoxLabel}>Cash Received (₹)</Text>
+                <Text style={styles.cashBoxLabel}>Cash Received (â‚¹)</Text>
                 <TextInput
                   style={styles.cashInput}
                   keyboardType="numeric"
@@ -668,7 +809,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                         style={styles.quickCashBtn}
                         onPress={() => setCashTendered(String(val))}
                       >
-                        <Text style={styles.quickCashBtnText}>₹{val}</Text>
+                        <Text style={styles.quickCashBtnText}>â‚¹{val}</Text>
                       </TouchableOpacity>
                     ))}
                 </View>
@@ -676,7 +817,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                 {/* Change Return */}
                 <View style={styles.changeReturnRow}>
                   <Text style={styles.changeReturnLabel}>Change to Return:</Text>
-                  <Text style={styles.changeReturnVal}>₹{Math.round(changeReturn)}</Text>
+                  <Text style={styles.changeReturnVal}>â‚¹{Math.round(changeReturn)}</Text>
                 </View>
               </View>
             ) : isUpi ? (
@@ -760,7 +901,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                 <>
                   <Feather name="check-circle" size={16} color="#FFFFFF" />
                   <Text style={styles.confirmBtnText}>
-                    Confirm & Settle (₹{computed.grandTotal})
+                    Confirm & Settle (â‚¹{computed.grandTotal})
                   </Text>
                 </>
               )}
@@ -825,6 +966,82 @@ const styles = StyleSheet.create({
     padding: 14,
     borderWidth: 1,
     borderColor: '#E6D7C8',
+  },
+  summaryHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E6D7C8',
+    paddingBottom: 8,
+  },
+  summaryInvoiceText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#332218',
+  },
+  summaryOrderText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#7A6B60',
+  },
+  billItemsBox: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#E6D7C8',
+  },
+  billItemsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F2ECE4',
+    paddingBottom: 4,
+  },
+  billItemsHeading: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#7A6B60',
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  billItemsHeadingAmt: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#7A6B60',
+    textTransform: 'uppercase',
+  },
+  billItemsList: {
+    gap: 5,
+  },
+  billItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  billItemName: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#332218',
+  },
+  billItemQty: {
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
+  billItemNotes: {
+    fontSize: 10,
+    color: '#8A7B70',
+    marginTop: 1,
+  },
+  billItemPrice: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#332218',
   },
   summaryRow: {
     flexDirection: 'row',

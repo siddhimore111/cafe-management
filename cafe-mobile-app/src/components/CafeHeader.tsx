@@ -8,7 +8,7 @@ import { useDrawer } from '../context/DrawerContext';
 
 interface HeaderProps {
   title: string;
-  subtitle?: string;
+  subtitle?: string | React.ReactNode;
   rightAction?: React.ReactNode;
   onBack?: () => void;
   showMenu?: boolean;
@@ -86,9 +86,13 @@ export const CafeHeader: React.FC<HeaderProps> = ({
           {title}
         </Text>
         {subtitle ? (
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {subtitle}
-          </Text>
+          typeof subtitle === 'string' ? (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : (
+            subtitle
+          )
         ) : null}
       </View>
 

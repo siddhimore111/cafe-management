@@ -25,10 +25,11 @@ public class CafeOrderController {
     @GetMapping
     public ResponseEntity<List<CafeOrderResponseDto>> getOrders(
             @RequestParam(required = false) Long businessId,
+            @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long tableId) {
         Long bId = SecurityUtils.validateAndGetBusinessId(businessId);
-        return ResponseEntity.ok(orderService.getAllOrders(bId, status, tableId)
+        return ResponseEntity.ok(orderService.getAllOrders(bId, branchId, status, tableId)
                 .stream().map(CafeMapper::mapToOrderDto).collect(Collectors.toList()));
     }
 
@@ -64,6 +65,7 @@ public class CafeOrderController {
         Long bId = SecurityUtils.validateAndGetBusinessId(request.getBusinessId());
         CafeOrder order = new CafeOrder();
         order.setBusinessId(bId);
+        order.setBranchId(request.getBranchId() != null ? request.getBranchId() : 1L);
         order.setTableId(request.getTableId());
         order.setTableNumber(request.getTableNumber());
         order.setOrderType(request.getOrderType());

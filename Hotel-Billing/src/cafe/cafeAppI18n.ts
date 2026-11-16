@@ -84,9 +84,6 @@ export interface CafeAppDictionary {
     recentOrdersTitle: string;
     recentOrdersSubtitle: string;
     openPosLink: string;
-    procurementTitle: string;
-    procurementSubtitle: string;
-    purchaseHubLink: string;
     noOrdersYet: string;
     noKotsYet: string;
     orderTypeDineIn: string;
@@ -286,65 +283,6 @@ export interface CafeAppDictionary {
     printReceiptAction: string;
     noPaymentsFound: string;
   };
-  purchase: {
-    title: string;
-    subtitle: string;
-    filterToday: string;
-    filterYesterday: string;
-    filterLast7Days: string;
-    filterThisMonth: string;
-    filterAllTime: string;
-    filterCustom: string;
-    tabOverview: string;
-    tabOrders: string;
-    tabHistory: string;
-    tabGrn: string;
-    tabInvoices: string;
-    tabReturns: string;
-    tabSuppliers: string;
-    tabReports: string;
-    totalPurchases: string;
-    periodSpend: string;
-    pendingPOs: string;
-    inwardGrns: string;
-    outstandingLiabilities: string;
-    syncBtn: string;
-    exportAuditBtn: string;
-    newPoBtn: string;
-    newGrnBtn: string;
-    inwardGrnBtn?: string;
-    noRecordsFound: string;
-    switchToMonth: string;
-    viewAllTime: string;
-    hubTitle: string;
-    hubSubtitle: string;
-    activeSuppliersCount: string;
-    savedReceiptsCount: string;
-    createPurchaseOrder: string;
-    createPoDesc: string;
-    supplierDirectory: string;
-    registeredVendorsCount: string;
-    itemsHistoryReceipts: string;
-    itemsHistoryDesc: string;
-    quickSuppliers: string;
-    quickSuppliersSubtitle: string;
-    manageAllSuppliers: string;
-    recentOrders: string;
-    ordersRecorded: string;
-    viewAllOrders: string;
-    poDetails: string;
-    rawMaterials: string;
-    ordersPlaced: string;
-    ordersCompleted: string;
-    manageBtn: string;
-    viewBtn: string;
-    supplierLabel: string;
-    supplierPhoneLabel: string;
-    poNumberLabel: string;
-    orderDateLabel: string;
-    expectedDeliveryLabel: string;
-    notesLabel: string;
-  };
   menu: {
     title: string;
     subtitle: string;
@@ -355,6 +293,11 @@ export interface CafeAppDictionary {
   reports: {
     title: string;
     subtitle: string;
+    filterToday: string;
+    filterYesterday: string;
+    filterLast7Days: string;
+    filterThisMonth: string;
+    filterCustom: string;
     tabOverview: string;
     tabChannels: string;
     tabTenders: string;
@@ -459,9 +402,6 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       recentOrdersTitle: 'Recent Completed Orders',
       recentOrdersSubtitle: 'Latest settled dining and takeaway transactions',
       openPosLink: 'Launch Live POS',
-      procurementTitle: 'Procurement & Purchase Status',
-      procurementSubtitle: 'Vendor inventory supplies, inward GRNs and invoices',
-      purchaseHubLink: 'Purchase Hub',
       noOrdersYet: 'No completed orders registered today.',
       noKotsYet: 'Kitchen queue is currently empty. All orders fulfilled!',
       orderTypeDineIn: 'Dine-In',
@@ -682,65 +622,6 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       printReceiptAction: 'Print Slip',
       noPaymentsFound: 'No payment records match the current filter.',
     },
-    purchase: {
-      title: 'Purchase Management Hub',
-      subtitle: 'Procurement orders, goods inward, vendor invoices, and spend analytics',
-      filterToday: 'Today',
-      filterYesterday: 'Yesterday',
-      filterLast7Days: 'Last 7 Days',
-      filterThisMonth: 'This Month',
-      filterAllTime: 'All Time',
-      filterCustom: 'Custom Range',
-      tabOverview: 'Purchase Overview',
-      tabOrders: 'Purchase Orders',
-      tabHistory: 'Items History',
-      tabGrn: 'Goods Receipt (GRN)',
-      tabInvoices: 'Invoices & Payments',
-      tabReturns: 'Purchase Returns',
-      tabSuppliers: 'Suppliers',
-      tabReports: 'Procurement Reports',
-      totalPurchases: 'Total Purchases',
-      periodSpend: 'Period Spend',
-      pendingPOs: 'Pending Orders',
-      inwardGrns: 'Inward GRNs',
-      outstandingLiabilities: 'Outstanding Liabilities',
-      syncBtn: 'Sync Backend',
-      exportAuditBtn: 'Export Audit',
-      newPoBtn: '+ New PO',
-      newGrnBtn: '+ Inward GRN',
-      inwardGrnBtn: '+ Inward GRN',
-      noRecordsFound: 'No procurement records found for the selected period.',
-      switchToMonth: 'Switch to This Month',
-      viewAllTime: 'View All Time',
-      hubTitle: 'Purchase & Vendor Supply Hub',
-      hubSubtitle: 'Procurement orders, goods inward, vendor invoices, and spend analytics',
-      activeSuppliersCount: 'Active Suppliers',
-      savedReceiptsCount: 'Saved Receipts',
-      createPurchaseOrder: 'Create Purchase Order',
-      createPoDesc: 'Add items & share PDF invoice',
-      supplierDirectory: 'Supplier Directory',
-      registeredVendorsCount: 'registered vendors',
-      itemsHistoryReceipts: 'Items History & Receipts',
-      itemsHistoryDesc: 'View past receipts & bills',
-      quickSuppliers: 'Quick Supplier Directory',
-      quickSuppliersSubtitle: '1-click to start a new order for daily supplies',
-      manageAllSuppliers: 'Manage All Suppliers',
-      recentOrders: 'Recent Purchase Orders',
-      ordersRecorded: 'orders recorded',
-      viewAllOrders: 'View All Orders',
-      poDetails: 'PO Details',
-      rawMaterials: 'Raw Materials & Items',
-      ordersPlaced: 'orders placed',
-      ordersCompleted: 'orders completed',
-      manageBtn: 'Manage',
-      viewBtn: 'View',
-      supplierLabel: 'Supplier',
-      supplierPhoneLabel: 'Supplier WhatsApp No.',
-      poNumberLabel: 'PO Number',
-      orderDateLabel: 'Order Date',
-      expectedDeliveryLabel: 'Expected Delivery Date',
-      notesLabel: 'Order Notes & Instructions',
-    },
     menu: {
       title: 'Cafe Menu & Catalog Management',
       subtitle: 'Configure menu recipes, categories, selling prices, and live POS item variants & customizations.',
@@ -751,6 +632,11 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
     reports: {
       title: 'Cafe Reports & Analytics',
       subtitle: 'Detailed revenue, order volumes, payment tenders, and menu analytics',
+      filterToday: 'Today',
+      filterYesterday: 'Yesterday',
+      filterLast7Days: 'Last 7 Days',
+      filterThisMonth: 'This Month',
+      filterCustom: 'Custom Range',
       tabOverview: 'Overview',
       tabChannels: 'Order Channels',
       tabTenders: 'Payment Tenders',
@@ -854,9 +740,6 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       recentOrdersTitle: 'हाल के पूर्ण ऑर्डर्स',
       recentOrdersSubtitle: 'डाइन-इन एवं टेकअवे के नवीनतम पूर्ण लेन-देन',
       openPosLink: 'लाइव POS शुरू करें',
-      procurementTitle: 'सामग्री खरीद एवं सप्लायर स्थिति',
-      procurementSubtitle: 'विक्रेता खरीद ऑर्डर्स, माल आवक (GRN) एवं बिल',
-      purchaseHubLink: 'खरीद हब पर जाएं',
       noOrdersYet: 'आज अभी तक कोई ऑर्डर पूर्ण नहीं हुआ है।',
       noKotsYet: 'किचन कतार पूरी तरह खाली है। सभी ऑर्डर तैयार हैं!',
       orderTypeDineIn: 'डाइन-इन',
@@ -1069,65 +952,6 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       printReceiptAction: 'रसीद प्रिंट',
       noPaymentsFound: 'फ़िल्टर के अनुसार कोई भुगतान रिकॉर्ड नहीं मिला।',
     },
-    purchase: {
-      title: 'खरीद एवं सामग्री प्रबंधन हब',
-      subtitle: 'खरीद ऑर्डर, माल आवक (GRN), विक्रेता बिल एवं खर्च विश्लेषण',
-      filterToday: 'आज',
-      filterYesterday: 'कल',
-      filterLast7Days: 'पिछले 7 दिन',
-      filterThisMonth: 'इस महीने',
-      filterAllTime: 'सभी समय',
-      filterCustom: 'कस्टम रेंज',
-      tabOverview: 'खरीद सारांश',
-      tabOrders: 'खरीद ऑर्डर (PO)',
-      tabHistory: 'आइटम इतिहास',
-      tabGrn: 'माल आवक (GRN)',
-      tabInvoices: 'बिल एवं भुगतान',
-      tabReturns: 'खरीद वापसी (डेबिट)',
-      tabSuppliers: 'विक्रेता सूची',
-      tabReports: 'खरीद रिपोर्ट',
-      totalPurchases: 'कुल खरीद व्यय',
-      periodSpend: 'अवधि व्यय',
-      pendingPOs: 'लंबित PO ऑर्डर्स',
-      inwardGrns: 'माल आवक पावत्या (GRN)',
-      outstandingLiabilities: 'लंबित देयताएं (उधार)',
-      syncBtn: 'सिंक करें',
-      exportAuditBtn: 'ऑडिट निर्यात',
-      newPoBtn: '+ नया PO',
-      newGrnBtn: '+ माल आवक GRN',
-      inwardGrnBtn: '+ माल आवक GRN',
-      noRecordsFound: 'चयनित अवधि के लिए कोई खरीद रिकॉर्ड नहीं मिला।',
-      switchToMonth: 'इस महीने पर जाएं',
-      viewAllTime: 'सभी समय देखें',
-      hubTitle: 'खरीद एवं विक्रेता आपूर्ति हब',
-      hubSubtitle: 'खरीद ऑर्डर, माल आवक, विक्रेता बिल एवं खर्च विश्लेषण',
-      activeSuppliersCount: 'सक्रिय विक्रेता',
-      savedReceiptsCount: 'सहेजी गई रसीदें',
-      createPurchaseOrder: 'खरीद ऑर्डर बनाएं',
-      createPoDesc: 'सामग्री जोड़ें और पीडीएफ साझा करें',
-      supplierDirectory: 'विक्रेता निर्देशिका',
-      registeredVendorsCount: 'पंजीकृत विक्रेता',
-      itemsHistoryReceipts: 'सामग्री इतिहास एवं रसीदें',
-      itemsHistoryDesc: 'पिछली रसीदें और बिल देखें',
-      quickSuppliers: 'त्वरित विक्रेता निर्देशिका',
-      quickSuppliersSubtitle: 'दैनिक आपूर्ति के लिए 1-क्लिक में ऑर्डर शुरू करें',
-      manageAllSuppliers: 'सभी विक्रेताओं का प्रबंधन',
-      recentOrders: 'हालिया खरीद ऑर्डर्स',
-      ordersRecorded: 'ऑर्डर दर्ज हैं',
-      viewAllOrders: 'सभी ऑर्डर्स देखें',
-      poDetails: 'PO विवरण',
-      rawMaterials: 'कच्चा माल एवं सामग्री',
-      ordersPlaced: 'ऑर्डर दिए गए',
-      ordersCompleted: 'ऑर्डर पूर्ण हुए',
-      manageBtn: 'प्रबंधित करें',
-      viewBtn: 'देखें',
-      supplierLabel: 'विक्रेता',
-      supplierPhoneLabel: 'विक्रेता व्हाट्सएप नं.',
-      poNumberLabel: 'PO नंबर',
-      orderDateLabel: 'ऑर्डर दिनांक',
-      expectedDeliveryLabel: 'अपेक्षित डिलीवरी दिनांक',
-      notesLabel: 'ऑर्डर टिप्पणियां',
-    },
     menu: {
       title: 'कैफे मेनू एवं कैटलॉग प्रबंधन',
       subtitle: 'मेनू रेसिपी, श्रेणियां, बिक्री मूल्य और लाइव पीओएस आइटम प्रकार कॉन्फ़िगर करें।',
@@ -1138,6 +962,11 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
     reports: {
       title: 'कैफे रिपोर्ट एवं विश्लेषण',
       subtitle: 'विस्तृत राजस्व, ऑर्डर संख्या, भुगतान साधन और मेनू विश्लेषण',
+      filterToday: 'आज',
+      filterYesterday: 'कल',
+      filterLast7Days: 'पिछले 7 दिन',
+      filterThisMonth: 'इस महीने',
+      filterCustom: 'कस्टम रेंज',
       tabOverview: 'विहंगावलोकन',
       tabChannels: 'डाइनिंग चैनल्स',
       tabTenders: 'भुगतान साधन',
@@ -1241,9 +1070,6 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       recentOrdersTitle: 'नुकत्याच पूर्ण झालेल्या ऑर्डर्स',
       recentOrdersSubtitle: 'डाइन-इन आणि पार्सलचे नवीनतम व्यवहार',
       openPosLink: 'लाइव्ह POS सुरू करा',
-      procurementTitle: 'साहित्य खरेदी व पुरवठादार स्थिती',
-      procurementSubtitle: 'खरेदी ऑर्डर्स, आवक पावती (GRN) आणि बिले',
-      purchaseHubLink: 'खरेदी हबकडे जा',
       noOrdersYet: 'आज अद्याप कोणतीही ऑर्डर पूर्ण झालेली नाही.',
       noKotsYet: 'किचन रांग रिकामी आहे. सर्व ऑर्डर्स पूर्ण झाल्या आहेत!',
       orderTypeDineIn: 'डाइन-इन',
@@ -1459,65 +1285,6 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       printReceiptAction: 'पावती प्रिंट',
       noPaymentsFound: 'सध्याच्या फिल्टरनुसार कोणतेही पेमेंट रेकॉर्ड सापडले नाही.',
     },
-    purchase: {
-      title: 'खरेदी व पुरवठा व्यवस्थापन हब',
-      subtitle: 'खरेदी ऑर्डर्स, माल आवक (GRN), पुरवठादार बिले व खर्च विश्लेषण',
-      filterToday: 'आज',
-      filterYesterday: 'काल',
-      filterLast7Days: 'मागील ७ दिवस',
-      filterThisMonth: 'या महिन्यात',
-      filterAllTime: 'सर्व वेळ',
-      filterCustom: 'सानुकूल तारीख',
-      tabOverview: 'खरेदी विहंगावलोकन',
-      tabOrders: 'खरेदी ऑर्डर्स (PO)',
-      tabHistory: 'वस्तू इतिहास',
-      tabGrn: 'माल आवक (GRN)',
-      tabInvoices: 'बिले व पेमेंट्स',
-      tabReturns: 'खरेदी परतावा (डेबिट)',
-      tabSuppliers: 'पुरवठादार यादी',
-      tabReports: 'खरेदी अहवाल',
-      totalPurchases: 'एकूण खरेदी खर्च',
-      periodSpend: 'कालावधी खर्च',
-      pendingPOs: 'प्रलंबित PO ऑर्डर्स',
-      inwardGrns: 'आवक पावत्या (GRN)',
-      outstandingLiabilities: 'प्रलंबित देणी (उधारी)',
-      syncBtn: 'सिंक करा',
-      exportAuditBtn: 'ऑडिट निर्यात',
-      newPoBtn: '+ नवीन PO',
-      newGrnBtn: '+ आवक GRN',
-      inwardGrnBtn: '+ आवक GRN',
-      noRecordsFound: 'निवडलेल्या कालावधीसाठी कोणतेही खरेदी रेकॉर्ड सापडले नाही.',
-      switchToMonth: 'या महिन्यावर जा',
-      viewAllTime: 'सर्व वेळ पहा',
-      hubTitle: 'खरेदी आणि पुरवठादार केंद्र',
-      hubSubtitle: 'खरेदी ऑर्डर्स, माल आवक, पुरवठादार बिले आणि खर्च विश्लेषण',
-      activeSuppliersCount: 'सक्रिय पुरवठादार',
-      savedReceiptsCount: 'जतन केलेल्या पावत्या',
-      createPurchaseOrder: 'खरेदी ऑर्डर तयार करा',
-      createPoDesc: 'वस्तू जोडा आणि पीडीएफ पावती शेअर करा',
-      supplierDirectory: 'पुरवठादार निर्देशिका',
-      registeredVendorsCount: 'नोंदणीकृत पुरवठादार',
-      itemsHistoryReceipts: 'वस्तू इतिहास आणि पावत्या',
-      itemsHistoryDesc: 'मागील पावत्या आणि बिले पहा',
-      quickSuppliers: 'जलद पुरवठादार निर्देशिका',
-      quickSuppliersSubtitle: 'दैनंदिन पुरवठ्यासाठी १-क्लिकमध्ये ऑर्डर सुरू करा',
-      manageAllSuppliers: 'सर्व पुरवठादार व्यवस्थापित करा',
-      recentOrders: 'अलीकडील खरेदी ऑर्डर्स',
-      ordersRecorded: 'ऑर्डर्स नोंदवल्या',
-      viewAllOrders: 'सर्व ऑर्डर्स पहा',
-      poDetails: 'PO तपशील',
-      rawMaterials: 'कच्चा माल आणि वस्तू',
-      ordersPlaced: 'ऑर्डर्स नोंदवल्या',
-      ordersCompleted: 'ऑर्डर्स पूर्ण झाल्या',
-      manageBtn: 'व्यवस्थापित करा',
-      viewBtn: 'पहा',
-      supplierLabel: 'पुरवठादार',
-      supplierPhoneLabel: 'पुरवठादार व्हॉट्सॲप क्र.',
-      poNumberLabel: 'PO क्रमांक',
-      orderDateLabel: 'ऑर्डर तारीख',
-      expectedDeliveryLabel: 'अपेक्षित डिलिव्हरी तारीख',
-      notesLabel: 'ऑर्डर नोंदी',
-    },
     menu: {
       title: 'कॅफे मेनू आणि कॅटलॉग व्यवस्थापन',
       subtitle: 'मेनू रेसिपी, वर्गवारी, विक्री दर आणि लाईव्ह POS आयटम प्रकार व्यवस्थापित करा.',
@@ -1528,6 +1295,11 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
     reports: {
       title: 'कॅफे अहवाल आणि विश्लेषण',
       subtitle: 'तपशीलवार महसूल, ऑर्डर संख्या, पेमेंट पद्धती आणि मेनू विश्लेषण',
+      filterToday: 'आज',
+      filterYesterday: 'काल',
+      filterLast7Days: 'मागील ७ दिवस',
+      filterThisMonth: 'या महिन्यात',
+      filterCustom: 'कस्टम श्रेणी',
       tabOverview: 'विहंगावलोकन',
       tabChannels: 'ऑर्डर वाहिन्या',
       tabTenders: 'पेमेंट पद्धती',

@@ -211,6 +211,7 @@
               border-color 0.22s ease !important;
   box-sizing: border-box;
   position: relative;
+  z-index: 1;
   outline: none;
   font-family: inherit;
   animation: cafeFadeSlideUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -220,6 +221,7 @@
   transform: translateY(-3px);
   box-shadow: 0 10px 24px rgba(51, 34, 24, 0.09), 0 2px 6px rgba(51, 34, 24, 0.04) !important;
   border-color: #DEC3AA !important;
+  z-index: 2;
 }
 
 .cafe-floor-card-item:active {
@@ -260,6 +262,8 @@
    ============================================================================ */
 
 .cafe-floor-controls-bar {
+  position: relative;
+  z-index: 50;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -279,6 +283,8 @@
 }
 
 .cafe-floor-status-area {
+  position: relative;
+  z-index: 51;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -368,6 +374,11 @@
   position: relative;
   display: inline-block;
   user-select: none;
+  z-index: 52;
+}
+
+.cafe-custom-dropdown.open {
+  z-index: 1000;
 }
 
 .cafe-custom-dropdown-trigger {
@@ -442,9 +453,9 @@
   background: #FFFFFF;
   border-radius: 10px;
   border: 1px solid #EEDFCF;
-  box-shadow: 0 10px 25px -4px rgba(15, 23, 42, 0.12), 0 4px 8px -2px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.18), 0 4px 10px -2px rgba(15, 23, 42, 0.08);
   padding: 5px;
-  z-index: 1000;
+  z-index: 1050;
   animation: dropdownFadeIn 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   display: flex;
   flex-direction: column;

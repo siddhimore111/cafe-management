@@ -18,6 +18,7 @@ import java.util.List;
 public class CafeKOTResponseDto {
     private String id;
     private Long businessId;
+    private Long branchId;
     private String kotNumber;
     private Long orderId;
     private String orderNumber;

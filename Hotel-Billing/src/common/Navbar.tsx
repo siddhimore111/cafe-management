@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { isOwnerUser } from '../routes/OwnerGuard';
 import { branchService } from '../services/branchService';
@@ -37,6 +37,9 @@ export const Navbar: React.FC = () => {
   const { user, business, logout } = useAuth();
   const { activeIndustryCode } = useIndustry();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isOwner = isOwnerUser(user);
+  const isAdminPage = location.pathname.startsWith('/owner') || location.pathname.startsWith('/admin') || location.pathname.includes('/plans');
 
   // Active Dropdown States
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -551,66 +554,89 @@ export const Navbar: React.FC = () => {
 
       {/* 2. RIGHT SIDE: Top Badges, Dropdowns, Bell, Profile box, Logout (Image 1 reference) */}
       <div className="navbar-right" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        {/* Trial Pill */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            background: '#FEF3C7',
-            border: '1px solid #FDE68A',
-            padding: '5px 10px',
-            borderRadius: '8px',
-            fontSize: '0.78rem',
-            fontWeight: 600,
-            color: '#92400E',
-          }}
-        >
-          <span style={{ color: '#D97706' }}>⚡</span>
-          <span>28 Days Free Trial • 21 Days Left</span>
-          <button
-            type="button"
-            onClick={() => navigate('/hotel/plans')}
-            style={{
-              background: '#D97706',
-              color: '#FFFFFF',
-              border: 'none',
-              padding: '2px 7px',
-              borderRadius: '5px',
-              fontSize: '0.70rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              marginLeft: '2px',
-            }}
-          >
-            Renew
-          </button>
-        </div>
-
-        {/* Branch Switcher Dropdown */}
-        <div style={{ position: 'relative' }}>
-          <button
-            type="button"
-            onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
+        {/* Trial Pill (Visible strictly on Admin / Plans pages) */}
+        {isAdminPage && (
+          <div
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
               background: '#FEF3C7',
-              border: '1px solid #FCD34D',
-              padding: '6px 11px',
+              border: '1px solid #FDE68A',
+              padding: '5px 10px',
               borderRadius: '8px',
               fontSize: '0.78rem',
-              fontWeight: 700,
+              fontWeight: 600,
               color: '#92400E',
-              cursor: 'pointer',
             }}
           >
-            <Building2 size={13} color="#D97706" />
-            <span>{branches.find((b) => b.id === selectedBranchId)?.branchName || 'Main Branch'}</span>
-            <ChevronDown size={12} color="#92400E" />
-          </button>
-          {isBranchDropdownOpen && (
+            <span style={{ color: '#D97706' }}>⚡</span>
+            <span>28 Days Free Trial • 21 Days Left</span>
+            <button
+              type="button"
+              onClick={() => navigate('/hotel/plans')}
+              style={{
+                background: '#D97706',
+                color: '#FFFFFF',
+                border: 'none',
+                padding: '2px 7px',
+                borderRadius: '5px',
+                fontSize: '0.70rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                marginLeft: '2px',
+              }}
+            >
+              Renew
+            </button>
+          </div>
+        )}
+
+        {/* Branch Switcher (Owner can switch, Branch account locked to outlet) */}
+        <div style={{ position: 'relative' }}>
+          {isOwner ? (
+            <button
+              type="button"
+              onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: '#FEF3C7',
+                border: '1px solid #FCD34D',
+                padding: '6px 11px',
+                borderRadius: '8px',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                color: '#92400E',
+                cursor: 'pointer',
+              }}
+            >
+              <Building2 size={13} color="#D97706" />
+              <span>{branches.find((b) => b.id === selectedBranchId)?.branchName || 'Main Branch'}</span>
+              <ChevronDown size={12} color="#92400E" />
+            </button>
+          ) : (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: '#F1F5F9',
+                border: '1px solid #CBD5E1',
+                padding: '6px 11px',
+                borderRadius: '8px',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                color: '#334155',
+                cursor: 'default',
+              }}
+            >
+              <Building2 size={13} color="#64748B" />
+              <span>{branches.find((b) => b.id === selectedBranchId)?.branchName || (user?.branchId ? 'Branch Outlet #' + user.branchId : 'Outlet Terminal')}</span>
+            </div>
+          )}
+          {isOwner && isBranchDropdownOpen && (
             <div
               style={{
                 position: 'absolute',
@@ -634,32 +660,46 @@ export const Navbar: React.FC = () => {
                     Main Branch (Default)
                   </div>
                 ) : (
-                  branches.map((b) => (
-                    <div
-                      key={b.id}
-                      onClick={() => {
-                        setSelectedBranchId(b.id);
-                        setIsBranchDropdownOpen(false);
-                        window.location.reload();
-                      }}
-                      style={{
-                        padding: '9px 12px',
-                        cursor: 'pointer',
-                        fontSize: '0.82rem',
-                        fontWeight: selectedBranchId === b.id ? 700 : 500,
-                        color: selectedBranchId === b.id ? '#2563EB' : '#1E293B',
-                        background: selectedBranchId === b.id ? '#EFF6FF' : 'transparent',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#F8FAFC')}
-                      onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = selectedBranchId === b.id ? '#EFF6FF' : 'transparent')}
-                    >
-                      <span>{b.branchName}</span>
-                      <span style={{ fontSize: '0.70rem', color: '#64748B' }}>{b.city || 'Pune'}</span>
-                    </div>
-                  ))
+                  branches.map((b) => {
+                    const isInactive = b.status === 'INACTIVE';
+                    return (
+                      <div
+                        key={b.id}
+                        onClick={() => {
+                          if (isInactive) return;
+                          localStorage.setItem('ajalkar_selected_branch_id', String(b.id));
+                          setSelectedBranchId(b.id);
+                          setIsBranchDropdownOpen(false);
+                          window.dispatchEvent(new CustomEvent('cafe_branch_changed', { detail: { branchId: b.id } }));
+                          window.dispatchEvent(new Event('cafe_data_updated'));
+                          if (window.location.pathname.startsWith('/owner')) {
+                            navigate('/cafe/dashboard');
+                          } else {
+                            window.location.reload();
+                          }
+                        }}
+                        style={{
+                          padding: '9px 12px',
+                          cursor: isInactive ? 'not-allowed' : 'pointer',
+                          fontSize: '0.82rem',
+                          fontWeight: selectedBranchId === b.id ? 700 : 500,
+                          color: isInactive ? '#94A3B8' : selectedBranchId === b.id ? '#2563EB' : '#1E293B',
+                          background: selectedBranchId === b.id ? '#EFF6FF' : 'transparent',
+                          opacity: isInactive ? 0.6 : 1,
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                        }}
+                        onMouseEnter={(e) => { if (!isInactive) e.currentTarget.style.backgroundColor = '#F8FAFC'; }}
+                        onMouseLeave={(e) => { if (!isInactive) e.currentTarget.style.backgroundColor = selectedBranchId === b.id ? '#EFF6FF' : 'transparent'; }}
+                      >
+                        <span style={{ textDecoration: isInactive ? 'line-through' : 'none' }}>
+                          {b.branchName} {isInactive && <span style={{ fontSize: '0.68rem', color: '#DC2626', fontWeight: 700, marginLeft: '4px' }}>(Deactivated)</span>}
+                        </span>
+                        <span style={{ fontSize: '0.70rem', color: '#64748B' }}>{b.city || 'Pune'}</span>
+                      </div>
+                    );
+                  })
                 )}
               </div>
             </div>

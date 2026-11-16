@@ -5,6 +5,7 @@ import { printBillHardware } from '../services/hardwarePrintService';
 import { CafeSettingsConfig } from '../types';
 import { CafeTable, CafeOrder } from '../types';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 import { Modal } from '../common/Modal';
 import {
   Grid,
@@ -84,6 +85,12 @@ export const TableLayout: React.FC = () => {
   const { showToast } = useToast();
   const { language, t: dict } = useCafeLanguage();
   const businessId = useTenant();
+  const { user, selectedBranchId } = useAuth();
+  const effectiveBranchId = useMemo(() => {
+    if (selectedBranchId != null) return Number(selectedBranchId);
+    if (user?.branchId != null) return Number(user.branchId);
+    return 1;
+  }, [user?.branchId, selectedBranchId]);
 
   const [tables, setTables] = useState<CafeTable[]>([]);
   const [orders, setOrders] = useState<CafeOrder[]>([]);
@@ -119,10 +126,16 @@ export const TableLayout: React.FC = () => {
   // Load live data from cafeService strictly from backend
   const loadData = async (): Promise<boolean> => {
     try {
-      const [tableList, orderList] = await Promise.all([
-        cafeService.getTables(businessId),
-        cafeService.getOrders(businessId),
+      let [tableList, orderList] = await Promise.all([
+        cafeService.getTables(businessId, undefined, effectiveBranchId),
+        cafeService.getOrders(businessId, undefined, effectiveBranchId),
       ]);
+      if (!Array.isArray(tableList) || tableList.length === 0) {
+        const fallbackTables = await cafeService.getTables(businessId);
+        if (Array.isArray(fallbackTables) && fallbackTables.length > 0) {
+          tableList = fallbackTables;
+        }
+      }
       setTables(Array.isArray(tableList) ? tableList : []);
       setOrders(Array.isArray(orderList) ? orderList : []);
       setBackendConnected(true);
@@ -585,7 +598,7 @@ export const TableLayout: React.FC = () => {
       </CafeStatGrid>
 
       {/* 3. CONTROLS: SEARCH ON LEFT, STATUS & SECTION DROPDOWNS ON RIGHT WITH SPACE BETWEEN */}
-      <div className="cafe-floor-controls-bar">
+      <div className="cafe-floor-controls-bar" style={{ position: 'relative', zIndex: (isSectionOpen || isStatusOpen) ? 90 : 20 }}>
         {/* Left: Search Bar */}
         <div className="cafe-floor-search-area">
           <CafeSearchBar
@@ -597,9 +610,13 @@ export const TableLayout: React.FC = () => {
         </div>
 
         {/* Right: Section & Status Dropdowns */}
-        <div className="cafe-floor-status-area">
+        <div className="cafe-floor-status-area" style={{ position: 'relative', zIndex: (isSectionOpen || isStatusOpen) ? 95 : 21 }}>
           {sections.length > 1 && (
-            <div className="cafe-custom-dropdown" ref={sectionDropdownRef}>
+            <div
+              className={`cafe-custom-dropdown ${isSectionOpen ? 'open' : ''}`}
+              ref={sectionDropdownRef}
+              style={{ position: 'relative', zIndex: isSectionOpen ? 100 : 22 }}
+            >
               <button
                 type="button"
                 className={`cafe-custom-dropdown-trigger ${isSectionOpen ? 'open' : ''}`}
@@ -649,7 +666,11 @@ export const TableLayout: React.FC = () => {
           )}
 
           {/* Status Custom Dropdown */}
-          <div className="cafe-custom-dropdown" ref={statusDropdownRef}>
+          <div
+            className={`cafe-custom-dropdown ${isStatusOpen ? 'open' : ''}`}
+            ref={statusDropdownRef}
+            style={{ position: 'relative', zIndex: isStatusOpen ? 100 : 22 }}
+          >
             <button
               type="button"
               className={`cafe-custom-dropdown-trigger ${isStatusOpen ? 'open' : ''}`}
@@ -721,6 +742,8 @@ export const TableLayout: React.FC = () => {
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
             gap: '16px',
+            position: 'relative',
+            zIndex: 1,
           }}
         >
           {[1, 2, 3, 4, 5, 6].map((k) => (
@@ -794,6 +817,8 @@ export const TableLayout: React.FC = () => {
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
             gap: '16px',
+            position: 'relative',
+            zIndex: 1,
           }}
         >
           {filteredTables.map((table) => {

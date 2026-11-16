@@ -63,15 +63,17 @@ public class SecurityConfig {
                 // Public authentication and docs endpoints
                 .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/login/**", "/api/auth/register/**").permitAll()
                 .requestMatchers("/auth/login", "/auth/register", "/auth/login/**", "/auth/register/**").permitAll()
+                .requestMatchers("/api/cafe/branches/status/**", "/api/owner/branches/status/**", "/api/v1/owner/branches/status/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
 
                 // Explicit role authorizations
-                .requestMatchers(HttpMethod.GET, "/api/auth/users").hasAnyRole("ADMIN", "OWNER", "MANAGER", "CAFE_ADMIN", "CASHIER")
-                .requestMatchers("/api/cafe/reports/**").hasAnyRole("ADMIN", "OWNER", "MANAGER", "CAFE_ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/cafe/settings").hasAnyRole("ADMIN", "OWNER", "CAFE_ADMIN")
-                .requestMatchers("/api/cafe/purchase/**").hasAnyRole("ADMIN", "OWNER", "MANAGER", "CAFE_ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/cafe/**").hasAnyRole("ADMIN", "OWNER", "MANAGER", "CAFE_ADMIN")
+                .requestMatchers("/api/owner/**", "/api/v1/owner/**").hasAnyRole("ADMIN", "OWNER")
+                .requestMatchers(HttpMethod.GET, "/api/auth/users").hasAnyRole("ADMIN", "OWNER", "MANAGER", "CAFE_ADMIN", "BRANCH_ADMIN", "CASHIER")
+                .requestMatchers("/api/cafe/reports/**").hasAnyRole("ADMIN", "OWNER", "MANAGER", "CAFE_ADMIN", "BRANCH_ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/cafe/settings").hasAnyRole("ADMIN", "OWNER", "CAFE_ADMIN", "BRANCH_ADMIN")
+                .requestMatchers("/api/cafe/purchase/**").hasAnyRole("ADMIN", "OWNER", "MANAGER", "CAFE_ADMIN", "BRANCH_ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/cafe/**").hasAnyRole("ADMIN", "OWNER", "MANAGER", "CAFE_ADMIN", "BRANCH_ADMIN")
 
                 // All other /api/** endpoints require authentication
                 .requestMatchers("/api/**").authenticated()

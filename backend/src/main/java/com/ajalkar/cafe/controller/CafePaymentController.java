@@ -15,7 +15,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/cafe/payments")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'CASHIER')")
+@PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'BRANCH_STAFF', 'CASHIER')")
 public class CafePaymentController {
 
     private final CafePaymentService paymentService;
@@ -23,8 +23,9 @@ public class CafePaymentController {
     @GetMapping
     public ResponseEntity<List<CafePaymentResponseDto>> getAllPayments(
             @RequestParam(required = false) Long businessId,
+            @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) String status) {
-        return ResponseEntity.ok(paymentService.getAllPayments(businessId, status));
+        return ResponseEntity.ok(paymentService.getAllPayments(businessId, branchId, status));
     }
 
     @GetMapping("/{id}")

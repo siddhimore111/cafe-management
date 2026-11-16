@@ -73,11 +73,26 @@ public class CafeBillServiceImpl implements CafeBillService {
     @Override
     @Transactional(readOnly = true)
     public List<CafeBill> getAllBills(Long businessId, String status) {
+        return getAllBills(businessId, null, status);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CafeBill> getAllBills(Long businessId, Long branchId, String status) {
         Long bId = SecurityUtils.validateAndGetBusinessId(businessId);
-        if (status != null && !status.isEmpty() && !status.equalsIgnoreCase("ALL")) {
-            return billRepository.findByBusinessIdAndStatus(bId, BillStatus.valueOf(status.toUpperCase()));
+        List<CafeBill> bills = billRepository.findByBusinessId(bId);
+        if (branchId != null) {
+            bills = bills.stream()
+                    .filter(b -> {
+                        Long bBranch = b.getBranchId() != null ? b.getBranchId() : 1L;
+                        return bBranch.equals(branchId);
+                    })
+                    .collect(Collectors.toList());
         }
-        return billRepository.findByBusinessId(bId);
+        if (status != null && !status.isEmpty() && !status.equalsIgnoreCase("ALL")) {
+            bills = bills.stream().filter(b -> status.equalsIgnoreCase(b.getStatus().name())).collect(Collectors.toList());
+        }
+        return bills;
     }
 
     @Override
@@ -175,6 +190,7 @@ public class CafeBillServiceImpl implements CafeBillService {
             bill = CafeBill.builder()
                     .id(invPrefix + "-" + nextInv)
                     .businessId(order.getBusinessId())
+                    .branchId(order.getBranchId() != null ? order.getBranchId() : 1L)
                     .billNumber(invPrefix + "-" + nextInv)
                     .orderId(order.getId())
                     .orderNumber(order.getOrderNumber())
@@ -210,6 +226,7 @@ public class CafeBillServiceImpl implements CafeBillService {
                     .createdAt(LocalDateTime.now())
                     .build();
         } else {
+            bill.setBranchId(order.getBranchId() != null ? order.getBranchId() : 1L);
             bill.setSubtotal(calc.getSubtotal());
             bill.setTaxableAmount(calc.getTaxableAmount());
             bill.setGstRate(calc.getGstRate());

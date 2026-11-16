@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+﻿import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -39,7 +39,12 @@ const DATE_FILTER_OPTIONS: { key: DateFilter; label: string; subtitle: string; i
 
 export const PaymentsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { businessId, token } = useAuth();
+  const { businessId, token, user, selectedBranchId } = useAuth();
+  const effectiveBranchId = useMemo(() => {
+    if (user?.branchId != null) return Number(user.branchId);
+    if (selectedBranchId != null) return Number(selectedBranchId);
+    return 1;
+  }, [user?.branchId, selectedBranchId]);
   const [bills, setBills] = useState<CafeBill[]>([]);
   const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
   const [loading, setLoading] = useState(true);
@@ -49,6 +54,7 @@ export const PaymentsScreen: React.FC = () => {
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'PAID' | 'PENDING'>('PENDING');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterDropdownOpen, setFilterDropdownOpen] = useState(false);
+  const hasUserSelectedFilter = useRef(false);
 
   // Date Filter & Custom Range
   const [dateFilter, setDateFilter] = useState<DateFilter>('Today');
@@ -82,10 +88,10 @@ export const PaymentsScreen: React.FC = () => {
   const loadData = useCallback(async () => {
     try {
       const [billsData, settingsData, tablesData, ordersData] = await Promise.all([
-        billService.getBills(businessId).catch(() => []),
+        billService.getBills(businessId, undefined, effectiveBranchId).catch(() => []),
         settingsService.getSettings(businessId).catch(() => null),
-        tableService.getTables(businessId).catch(() => []),
-        orderService.getOrders(businessId).catch(() => []),
+        tableService.getTables(businessId, undefined, effectiveBranchId).catch(() => []),
+        orderService.getOrders(businessId, undefined, undefined, effectiveBranchId).catch(() => []),
       ]);
 
       if (settingsData) setSettings(settingsData);
@@ -284,6 +290,7 @@ export const PaymentsScreen: React.FC = () => {
 
   useFocusEffect(
     useCallback(() => {
+      hasUserSelectedFilter.current = false;
       loadData();
     }, [loadData])
   );
@@ -296,6 +303,7 @@ export const PaymentsScreen: React.FC = () => {
   }, []);
 
   const onRefresh = () => {
+    hasUserSelectedFilter.current = false;
     setRefreshing(true);
     loadData();
   };
@@ -368,6 +376,22 @@ export const PaymentsScreen: React.FC = () => {
 
     return { totalCollected, cashTotal, upiTotal, pendingCount, paidCount };
   }, [dateFilteredBills]);
+
+  // Auto-default: Fix pending bills as default if pending bills exist; if not pending then open all bills
+  useEffect(() => {
+    if (!loading) {
+      if (metrics.pendingCount > 0) {
+        if (!hasUserSelectedFilter.current) {
+          setFilterStatus('PENDING');
+        }
+      } else {
+        // If bills are NOT pending, open all bills
+        if (!hasUserSelectedFilter.current || filterStatus === 'PENDING') {
+          setFilterStatus('ALL');
+        }
+      }
+    }
+  }, [loading, metrics.pendingCount]);
 
   // Filtered Bills for List Display
   const filteredBills = useMemo(() => {
@@ -456,7 +480,7 @@ export const PaymentsScreen: React.FC = () => {
                 ${isPaid ? 'PAID' : 'PENDING'}
               </span>
             </td>
-            <td style="padding: 8px 6px; font-size: 11px; font-weight: 800; text-align: right; color: #0F172A;">₹${Math.round(b.grandTotal || 0).toLocaleString()}</td>
+            <td style="padding: 8px 6px; font-size: 11px; font-weight: 800; text-align: right; color: #0F172A;">â‚¹${Math.round(b.grandTotal || 0).toLocaleString()}</td>
           </tr>
         `;
       })
@@ -490,7 +514,7 @@ export const PaymentsScreen: React.FC = () => {
       <body>
         <div class="header">
           <h1 class="cafe-title">${cafeName}</h1>
-          <div class="cafe-sub">${address ? address + ' • ' : ''}${phone ? 'Phone: ' + phone : ''}</div>
+          <div class="cafe-sub">${address ? address + ' â€¢ ' : ''}${phone ? 'Phone: ' + phone : ''}</div>
           ${gstin ? `<div class="cafe-sub"><strong>GSTIN:</strong> ${gstin}</div>` : ''}
           <div style="font-size: 13px; font-weight: 700; color: #1E293B; margin-top: 8px;">PAYMENT RECORDS REPORT</div>
         </div>
@@ -504,15 +528,15 @@ export const PaymentsScreen: React.FC = () => {
         <div class="summary-grid">
           <div class="summary-card">
             <div class="summary-lbl">Collected</div>
-            <div class="summary-val" style="color: #166534;">₹${Math.round(metrics.totalCollected).toLocaleString()}</div>
+            <div class="summary-val" style="color: #166534;">â‚¹${Math.round(metrics.totalCollected).toLocaleString()}</div>
           </div>
           <div class="summary-card">
             <div class="summary-lbl">Cash Total</div>
-            <div class="summary-val">₹${Math.round(metrics.cashTotal).toLocaleString()}</div>
+            <div class="summary-val">â‚¹${Math.round(metrics.cashTotal).toLocaleString()}</div>
           </div>
           <div class="summary-card">
             <div class="summary-lbl">UPI Total</div>
-            <div class="summary-val">₹${Math.round(metrics.upiTotal).toLocaleString()}</div>
+            <div class="summary-val">â‚¹${Math.round(metrics.upiTotal).toLocaleString()}</div>
           </div>
           <div class="summary-card">
             <div class="summary-lbl">Pending Bills</div>
@@ -543,13 +567,13 @@ export const PaymentsScreen: React.FC = () => {
           <tfoot>
             <tr style="background: #F8FAFC; border-top: 2px solid #CBD5E1;">
               <td colspan="7" style="padding: 10px 6px; font-weight: 800; text-align: right; font-size: 12px;">Total Sum (${recordsToExport.length} Bills):</td>
-              <td style="padding: 10px 6px; font-weight: 900; text-align: right; font-size: 13px; color: #8C5B3D;">₹${Math.round(totalAmt).toLocaleString()}</td>
+              <td style="padding: 10px 6px; font-weight: 900; text-align: right; font-size: 13px; color: #8C5B3D;">â‚¹${Math.round(totalAmt).toLocaleString()}</td>
             </tr>
           </tfoot>
         </table>
 
         <div class="footer">
-          Generated automatically by Cafe Management System • Strictly Confidential
+          Generated automatically by Cafe Management System â€¢ Strictly Confidential
         </div>
       </body>
       </html>
@@ -610,7 +634,7 @@ export const PaymentsScreen: React.FC = () => {
           setTimeout(() => {
             printWindow.print();
           }, 350);
-          toast.success('Print window opened — Select "Save as PDF"');
+          toast.success('Print window opened â€” Select "Save as PDF"');
         } else {
           const blob = new Blob([html], { type: 'text/html' });
           const url = URL.createObjectURL(blob);
@@ -671,6 +695,20 @@ export const PaymentsScreen: React.FC = () => {
   const handleSettlementSuccess = (settledBill: CafeBill, payInfo: any) => {
     setSelectedBillToPay(null);
     setPaymentInfo(payInfo);
+
+    // Ensure the table status is freed across memory and backend immediately
+    if (settledBill.tableId) {
+      tableService.freeTable(settledBill.tableId).catch(() => null);
+    }
+    if (settledBill.tableNumber) {
+      tableService.freeTableByNumber(settledBill.tableNumber, businessId).catch(() => null);
+    }
+
+    // If settling the last pending bill, automatically open all bills
+    if (metrics.pendingCount <= 1 && filterStatus === 'PENDING') {
+      setFilterStatus('ALL');
+    }
+
     loadData();
 
     // Check if receipt modal should be shown after settling bill
@@ -695,7 +733,7 @@ export const PaymentsScreen: React.FC = () => {
     <View style={styles.container}>
       <CafeHeader
         title="Billing & Payments"
-        subtitle={`Total Collected: ₹${Math.round(metrics.totalCollected).toLocaleString()} • ${metrics.pendingCount} Pending`}
+        subtitle={`Total Collected: â‚¹${Math.round(metrics.totalCollected).toLocaleString()} â€¢ ${metrics.pendingCount} Pending`}
         showPaymentBtn={false}
         rightAction={
           <View style={styles.headerRightActions}>
@@ -719,15 +757,15 @@ export const PaymentsScreen: React.FC = () => {
         <View style={styles.kpiBar}>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Collected</Text>
-            <Text style={styles.kpiValue}>₹{Math.round(metrics.totalCollected)}</Text>
+            <Text style={styles.kpiValue}>â‚¹{Math.round(metrics.totalCollected)}</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Cash</Text>
-            <Text style={[styles.kpiValue, { color: COLORS.success }]}>₹{Math.round(metrics.cashTotal)}</Text>
+            <Text style={[styles.kpiValue, { color: COLORS.success }]}>â‚¹{Math.round(metrics.cashTotal)}</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>UPI</Text>
-            <Text style={[styles.kpiValue, { color: COLORS.info }]}>₹{Math.round(metrics.upiTotal)}</Text>
+            <Text style={[styles.kpiValue, { color: COLORS.info }]}>â‚¹{Math.round(metrics.upiTotal)}</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Pending</Text>
@@ -840,8 +878,34 @@ export const PaymentsScreen: React.FC = () => {
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Feather name="file-text" size={44} color={COLORS.textPlaceholder} />
-              <Text style={styles.emptyTitle}>No Bills Found</Text>
-              <Text style={styles.emptySubtitle}>No matching billing records.</Text>
+              <Text style={styles.emptyTitle}>
+                {filterStatus === 'PENDING' ? 'No Pending Bills' : 'No Bills Found'}
+              </Text>
+              <Text style={styles.emptySubtitle}>
+                {filterStatus === 'PENDING'
+                  ? 'All bills are settled! Tap below to view all bills.'
+                  : 'No matching billing records.'}
+              </Text>
+              {filterStatus !== 'ALL' && (
+                <TouchableOpacity
+                  style={{
+                    marginTop: SPACING.md,
+                    paddingVertical: 9,
+                    paddingHorizontal: 18,
+                    backgroundColor: COLORS.primary,
+                    borderRadius: RADIUS.md,
+                  }}
+                  onPress={() => {
+                    hasUserSelectedFilter.current = true;
+                    setFilterStatus('ALL');
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
+                    View All Bills
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           }
           renderItem={({ item, index }) => {
@@ -871,16 +935,16 @@ export const PaymentsScreen: React.FC = () => {
                         </View>
                       </View>
                       <Text style={styles.billMeta}>
-                        Order: {item.orderNumber} •{' '}
-                        {item.tableNumber ? `Table ${item.tableNumber}` : item.orderType || 'Order'} •{' '}
+                        Order: {item.orderNumber} â€¢{' '}
+                        {item.tableNumber ? `Table ${item.tableNumber}` : item.orderType || 'Order'} â€¢{' '}
                         {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </Text>
                     </View>
 
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={styles.billGrandTotal}>₹{Math.round(item.grandTotal)}</Text>
+                      <Text style={styles.billGrandTotal}>â‚¹{Math.round(item.grandTotal)}</Text>
                       {item.gstAmount ? (
-                        <Text style={styles.billTaxSub}>Incl. GST: ₹{Math.round(item.gstAmount)}</Text>
+                        <Text style={styles.billTaxSub}>Incl. GST: â‚¹{Math.round(item.gstAmount)}</Text>
                       ) : null}
                     </View>
                   </View>
@@ -984,6 +1048,7 @@ export const PaymentsScreen: React.FC = () => {
                 filterStatus === 'ALL' && styles.dropdownItemActive,
               ]}
               onPress={() => {
+                hasUserSelectedFilter.current = true;
                 setFilterStatus('ALL');
                 setFilterDropdownOpen(false);
               }}
@@ -1027,6 +1092,7 @@ export const PaymentsScreen: React.FC = () => {
                 filterStatus === 'PENDING' && styles.dropdownItemActive,
               ]}
               onPress={() => {
+                hasUserSelectedFilter.current = true;
                 setFilterStatus('PENDING');
                 setFilterDropdownOpen(false);
               }}
@@ -1063,6 +1129,7 @@ export const PaymentsScreen: React.FC = () => {
                 filterStatus === 'PAID' && styles.dropdownItemActive,
               ]}
               onPress={() => {
+                hasUserSelectedFilter.current = true;
                 setFilterStatus('PAID');
                 setFilterDropdownOpen(false);
               }}
@@ -1346,7 +1413,7 @@ export const PaymentsScreen: React.FC = () => {
               <View style={styles.downloadSummaryRow}>
                 <Text style={styles.downloadSummaryLabel}>Collected Total:</Text>
                 <Text style={[styles.downloadSummaryVal, { color: COLORS.success }]}>
-                  ₹{Math.round(metrics.totalCollected).toLocaleString()}
+                  â‚¹{Math.round(metrics.totalCollected).toLocaleString()}
                 </Text>
               </View>
             </View>

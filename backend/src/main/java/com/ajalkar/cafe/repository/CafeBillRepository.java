@@ -19,7 +19,9 @@ public interface CafeBillRepository extends JpaRepository<CafeBill, String> {
     Optional<CafeBill> findByBillNumber(String billNumber);
     Optional<CafeBill> findByIdAndBusinessId(String id, Long businessId);
     List<CafeBill> findByBusinessId(Long businessId);
+    List<CafeBill> findByBusinessIdAndBranchId(Long businessId, Long branchId);
     List<CafeBill> findByBusinessIdAndStatus(Long businessId, BillStatus status);
+    List<CafeBill> findByBusinessIdAndBranchIdAndStatus(Long businessId, Long branchId, BillStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT b FROM CafeBill b WHERE b.id = :id AND b.businessId = :businessId")

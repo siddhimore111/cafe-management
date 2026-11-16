@@ -14,6 +14,7 @@ import java.util.List;
 public class UserDto {
     private Long id;
     private Long businessId;
+    private Long branchId;
     private String businessName;
     private String username;
     private String email;

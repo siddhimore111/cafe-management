@@ -24,6 +24,7 @@ import java.util.Collections;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final com.ajalkar.cafe.repository.CafeBranchRepository branchRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -37,6 +38,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String username = claims.getSubject();
                 Long userId = jwtTokenProvider.getUserIdFromToken(jwt);
                 Long businessId = jwtTokenProvider.getBusinessIdFromToken(jwt);
+                Long branchId = jwtTokenProvider.getBranchIdFromToken(jwt);
                 String role = jwtTokenProvider.getRoleFromToken(jwt);
                 String fullName = claims.get("fullName", String.class);
 
@@ -46,9 +48,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     role = "ROLE_" + role;
                 }
 
+                // If user is tied to a specific branch and not super admin/owner, check if branch is still ACTIVE
+                if (branchId != null && !"admin".equalsIgnoreCase(username) && !"owner".equalsIgnoreCase(username) && !"ROLE_ADMIN".equalsIgnoreCase(role) && !"ROLE_OWNER".equalsIgnoreCase(role)) {
+                    java.util.Optional<com.ajalkar.cafe.entity.CafeBranch> ob = branchRepository.findById(branchId);
+                    if (ob.isPresent() && "INACTIVE".equalsIgnoreCase(ob.get().getStatus())) {
+                        log.warn("Blocked request for deactivated branch ID {} (user: {})", branchId, username);
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.setContentType("application/json;charset=UTF-8");
+                        response.getWriter().write("{\"status\":403,\"error\":\"BRANCH_DEACTIVATED\",\"message\":\"Branch outlet '" + ob.get().getBranchName() + "' has been deactivated by administration. Session terminated.\"}");
+                        return;
+                    }
+                }
+
                 CafeUserPrincipal principal = CafeUserPrincipal.builder()
                         .id(userId)
                         .businessId(businessId)
+                        .branchId(branchId)
                         .username(username)
                         .password("") // do not store in security context
                         .role(role)

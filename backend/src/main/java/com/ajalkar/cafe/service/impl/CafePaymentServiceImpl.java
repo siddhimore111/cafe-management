@@ -34,6 +34,7 @@ public class CafePaymentServiceImpl implements CafePaymentService {
         CafePaymentResponseDto dto = new CafePaymentResponseDto();
         dto.setId(payment.getId());
         dto.setBusinessId(payment.getBusinessId());
+        dto.setBranchId(payment.getBranchId() != null ? payment.getBranchId() : 1L);
         dto.setPaymentId(payment.getPaymentId());
         dto.setBillId(payment.getBillId());
         dto.setBillNumber(payment.getBillNumber());
@@ -57,12 +58,23 @@ public class CafePaymentServiceImpl implements CafePaymentService {
 
     @Override
     public List<CafePaymentResponseDto> getAllPayments(Long businessId, String status) {
+        return getAllPayments(businessId, null, status);
+    }
+
+    @Override
+    public List<CafePaymentResponseDto> getAllPayments(Long businessId, Long branchId, String status) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
-        List<CafePayment> payments;
+        List<CafePayment> payments = paymentRepository.findByBusinessId(bId);
+        if (branchId != null) {
+            payments = payments.stream()
+                    .filter(p -> {
+                        Long pBranch = p.getBranchId() != null ? p.getBranchId() : 1L;
+                        return pBranch.equals(branchId);
+                    })
+                    .collect(Collectors.toList());
+        }
         if (status != null && !status.isEmpty() && !status.equalsIgnoreCase("ALL")) {
-            payments = paymentRepository.findByBusinessIdAndStatus(bId, status.toUpperCase());
-        } else {
-            payments = paymentRepository.findByBusinessId(bId);
+            payments = payments.stream().filter(p -> status.equalsIgnoreCase(p.getStatus())).collect(Collectors.toList());
         }
         return payments.stream().map(this::mapToDto).collect(Collectors.toList());
     }
@@ -240,10 +252,15 @@ public class CafePaymentServiceImpl implements CafePaymentService {
 
         LocalDateTime now = LocalDateTime.now();
 
+        Long effBranchId = request.getBranchId() != null
+                ? request.getBranchId()
+                : (bill.getBranchId() != null ? bill.getBranchId() : (order.getBranchId() != null ? order.getBranchId() : 1L));
+
         CafePayment payment = CafePayment.builder()
                 .id(payId)
                 .paymentId(payId)
                 .businessId(bill.getBusinessId())
+                .branchId(effBranchId)
                 .idempotencyKey(idempotencyKey)
                 .billId(bill.getId())
                 .billNumber(bill.getBillNumber())
@@ -283,11 +300,13 @@ public class CafePaymentServiceImpl implements CafePaymentService {
         bill.setPaidAt(now);
         bill.setPaymentId(payId);
         bill.setPaymentMethod(request.getPaymentMethod());
+        bill.setBranchId(effBranchId);
         CafeBill savedBill = billRepository.save(bill);
 
         order.setStatus(OrderStatus.COMPLETED);
         order.setPaymentMethod(request.getPaymentMethod());
         order.setUpdatedAt(now);
+        order.setBranchId(effBranchId);
         if (order.getItems() != null) {
             for (CafeOrderItem oi : order.getItems()) {
                 oi.setStatus(OrderItemStatus.SERVED);
@@ -308,26 +327,37 @@ public class CafePaymentServiceImpl implements CafePaymentService {
         }
 
         CafeTable updatedTable = null;
+        CafeTable table = null;
         if (order.getTableId() != null) {
-            CafeTable table = tableRepository.findById(order.getTableId()).orElse(null);
-            if (table != null) {
-                boolean autoFree = request.getAutoFreeTable() == null || Boolean.TRUE.equals(request.getAutoFreeTable());
-                if (autoFree) {
-                    table.setStatus(TableStatus.AVAILABLE);
-                    table.setCurrentOrderId(null);
-                    table.setCurrentOrderNumber(null);
-                    table.setNote(null);
-                    table.setGuests(null);
-                    table.setTime(null);
-                } else {
-                    table.setStatus(TableStatus.CLEANING);
-                    table.setCurrentOrderId(null);
-                    table.setCurrentOrderNumber(null);
-                    table.setNote("Cleaning in progress");
-                    table.setTime(null);
-                }
-                updatedTable = tableRepository.save(table);
+            table = tableRepository.findById(order.getTableId()).orElse(null);
+        }
+        if (table == null && order.getOrderNumber() != null) {
+            table = tableRepository.findByBusinessId(order.getBusinessId()).stream()
+                    .filter(t -> order.getOrderNumber().equals(t.getCurrentOrderNumber()) || (order.getId() != null && order.getId().equals(t.getCurrentOrderId())))
+                    .findFirst().orElse(null);
+        }
+        if (table == null && order.getTableNumber() != null) {
+            table = tableRepository.findByBusinessId(order.getBusinessId()).stream()
+                    .filter(t -> order.getTableNumber().equalsIgnoreCase(t.getTableNumber()))
+                    .findFirst().orElse(null);
+        }
+        if (table != null) {
+            boolean autoFree = request.getAutoFreeTable() == null || Boolean.TRUE.equals(request.getAutoFreeTable());
+            if (autoFree) {
+                table.setStatus(TableStatus.AVAILABLE);
+                table.setCurrentOrderId(null);
+                table.setCurrentOrderNumber(null);
+                table.setNote(null);
+                table.setGuests(null);
+                table.setTime(null);
+            } else {
+                table.setStatus(TableStatus.CLEANING);
+                table.setCurrentOrderId(null);
+                table.setCurrentOrderNumber(null);
+                table.setNote("Cleaning in progress");
+                table.setTime(null);
             }
+            updatedTable = tableRepository.save(table);
         }
 
         return ProcessPaymentResponseDto.builder()

@@ -236,9 +236,30 @@ export const getCategoryColor = (cat: string): string => {
   }
 };
 
-export const ReportsScreen: React.FC = () => {
-    const navigation = useNavigation<any>();
-  const { businessId, token } = useAuth();
+export interface ReportsScreenProps {
+  embedded?: boolean;
+  branchId?: number | 'ALL';
+  branchName?: string;
+  initialDateFilter?: DateFilter;
+  hideHeaderNavigation?: boolean;
+}
+
+export const ReportsScreen: React.FC<ReportsScreenProps> = ({
+  embedded = false,
+  branchId: branchIdProp,
+  branchName,
+  initialDateFilter,
+  hideHeaderNavigation = false,
+}) => {
+  const navigation = useNavigation<any>();
+  const { businessId, token, user, selectedBranchId } = useAuth();
+
+  const branchId = useMemo(() => {
+    if (branchIdProp !== undefined && branchIdProp !== null) return branchIdProp;
+    if (user?.branchId != null) return Number(user.branchId);
+    if (selectedBranchId != null) return Number(selectedBranchId);
+    return 1;
+  }, [branchIdProp, user?.branchId, selectedBranchId]);
 
   // Core Data
   const [orders, setOrders] = useState<CafeOrder[]>([]);
@@ -252,7 +273,13 @@ export const ReportsScreen: React.FC = () => {
 
   // Active Filters & Tabs
   const [activeTab, setActiveTab] = useState<MainTab>('OVERVIEW');
-  const [dateFilter, setDateFilter] = useState<DateFilter>('Today');
+  const [dateFilter, setDateFilter] = useState<DateFilter>(initialDateFilter || 'Today');
+
+  useEffect(() => {
+    if (initialDateFilter) {
+      setDateFilter(initialDateFilter);
+    }
+  }, [initialDateFilter]);
   const [itemSearchQuery, setItemSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
 
@@ -309,8 +336,8 @@ export const ReportsScreen: React.FC = () => {
   const [selectedExpense, setSelectedExpense] = useState<CafeExpense | null>(null);
 
   const expenseStorageKey = useMemo(() => {
-    return `@cafe_expenses_${businessId || 'default'}`;
-  }, [businessId]);
+    return `@cafe_expenses_${businessId || 'default'}_branch_${branchId || 'ALL'}`;
+  }, [businessId, branchId]);
 
   const loadExpenses = useCallback(async () => {
     try {
@@ -322,8 +349,10 @@ export const ReportsScreen: React.FC = () => {
           return;
         }
       }
-      setExpenses(INITIAL_EXPENSES);
-      await AsyncStorage.setItem(expenseStorageKey, JSON.stringify(INITIAL_EXPENSES));
+      const isNewBranch = branchId && branchId !== 'ALL' && Number(branchId) !== 1;
+      const initial = isNewBranch ? [] : INITIAL_EXPENSES;
+      setExpenses(initial);
+      await AsyncStorage.setItem(expenseStorageKey, JSON.stringify(initial));
     } catch (err) {
       console.warn('Failed to load expenses from storage:', err);
       setExpenses(INITIAL_EXPENSES);
@@ -342,9 +371,9 @@ export const ReportsScreen: React.FC = () => {
   const loadData = useCallback(async () => {
     try {
       const [oList, bList, pList, mList, cfg] = await Promise.all([
-        orderService.getOrders(businessId).catch(() => []),
-        billService.getBills(businessId).catch(() => []),
-        paymentService.getPayments(businessId).catch(() => []),
+        orderService.getOrders(businessId, undefined, undefined, (branchId && branchId !== 'ALL') ? Number(branchId) : undefined).catch(() => []),
+        billService.getBills(businessId, undefined, (branchId && branchId !== 'ALL') ? Number(branchId) : undefined).catch(() => []),
+        paymentService.getPayments(businessId, undefined, (branchId && branchId !== 'ALL') ? Number(branchId) : undefined).catch(() => []),
         menuService.getMenuItems(businessId).catch(() => []),
         settingsService.getSettings(businessId).catch(() => null),
       ]);
@@ -360,7 +389,7 @@ export const ReportsScreen: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [businessId, loadExpenses]);
+  }, [businessId, branchId, loadExpenses]);
 
   useEffect(() => {
     loadData();
@@ -437,26 +466,44 @@ export const ReportsScreen: React.FC = () => {
     [filterRange]
   );
 
-  // Filtered Data based on Date Range
+  // Filtered Data based on Date Range and Branch
   const filteredOrders = useMemo(() => {
-    return orders.filter((o) => isDateInRange(o.createdAt || o.updatedAt));
-  }, [orders, isDateInRange]);
+    return orders.filter((o) => {
+      if (branchId && branchId !== 'ALL') {
+        const oBranch = (o as any).branchId != null ? Number((o as any).branchId) : 1;
+        if (oBranch !== Number(branchId)) return false;
+      }
+      return isDateInRange(o.createdAt || o.updatedAt);
+    });
+  }, [orders, isDateInRange, branchId]);
 
   const nonCancelledOrders = useMemo(() => {
     return filteredOrders.filter((o) => o.status !== 'CANCELLED');
   }, [filteredOrders]);
 
   const filteredBills = useMemo(() => {
-    return bills.filter((b) => isDateInRange(b.createdAt));
-  }, [bills, isDateInRange]);
+    return bills.filter((b) => {
+      if (branchId && branchId !== 'ALL') {
+        const bBranch = (b as any).branchId != null ? Number((b as any).branchId) : 1;
+        if (bBranch !== Number(branchId)) return false;
+      }
+      return isDateInRange(b.createdAt);
+    });
+  }, [bills, isDateInRange, branchId]);
 
   const paidBills = useMemo(() => {
     return filteredBills.filter((b) => b.status === 'PAID');
   }, [filteredBills]);
 
   const filteredPayments = useMemo(() => {
-    return payments.filter((p) => isDateInRange(p.createdAt || p.completedAt));
-  }, [payments, isDateInRange]);
+    return payments.filter((p) => {
+      if (branchId && branchId !== 'ALL') {
+        const pBranch = (p as any).branchId != null ? Number((p as any).branchId) : 1;
+        if (pBranch !== Number(branchId)) return false;
+      }
+      return isDateInRange(p.createdAt || p.completedAt);
+    });
+  }, [payments, isDateInRange, branchId]);
 
   const successfulPayments = useMemo(() => {
     return filteredPayments.filter((p) => p.status === 'SUCCESS');
@@ -1447,10 +1494,10 @@ export const ReportsScreen: React.FC = () => {
   // Unified Date-Wise Text Summary
   const generateDateWiseTextSummary = useCallback(() => {
     const cafeName = settings?.restaurantName || 'Ajalkar Boutique Café';
-    return `☕ ${cafeName.toUpperCase()}
-📊 DATE-WISE SALES, TAX & EXPENSE REPORT
-📅 Period: ${filterRange.label} (${dateFilter})
-⏰ Generated: ${new Date().toLocaleString('en-IN')}
+    return `${cafeName.toUpperCase()}
+DATE-WISE SALES, TAX & EXPENSE REPORT
+Period: ${filterRange.label} (${dateFilter})
+Generated: ${new Date().toLocaleString('en-IN')}
 
 FINANCIAL SUMMARY:
 • Gross Revenue: ₹${Math.round(metrics.revenue).toLocaleString()}
@@ -1611,25 +1658,27 @@ Good Food, Better Mood • Bistro POS Pro`;
   };
 
   return (
-    <View style={styles.container}>
-      <CafeHeader
-        title="Reports & Analytics"
-        subtitle={`Revenue: ₹${Math.round(metrics.revenue).toLocaleString()} • ${metrics.totalOrders} Orders`}
-        rightAction={
-          <View style={styles.headerActionRow}>
-            <TouchableOpacity onPress={() => setAuditModalVisible(true)} style={styles.headerBtn}>
-              <Feather name="file-text" size={17} color={COLORS.primary} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setDownloadModalVisible(true)}
-              style={styles.headerBtn}
-              activeOpacity={0.8}
-            >
-              <Feather name="download" size={17} color={COLORS.primary} />
-            </TouchableOpacity>
-          </View>
-        }
-      />
+    <View style={[styles.container, embedded && { paddingBottom: 20 }]}>
+      {!hideHeaderNavigation && (
+        <CafeHeader
+          title={branchName ? `Reports · ${branchName}` : "Reports & Analytics"}
+          subtitle={`Revenue: ₹${Math.round(metrics.revenue).toLocaleString()} • ${metrics.totalOrders} Orders`}
+          rightAction={
+            <View style={styles.headerActionRow}>
+              <TouchableOpacity onPress={() => setAuditModalVisible(true)} style={styles.headerBtn}>
+                <Feather name="file-text" size={17} color={COLORS.primary} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setDownloadModalVisible(true)}
+                style={styles.headerBtn}
+                activeOpacity={0.8}
+              >
+                <Feather name="download" size={17} color={COLORS.primary} />
+              </TouchableOpacity>
+            </View>
+          }
+        />
+      )}
 
       <GsapScreenWrapper duration={0.35} slideDistance={10}>
         {/* Dual Dropdowns Controls Bar: Left (Date Range) | Right (Section Tabs) */}
@@ -1695,7 +1744,9 @@ Good Food, Better Mood • Bistro POS Pro`;
           <ScrollView
             style={styles.content}
             contentContainerStyle={styles.scrollContent}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
+            scrollEnabled={!embedded}
+            nestedScrollEnabled={true}
+            refreshControl={!embedded ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} /> : undefined}
             showsVerticalScrollIndicator={false}
           >
             {/* Top KPI Cards Grid */}
@@ -5052,3 +5103,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
 });
+
+
+export const ReportsScreenView = ReportsScreen;
+export default ReportsScreen;

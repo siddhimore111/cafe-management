@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { cafeService } from '../services/cafeService';
 import { CafeMenuItem, CafeOrder, CafeTable, CafeKOT, CafeSettingsConfig, CafeBill, CafePayment } from '../types';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 import { useTenant } from '../hooks/useTenant';
 import { Modal } from '../common/Modal';
 import {
@@ -155,6 +156,12 @@ export const LivePOS: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { language, t: dict } = useCafeLanguage();
+  const { user, selectedBranchId } = useAuth();
+  const effectiveBranchId = useMemo(() => {
+    if (selectedBranchId != null) return Number(selectedBranchId);
+    if (user?.branchId != null) return Number(user.branchId);
+    return 1;
+  }, [user?.branchId, selectedBranchId]);
 
   const [menu, setMenu] = useState<CafeMenuItem[]>([]);
   const [tables, setTables] = useState<CafeTable[]>([]);
@@ -207,7 +214,7 @@ export const LivePOS: React.FC = () => {
   const [discountType, setDiscountType] = useState<'PERCENT' | 'FLAT'>('PERCENT');
   const [discountValue, setDiscountValue] = useState<number | ''>('');
   const [discountReason, setDiscountReason] = useState<string>('');
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('CASH');
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('UPI');
   const [tenderedAmount, setTenderedAmount] = useState<string>('');
   const [transactionRef, setTransactionRef] = useState<string>('');
   const [paymentNotes, setPaymentNotes] = useState<string>('');
@@ -258,12 +265,19 @@ export const LivePOS: React.FC = () => {
   // Load Single Source of Truth data from cafeService with high resilience
   const load = async (): Promise<boolean> => {
     try {
-      const [m, t, o, s] = await Promise.all([
+      let [m, t, o, s] = await Promise.all([
         cafeService.getMenuItems(businessId),
-        cafeService.getTables(businessId),
-        cafeService.getOrders(businessId),
+        cafeService.getTables(businessId, undefined, effectiveBranchId),
+        cafeService.getOrders(businessId, undefined, effectiveBranchId),
         cafeService.getSettings(),
       ]);
+
+      if (!Array.isArray(t) || t.length === 0) {
+        const fallbackTables = await cafeService.getTables(businessId);
+        if (Array.isArray(fallbackTables) && fallbackTables.length > 0) {
+          t = fallbackTables;
+        }
+      }
 
       if (Array.isArray(m) && m.length > 0) setMenu(m);
       if (Array.isArray(t) && t.length > 0) setTables(t);
@@ -389,35 +403,67 @@ export const LivePOS: React.FC = () => {
     return tables.filter((t) => ['AVAILABLE', 'OCCUPIED', 'BILLING'].includes(t.status));
   }, [tables]);
 
+  const branchOrders = useMemo(() => {
+    return orders.filter((o) => {
+      const bId = (o as any).branchId != null ? Number((o as any).branchId) : 1;
+      return bId === effectiveBranchId || (effectiveBranchId === 1 && (o as any).branchId == null);
+    });
+  }, [orders, effectiveBranchId]);
+
   // Active running order (Dine-In checks activeOrderId or table, Takeaway/Delivery checks activeOrderId or open orders)
   const runningOrder = useMemo(() => {
+    const isOpen = (o: CafeOrder) => !['COMPLETED', 'CANCELLED', 'PAID'].includes(o.status?.toUpperCase());
+
     if (type === 'DINE_IN') {
-      // Prioritize explicit activeOrderId if present and still open
+      // 1. Prioritize explicit activeOrderId if present and still open
       if (activeOrderId && activeOrderId > 0) {
-        const match = orders.find(
+        const match = branchOrders.find((o) => o.id === activeOrderId && isOpen(o));
+        if (match) return match;
+      }
+
+      // 2. Prioritize selected table's currentOrderId if table is OCCUPIED
+      if (selectedTable?.currentOrderId) {
+        const match = branchOrders.find((o) => o.id === selectedTable.currentOrderId && isOpen(o));
+        if (match) return match;
+      }
+
+      // 3. Match by tableId or tableNumber in branchOrders
+      if (tableId) {
+        const match = branchOrders.find(
           (o) =>
-            o.id === activeOrderId &&
-            !['COMPLETED', 'CANCELLED', 'PAID'].includes(o.status?.toUpperCase())
+            (Number(o.tableId) === Number(tableId) ||
+              (selectedTable?.tableNumber && String(o.tableNumber).trim().toUpperCase() === String(selectedTable.tableNumber).trim().toUpperCase())) &&
+            isOpen(o)
         );
         if (match) return match;
       }
 
-      if (!tableId) return undefined;
-      return orders.find(
-        (o) =>
-          Number(o.tableId) === Number(tableId) &&
-          !['COMPLETED', 'CANCELLED', 'PAID'].includes(o.status?.toUpperCase())
-      );
+      // 4. Resilient fallback across all orders (in case branchId was null or mismatched)
+      if (activeOrderId && activeOrderId > 0) {
+        const match = orders.find((o) => o.id === activeOrderId && isOpen(o));
+        if (match) return match;
+      }
+      if (selectedTable?.currentOrderId) {
+        const match = orders.find((o) => o.id === selectedTable.currentOrderId && isOpen(o));
+        if (match) return match;
+      }
+      if (tableId) {
+        const match = orders.find(
+          (o) =>
+            (Number(o.tableId) === Number(tableId) ||
+              (selectedTable?.tableNumber && String(o.tableNumber).trim().toUpperCase() === String(selectedTable.tableNumber).trim().toUpperCase())) &&
+            isOpen(o)
+        );
+        if (match) return match;
+      }
+
+      return undefined;
     }
 
     // Takeaway or Delivery
     if (activeOrderId && activeOrderId > 0) {
-      const match = orders.find(
-        (o) =>
-          o.id === activeOrderId &&
-          o.orderType === type &&
-          !['COMPLETED', 'CANCELLED', 'PAID'].includes(o.status?.toUpperCase())
-      );
+      const match = branchOrders.find((o) => o.id === activeOrderId && o.orderType === type && isOpen(o))
+        || orders.find((o) => o.id === activeOrderId && o.orderType === type && isOpen(o));
       if (match) return match;
     }
 
@@ -427,13 +473,9 @@ export const LivePOS: React.FC = () => {
     }
 
     // Fallback: look for an existing open order of this type
-    return orders.find(
-      (o) =>
-        !o.tableId &&
-        o.orderType === type &&
-        !['COMPLETED', 'CANCELLED', 'PAID'].includes(o.status?.toUpperCase())
-    );
-  }, [orders, type, tableId, activeOrderId]);
+    return branchOrders.find((o) => !o.tableId && o.orderType === type && isOpen(o))
+      || orders.find((o) => !o.tableId && o.orderType === type && isOpen(o));
+  }, [branchOrders, orders, activeOrderId, tableId, selectedTable, type]);
 
   // Sync customer details when reviewing a running order
   useEffect(() => {
@@ -707,6 +749,7 @@ export const LivePOS: React.FC = () => {
     setBusy(true);
     try {
       const res = await cafeService.sendKOT({
+        branchId: effectiveBranchId,
         orderId: runningOrder?.id,
         existingOrderId: runningOrder?.id,
         tableId: type === 'DINE_IN' ? selectedTable?.id : null,
@@ -741,6 +784,13 @@ export const LivePOS: React.FC = () => {
       setActiveOrderId(res.order.id);
       if (type === 'DINE_IN' && res.order.tableId) {
         setTableId(res.order.tableId);
+        setTables((prev) =>
+          prev.map((t) =>
+            t.id === res.order.tableId || t.tableNumber === res.order.tableNumber
+              ? { ...t, status: 'OCCUPIED', currentOrderId: res.order.id, currentOrderNumber: res.order.orderNumber }
+              : t
+          )
+        );
       }
       setLastKot(res.kot);
       if (settings?.kotSoundAlert !== false) { playAudioFeedback('kot'); }
@@ -755,13 +805,14 @@ export const LivePOS: React.FC = () => {
 
       // Immediately update local orders list so UI renders instantly
       setOrders((prev) => {
+        const orderWithBranch = { ...res.order, branchId: (res.order as any).branchId || effectiveBranchId || 1 };
         const idx = prev.findIndex((o) => o.id === res.order.id);
         if (idx >= 0) {
           const updated = [...prev];
-          updated[idx] = res.order;
+          updated[idx] = orderWithBranch;
           return updated;
         }
-        return [res.order, ...prev];
+        return [orderWithBranch, ...prev];
       });
 
       // Reload fresh data from service
@@ -871,14 +922,19 @@ export const LivePOS: React.FC = () => {
     setTransactionRef('');
     setPaymentNotes('');
     setSettleErrors({});
-    const firstMethod = availablePaymentMethods[0]?.id || 'CASH';
-    setSelectedPaymentMethod(firstMethod);
+    const upiMethod = availablePaymentMethods.find(m => m.id?.toUpperCase() === 'UPI')?.id;
+    const defaultMethod = upiMethod || availablePaymentMethods[0]?.id || 'UPI';
+    setSelectedPaymentMethod(defaultMethod);
     setIsSettleModalOpen(true);
   };
 
   // Request Final Bill Action (Opens Settle Modal directly in Live POS)
   const requestBill = async () => {
-    if (!runningOrder) {
+    const targetOrder = runningOrder
+      || (activeOrderId ? orders.find((o) => o.id === activeOrderId) : null)
+      || (selectedTable?.currentOrderId ? orders.find((o) => o.id === selectedTable.currentOrderId) : null);
+
+    if (!targetOrder) {
       return showToast('error', 'Send an order to the kitchen first');
     }
     if (cart.length > 0) {
@@ -886,12 +942,12 @@ export const LivePOS: React.FC = () => {
     }
     setBusy(true);
     try {
-      let bill: CafeBill = await cafeService.requestBill(runningOrder.id);
-      // Ensure bill items are populated from runningOrder if empty
+      let bill: CafeBill = await cafeService.requestBill(targetOrder.id);
+      // Ensure bill items are populated from targetOrder if empty
       if (!bill.items || !bill.items.length) {
         bill = {
           ...bill,
-          items: runningOrder.items,
+          items: targetOrder.items || [],
         };
       }
       showToast('success', `${bill.billNumber} created for review & settlement`);
@@ -1807,8 +1863,8 @@ const handleDirectHardwarePrint = async () => {
                 type="button"
                 className="btn btn-outline"
                 onClick={requestBill}
-                disabled={busy || !runningOrder}
-                title={runningOrder ? dict.pos.settleBillBtn : 'Send order to kitchen first'}
+                disabled={busy || (!runningOrder && !activeOrderId && !selectedTable?.currentOrderId)}
+                title={runningOrder || activeOrderId || selectedTable?.currentOrderId ? dict.pos.settleBillBtn : 'Send order to kitchen first'}
                 style={{
                   height: '38px',
                   display: 'flex',
@@ -1818,11 +1874,11 @@ const handleDirectHardwarePrint = async () => {
                   fontSize: '0.84rem',
                   fontWeight: 700,
                   borderRadius: '8px',
-                  pointerEvents: busy || !runningOrder ? 'none' : 'auto',
-                  opacity: busy || !runningOrder ? 0.6 : 1,
-                  borderColor: runningOrder ? 'var(--primary, #C18553)' : undefined,
-                  color: runningOrder ? 'var(--primary, #C18553)' : undefined,
-                  background: runningOrder ? '#F0FDF4' : undefined,
+                  pointerEvents: busy || (!runningOrder && !activeOrderId && !selectedTable?.currentOrderId) ? 'none' : 'auto',
+                  opacity: busy || (!runningOrder && !activeOrderId && !selectedTable?.currentOrderId) ? 0.6 : 1,
+                  borderColor: (runningOrder || activeOrderId || selectedTable?.currentOrderId) ? 'var(--primary, #C18553)' : undefined,
+                  color: (runningOrder || activeOrderId || selectedTable?.currentOrderId) ? 'var(--primary, #C18553)' : undefined,
+                  background: (runningOrder || activeOrderId || selectedTable?.currentOrderId) ? '#F0FDF4' : undefined,
                 }}
               >
                 <ReceiptIndianRupee size={15} /> {dict.pos.settleBillBtn}

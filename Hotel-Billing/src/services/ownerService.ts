@@ -37,18 +37,6 @@ export interface ProfitAnalysisResponse {
   }[];
 }
 
-export interface StaffMemberResponse {
-  id: number;
-  username: string;
-  fullName: string;
-  role: string;
-  active: boolean;
-  branchId: number;
-  branchName: string;
-  phone?: string;
-  email?: string;
-}
-
 export interface PerformanceMetrics {
   avgBillValue: number;
   completedOrders: number;
@@ -76,11 +64,6 @@ export const ownerService = {
 
   getProfitAnalysis: async (businessId = 1): Promise<ApiResponse<ProfitAnalysisResponse>> => {
     const res = await api.get('/owner/profit-analysis', { params: { businessId } });
-    return res.data;
-  },
-
-  getStaff: async (businessId = 1): Promise<ApiResponse<StaffMemberResponse[]>> => {
-    const res = await api.get('/owner/staff', { params: { businessId } });
     return res.data;
   },
 

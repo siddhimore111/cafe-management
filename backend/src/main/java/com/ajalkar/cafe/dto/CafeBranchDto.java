@@ -39,6 +39,8 @@ public class CafeBranchDto {
         private String phone;
         private String managerName;
         private String status;
+        private String adminUsername;
+        private String adminPassword;
         private LocalDateTime createdAt;
     }
 }
