@@ -480,7 +480,7 @@ export const PaymentsScreen: React.FC = () => {
                 ${isPaid ? 'PAID' : 'PENDING'}
               </span>
             </td>
-            <td style="padding: 8px 6px; font-size: 11px; font-weight: 800; text-align: right; color: #0F172A;">â‚¹${Math.round(b.grandTotal || 0).toLocaleString()}</td>
+            <td style="padding: 8px 6px; font-size: 11px; font-weight: 800; text-align: right; color: #0F172A;">₹${Math.round(b.grandTotal || 0).toLocaleString()}</td>
           </tr>
         `;
       })
@@ -514,7 +514,7 @@ export const PaymentsScreen: React.FC = () => {
       <body>
         <div class="header">
           <h1 class="cafe-title">${cafeName}</h1>
-          <div class="cafe-sub">${address ? address + ' â€¢ ' : ''}${phone ? 'Phone: ' + phone : ''}</div>
+          <div class="cafe-sub">${address ? address + ' • ' : ''}${phone ? 'Phone: ' + phone : ''}</div>
           ${gstin ? `<div class="cafe-sub"><strong>GSTIN:</strong> ${gstin}</div>` : ''}
           <div style="font-size: 13px; font-weight: 700; color: #1E293B; margin-top: 8px;">PAYMENT RECORDS REPORT</div>
         </div>
@@ -528,15 +528,15 @@ export const PaymentsScreen: React.FC = () => {
         <div class="summary-grid">
           <div class="summary-card">
             <div class="summary-lbl">Collected</div>
-            <div class="summary-val" style="color: #166534;">â‚¹${Math.round(metrics.totalCollected).toLocaleString()}</div>
+            <div class="summary-val" style="color: #166534;">₹${Math.round(metrics.totalCollected).toLocaleString()}</div>
           </div>
           <div class="summary-card">
             <div class="summary-lbl">Cash Total</div>
-            <div class="summary-val">â‚¹${Math.round(metrics.cashTotal).toLocaleString()}</div>
+            <div class="summary-val">₹${Math.round(metrics.cashTotal).toLocaleString()}</div>
           </div>
           <div class="summary-card">
             <div class="summary-lbl">UPI Total</div>
-            <div class="summary-val">â‚¹${Math.round(metrics.upiTotal).toLocaleString()}</div>
+            <div class="summary-val">₹${Math.round(metrics.upiTotal).toLocaleString()}</div>
           </div>
           <div class="summary-card">
             <div class="summary-lbl">Pending Bills</div>
@@ -567,13 +567,13 @@ export const PaymentsScreen: React.FC = () => {
           <tfoot>
             <tr style="background: #F8FAFC; border-top: 2px solid #CBD5E1;">
               <td colspan="7" style="padding: 10px 6px; font-weight: 800; text-align: right; font-size: 12px;">Total Sum (${recordsToExport.length} Bills):</td>
-              <td style="padding: 10px 6px; font-weight: 900; text-align: right; font-size: 13px; color: #8C5B3D;">â‚¹${Math.round(totalAmt).toLocaleString()}</td>
+              <td style="padding: 10px 6px; font-weight: 900; text-align: right; font-size: 13px; color: #8C5B3D;">₹${Math.round(totalAmt).toLocaleString()}</td>
             </tr>
           </tfoot>
         </table>
 
         <div class="footer">
-          Generated automatically by Cafe Management System â€¢ Strictly Confidential
+          Generated automatically by Cafe Management System • Strictly Confidential
         </div>
       </body>
       </html>
@@ -634,7 +634,7 @@ export const PaymentsScreen: React.FC = () => {
           setTimeout(() => {
             printWindow.print();
           }, 350);
-          toast.success('Print window opened â€” Select "Save as PDF"');
+          toast.success('Print window opened — Select "Save as PDF"');
         } else {
           const blob = new Blob([html], { type: 'text/html' });
           const url = URL.createObjectURL(blob);
@@ -733,7 +733,6 @@ export const PaymentsScreen: React.FC = () => {
     <View style={styles.container}>
       <CafeHeader
         title="Billing & Payments"
-        subtitle={`Total Collected: â‚¹${Math.round(metrics.totalCollected).toLocaleString()} â€¢ ${metrics.pendingCount} Pending`}
         showPaymentBtn={false}
         rightAction={
           <View style={styles.headerRightActions}>
@@ -757,15 +756,15 @@ export const PaymentsScreen: React.FC = () => {
         <View style={styles.kpiBar}>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Collected</Text>
-            <Text style={styles.kpiValue}>â‚¹{Math.round(metrics.totalCollected)}</Text>
+            <Text style={styles.kpiValue}>₹{Math.round(metrics.totalCollected)}</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Cash</Text>
-            <Text style={[styles.kpiValue, { color: COLORS.success }]}>â‚¹{Math.round(metrics.cashTotal)}</Text>
+            <Text style={[styles.kpiValue, { color: COLORS.success }]}>₹{Math.round(metrics.cashTotal)}</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>UPI</Text>
-            <Text style={[styles.kpiValue, { color: COLORS.info }]}>â‚¹{Math.round(metrics.upiTotal)}</Text>
+            <Text style={[styles.kpiValue, { color: COLORS.info }]}>₹{Math.round(metrics.upiTotal)}</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>Pending</Text>
@@ -935,16 +934,16 @@ export const PaymentsScreen: React.FC = () => {
                         </View>
                       </View>
                       <Text style={styles.billMeta}>
-                        Order: {item.orderNumber} â€¢{' '}
-                        {item.tableNumber ? `Table ${item.tableNumber}` : item.orderType || 'Order'} â€¢{' '}
+                        Order: {item.orderNumber} •{' '}
+                        {item.tableNumber ? `Table ${item.tableNumber}` : item.orderType || 'Order'} •{' '}
                         {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </Text>
                     </View>
 
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={styles.billGrandTotal}>â‚¹{Math.round(item.grandTotal)}</Text>
+                      <Text style={styles.billGrandTotal}>₹{Math.round(item.grandTotal)}</Text>
                       {item.gstAmount ? (
-                        <Text style={styles.billTaxSub}>Incl. GST: â‚¹{Math.round(item.gstAmount)}</Text>
+                        <Text style={styles.billTaxSub}>Incl. GST: ₹{Math.round(item.gstAmount)}</Text>
                       ) : null}
                     </View>
                   </View>
@@ -1413,7 +1412,7 @@ export const PaymentsScreen: React.FC = () => {
               <View style={styles.downloadSummaryRow}>
                 <Text style={styles.downloadSummaryLabel}>Collected Total:</Text>
                 <Text style={[styles.downloadSummaryVal, { color: COLORS.success }]}>
-                  â‚¹{Math.round(metrics.totalCollected).toLocaleString()}
+                  ₹{Math.round(metrics.totalCollected).toLocaleString()}
                 </Text>
               </View>
             </View>

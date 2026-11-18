@@ -13,12 +13,14 @@ import {
   Switch,
   Alert,
   ScrollView,
+  Image,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { menuService } from '../services/cafeApi';
 import { CafeMenuItem } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { toast } from '../services/cafeToastService';
+import { getMenuItemImage } from '../utils/menuImageHelper';
 import {
   isNonEmpty,
   isPositiveNumber,
@@ -74,6 +76,7 @@ export const MenuManagementScreen: React.FC = () => {
   const [formTaxRate, setFormTaxRate] = useState('5');
   const [formPrepTime, setFormPrepTime] = useState('5');
   const [formDesc, setFormDesc] = useState('');
+  const [formImage, setFormImage] = useState('');
   const [saving, setSaving] = useState(false);
 
   // Customization Form State
@@ -144,6 +147,7 @@ export const MenuManagementScreen: React.FC = () => {
     setFormTaxRate('5');
     setFormPrepTime('5');
     setFormDesc('');
+    setFormImage('');
     setFormHasCustomizations(false);
     setCustomizationGroups([]);
     setAddingGroup(false);
@@ -163,6 +167,7 @@ export const MenuManagementScreen: React.FC = () => {
     setFormTaxRate(String(item.taxRate || 5));
     setFormPrepTime(String(item.preparationTimeMins || 5));
     setFormDesc(item.description || '');
+    setFormImage(item.image || '');
 
     // Check customizations
     const rawCust = item.customizations?.trim();
@@ -355,6 +360,7 @@ export const MenuManagementScreen: React.FC = () => {
         taxRate: parseFloat(formTaxRate) || 5,
         preparationTimeMins: parseInt(formPrepTime) || 5,
         description: formDesc.trim(),
+        image: formImage.trim() || null,
         available: editingItem ? editingItem.available : true,
         customizations: serializedCustomizations,
       };
@@ -413,7 +419,6 @@ export const MenuManagementScreen: React.FC = () => {
     <View style={styles.container}>
       <CafeHeader
         title="Menu Management"
-        subtitle={`${items.length} items • ${availableCount} in stock`}
         rightAction={
           <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
             <Feather name="refresh-cw" size={18} color={COLORS.primary} />
@@ -499,15 +504,22 @@ export const MenuManagementScreen: React.FC = () => {
               <GsapAnimatedItem index={index}>
                 <View style={[styles.itemCard, SHADOWS.card]}>
                   <View style={styles.itemMainRow}>
-                    {/* Veg/Non-Veg Dot */}
-                    <View
-                      style={[
-                        styles.vegDot,
-                        { backgroundColor: item.vegetarian ? COLORS.success : COLORS.error },
-                      ]}
-                    />
+                    {/* Item Photo Thumbnail */}
+                    <View style={styles.itemThumbWrap}>
+                      <Image
+                        source={{ uri: getMenuItemImage(item) }}
+                        style={styles.itemThumbImage}
+                        resizeMode="cover"
+                      />
+                      <View
+                        style={[
+                          styles.vegDotFloating,
+                          { backgroundColor: item.vegetarian ? COLORS.success : COLORS.error },
+                        ]}
+                      />
+                    </View>
 
-                    <View style={{ flex: 1, marginLeft: 8 }}>
+                    <View style={{ flex: 1, marginLeft: 10 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <Text style={styles.itemName}>{item.itemName}</Text>
                         {isCustomizable && (
@@ -620,6 +632,37 @@ export const MenuManagementScreen: React.FC = () => {
                   </TouchableOpacity>
                 ))}
               </ScrollView>
+
+              <ThemedValidatedInput
+                label="Image URL (Optional)"
+                placeholder="https://example.com/dish.jpg or Unsplash link"
+                value={formImage}
+                onChangeText={setFormImage}
+                leftIcon="image"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              {formImage.trim().length > 5 && (
+                <View style={styles.imagePreviewWrap}>
+                  <Image
+                    source={{ uri: formImage.trim() }}
+                    style={styles.imagePreviewThumb}
+                    resizeMode="cover"
+                  />
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={styles.imagePreviewLabel}>Photo Preview</Text>
+                    <Text style={styles.imagePreviewHint} numberOfLines={1}>
+                      {formImage.trim()}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setFormImage('')}
+                    style={styles.btnClearImage}
+                  >
+                    <Feather name="x" size={16} color={COLORS.textSecondary} />
+                  </TouchableOpacity>
+                </View>
+              )}
 
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <ThemedValidatedInput
@@ -998,6 +1041,59 @@ const styles = StyleSheet.create({
   itemMainRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  itemThumbWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: COLORS.subtle,
+  },
+  itemThumbImage: {
+    width: '100%',
+    height: '100%',
+  },
+  vegDotFloating: {
+    position: 'absolute',
+    top: 3,
+    left: 3,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  imagePreviewWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.subtle,
+    borderRadius: RADIUS.md,
+    padding: 8,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  imagePreviewThumb: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.sm,
+    backgroundColor: '#E2E8F0',
+  },
+  imagePreviewLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  imagePreviewHint: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  btnClearImage: {
+    padding: 6,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(0,0,0,0.06)',
   },
   vegDot: {
     width: 10,

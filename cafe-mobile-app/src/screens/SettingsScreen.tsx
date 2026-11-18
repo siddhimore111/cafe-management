@@ -695,7 +695,6 @@ export const SettingsScreen: React.FC = () => {
     <View style={styles.container}>
       <CafeHeader
         title="Settings & System Preferences"
-        subtitle={form?.restaurantName ? `${form.restaurantName} • ${user?.role || 'Admin'}` : 'System Preferences'}
         rightAction={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {isDirty ? (

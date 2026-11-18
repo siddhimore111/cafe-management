@@ -11,7 +11,9 @@ import {
   Modal,
   Alert,
   Platform,
+  Image,
 } from 'react-native';
+import { getMenuItemImage } from '../utils/menuImageHelper';
 import { useAuth } from '../context/AuthContext';
 import { menuService, tableService, orderService, kotService, billService, settingsService, addSettingsChangeListener } from '../services/cafeApi';
 import { CafeMenuItem, CafeTable, CafeOrder, CafeBill, CafeSettingsConfig } from '../types';
@@ -352,7 +354,7 @@ export const POSScreen: React.FC = () => {
           c.customizations && c.customizations.length > 0
             ? c.customizations.map((x) => x.optionName).join(', ')
             : '';
-        const instruction = [custStr, c.notes].filter(Boolean).join(' â€¢ ');
+        const instruction = [custStr, c.notes].filter(Boolean).join(' • ');
 
         return {
           menuItemId: c.item.id,
@@ -653,6 +655,7 @@ export const POSScreen: React.FC = () => {
     setPlacedBill(settledBill);
     setPaymentInfo(payInfo);
     setSettleModalVisible(false);
+    setCartModalVisible(false);
 
     // Free the table immediately across memory, storage and server
     const tblId = settledBill.tableId || selectedTable?.id;
@@ -726,7 +729,11 @@ export const POSScreen: React.FC = () => {
     if (shouldShowReceipt) {
       setReceiptModalVisible(true);
     } else {
-      Alert.alert('Payment Successful âœ…', `Bill #${settledBill.billNumber || settledBill.orderNumber} settled successfully.`);
+      Alert.alert(
+        'Payment Successful ✅',
+        `Bill #${settledBill.billNumber || settledBill.orderNumber} settled successfully.`,
+        [{ text: 'OK', onPress: handleResetNewOrder }]
+      );
     }
   };
 
@@ -735,6 +742,8 @@ export const POSScreen: React.FC = () => {
     setPlacedOrder(null);
     setPlacedBill(null);
     setCartModalVisible(false);
+    setSettleModalVisible(false);
+    setReceiptModalVisible(false);
     tableService.getTables(businessId).then(setTables).catch(() => null);
   };
 
@@ -1012,26 +1021,33 @@ export const POSScreen: React.FC = () => {
                   onPress={() => handleItemPress(item)}
                   scaleDown={0.97}
                 >
-                  <View style={styles.cardHeaderRow}>
-                    <View style={styles.vegIndicator}>
-                      <View
-                        style={[
-                          styles.vegDot,
-                          { backgroundColor: item.vegetarian ? COLORS.success : COLORS.error },
-                        ]}
-                      />
-                    </View>
-                    {hasCustomizations && (
-                      <View style={styles.customBadge}>
-                        <Text style={styles.customBadgeText}>Options</Text>
+                  {/* Compact Professional Food/Beverage Image Banner */}
+                  <View style={styles.cardImageContainer}>
+                    <Image
+                      source={{ uri: getMenuItemImage(item) }}
+                      style={styles.cardImage}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.cardImageOverlayTop}>
+                      <View style={styles.vegIndicatorFloating}>
+                        <View
+                          style={[
+                            styles.vegDot,
+                            { backgroundColor: item.vegetarian ? COLORS.success : COLORS.error },
+                          ]}
+                        />
                       </View>
-                    )}
+                      <View style={styles.priceBadgeFloating}>
+                        <Text style={styles.priceBadgeTextFloating}>₹{item.price}</Text>
+                      </View>
+                    </View>
                   </View>
 
-                  <Text style={styles.menuName} numberOfLines={2}>
-                    {item.itemName}
-                  </Text>
-                  <Text style={styles.menuPrice}>â‚¹{item.price}</Text>
+                  {/* Card Content Body */}
+                  <View style={styles.cardBody}>
+                    <Text style={styles.menuName} numberOfLines={2}>
+                      {item.itemName}
+                    </Text>
 
                   <View style={styles.cardActionRow}>
                     {inCartQty > 0 ? (
@@ -1074,6 +1090,7 @@ export const POSScreen: React.FC = () => {
                       </GsapPressable>
                     )}
                   </View>
+                  </View>
                 </GsapPressable>
               </GsapAnimatedItem>
             );
@@ -1094,7 +1111,7 @@ export const POSScreen: React.FC = () => {
               <GsapPop triggerKey={totalCartCount}>
                 <Text style={styles.bottomBarQty}>{totalCartCount} items selected</Text>
               </GsapPop>
-              <Text style={styles.bottomBarAmount}>â‚¹{totalCartAmount.toFixed(2)}</Text>
+              <Text style={styles.bottomBarAmount}>₹{totalCartAmount.toFixed(2)}</Text>
             </View>
             <View style={styles.viewCartBtn}>
               <Text style={styles.viewCartText}>View Order</Text>
@@ -1120,7 +1137,7 @@ export const POSScreen: React.FC = () => {
                 </Text>
                 {placedOrder && (
                   <Text style={styles.modalSubTitle}>
-                    Order #{placedOrder.orderNumber} â€¢ {orderType}
+                    Order #{placedOrder.orderNumber} • {orderType}
                   </Text>
                 )}
               </View>
@@ -1134,16 +1151,21 @@ export const POSScreen: React.FC = () => {
             <ScrollView style={styles.cartItemsScroll}>
               {cart.map((c) => (
                 <View key={c.id} style={styles.cartRow}>
-                  <View style={{ flex: 1 }}>
+                  <Image
+                    source={{ uri: getMenuItemImage(c.item) }}
+                    style={styles.cartItemThumb}
+                    resizeMode="cover"
+                  />
+                  <View style={{ flex: 1, marginLeft: 10 }}>
                     <Text style={styles.cartItemName}>{c.item.itemName}</Text>
                     {c.customizations && c.customizations.length > 0 && (
                       <Text style={styles.cartCustomDesc}>
-                        {c.customizations.map((x) => x.optionName).join(' â€¢ ')}
+                        {c.customizations.map((x) => x.optionName).join(' • ')}
                       </Text>
                     )}
                     {c.notes ? <Text style={styles.cartItemNote}>Note: {c.notes}</Text> : null}
                     <Text style={styles.cartItemPrice}>
-                      â‚¹{(c.unitPrice || c.item.price).toFixed(2)} Ã— {c.quantity} = â‚¹
+                      ₹{(c.unitPrice || c.item.price).toFixed(2)} × {c.quantity} = ₹
                       {((c.unitPrice || c.item.price) * c.quantity).toFixed(2)}
                     </Text>
                   </View>
@@ -1180,7 +1202,7 @@ export const POSScreen: React.FC = () => {
               <View style={styles.totalRow}>
                 <Text style={styles.totalLabel}>Grand Total:</Text>
                 <Text style={styles.totalValue}>
-                  â‚¹{(placedBill?.grandTotal || totalCartAmount).toFixed(2)}
+                  ₹{(placedBill?.grandTotal || totalCartAmount).toFixed(2)}
                 </Text>
               </View>
 
@@ -1222,7 +1244,7 @@ export const POSScreen: React.FC = () => {
                         color={COLORS.textOnPrimary}
                       />
                       <Text style={styles.btnActionSettleText}>
-                        {placedBill?.status === 'PAID' ? 'Paid âœ“' : 'Settle Bill'}
+                        {placedBill?.status === 'PAID' ? 'Paid ✓' : 'Settle Bill'}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -1267,7 +1289,10 @@ export const POSScreen: React.FC = () => {
           bill={placedBill}
           settings={settings}
           paymentInfo={paymentInfo}
-          onClose={() => setReceiptModalVisible(false)}
+          onClose={() => {
+            setReceiptModalVisible(false);
+            handleResetNewOrder();
+          }}
         />
       ) : null}
 
@@ -1812,11 +1837,88 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     margin: SPACING.xs,
     borderRadius: RADIUS.lg,
-    padding: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    minHeight: 125,
+    overflow: 'hidden',
     justifyContent: 'space-between',
+  },
+  cardImageContainer: {
+    width: '100%',
+    height: 135,
+    backgroundColor: COLORS.subtle,
+    position: 'relative',
+    overflow: 'hidden',
+    borderTopLeftRadius: RADIUS.lg - 1,
+    borderTopRightRadius: RADIUS.lg - 1,
+  },
+  cardImage: {
+    width: '100%',
+    height: '100%',
+  },
+  cardImageOverlayTop: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    right: 6,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  vegIndicatorFloating: {
+    width: 16,
+    height: 16,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 1.5,
+    elevation: 2,
+  },
+  priceBadgeFloating: {
+    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.25,
+    shadowRadius: 2,
+    elevation: 3,
+  },
+  priceBadgeTextFloating: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+  },
+  customBadgeFloating: {
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+  },
+  customBadgeTextFloating: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+  },
+  cardBody: {
+    paddingHorizontal: 8,
+    paddingTop: 5,
+    paddingBottom: 7,
+    justifyContent: 'flex-start',
+  },
+  cartItemThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.subtle,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -1849,9 +1951,11 @@ const styles = StyleSheet.create({
   },
   menuName: {
     fontWeight: '700',
-    fontSize: FONT_SIZES.sm,
+    fontSize: 13,
+    lineHeight: 16,
     color: COLORS.textPrimary,
-    marginTop: 4,
+    marginTop: 0,
+    marginBottom: 4,
   },
   menuPrice: {
     fontWeight: '800',
@@ -1862,7 +1966,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 8,
+    marginTop: 2,
   },
   btnDefaultMenu: {
     flex: 1,

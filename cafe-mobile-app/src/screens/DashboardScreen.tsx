@@ -446,7 +446,6 @@ export const DashboardScreen: React.FC = () => {
     <View style={styles.container}>
       <CafeHeader
         title={`${greeting}, ${user?.fullName || 'Manager'}`}
-        subtitle="Live Sales & Floor Overview"
         rightAction={
           <View style={styles.headerRightActions}>
             {/* Day-End Settlement Z-Report Button */}
@@ -590,16 +589,6 @@ export const DashboardScreen: React.FC = () => {
                     </View>
 
                     <Text style={styles.occupancyBannerTitle}>Table Occupancy</Text>
-
-                    <View style={styles.occupancyStatsRow}>
-                      <Text style={styles.occupancyStatsMain}>
-                        <Text style={styles.occupancyStatsBold}>{occupiedTables}</Text> of {totalTables} occupied
-                      </Text>
-                      <Text style={styles.occupancyStatsDot}>•</Text>
-                      <Text style={styles.occupancyStatsAvail}>
-                        {availableTables} free
-                      </Text>
-                    </View>
                   </View>
 
                   {/* Right Column: Reference Thick Progress Ring with Inner White Circle */}
@@ -1606,7 +1595,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#332218',
     letterSpacing: -0.4,
-    marginBottom: 6,
+    marginBottom: 0,
   },
   occupancyStatsRow: {
     flexDirection: 'row',

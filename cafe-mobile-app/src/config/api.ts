@@ -2,7 +2,7 @@ import { Platform, NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Current Machine WiFi IP for Physical Phone & Expo connectivity
-export const DEFAULT_SERVER_IP = '192.168.1.55';
+export const DEFAULT_SERVER_IP = '192.168.1.73';
 
 export const APP_STORAGE_KEYS = {
   TOKEN: 'cafe_auth_token',
@@ -13,6 +13,7 @@ export const APP_STORAGE_KEYS = {
 
 // Known stale or previous development IP addresses to auto-purge from AsyncStorage
 export const STALE_SERVER_IPS = new Set([
+  '10.165.242.143',
   '192.168.1.39',
   '192.168.1.59',
   '192.168.1.79',
@@ -42,16 +43,22 @@ export const getAutoDetectedHost = (): string | null => {
       }
     }
   } catch {
-    // fallback
+    // ignore
   }
-
   return null;
 };
 
 export const getDefaultHost = (): string => {
-  const autoHost = getAutoDetectedHost();
-  if (autoHost) {
-    return autoHost;
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && window.location?.hostname) {
+      return window.location.hostname;
+    }
+    return 'localhost';
+  }
+  // If running in development with Metro connected, prefer the detected host IP
+  const detected = getAutoDetectedHost();
+  if (detected && !STALE_SERVER_IPS.has(detected)) {
+    return detected;
   }
   return DEFAULT_SERVER_IP;
 };

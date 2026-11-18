@@ -8,7 +8,9 @@ import {
   ScrollView,
   TextInput,
   Platform,
+  Image,
 } from 'react-native';
+import { getMenuItemImage } from '../utils/menuImageHelper';
 import { CafeMenuItem } from '../types';
 import {
   CustomizationGroup,
@@ -143,9 +145,11 @@ export const ItemCustomizationModal: React.FC<Props> = ({
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <View style={styles.headerIconBadge}>
-                <Feather name="sliders" size={18} color="#FFFFFF" />
-              </View>
+              <Image
+                source={{ uri: getMenuItemImage(item) }}
+                style={styles.modalItemThumb}
+                resizeMode="cover"
+              />
               <View style={{ flex: 1 }}>
                 <View style={styles.titleRow}>
                   <View
@@ -307,6 +311,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     flex: 1,
+  },
+  modalItemThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: COLORS.subtle,
   },
   headerIconBadge: {
     width: 38,

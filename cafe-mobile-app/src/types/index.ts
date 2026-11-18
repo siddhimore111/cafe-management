@@ -356,9 +356,12 @@ export interface DashboardOverview {
   todayTotalSales: number;
   todayTotalOrders: number;
   monthlyTotalSales: number;
+  totalSales?: number;
+  totalBillingAmount?: number;
   collectedPayments: number;
   totalPurchases: number;
   estimatedGrossProfit: number;
+  timeframe?: string;
   branchRankings: BranchSalesSummary[];
 }
 
@@ -374,8 +377,8 @@ export interface BranchSalesSummary {
 
 export interface ProfitAnalysisResponse {
   totalRevenue: number;
-  totalPurchases: number;
-  estimatedGrossProfit: number;
+  totalPurchases?: number;
+  estimatedGrossProfit?: number;
   grossMarginPercent: number;
   branchBreakdown: {
     branchId: number;

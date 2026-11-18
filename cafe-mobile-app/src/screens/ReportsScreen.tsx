@@ -1662,7 +1662,6 @@ Good Food, Better Mood • Bistro POS Pro`;
       {!hideHeaderNavigation && (
         <CafeHeader
           title={branchName ? `Reports · ${branchName}` : "Reports & Analytics"}
-          subtitle={`Revenue: ₹${Math.round(metrics.revenue).toLocaleString()} • ${metrics.totalOrders} Orders`}
           rightAction={
             <View style={styles.headerActionRow}>
               <TouchableOpacity onPress={() => setAuditModalVisible(true)} style={styles.headerBtn}>

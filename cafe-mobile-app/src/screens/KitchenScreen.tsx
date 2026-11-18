@@ -119,7 +119,6 @@ export const KitchenScreen: React.FC = () => {
     <View style={styles.container}>
       <CafeHeader
         title="Kitchen Orders (KOT)"
-        subtitle={`${kots.length} Active Tickets`}
         rightAction={
           <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
             <Feather name="refresh-cw" size={18} color={COLORS.primary} />
@@ -173,7 +172,7 @@ export const KitchenScreen: React.FC = () => {
                         )}
                       </View>
                       <Text style={styles.kotMeta}>
-                        Station: {item.station || 'KITCHEN'} â€¢{' '}
+                        Station: {item.station || 'KITCHEN'} •{' '}
                         {new Date(item.createdAt).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',

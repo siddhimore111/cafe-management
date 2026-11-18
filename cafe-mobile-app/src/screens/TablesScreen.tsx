@@ -283,7 +283,6 @@ export const TablesScreen: React.FC = () => {
     <View style={styles.container}>
       <CafeHeader
         title="Table Layout"
-        subtitle={`${tables.length} Tables â€¢ ${counts.occupied} Occupied â€¢ ${counts.available} Available`}
         rightAction={
           <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
             <Feather name="refresh-cw" size={18} color={COLORS.primary} />
@@ -591,7 +590,7 @@ export const TablesScreen: React.FC = () => {
                           Reserved for {activeActionTable.note || 'Guest'}
                         </Text>
                         <Text style={styles.sheetInfoText}>
-                          Guests: {activeActionTable.guests || 2} â€¢ {activeActionTable.time ? `Arrival Time: ${activeActionTable.time}` : 'Table on hold'}
+                          Guests: {activeActionTable.guests || 2} • {activeActionTable.time ? `Arrival Time: ${activeActionTable.time}` : 'Table on hold'}
                         </Text>
                       </View>
                     </View>
@@ -661,7 +660,7 @@ export const TablesScreen: React.FC = () => {
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Reserve Table {targetTable?.tableNumber}</Text>
-                <Text style={styles.modalSubtitle}>{targetTable?.seatingCapacity} seats â€¢ {targetTable?.section}</Text>
+                <Text style={styles.modalSubtitle}>{targetTable?.seatingCapacity} seats • {targetTable?.section}</Text>
               </View>
               <TouchableOpacity
                 onPress={() => {

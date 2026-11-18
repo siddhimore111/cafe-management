@@ -34,8 +34,11 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start -c",
-    "start:tunnel": "expo start --tunnel ngrok -c",
+    "prestart": "node scripts/sync-ip.js",
+    "sync-ip": "node scripts/sync-ip.js",
+    "start": "expo start",
+    "start:clean": "expo start -c",
+    "start:tunnel": "expo start --tunnel -c",
     "start:lan": "expo start --lan -c",
     "android": "expo start --android",
     "ios": "expo start --ios",

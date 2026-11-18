@@ -969,9 +969,9 @@ export const branchService = {
     const res = await apiClient.get(`/cafe/branches/status/${branchId}`, { params: { businessId } });
     return res.data?.data ?? res.data;
   },
-  getDashboard: async (businessId = 1): Promise<DashboardOverview> => {
+  getDashboard: async (businessId = 1, timeframe = 'today'): Promise<DashboardOverview> => {
     try {
-      const res = await apiClient.get('/owner/dashboard', { params: { businessId } });
+      const res = await apiClient.get('/owner/dashboard', { params: { businessId, timeframe } });
       const d = res.data?.data ?? res.data;
       if (d && (d.totalBranches !== undefined || d.todayTotalSales !== undefined)) {
         return d;
