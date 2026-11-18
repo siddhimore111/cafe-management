@@ -431,11 +431,13 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
       return { start: startOfDay(now), end: endOfDay(now), label: 'Today' };
     }
     if (dateFilter === 'Yesterday') {
-      const yest = new Date(now.getTime() - 86400000);
+      const yest = new Date(now);
+      yest.setDate(now.getDate() - 1);
       return { start: startOfDay(yest), end: endOfDay(yest), label: 'Yesterday' };
     }
     if (dateFilter === 'Last 7 Days') {
-      const sevenDaysAgo = new Date(now.getTime() - 6 * 86400000);
+      const sevenDaysAgo = new Date(now);
+      sevenDaysAgo.setDate(now.getDate() - 6);
       return { start: startOfDay(sevenDaysAgo), end: endOfDay(now), label: 'Last 7 Days' };
     }
     if (dateFilter === 'Custom Range') {
@@ -458,9 +460,9 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
 
   const isDateInRange = useCallback(
     (dateStr?: string | null): boolean => {
-      if (!dateStr) return true; // If no date, keep included so data shows
+      if (!dateStr) return false;
       const t = new Date(dateStr).getTime();
-      if (isNaN(t)) return true;
+      if (isNaN(t)) return false;
       return t >= filterRange.start && t <= filterRange.end;
     },
     [filterRange]
@@ -487,7 +489,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
         const bBranch = (b as any).branchId != null ? Number((b as any).branchId) : 1;
         if (bBranch !== Number(branchId)) return false;
       }
-      return isDateInRange(b.createdAt);
+      return isDateInRange(b.paidAt || b.createdAt);
     });
   }, [bills, isDateInRange, branchId]);
 
@@ -501,7 +503,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
         const pBranch = (p as any).branchId != null ? Number((p as any).branchId) : 1;
         if (pBranch !== Number(branchId)) return false;
       }
-      return isDateInRange(p.createdAt || p.completedAt);
+      return isDateInRange(p.completedAt || p.createdAt);
     });
   }, [payments, isDateInRange, branchId]);
 

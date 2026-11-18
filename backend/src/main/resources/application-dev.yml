@@ -23,7 +23,7 @@ spring:
       path: /h2-console
 
 app:
-  seed-demo-data: false
+  seed-demo-data: true
 
 
 security:
