@@ -21,6 +21,8 @@ public class CafeMenuItemRequestDto {
     @Builder.Default
     private Long businessId = 1L;
 
+    private Long branchId;
+
     @NotBlank(message = "Category name is required")
     private String categoryName;
 

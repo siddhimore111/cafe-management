@@ -31,6 +31,89 @@ public class CafeOrderServiceImpl implements CafeOrderService {
     private final CafeTableService tableService;
     private final CafeSettingService settingService;
     private final com.ajalkar.cafe.service.CafeBillingCalculationService billingCalculationService;
+    private final com.ajalkar.cafe.service.CafeRealTimeSyncService realTimeSyncService;
+    private final com.ajalkar.cafe.repository.CafeBranchRepository branchRepository;
+
+    private String resolveBranchName(Long branchId) {
+        if (branchId == null || branchRepository == null) return "Main Branch (HQ)";
+        return branchRepository.findById(branchId).map(com.ajalkar.cafe.entity.CafeBranch::getBranchName).orElse("Branch #" + branchId);
+    }
+
+    private void publishOrderEvent(CafeOrder order, String action, String message) {
+        if (realTimeSyncService == null || order == null) return;
+        try {
+            Long bId = order.getBranchId() != null ? order.getBranchId() : 1L;
+            String branchName = resolveBranchName(bId);
+            realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                    .eventType("CREATE".equalsIgnoreCase(action) ? "ORDER_CREATED" : "ORDER_UPDATED")
+                    .businessId(order.getBusinessId())
+                    .branchId(bId)
+                    .branchName(branchName)
+                    .entityId(String.valueOf(order.getId()))
+                    .action(action)
+                    .timestamp(System.currentTimeMillis())
+                    .message(message != null ? message : ("Order " + order.getOrderNumber() + " at " + branchName))
+                    .payload(com.ajalkar.cafe.util.CafeMapper.mapToOrderDto(order))
+                    .build());
+        } catch (Exception ignored) {}
+    }
+
+    private void publishTableEvent(CafeTable table, String action, String message) {
+        if (realTimeSyncService == null || table == null) return;
+        try {
+            Long bId = table.getBranchId() != null ? table.getBranchId() : 1L;
+            String branchName = resolveBranchName(bId);
+            realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                    .eventType("TABLE_UPDATED")
+                    .businessId(table.getBusinessId())
+                    .branchId(bId)
+                    .branchName(branchName)
+                    .entityId(String.valueOf(table.getId()))
+                    .action(action)
+                    .timestamp(System.currentTimeMillis())
+                    .message(message != null ? message : ("Table " + table.getTableNumber() + " updated at " + branchName))
+                    .payload(table)
+                    .build());
+        } catch (Exception ignored) {}
+    }
+
+    private void publishBillEvent(CafeBill bill, String action) {
+        if (realTimeSyncService == null || bill == null) return;
+        try {
+            Long bId = bill.getBranchId() != null ? bill.getBranchId() : 1L;
+            String branchName = resolveBranchName(bId);
+            realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                    .eventType("CREATE".equalsIgnoreCase(action) ? "BILL_CREATED" : "BILL_UPDATED")
+                    .businessId(bill.getBusinessId())
+                    .branchId(bId)
+                    .branchName(branchName)
+                    .entityId(bill.getBillNumber() != null ? bill.getBillNumber() : bill.getId())
+                    .action(action)
+                    .timestamp(System.currentTimeMillis())
+                    .message("Bill " + bill.getBillNumber() + " (₹" + bill.getGrandTotal() + ") at " + branchName)
+                    .payload(bill)
+                    .build());
+        } catch (Exception ignored) {}
+    }
+
+    private void publishKotEvent(CafeKOT kot, String action, String message) {
+        if (realTimeSyncService == null || kot == null) return;
+        try {
+            Long bId = kot.getBranchId() != null ? kot.getBranchId() : 1L;
+            String branchName = resolveBranchName(bId);
+            realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                    .eventType("CREATE".equalsIgnoreCase(action) ? "KOT_CREATED" : "KOT_UPDATED")
+                    .businessId(kot.getBusinessId())
+                    .branchId(bId)
+                    .branchName(branchName)
+                    .entityId(kot.getKotNumber() != null ? kot.getKotNumber() : String.valueOf(kot.getId()))
+                    .action(action)
+                    .timestamp(System.currentTimeMillis())
+                    .message(message != null ? message : ("KOT " + kot.getKotNumber() + " at " + branchName))
+                    .payload(com.ajalkar.cafe.util.CafeMapper.mapToKOTDto(kot))
+                    .build());
+        } catch (Exception ignored) {}
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -81,16 +164,25 @@ public class CafeOrderServiceImpl implements CafeOrderService {
     @Override
     @Transactional(readOnly = true)
     public CafeOrder getOrderByTableId(Long tableId, String tableNumber) {
+        return getOrderByTableId(tableId, tableNumber, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CafeOrder getOrderByTableId(Long tableId, String tableNumber, Long branchId) {
         Long authBizId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(null);
         List<CafeOrder> orders = orderRepository.findByBusinessId(authBizId);
         return orders.stream()
                 .filter(o -> {
                     boolean matchTable = (tableId != null && tableId.equals(o.getTableId()))
                             || (tableNumber != null && tableNumber.equalsIgnoreCase(o.getTableNumber()));
+                    boolean matchBranch = (branchId == null)
+                            || (o.getBranchId() != null && o.getBranchId().equals(branchId))
+                            || (branchId.equals(1L) && o.getBranchId() == null);
                     boolean isActive = o.getStatus() != OrderStatus.COMPLETED
                             && o.getStatus() != OrderStatus.CANCELLED
                             && o.getStatus() != OrderStatus.PAID;
-                    return matchTable && isActive;
+                    return matchTable && matchBranch && isActive;
                 })
                 .findFirst()
                 .orElse(null);
@@ -103,7 +195,16 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         order.setStatus(OrderStatus.OPEN);
         order.setCreatedAt(LocalDateTime.now());
         if (order.getBranchId() == null) {
-            order.setBranchId(1L);
+            if (order.getTableId() != null) {
+                CafeTable tbl = tableRepository.findById(order.getTableId()).orElse(null);
+                if (tbl != null && tbl.getBranchId() != null) {
+                    order.setBranchId(tbl.getBranchId());
+                } else {
+                    order.setBranchId(1L);
+                }
+            } else {
+                order.setBranchId(1L);
+            }
         }
         
         CafeSetting settings = settingService.getSettings(order.getBusinessId());
@@ -131,7 +232,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         }
 
         syncRunningBill(savedOrder, recalculateOrderTotals(savedOrder, settings), settings);
-        
+        publishOrderEvent(savedOrder, "CREATE", "Order " + savedOrder.getOrderNumber() + " placed at " + resolveBranchName(savedOrder.getBranchId()));
         return savedOrder;
     }
 
@@ -162,6 +263,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
 
         createAutoKOT(savedOrder, newItems);
         syncRunningBill(savedOrder, calc, settings);
+        publishOrderEvent(savedOrder, "UPDATE", "New round added to Order " + savedOrder.getOrderNumber());
         return savedOrder;
     }
 
@@ -184,6 +286,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         }
         CafeOrder saved = orderRepository.save(order);
         if (saved.getItems() != null) saved.getItems().size();
+        publishOrderEvent(saved, "UPDATE", "Order " + saved.getOrderNumber() + " cancelled");
         return saved;
     }
 
@@ -198,6 +301,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         }
         CafeOrder saved = orderRepository.save(order);
         if (saved.getItems() != null) saved.getItems().size();
+        publishOrderEvent(saved, "UPDATE", "Order " + saved.getOrderNumber() + " status is " + status);
         return saved;
     }
 
@@ -208,13 +312,33 @@ public class CafeOrderServiceImpl implements CafeOrderService {
             throw new IllegalArgumentException("Cannot send KOT with 0 items");
         }
 
+        // Determine and validate target business ID
+        Long targetBizId;
+        if (request.getBusinessId() != null) {
+            targetBizId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(request.getBusinessId());
+        } else {
+            targetBizId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(null);
+        }
+
         // 1. Resolve table if applicable
         CafeTable targetTable = null;
         if (request.getTableId() != null) {
             targetTable = tableRepository.findById(request.getTableId()).orElse(null);
+            if (targetTable != null && targetTable.getBusinessId() != null) {
+                targetBizId = targetTable.getBusinessId();
+            }
         } else if (request.getTableNumber() != null && !request.getTableNumber().equalsIgnoreCase("TAKEAWAY") && !request.getTableNumber().equalsIgnoreCase("DELIVERY")) {
-            targetTable = tableRepository.findByTableNumber(request.getTableNumber()).orElse(null);
+            final Long searchBranch = request.getBranchId() != null ? request.getBranchId() : 1L;
+            targetTable = tableRepository.findByBusinessId(targetBizId).stream()
+                    .filter(t -> t.getTableNumber() != null && t.getTableNumber().equalsIgnoreCase(request.getTableNumber())
+                            && java.util.Objects.equals(t.getBranchId() != null ? t.getBranchId() : 1L, searchBranch))
+                    .findFirst()
+                    .orElse(null);
         }
+
+        final Long effBranchId = request.getBranchId() != null
+                ? request.getBranchId()
+                : (targetTable != null && targetTable.getBranchId() != null ? targetTable.getBranchId() : 1L);
 
         OrderType orderType = request.getOrderType();
         if (orderType == null) {
@@ -225,16 +349,6 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         String effectiveTableNumber = (orderType == OrderType.DINE_IN && targetTable != null)
                 ? targetTable.getTableNumber()
                 : (orderType == OrderType.DELIVERY ? "Delivery" : "Takeaway");
-
-        // Determine and validate target business ID
-        Long targetBizId;
-        if (request.getBusinessId() != null) {
-            targetBizId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(request.getBusinessId());
-        } else if (targetTable != null && targetTable.getBusinessId() != null) {
-            targetBizId = targetTable.getBusinessId();
-        } else {
-            targetBizId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(null);
-        }
 
         if (targetTable != null && !targetBizId.equals(targetTable.getBusinessId())) {
             throw new org.springframework.security.access.AccessDeniedException("Access denied: Table does not belong to authorized business");
@@ -254,7 +368,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         Long targetOrderId = request.getOrderId() != null ? request.getOrderId() : request.getExistingOrderId();
 
         if (orderType == OrderType.DINE_IN && targetTable != null) {
-            currentOrder = getOrderByTableId(targetTable.getId(), targetTable.getTableNumber());
+            currentOrder = getOrderByTableId(targetTable.getId(), targetTable.getTableNumber(), effBranchId);
         } else if (targetOrderId != null) {
             CafeOrder found = orderRepository.findById(targetOrderId).orElse(null);
             if (found != null && found.getStatus() != OrderStatus.COMPLETED && found.getStatus() != OrderStatus.CANCELLED && found.getStatus() != OrderStatus.PAID) {
@@ -330,7 +444,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
             String prefix = settings.getOrderPrefix() != null ? settings.getOrderPrefix() : "ORD";
             String orderNumber = prefix + "-" + (System.currentTimeMillis() % 1000000L) + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
 
-            Long effectiveBranchId = request.getBranchId() != null ? request.getBranchId() : 1L;
+            Long effectiveBranchId = request.getBranchId() != null ? request.getBranchId() : (targetTable != null && targetTable.getBranchId() != null ? targetTable.getBranchId() : 1L);
 
             currentOrder = CafeOrder.builder()
                     .businessId(targetBizId)
@@ -495,7 +609,12 @@ public class CafeOrderServiceImpl implements CafeOrderService {
             if (targetTable.getGuests() == null) targetTable.setGuests(2);
             targetTable.setTime("Just now");
             tableRepository.save(targetTable);
+            publishTableEvent(targetTable, "UPDATE", "Table " + targetTable.getTableNumber() + " is OCCUPIED");
         }
+
+        publishOrderEvent(currentOrder, "UPDATE", "Order " + currentOrder.getOrderNumber() + " updated with KOT " + savedKOT.getKotNumber());
+        publishBillEvent(savedBill, "UPDATE");
+        publishKotEvent(savedKOT, "CREATE", "New KOT " + savedKOT.getKotNumber() + " created for " + (savedKOT.getTableNumber() != null ? "Table " + savedKOT.getTableNumber() : savedKOT.getOrderType()));
 
         // 9. Build response
         CafeOrderResponseDto orderDto = CafeMapper.mapToOrderDto(currentOrder);

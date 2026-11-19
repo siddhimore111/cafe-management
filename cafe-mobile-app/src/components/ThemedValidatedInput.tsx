@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { COLORS, FONT_SIZES, RADIUS, SPACING } from '../theme/cafeTheme';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 export interface ThemedValidatedInputProps extends TextInputProps {
   label?: string;
@@ -63,6 +64,7 @@ export const ThemedValidatedInput = React.forwardRef<any, ThemedValidatedInputPr
     },
     ref
   ) => {
+    const { tr } = useCafeLanguage();
     const inputRef = useRef<any>(null);
     useImperativeHandle(ref, () => inputRef.current);
 
@@ -114,7 +116,7 @@ export const ThemedValidatedInput = React.forwardRef<any, ThemedValidatedInputPr
       <View style={[styles.container, containerStyle]}>
         {label ? (
           <View style={styles.labelRow}>
-            <Text style={styles.label}>{label}</Text>
+            <Text style={styles.label}>{tr(label)}</Text>
             {required && <Text style={styles.requiredStar}> *</Text>}
           </View>
         ) : null}
@@ -154,6 +156,7 @@ export const ThemedValidatedInput = React.forwardRef<any, ThemedValidatedInputPr
               inputStyle,
             ]}
             placeholderTextColor={COLORS.textPlaceholder}
+            placeholder={props.placeholder ? tr(props.placeholder) : undefined}
             value={value}
             onChangeText={handleChangeText}
             onFocus={handleFocus}
@@ -178,10 +181,10 @@ export const ThemedValidatedInput = React.forwardRef<any, ThemedValidatedInputPr
         {hasError ? (
           <View style={styles.feedbackRow}>
             <Feather name="alert-circle" size={12} color="#DC2626" style={{ marginRight: 4, marginTop: 1 }} />
-            <Text style={styles.errorText}>{error}</Text>
+            <Text style={styles.errorText}>{tr(error)}</Text>
           </View>
         ) : helperText ? (
-          <Text style={styles.helperText}>{helperText}</Text>
+          <Text style={styles.helperText}>{tr(helperText)}</Text>
         ) : null}
       </View>
     );

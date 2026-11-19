@@ -13,6 +13,7 @@ import {
   Linking,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 import {
   bluetoothThermalService,
   BluetoothPrinterDevice,
@@ -43,6 +44,7 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
   onPrinterConnected,
   printTarget,
 }) => {
+  const { language, tr } = useCafeLanguage();
   const [printers, setPrinters] = useState<BluetoothPrinterDevice[]>([]);
   const [scanning, setScanning] = useState(false);
   const [connectingId, setConnectingId] = useState<string | null>(null);
@@ -185,8 +187,8 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
                 <Feather name="bluetooth" size={18} color="#C18553" />
               </View>
               <View>
-                <Text style={styles.headerTitle}>Bluetooth Thermal Printer Setup</Text>
-                <Text style={styles.headerSub}>Wireless KOT & Bill Receipt Configuration</Text>
+                <Text style={styles.headerTitle}>{tr('Bluetooth Thermal Printer Setup')}</Text>
+                <Text style={styles.headerSub}>{tr('Wireless KOT & Bill Receipt Configuration')}</Text>
               </View>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -201,7 +203,7 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
                 <View style={[styles.statusDot, { backgroundColor: connectedDevice ? '#218653' : '#C18553' }]} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.statusTitle}>
-                    {connectedDevice ? 'Thermal Printer Connected' : 'No Printer Connected'}
+                    {connectedDevice ? tr('Thermal Printer Connected') : tr('No Printer Connected')}
                   </Text>
                   <Text style={styles.statusDeviceName}>
                     {connectedDevice ? `${connectedDevice.name} (${connectedDevice.address || 'Active'})` : 'Select or pair a Bluetooth thermal printer below'}
@@ -209,12 +211,12 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
                 </View>
                 {connectedDevice ? (
                   <TouchableOpacity style={styles.disconnectBtn} onPress={handleDisconnect}>
-                    <Text style={styles.disconnectText}>Disconnect</Text>
+                    <Text style={styles.disconnectText}>{tr('Disconnect')}</Text>
                   </TouchableOpacity>
                 ) : (
                   <TouchableOpacity style={styles.bluetoothSettingsBtn} onPress={handleOpenPhoneBluetooth}>
                     <Feather name="bluetooth" size={13} color="#C18553" />
-                    <Text style={styles.bluetoothSettingsBtnText}>Pair Devices</Text>
+                    <Text style={styles.bluetoothSettingsBtnText}>{tr('Pair Devices')}</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -222,7 +224,7 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
 
             {/* Paper Width & Copies Selection */}
             <View style={styles.sectionBox}>
-              <Text style={styles.sectionTitle}>Paper Width (Thermal Roll)</Text>
+              <Text style={styles.sectionTitle}>{tr('Paper Width (Thermal Roll)')}</Text>
               <View style={styles.pillRow}>
                 <TouchableOpacity
                   style={[styles.pillBtn, config.paperWidth === '58mm' && styles.pillBtnActive]}
@@ -242,7 +244,7 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
                 </TouchableOpacity>
               </View>
 
-              <Text style={[styles.sectionTitle, { marginTop: 10 }]}>Receipt Copies</Text>
+              <Text style={[styles.sectionTitle, { marginTop: 10 }]}>{tr('Receipt Copies')}</Text>
               <View style={styles.copiesRow}>
                 {[1, 2].map((num) => (
                   <TouchableOpacity
@@ -262,7 +264,7 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
             <View style={styles.sectionBox}>
               <View style={styles.scanHeader}>
                 <View>
-                  <Text style={styles.sectionTitle}>Available Bluetooth Thermal Printers</Text>
+                  <Text style={styles.sectionTitle}>{tr('Available Bluetooth Thermal Printers')}</Text>
                   <Text style={styles.sectionSub}>Scans real paired devices via Android Bluetooth Classic</Text>
                 </View>
                 <TouchableOpacity
@@ -275,7 +277,7 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
                   ) : (
                     <>
                       <Feather name="refresh-cw" size={13} color="#C18553" />
-                      <Text style={styles.refreshScanText}>Scan</Text>
+                      <Text style={styles.refreshScanText}>{tr('Scan')}</Text>
                     </>
                   )}
                 </TouchableOpacity>

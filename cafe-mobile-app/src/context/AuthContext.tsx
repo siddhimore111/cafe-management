@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AuthUser } from '../types';
+import { AuthUser, CafeBranch } from '../types';
 import { APP_STORAGE_KEYS } from '../config/api';
 import { authService, branchService } from '../services/cafeApi';
 import { setCachedToken } from '../services/apiClient';
 import { toast } from '../services/cafeToastService';
+import { realTimeSyncService } from '../services/realTimeSyncService';
 
 export const isOwnerUser = (user: AuthUser | null): boolean => {
   if (!user) return false;
@@ -32,6 +33,10 @@ interface AuthContextType {
   branchId: number;
   selectedBranchId: number | null; // null = all branches (Owner view)
   setSelectedBranchId: (id: number | null) => void;
+  branches: CafeBranch[];
+  selectedBranchName: string;
+  switchBranch: (branchId: number | null) => Promise<void>;
+  refreshBranches: () => Promise<CafeBranch[]>;
   login: (u: string, p: string) => Promise<boolean>;
   setSession: (u: AuthUser, token: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -47,6 +52,10 @@ const AuthContext = createContext<AuthContextType>({
   branchId: 1,
   selectedBranchId: null,
   setSelectedBranchId: () => {},
+  branches: [],
+  selectedBranchName: 'Main Branch (HQ)',
+  switchBranch: async () => {},
+  refreshBranches: async () => [],
   login: async () => false,
   setSession: async () => {},
   logout: async () => {},
@@ -58,8 +67,60 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
+  const [branches, setBranches] = useState<CafeBranch[]>([]);
 
   const isOwner = useMemo(() => isOwnerUser(user), [user]);
+
+  const effectiveBranchId = user?.branchId || selectedBranchId || 1;
+  const selectedBranchName = useMemo(() => {
+    const found = branches.find((b) => b.id === effectiveBranchId);
+    if (found) return found.branchName;
+    if (effectiveBranchId === 1) return 'Main Branch (HQ)';
+    return `Branch #${effectiveBranchId}`;
+  }, [branches, effectiveBranchId]);
+
+  const refreshBranches = async (): Promise<CafeBranch[]> => {
+    try {
+      const list = await branchService.getBranches(user?.businessId || 1);
+      if (Array.isArray(list) && list.length > 0) {
+        setBranches(list);
+        await AsyncStorage.setItem('ajalkar_cafe_branches', JSON.stringify(list));
+        return list;
+      }
+    } catch (e) {
+      console.warn('Failed to fetch branches from backend:', e);
+    }
+    try {
+      const raw = await AsyncStorage.getItem('ajalkar_cafe_branches');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setBranches(parsed);
+          return parsed;
+        }
+      }
+    } catch {}
+    return [];
+  };
+
+  const switchBranch = async (id: number | null) => {
+    setSelectedBranchId(id);
+    if (id != null) {
+      await AsyncStorage.setItem('@cafe_selected_branch_id', String(id));
+    } else {
+      await AsyncStorage.removeItem('@cafe_selected_branch_id');
+    }
+    realTimeSyncService.updateBranch(id);
+    realTimeSyncService.dispatchLocal({
+      eventType: 'BRANCH_UPDATED',
+      businessId: user?.businessId || 1,
+      branchId: id,
+      action: 'UPDATE',
+      timestamp: Date.now(),
+    });
+    const targetName = branches.find((b) => b.id === id)?.branchName || (id === 1 ? 'Main Branch (HQ)' : `Branch #${id}`);
+    toast.success(`Active outlet: ${targetName}`);
+  };
 
   const authenticateWithBackend = async () => {
     try {
@@ -73,6 +134,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(parsed);
         if (parsed.branchId) {
           setSelectedBranchId(parsed.branchId);
+        } else {
+          const savedBranchId = await AsyncStorage.getItem('@cafe_selected_branch_id');
+          if (savedBranchId) {
+            setSelectedBranchId(Number(savedBranchId));
+          }
         }
         return;
       }
@@ -300,6 +366,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
+    realTimeSyncService.disconnect();
     setUser(null);
     setToken(null);
     setCachedToken(null);
@@ -307,7 +374,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await AsyncStorage.setItem('ajalkar_logged_out', 'true');
     await AsyncStorage.removeItem(APP_STORAGE_KEYS.TOKEN);
     await AsyncStorage.removeItem(APP_STORAGE_KEYS.USER);
+    await AsyncStorage.removeItem('@cafe_selected_branch_id');
   };
+
+  useEffect(() => {
+    if (token) {
+      refreshBranches();
+      realTimeSyncService.connect(token, user?.businessId || 1, selectedBranchId);
+    } else {
+      realTimeSyncService.disconnect();
+    }
+  }, [token, user?.businessId, selectedBranchId]);
+
+  useEffect(() => {
+    const unsub = realTimeSyncService.subscribe(['BRANCH_UPDATED', 'BRANCH_STATUS_CHANGED'], () => {
+      refreshBranches();
+    });
+    return unsub;
+  }, []);
 
   return (
     <AuthContext.Provider
@@ -320,6 +404,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         branchId: user?.branchId || 1,
         selectedBranchId,
         setSelectedBranchId,
+        branches,
+        selectedBranchName,
+        switchBranch,
+        refreshBranches,
         login,
         setSession,
         logout,

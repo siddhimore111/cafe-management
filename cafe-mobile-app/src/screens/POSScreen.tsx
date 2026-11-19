@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { menuService, tableService, orderService, kotService, billService, settingsService, addSettingsChangeListener } from '../services/cafeApi';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeMenuItem, CafeTable, CafeOrder, CafeBill, CafeSettingsConfig } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { ItemCustomizationModal } from '../components/ItemCustomizationModal';
@@ -28,6 +29,7 @@ import { ThermalReceiptModal } from '../components/ThermalReceiptModal';
 import { thermalPrinterManager } from '../services/thermalPrinterManager';
 import { POSSkeleton } from '../components/CafeSkeleton';
 import { toast } from '../services/cafeToastService';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 interface CartItem {
   id: string;
@@ -51,6 +53,7 @@ export const POSScreen: React.FC = () => {
   }, [user?.branchId, selectedBranchId]);
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
+  const { language, tr, t, tDb } = useCafeLanguage();
 
   const [menuItems, setMenuItems] = useState<CafeMenuItem[]>(() => menuService.getInstantMenuItems(businessId));
   const [tables, setTables] = useState<CafeTable[]>(() => tableService.getInstantTables(businessId));
@@ -88,29 +91,34 @@ export const POSScreen: React.FC = () => {
 
   const loadInitial = useCallback(async () => {
     try {
-      const [mList, tList, cfg] = await Promise.all([
-        menuService.getMenuItems(businessId).catch(() => []),
+      const [mList, tList, cfg, bList, oList] = await Promise.all([
+        menuService.getMenuItems(businessId, undefined, effectiveBranchId).catch(() => []),
         tableService.getTables(businessId, undefined, effectiveBranchId).catch(() => []),
         settingsService.getSettings(businessId).catch(() => null),
+        billService.getBills(businessId, undefined, effectiveBranchId).catch(() => []),
+        orderService.getOrders(businessId, undefined, undefined, effectiveBranchId).catch(() => []),
       ]);
       if (Array.isArray(mList) && mList.length > 0) setMenuItems(mList);
-      if (Array.isArray(tList) && tList.length > 0) {
-        setTables(tList);
+
+      let resolvedTables = Array.isArray(tList) ? tList : [];
+      if (resolvedTables.length > 0) {
+        resolvedTables = tableService.reconcileTables(businessId, bList, oList, effectiveBranchId);
+        setTables(resolvedTables);
         const incomingId = route.params?.selectedTable?.id || route.params?.tableId;
         if (incomingId) {
-          const matched = tList.find((t) => t.id === incomingId);
+          const matched = resolvedTables.find((t) => t.id === incomingId);
           if (matched) {
             setSelectedTable(matched);
           } else {
-            setSelectedTable((prev) => prev || tList[0]);
+            setSelectedTable((prev) => prev || resolvedTables[0]);
           }
         } else {
           setSelectedTable((prev) => {
             if (prev) {
-              const matched = tList.find((t) => t.id === prev.id);
+              const matched = resolvedTables.find((t) => t.id === prev.id);
               return matched || prev;
             }
-            return tList[0];
+            return resolvedTables[0];
           });
         }
       }
@@ -121,7 +129,15 @@ export const POSScreen: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [businessId, route.params?.selectedTable?.id, route.params?.tableId]);
+  }, [businessId, effectiveBranchId, route.params?.selectedTable?.id, route.params?.tableId]);
+
+  useRealTimeSync(
+    ['TABLE_UPDATED', 'TABLES_SEEDED', 'ORDER_CREATED', 'ORDER_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'BRANCH_UPDATED'],
+    () => {
+      loadInitial();
+    },
+    [loadInitial]
+  );
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -156,63 +172,104 @@ export const POSScreen: React.FC = () => {
         setOrderType('DINE_IN');
       }
       loadInitial();
+      const interval = setInterval(loadInitial, 4000);
+      return () => clearInterval(interval);
     }, [loadInitial, route.params?.selectedTable, route.params?.timestamp, businessId])
   );
 
-  // Auto-reconcile occupied table if its bill was already settled
+  // Auto-reconcile table status if selected table has an active order or unsettled bill
   useEffect(() => {
-    if (
-      orderType === 'DINE_IN' &&
-      selectedTable &&
-      selectedTable.status === 'OCCUPIED' &&
-      (selectedTable.currentOrderId || selectedTable.currentOrderNumber)
-    ) {
+    if (orderType === 'DINE_IN' && selectedTable) {
       const orderNum = selectedTable.currentOrderNumber;
       const orderId = selectedTable.currentOrderId;
       const tblId = selectedTable.id;
+      const tblNum = selectedTable.tableNumber;
 
-      billService
-        .getBills(businessId)
-        .then((bills) => {
-          if (!Array.isArray(bills)) return;
-          const matching = bills.find(
-            (b) =>
-              (orderNum && b.orderNumber === orderNum) ||
-              (orderId && b.orderId === Number(orderId))
+      Promise.all([
+        billService.getBills(businessId, undefined, effectiveBranchId).catch(() => []),
+        orderService.getOrders(businessId, undefined, undefined, effectiveBranchId).catch(() => []),
+      ])
+        .then(([bills, orders]) => {
+          const activeOrder = (orders || []).find(
+            (o: CafeOrder) =>
+              (o.status === 'OPEN' || o.status === 'PREPARING' || o.status === 'READY' || o.status === 'SERVED' || o.status === 'BILL_REQUESTED') &&
+              ((orderNum && o.orderNumber === orderNum) ||
+                (orderId && o.id === Number(orderId)) ||
+                (tblNum && o.tableNumber === tblNum) ||
+                (tblId && o.tableId === tblId))
           );
-          if (matching && matching.status === 'PAID') {
-            // Bill is already settled! Automatically free this table
-            tableService
-              .freeTable(tblId)
-              .then(() => {
-                setSelectedTable((prev) =>
-                  prev && prev.id === tblId
-                    ? {
-                        ...prev,
-                        status: 'AVAILABLE',
-                        currentOrderId: undefined,
-                        currentOrderNumber: undefined,
-                        note: undefined,
-                        time: undefined,
-                      }
-                    : prev
-                );
-                setTables((prev) =>
-                  prev.map((t) =>
-                    t.id === tblId
+
+          const unsettledBill = (bills || []).find(
+            (b: CafeBill) =>
+              b.status !== 'PAID' && b.status !== 'CANCELLED' &&
+              ((orderNum && b.orderNumber === orderNum) ||
+                (orderId && b.orderId === Number(orderId)) ||
+                (tblNum && b.tableNumber === tblNum) ||
+                (tblId && b.tableId === tblId) ||
+                (activeOrder && (b.orderId === activeOrder.id || b.orderNumber === activeOrder.orderNumber)))
+          );
+
+          if (activeOrder || unsettledBill) {
+            const newStatus = (unsettledBill || activeOrder?.status === 'BILL_REQUESTED') ? 'BILLING' : 'OCCUPIED';
+            const currOrdId = activeOrder?.id || (unsettledBill?.orderId ? Number(unsettledBill.orderId) : undefined);
+            const currOrdNum = activeOrder?.orderNumber || unsettledBill?.orderNumber || undefined;
+
+            if (selectedTable.status !== newStatus || selectedTable.currentOrderNumber !== currOrdNum) {
+              setSelectedTable((prev) =>
+                prev && (prev.id === tblId || prev.tableNumber === tblNum)
+                  ? { ...prev, status: newStatus, currentOrderId: currOrdId, currentOrderNumber: currOrdNum }
+                  : prev
+              );
+              setTables((prev) =>
+                prev.map((t) =>
+                  t.id === tblId || (tblNum && t.tableNumber === tblNum)
+                    ? { ...t, status: newStatus, currentOrderId: currOrdId, currentOrderNumber: currOrdNum }
+                    : t
+                )
+              );
+            }
+          } else if (selectedTable.status === 'OCCUPIED' || selectedTable.status === 'BILLING') {
+            // Only free table if there is definitely NO active order and NO unsettled bill!
+            const isMatchingBillPaid = (bills || []).some(
+              (b: CafeBill) =>
+                b.status === 'PAID' &&
+                ((orderNum && b.orderNumber === orderNum) || (orderId && b.orderId === Number(orderId)))
+            );
+
+            if (isMatchingBillPaid || (Array.isArray(orders) && orders.length > 0)) {
+              tableService
+                .freeTable(tblId)
+                .then(() => {
+                  if (tblNum) tableService.freeTableByNumber(tblNum, businessId);
+                  setSelectedTable((prev) =>
+                    prev && (prev.id === tblId || prev.tableNumber === tblNum)
                       ? {
-                          ...t,
+                          ...prev,
                           status: 'AVAILABLE',
                           currentOrderId: undefined,
                           currentOrderNumber: undefined,
                           note: undefined,
                           time: undefined,
                         }
-                      : t
-                  )
-                );
-              })
-              .catch(() => null);
+                      : prev
+                  );
+                  setTables((prev) =>
+                    prev.map((t) =>
+                      t.id === tblId || (tblNum && t.tableNumber === tblNum)
+                        ? {
+                            ...t,
+                            status: 'AVAILABLE',
+                            currentOrderId: undefined,
+                            currentOrderNumber: undefined,
+                            note: undefined,
+                            time: undefined,
+                          }
+                        : t
+                    )
+                  );
+                })
+                .catch(() => null);
+            }
           }
         })
         .catch(() => null);
@@ -223,7 +280,9 @@ export const POSScreen: React.FC = () => {
     selectedTable?.status,
     selectedTable?.currentOrderNumber,
     selectedTable?.currentOrderId,
+    selectedTable?.tableNumber,
     businessId,
+    effectiveBranchId,
   ]);
 
   const categories = useMemo(() => {
@@ -352,7 +411,7 @@ export const POSScreen: React.FC = () => {
           c.customizations && c.customizations.length > 0
             ? c.customizations.map((x) => x.optionName).join(', ')
             : '';
-        const instruction = [custStr, c.notes].filter(Boolean).join(' â€¢ ');
+        const instruction = [custStr, c.notes].filter(Boolean).join(' • ');
 
         return {
           menuItemId: c.item.id,
@@ -413,7 +472,7 @@ export const POSScreen: React.FC = () => {
 
         // When table is selected, items added, and sent to KOT, make table OCCUPIED immediately
         if (isDineIn && selectedTable) {
-          await tableService.updateTableStatus(selectedTable.id, 'OCCUPIED').catch(() => null);
+          tableService.updateTableStatus(selectedTable.id, 'OCCUPIED').catch(() => null);
           setSelectedTable((prev) =>
             prev ? { ...prev, status: 'OCCUPIED', currentOrderId: order.id, currentOrderNumber: order.orderNumber } : prev
           );
@@ -427,14 +486,13 @@ export const POSScreen: React.FC = () => {
         }
 
         try {
-          billData = await billService.generateBill(order.id);
+          billData = await Promise.race([
+            billService.generateBill(order.id),
+            new Promise<null>((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500)),
+          ]);
         } catch (err) {
           billData = null;
         }
-      }
-
-      if (autoSendKot) {
-        await kotService.getKOTs(businessId).catch(() => null);
       }
 
       // If billData is null, build fallback
@@ -448,7 +506,7 @@ export const POSScreen: React.FC = () => {
           businessId,
           orderId: order.id,
           orderNumber: order.orderNumber || `ORD-${order.id}`,
-          billNumber: `BILL-${order.orderNumber || order.id}`,
+          billNumber: (order as any).billId || `${settings?.invoicePrefix || 'INV'}-${order.id}`,
           tableNumber: order.tableNumber || undefined,
           orderType: order.orderType,
           subtotal,
@@ -475,7 +533,14 @@ export const POSScreen: React.FC = () => {
 
       setPlacedOrder(order);
       setPlacedBill(billData);
-      tableService.getTables(businessId).then(setTables).catch(() => null);
+      setSubmitting(false);
+      toast.saved(`Order #${order.orderNumber} sent to kitchen!`);
+
+      // Run background refreshes and printing asynchronously without delaying UI confirmation
+      tableService.getTables(businessId, undefined, effectiveBranchId).then(setTables).catch(() => null);
+      if (autoSendKot) {
+        kotService.getKOTs(businessId, undefined, undefined, effectiveBranchId).catch(() => null);
+      }
 
       // Auto-dispatch thermal KOT print if enabled in CafeSettings
       const shouldAutoPrintKot = (settings?.printKotWhenSent ?? true) && (settings?.kotPrinter ?? true);
@@ -697,7 +762,7 @@ export const POSScreen: React.FC = () => {
       )
     );
 
-    const freshTables = await tableService.getTables(businessId).catch(() => []);
+    const freshTables = await tableService.getTables(businessId, undefined, effectiveBranchId).catch(() => []);
     if (freshTables && freshTables.length > 0) {
       const sanitized = freshTables.map((t) =>
         (tblId && t.id === Number(tblId)) || (tblNum && t.tableNumber?.toUpperCase() === tblNum.toUpperCase())
@@ -726,7 +791,7 @@ export const POSScreen: React.FC = () => {
     if (shouldShowReceipt) {
       setReceiptModalVisible(true);
     } else {
-      Alert.alert('Payment Successful âœ…', `Bill #${settledBill.billNumber || settledBill.orderNumber} settled successfully.`);
+      Alert.alert('Payment Successful ✅', `Bill #${settledBill.billNumber || settledBill.orderNumber} settled successfully.`);
     }
   };
 
@@ -735,7 +800,7 @@ export const POSScreen: React.FC = () => {
     setPlacedOrder(null);
     setPlacedBill(null);
     setCartModalVisible(false);
-    tableService.getTables(businessId).then(setTables).catch(() => null);
+    tableService.getTables(businessId, undefined, effectiveBranchId).then(setTables).catch(() => null);
   };
 
   return (
@@ -778,17 +843,19 @@ export const POSScreen: React.FC = () => {
                     },
                   ]}
                 >
-                  {selectedTable.status === 'AVAILABLE'
-                    ? 'Available'
-                    : selectedTable.status === 'OCCUPIED'
-                    ? 'Occupied'
-                    : selectedTable.status === 'BILLING'
-                    ? 'Billing'
-                    : selectedTable.status === 'RESERVED'
-                    ? 'Reserved'
-                    : selectedTable.status === 'CLEANING'
-                    ? 'Cleaning'
-                    : selectedTable.status}
+                  {tr(
+                    selectedTable.status === 'AVAILABLE'
+                      ? 'Available'
+                      : selectedTable.status === 'OCCUPIED'
+                      ? 'Occupied'
+                      : selectedTable.status === 'BILLING'
+                      ? 'Billing'
+                      : selectedTable.status === 'RESERVED'
+                      ? 'Reserved'
+                      : selectedTable.status === 'CLEANING'
+                      ? 'Cleaning'
+                      : selectedTable.status
+                  )}
                 </Text>
               </View>
 
@@ -796,17 +863,17 @@ export const POSScreen: React.FC = () => {
                 <View style={styles.headerTableFloorBadge}>
                   <Feather name="layers" size={10} color={COLORS.textSecondary} />
                   <Text style={styles.headerTableFloorText} numberOfLines={1}>
-                    {selectedTable.section}
+                    {tDb(selectedTable.section)}
                   </Text>
                 </View>
               ) : null}
             </View>
           ) : orderType === 'TAKEAWAY' ? (
-            'Takeaway Order'
+            tr('Takeaway')
           ) : orderType === 'DELIVERY' ? (
-            'Delivery Order'
+            tr('Delivery')
           ) : (
-            'New Order'
+            tr('New Order')
           )
         }
         showPaymentBtn={false}
@@ -825,7 +892,7 @@ export const POSScreen: React.FC = () => {
           <View style={styles.searchBarBox}>
             <Feather name="search" size={15} color={COLORS.textPlaceholder} />
             <TextInput
-              placeholder="Search menu items..."
+              placeholder={tr('Search menu items...')}
               placeholderTextColor={COLORS.textPlaceholder}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -858,7 +925,7 @@ export const POSScreen: React.FC = () => {
               ]}
               numberOfLines={1}
             >
-              {selectedCategory === 'ALL' ? 'Category' : selectedCategory}
+              {selectedCategory === 'ALL' ? tr('Category') : tDb(selectedCategory)}
             </Text>
             <Feather
               name="chevron-down"
@@ -871,9 +938,9 @@ export const POSScreen: React.FC = () => {
         {/* 2. Dining Mode Segmented Switcher (Below Search & Category) */}
         <View style={styles.segmentedContainer}>
           {[
-            { type: 'DINE_IN' as const, label: 'Dine-In', icon: 'coffee' as const },
-            { type: 'TAKEAWAY' as const, label: 'Takeaway', icon: 'shopping-bag' as const },
-            { type: 'DELIVERY' as const, label: 'Delivery', icon: 'truck' as const },
+            { type: 'DINE_IN' as const, label: tr('Dine-In'), icon: 'coffee' as const },
+            { type: 'TAKEAWAY' as const, label: tr('Takeaway'), icon: 'shopping-bag' as const },
+            { type: 'DELIVERY' as const, label: tr('Delivery'), icon: 'truck' as const },
           ].map((item) => {
             const isActive = orderType === item.type;
             return (
@@ -900,7 +967,7 @@ export const POSScreen: React.FC = () => {
           <View style={styles.tableSelectorRow}>
             <View style={styles.tableLabelPill}>
               <Feather name="grid" size={12} color={COLORS.primary} />
-              <Text style={styles.tableLabelText}>Table:</Text>
+              <Text style={styles.tableLabelText}>{tr('Table:')}</Text>
             </View>
             <ScrollView
               horizontal
@@ -948,30 +1015,32 @@ export const POSScreen: React.FC = () => {
           </View>
         )}
 
-        {/* 4. Occupied Table Notice & Quick Settle Link */}
-        {orderType === 'DINE_IN' && selectedTable?.status === 'OCCUPIED' && (
+        {/* 4. Occupied or Billing Table Notice & Quick Settle/Free Actions */}
+        {orderType === 'DINE_IN' &&
+          selectedTable &&
+          (selectedTable.status === 'OCCUPIED' || selectedTable.status === 'BILLING') && (
           <View style={styles.occupiedTableNotice}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
               <View style={styles.occupiedDotLg} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.occupiedNoticeTitle}>
-                  Table {selectedTable.tableNumber} is Occupied
+                  {tr('Table')} {selectedTable.tableNumber} • {selectedTable.status === 'BILLING' ? tr('Billing') : tr('Occupied')}
                 </Text>
                 <Text style={styles.occupiedNoticeSub} numberOfLines={1}>
                   {selectedTable.currentOrderNumber
-                    ? `Order: ${selectedTable.currentOrderNumber}`
-                    : 'Bill pending settlement'}
+                    ? `${tr('Order')}: ${selectedTable.currentOrderNumber}`
+                    : tr('Bill pending settlement')}
                 </Text>
               </View>
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <TouchableOpacity
                 style={styles.occupiedSettleBtn}
                 onPress={handleQuickSettleTable}
                 activeOpacity={0.8}
               >
                 <Feather name="credit-card" size={12} color={COLORS.textOnPrimary} />
-                <Text style={styles.occupiedSettleBtnText}>Settle Bill</Text>
+                <Text style={styles.occupiedSettleBtnText}>{tr('Settle Bill')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -984,14 +1053,14 @@ export const POSScreen: React.FC = () => {
       ) : filteredItems.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Feather name="coffee" size={44} color={COLORS.textPlaceholder} />
-          <Text style={styles.emptyTitle}>No Menu Items Found</Text>
+          <Text style={styles.emptyTitle}>{tr('No Menu Items Found')}</Text>
           <Text style={styles.emptySubtitle}>
             {searchQuery
-              ? 'No matching food or beverage items.'
-              : 'Pull down to refresh or check backend connection.'}
+              ? tr('No matching food or beverage items.')
+              : tr('Pull down to refresh or check backend connection.')}
           </Text>
           <TouchableOpacity style={styles.retryBtn} onPress={loadInitial}>
-            <Text style={styles.retryBtnText}>Retry Loading</Text>
+            <Text style={styles.retryBtnText}>{tr('Retry Loading')}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -1023,15 +1092,15 @@ export const POSScreen: React.FC = () => {
                     </View>
                     {hasCustomizations && (
                       <View style={styles.customBadge}>
-                        <Text style={styles.customBadgeText}>Options</Text>
+                        <Text style={styles.customBadgeText}>{tr('Options')}</Text>
                       </View>
                     )}
                   </View>
 
                   <Text style={styles.menuName} numberOfLines={2}>
-                    {item.itemName}
+                    {tDb(item.itemName)}
                   </Text>
-                  <Text style={styles.menuPrice}>â‚¹{item.price}</Text>
+                  <Text style={styles.menuPrice}>₹{item.price}</Text>
 
                   <View style={styles.cardActionRow}>
                     {inCartQty > 0 ? (
@@ -1060,7 +1129,7 @@ export const POSScreen: React.FC = () => {
                         onPress={() => addToCartDirect(item)}
                       >
                         <Feather name="plus" size={12} color={COLORS.textOnPrimary} />
-                        <Text style={styles.btnDefaultMenuText}>Add</Text>
+                        <Text style={styles.btnDefaultMenuText}>{tr('Add')}</Text>
                       </GsapPressable>
                     )}
 
@@ -1070,7 +1139,7 @@ export const POSScreen: React.FC = () => {
                         onPress={() => setCustomizingItem(item)}
                       >
                         <Feather name="sliders" size={12} color={COLORS.primary} />
-                        <Text style={styles.btnCustomMenuText}>Custom</Text>
+                        <Text style={styles.btnCustomMenuText}>{tr('Custom')}</Text>
                       </GsapPressable>
                     )}
                   </View>
@@ -1092,12 +1161,12 @@ export const POSScreen: React.FC = () => {
           >
             <View>
               <GsapPop triggerKey={totalCartCount}>
-                <Text style={styles.bottomBarQty}>{totalCartCount} items selected</Text>
+                <Text style={styles.bottomBarQty}>{totalCartCount} {tr('items selected')}</Text>
               </GsapPop>
-              <Text style={styles.bottomBarAmount}>â‚¹{totalCartAmount.toFixed(2)}</Text>
+              <Text style={styles.bottomBarAmount}>₹{totalCartAmount.toFixed(2)}</Text>
             </View>
             <View style={styles.viewCartBtn}>
-              <Text style={styles.viewCartText}>View Order</Text>
+              <Text style={styles.viewCartText}>{tr('View Order')}</Text>
               <Feather name="arrow-right" size={18} color={COLORS.textOnPrimary} />
             </View>
           </GsapPressable>
@@ -1116,11 +1185,11 @@ export const POSScreen: React.FC = () => {
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>
-                  {placedOrder ? 'Order Confirmed' : 'Review Order'}
+                  {placedOrder ? tr('Order Confirmed') : tr('Review Order')}
                 </Text>
                 {placedOrder && (
                   <Text style={styles.modalSubTitle}>
-                    Order #{placedOrder.orderNumber} â€¢ {orderType}
+                    {tr('Order')} #{placedOrder.orderNumber} • {tr(orderType)}
                   </Text>
                 )}
               </View>
@@ -1135,15 +1204,15 @@ export const POSScreen: React.FC = () => {
               {cart.map((c) => (
                 <View key={c.id} style={styles.cartRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.cartItemName}>{c.item.itemName}</Text>
+                    <Text style={styles.cartItemName}>{tDb(c.item.itemName)}</Text>
                     {c.customizations && c.customizations.length > 0 && (
                       <Text style={styles.cartCustomDesc}>
-                        {c.customizations.map((x) => x.optionName).join(' â€¢ ')}
+                        {c.customizations.map((x) => x.optionName).join(' • ')}
                       </Text>
                     )}
-                    {c.notes ? <Text style={styles.cartItemNote}>Note: {c.notes}</Text> : null}
+                    {c.notes ? <Text style={styles.cartItemNote}>{tr('Notes')}: {c.notes}</Text> : null}
                     <Text style={styles.cartItemPrice}>
-                      â‚¹{(c.unitPrice || c.item.price).toFixed(2)} Ã— {c.quantity} = â‚¹
+                      ₹{(c.unitPrice || c.item.price).toFixed(2)} × {c.quantity} = ₹
                       {((c.unitPrice || c.item.price) * c.quantity).toFixed(2)}
                     </Text>
                   </View>
@@ -1178,9 +1247,9 @@ export const POSScreen: React.FC = () => {
 
             <View style={styles.modalFooter}>
               <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Grand Total:</Text>
+                <Text style={styles.totalLabel}>{tr('Grand Total:')}</Text>
                 <Text style={styles.totalValue}>
-                  â‚¹{(placedBill?.grandTotal || totalCartAmount).toFixed(2)}
+                  ₹{(placedBill?.grandTotal || totalCartAmount).toFixed(2)}
                 </Text>
               </View>
 
@@ -1191,9 +1260,9 @@ export const POSScreen: React.FC = () => {
                     <Feather name="check-circle" size={18} color={COLORS.success} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.orderSuccessTitle}>
-                        Order #{placedOrder.orderNumber} Sent to Kitchen!
+                        {tr('Order')} #{placedOrder.orderNumber} {tr('Sent to Kitchen!')}
                       </Text>
-                      <Text style={styles.orderSuccessSubtitle}>KOT dispatched to kitchen</Text>
+                      <Text style={styles.orderSuccessSubtitle}>{tr('KOT dispatched to kitchen')}</Text>
                     </View>
                   </View>
 
@@ -1205,7 +1274,7 @@ export const POSScreen: React.FC = () => {
                       activeOpacity={0.8}
                     >
                       <Feather name="printer" size={16} color={COLORS.primary} />
-                      <Text style={styles.btnActionPrintText}>Print Receipt</Text>
+                      <Text style={styles.btnActionPrintText}>{tr('Print Receipt')}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -1222,7 +1291,7 @@ export const POSScreen: React.FC = () => {
                         color={COLORS.textOnPrimary}
                       />
                       <Text style={styles.btnActionSettleText}>
-                        {placedBill?.status === 'PAID' ? 'Paid âœ“' : 'Settle Bill'}
+                        {placedBill?.status === 'PAID' ? `${tr('Paid')} ✓` : tr('Settle Bill')}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -1238,7 +1307,7 @@ export const POSScreen: React.FC = () => {
                   ) : (
                     <View style={styles.placeOrderBtnContent}>
                       <Feather name="send" size={18} color={COLORS.textOnPrimary} />
-                      <Text style={styles.placeOrderText}>Send to Kitchen (KOT)</Text>
+                      <Text style={styles.placeOrderText}>{tr('Send to Kitchen (KOT)')}</Text>
                     </View>
                   )}
                 </TouchableOpacity>
@@ -1287,7 +1356,7 @@ export const POSScreen: React.FC = () => {
             <View style={styles.dropdownModalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Feather name="grid" size={16} color={COLORS.primary} />
-                <Text style={styles.dropdownModalTitle}>Select Category</Text>
+                <Text style={styles.dropdownModalTitle}>{tr('Select Category')}</Text>
               </View>
               <TouchableOpacity onPress={() => setCategoryDropdownVisible(false)} style={styles.dropdownCloseBtn}>
                 <Feather name="x" size={16} color={COLORS.textSecondary} />
@@ -1325,7 +1394,7 @@ export const POSScreen: React.FC = () => {
                           isSelected && styles.categoryOptionTextActive,
                         ]}
                       >
-                        {cat === 'ALL' ? 'All Categories' : cat}
+                        {cat === 'ALL' ? tr('All Categories') : tDb(cat)}
                       </Text>
                     </View>
                     <View style={styles.categoryCountBadge}>

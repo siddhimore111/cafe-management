@@ -23,9 +23,10 @@ public class CafeMenuItemController {
     @GetMapping
     public ResponseEntity<List<CafeMenuItemResponseDto>> getMenuItems(
             @RequestParam(required = false) Long businessId,
+            @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) String category) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
-        List<CafeMenuItemResponseDto> items = menuItemService.getAllMenuItems(bId);
+        List<CafeMenuItemResponseDto> items = menuItemService.getAllMenuItems(bId, branchId);
         if (category != null && !category.equalsIgnoreCase("ALL")) {
             items = items.stream()
                     .filter(i -> i.getCategoryName() != null && i.getCategoryName().equalsIgnoreCase(category))

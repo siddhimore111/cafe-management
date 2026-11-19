@@ -44,6 +44,36 @@ public class CafeBillServiceImpl implements CafeBillService {
     private final AppProperties appProperties;
     private final CafePaymentService paymentService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ajalkar.cafe.service.CafeRealTimeSyncService realTimeSyncService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ajalkar.cafe.repository.CafeBranchRepository branchRepository;
+
+    private String resolveBranchName(Long branchId) {
+        if (branchId == null || branchRepository == null) return "Main Branch (HQ)";
+        return branchRepository.findById(branchId).map(com.ajalkar.cafe.entity.CafeBranch::getBranchName).orElse("Branch #" + branchId);
+    }
+
+    private void notifyBillEvent(CafeBill bill, String action) {
+        if (realTimeSyncService == null || bill == null) return;
+        try {
+            Long bId = bill.getBranchId() != null ? bill.getBranchId() : 1L;
+            String bName = resolveBranchName(bId);
+            realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                    .eventType("CREATE".equalsIgnoreCase(action) ? "BILL_CREATED" : "BILL_UPDATED")
+                    .businessId(bill.getBusinessId())
+                    .branchId(bId)
+                    .branchName(bName)
+                    .entityId(bill.getBillNumber() != null ? bill.getBillNumber() : bill.getId())
+                    .action(action)
+                    .timestamp(System.currentTimeMillis())
+                    .message("Bill " + bill.getBillNumber() + " (₹" + bill.getGrandTotal() + ") at " + bName)
+                    .payload(bill)
+                    .build());
+        } catch (Exception ignored) {}
+    }
+
     public CafeBillServiceImpl(CafeBillRepository billRepository,
                                CafeOrderRepository orderRepository,
                                CafePaymentRepository paymentRepository,
@@ -282,6 +312,8 @@ public class CafeBillServiceImpl implements CafeBillService {
             }
         }
 
+        notifyBillEvent(savedBill, "CREATE");
+
         return savedBill;
     }
 
@@ -297,8 +329,12 @@ public class CafeBillServiceImpl implements CafeBillService {
     @Transactional
     public CafeBill payBill(String billId, PaymentMethod method) {
         CafeBill bill = getBillById(billId);
-        if (bill.getStatus() == BillStatus.PAID || bill.getStatus() == BillStatus.CANCELLED) {
-            throw new IllegalStateException("Bill is already " + bill.getStatus());
+        if (bill.getStatus() == BillStatus.PAID) {
+            throw new IllegalStateException("Bill is already PAID");
+        }
+        if (bill.getStatus() == BillStatus.CANCELLED) {
+            bill.setStatus(BillStatus.BILL_REQUESTED);
+            billRepository.save(bill);
         }
 
         ProcessPaymentRequestDto payRequest = ProcessPaymentRequestDto.builder()
@@ -365,6 +401,8 @@ public class CafeBillServiceImpl implements CafeBillService {
         order.setTotalAmount(calc.getGrandTotal());
         order.setUpdatedAt(LocalDateTime.now());
         orderRepository.save(order);
+
+        notifyBillEvent(saved, "UPDATE");
 
         return saved;
     }

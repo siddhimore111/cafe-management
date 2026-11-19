@@ -10,7 +10,9 @@ import java.util.Optional;
 @Repository
 public interface CafeTableRepository extends JpaRepository<CafeTable, Long> {
     List<CafeTable> findByBusinessId(Long businessId);
+    List<CafeTable> findByBusinessIdAndBranchId(Long businessId, Long branchId);
     Optional<CafeTable> findByIdAndBusinessId(Long id, Long businessId);
     Optional<CafeTable> findByTableNumberAndBusinessId(String tableNumber, Long businessId);
+    Optional<CafeTable> findByBusinessIdAndBranchIdAndTableNumber(Long businessId, Long branchId, String tableNumber);
     Optional<CafeTable> findByTableNumber(String tableNumber);
 }

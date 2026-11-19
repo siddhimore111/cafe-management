@@ -22,6 +22,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Feather } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 import { branchService, ownerReportService, OwnerReportsResponse } from '../services/cafeApi';
 import { CafeBranch, CreateBranchRequest } from '../types';
 import { toast } from '../services/cafeToastService';
@@ -32,10 +33,10 @@ import { BranchManagementView } from './BranchManagementScreen';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export type OwnerTab = 'overview' | 'branches' | 'reports' | 'settings';
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type ThemeMode = 'light' | 'dark';
 export type ReportTabType = 'overview' | 'expenses' | 'sales' | 'payments' | 'items' | 'branches' | 'gst';
 
-interface ThemePalette {
+interface BrandTheme {
   id: string;
   name: string;
   accentColor: string;
@@ -43,45 +44,13 @@ interface ThemePalette {
   description: string;
 }
 
-const PRESET_PALETTES: ThemePalette[] = [
-  {
-    id: 'amber_coffee',
-    name: 'Specialty Coffee Amber',
-    accentColor: '#C18553',
-    bgDark: '#2D1B11',
-    description: 'Warm roasted coffee & artisanal barista aesthetic',
-  },
-  {
-    id: 'copper_terracotta',
-    name: 'Warm Copper / Terracotta',
-    accentColor: '#D97706',
-    bgDark: '#1E1B18',
-    description: 'Rich bistro tones with high-contrast amber gold',
-  },
-  {
-    id: 'obsidian_dark',
-    name: 'Executive Obsidian Dark',
-    accentColor: '#475569',
-    bgDark: '#09090B',
-    description: 'Ultra-modern minimalist slate & monochrome palette',
-  },
-  {
-    id: 'royal_blue',
-    name: 'Classic Hospitality Blue',
-    accentColor: '#2563EB',
-    bgDark: '#0F172A',
-    description: 'Corporate multi-branch executive presentation',
-  },
-  {
-    id: 'emerald_green',
-    name: 'Forest Emerald Organic',
-    accentColor: '#059669',
-    bgDark: '#062016',
-    description: 'Fresh organic cafe, bakery & botanical lounge',
-  },
-];
-
-const QUICK_SWATCHES = ['#D97706', '#C18553', '#2563EB', '#059669', '#7C3AED', '#E11D48'];
+const BRAND_THEME: BrandTheme = {
+  id: 'amber_coffee',
+  name: 'Specialty Coffee Amber',
+  accentColor: '#C18553',
+  bgDark: '#2D1B11',
+  description: 'Warm roasted coffee & artisanal barista aesthetic',
+};
 
 const DEFAULT_CAFE_BRANCHES: CafeBranch[] = [
   {
@@ -108,6 +77,7 @@ const DUMMY_BRANCH_NAMES = [
 
 export const OwnerDashboardScreen: React.FC = () => {
   const { user, isOwner, businessId } = useAuth();
+  const { language, setLanguage, tr, tDb } = useCafeLanguage();
 
   useEffect(() => {
     if (user && !isOwner) {
@@ -137,9 +107,9 @@ export const OwnerDashboardScreen: React.FC = () => {
   });
 
   // Theme & Appearance State
-  const [selectedThemeId, setSelectedThemeId] = useState<string>('copper_terracotta');
-  const [customAccent, setCustomAccent] = useState<string>('#D97706');
-  const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+  const selectedThemeId = BRAND_THEME.id;
+  const customAccent = BRAND_THEME.accentColor;
+  const [themeMode, setThemeMode] = useState<ThemeMode>('light');
   const [isDirty, setIsDirty] = useState(false);
   const [savedFeedback, setSavedFeedback] = useState(false);
 
@@ -195,8 +165,7 @@ export const OwnerDashboardScreen: React.FC = () => {
   }, []);
 
   // Compute effective dark mode
-  const isDark =
-    themeMode === 'dark' || (themeMode === 'system' && systemScheme === 'dark');
+  const isDark = themeMode === 'dark';
 
   // Dynamic Theme Colors
   const theme = useMemo(
@@ -263,25 +232,19 @@ export const OwnerDashboardScreen: React.FC = () => {
       }
       setProfile(loadedProfile);
 
-      // Load Theme
+      // Load Theme Mode (Light / Dark)
       const rawTheme = await AsyncStorage.getItem('ajalkar_owner_theme');
-      let loadedThemeId = 'copper_terracotta';
-      let loadedAccent = '#D97706';
-      let loadedMode: ThemeMode = 'system';
+      let loadedMode: ThemeMode = 'light';
       if (rawTheme) {
         const parsedTheme = JSON.parse(rawTheme);
-        if (parsedTheme.themeId) loadedThemeId = parsedTheme.themeId;
-        if (parsedTheme.accentColor) loadedAccent = parsedTheme.accentColor;
-        if (parsedTheme.themeMode) loadedMode = parsedTheme.themeMode;
+        if (parsedTheme.themeMode === 'dark') loadedMode = 'dark';
       }
-      setSelectedThemeId(loadedThemeId);
-      setCustomAccent(loadedAccent);
       setThemeMode(loadedMode);
 
       setInitialSettings({
         profile: loadedProfile,
-        themeId: loadedThemeId,
-        accent: loadedAccent,
+        themeId: BRAND_THEME.id,
+        accent: BRAND_THEME.accentColor,
         themeMode: loadedMode,
       });
 
@@ -505,23 +468,9 @@ export const OwnerDashboardScreen: React.FC = () => {
     setIsDirty(true);
   };
 
-  const handleSelectPalette = (pal: ThemePalette) => {
-    setSelectedThemeId(pal.id);
-    setCustomAccent(pal.accentColor);
-    setIsDirty(true);
-  };
-
-  const handleCustomHexChange = (hex: string) => {
-    setCustomAccent(hex);
-    setSelectedThemeId('custom');
-    setIsDirty(true);
-  };
-
   const handleResetSettings = () => {
     if (initialSettings) {
       setProfile(initialSettings.profile);
-      setSelectedThemeId(initialSettings.themeId);
-      setCustomAccent(initialSettings.accent);
       setThemeMode(initialSettings.themeMode);
       setIsDirty(false);
       toast.saved('Settings reverted to saved state');
@@ -534,16 +483,16 @@ export const OwnerDashboardScreen: React.FC = () => {
       await AsyncStorage.setItem(
         'ajalkar_owner_theme',
         JSON.stringify({
-          themeId: selectedThemeId,
-          accentColor: customAccent,
+          themeId: BRAND_THEME.id,
+          accentColor: BRAND_THEME.accentColor,
           themeMode: themeMode,
         })
       );
 
       setInitialSettings({
         profile: { ...profile },
-        themeId: selectedThemeId,
-        accent: customAccent,
+        themeId: BRAND_THEME.id,
+        accent: BRAND_THEME.accentColor,
         themeMode: themeMode,
       });
 
@@ -689,6 +638,41 @@ export const OwnerDashboardScreen: React.FC = () => {
     });
   }, [branches, timeMultiplier, apiReportsData]);
 
+  const paymentsList = useMemo(() => {
+    if (apiReportsData?.paymentTenders && apiReportsData.paymentTenders.length > 0) {
+      return apiReportsData.paymentTenders.map(p => ({
+        method: p.name,
+        share: `${Math.round(p.share)}%`,
+        amount: Number(p.amount || 0),
+        count: Math.round((p.share / 100) * (totalOrdersCalc || 1)),
+        color: p.color
+      }));
+    }
+    return [
+      { method: 'UPI / Dynamic QR', share: '58%', amount: Math.round(grossSalesCalc * 0.58), count: Math.round(totalOrdersCalc * 0.58), color: '#2563EB' },
+      { method: 'Cash Tendered', share: '22%', amount: Math.round(grossSalesCalc * 0.22), count: Math.round(totalOrdersCalc * 0.22), color: '#059669' },
+      { method: 'Card / POS Terminal', share: '14%', amount: Math.round(grossSalesCalc * 0.14), count: Math.round(totalOrdersCalc * 0.14), color: '#7C3AED' },
+      { method: 'Online Aggregators', share: '4%', amount: Math.round(grossSalesCalc * 0.04), count: Math.round(totalOrdersCalc * 0.04), color: '#EA580C' },
+      { method: 'Customer Khata / Due', share: '2%', amount: Math.round(grossSalesCalc * 0.02), count: Math.round(totalOrdersCalc * 0.02), color: '#64748B' },
+    ];
+  }, [apiReportsData, grossSalesCalc, totalOrdersCalc]);
+
+  const branchExpenseBreakdown = useMemo(() => {
+    return branches.map((b) => {
+      const branchExpenses = expensesList.filter((e: any) =>
+        e.branchId ? String(e.branchId) === String(b.id) : (e.branch || '').toLowerCase() === b.branchName.toLowerCase()
+      );
+      const total = branchExpenses.reduce((sum: number, e: any) => sum + (e.amt || 0), 0);
+      return {
+        branchId: b.id,
+        branchName: b.branchName,
+        city: b.city || 'Pune',
+        total,
+        count: branchExpenses.length,
+      };
+    });
+  }, [branches, expensesList]);
+
   // Top Download Action 1: ALL BRANCHES PDF
   const handleExportAllBranchesPDF = async () => {
     try {
@@ -701,36 +685,73 @@ export const OwnerDashboardScreen: React.FC = () => {
           <title>AJALKAR Multi-Branch Executive Audit Report</title>
           <style>
             body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 24px; color: #0F172A; }
-            .header { border-bottom: 2px solid #D97706; padding-bottom: 12px; margin-bottom: 18px; }
+            .header { border-bottom: 2px solid #D97706; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
             h1 { font-size: 20px; color: #1E293B; margin: 0 0 4px 0; }
             .subtitle { font-size: 12px; color: #64748B; }
-            .kpi-grid { display: flex; gap: 12px; margin: 18px 0; }
-            .kpi { flex: 1; padding: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; }
-            .kpi-title { font-size: 10px; color: #64748B; text-transform: uppercase; }
-            .kpi-value { font-size: 18px; font-weight: 700; color: #0F172A; margin-top: 4px; }
-            table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12px; }
-            th { background: #F1F5F9; text-align: left; padding: 8px; border: 1px solid #CBD5E1; }
-            td { padding: 8px; border: 1px solid #E2E8F0; }
+            .badge { background: #FEF3C7; color: #92400E; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 11px; }
+            .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 18px 0; }
+            .kpi { padding: 10px 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; }
+            .kpi-title { font-size: 10px; color: #64748B; text-transform: uppercase; font-weight: 700; }
+            .kpi-value { font-size: 16px; font-weight: 800; color: #0F172A; margin-top: 3px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 8px; margin-bottom: 18px; font-size: 12px; }
+            th { background: #F1F5F9; text-align: left; padding: 7px 9px; border: 1px solid #CBD5E1; color: #334155; font-weight: 700; }
+            td { padding: 7px 9px; border: 1px solid #E2E8F0; }
             .text-right { text-align: right; }
+            .section-title { font-size: 13px; font-weight: 800; margin: 16px 0 6px 0; color: #1E293B; border-left: 3px solid #D97706; padding-left: 8px; }
             .badge-active { color: #059669; font-weight: 700; }
-            .footer { margin-top: 24px; font-size: 10px; color: #94A3B8; text-align: center; }
+            .footer { margin-top: 24px; font-size: 10px; color: #94A3B8; text-align: center; border-top: 1px solid #E2E8F0; padding-top: 10px; }
           </style>
         </head>
         <body>
           <div class="header">
-            <h1>AJALKAR SPECIALTY CAFE &amp; BISTRO</h1>
-            <div class="subtitle">Multi-Branch Consolidated Audit Report &bull; Scope: All Outlets Combined &bull; Period: ${getPeriodLabel()}</div>
+            <div>
+              <h1>AJALKAR SPECIALTY CAFE &amp; BISTRO</h1>
+              <div class="subtitle">Multi-Branch Consolidated Audit Report &bull; Scope: All Outlets Combined &bull; Period: ${getPeriodLabel()}</div>
+            </div>
+            <div style="text-align: right;">
+              <span class="badge">All Branches Consolidated</span>
+            </div>
           </div>
+
           <div class="kpi-grid">
-            <div class="kpi"><div class="kpi-title">Gross Chain Sales</div><div class="kpi-value">${formatINR(grossSalesCalc)}</div></div>
-            <div class="kpi"><div class="kpi-title">Total Orders</div><div class="kpi-value">${Math.round(totalOrdersToday * timeMultiplier)}</div></div>
-            <div class="kpi"><div class="kpi-title">Average Ticket (AOV)</div><div class="kpi-value">${formatINR(aovToday)}</div></div>
+            <div class="kpi"><div class="kpi-title">Gross Sales</div><div class="kpi-value">${formatINR(grossSalesCalc)}</div></div>
+            <div class="kpi"><div class="kpi-title">Bills / Orders</div><div class="kpi-value">${Math.round(totalOrdersToday * timeMultiplier)}</div></div>
+            <div class="kpi"><div class="kpi-title">Average Ticket</div><div class="kpi-value">${formatINR(aovToday)}</div></div>
             <div class="kpi"><div class="kpi-title">GST Tax (5%)</div><div class="kpi-value">${formatINR(taxCollectedCalc)}</div></div>
+            <div class="kpi"><div class="kpi-title">Operating Expenses</div><div class="kpi-value">${formatINR(totalOperatingExpenses)}</div></div>
+            <div class="kpi"><div class="kpi-title">Net Surplus</div><div class="kpi-value" style="color: #059669;">${formatINR(netOperatingSurplus)}</div></div>
           </div>
-          <h3>Branch Performance Breakdown</h3>
+
+          <div class="section-title">GST &amp; Tax Liability Register (SAC: 996331 - Cafe / Restaurant Services)</div>
           <table>
             <thead>
-              <tr><th>Branch Name</th><th>Code</th><th>City</th><th class="text-right">Orders</th><th class="text-right">Gross Sales (₹)</th><th class="text-right">AOV (₹)</th><th class="text-right">Share %</th><th>Status</th></tr>
+              <tr>
+                <th>Description / SAC</th>
+                <th class="text-right">Taxable Turnover</th>
+                <th class="text-right">CGST Rate</th>
+                <th class="text-right">CGST (₹)</th>
+                <th class="text-right">SGST Rate</th>
+                <th class="text-right">SGST (₹)</th>
+                <th class="text-right">Total Tax (5%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Food &amp; Beverage Dining / Takeaway (SAC 996331)</strong></td>
+                <td class="text-right">${formatINR(netSalesCalc)}</td>
+                <td class="text-right">2.5%</td>
+                <td class="text-right">${formatINR(taxCollectedCalc / 2)}</td>
+                <td class="text-right">2.5%</td>
+                <td class="text-right">${formatINR(taxCollectedCalc / 2)}</td>
+                <td class="text-right"><strong>${formatINR(taxCollectedCalc)}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="section-title">Branch Performance Breakdown</div>
+          <table>
+            <thead>
+              <tr><th>Branch Identifier</th><th>Outlet Code</th><th>City</th><th class="text-right">Orders</th><th class="text-right">Gross Sales (₹)</th><th class="text-right">AOV (₹)</th><th class="text-right">Share %</th><th>Status</th></tr>
             </thead>
             <tbody>
               ${branchComparison.map(b => `
@@ -747,7 +768,107 @@ export const OwnerDashboardScreen: React.FC = () => {
               `).join('')}
             </tbody>
           </table>
-          <div class="footer">Generated by AJALKAR Multi-Branch Central Command on ${new Date().toLocaleString('en-IN')}.</div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+            <div>
+              <div class="section-title">Order Channels Distribution</div>
+              <table>
+                <thead>
+                  <tr><th>Channel</th><th class="text-right">Orders</th><th class="text-right">Volume (₹)</th><th class="text-right">Share</th></tr>
+                </thead>
+                <tbody>
+                  ${channelsList.map(ch => `
+                    <tr>
+                      <td><strong>${ch.channel}</strong></td>
+                      <td class="text-right">${ch.orders}</td>
+                      <td class="text-right">${ch.amount}</td>
+                      <td class="text-right">${ch.share}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <div>
+              <div class="section-title">Payment Tenders Distribution</div>
+              <table>
+                <thead>
+                  <tr><th>Payment Method</th><th class="text-right">Txns</th><th class="text-right">Volume (₹)</th><th class="text-right">Share</th></tr>
+                </thead>
+                <tbody>
+                  ${paymentsList.map(p => `
+                    <tr>
+                      <td><strong>${p.method}</strong></td>
+                      <td class="text-right">${p.count}</td>
+                      <td class="text-right">${formatINR(p.amount)}</td>
+                      <td class="text-right">${p.share}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="section-title">Branch-wise Operating Expenses Breakdown</div>
+          <table>
+            <thead>
+              <tr><th>Outlet Name</th><th>Location</th><th class="text-right">Vouchers Logged</th><th class="text-right">Total Operating Expenses (₹)</th></tr>
+            </thead>
+            <tbody>
+              ${branchExpenseBreakdown.map(b => `
+                <tr>
+                  <td><strong>${b.branchName}</strong></td>
+                  <td>${b.city}</td>
+                  <td class="text-right">${b.count}</td>
+                  <td class="text-right">${formatINR(b.total)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+
+          ${realStarItems.length > 0 ? `
+            <div class="section-title">Chain-Wide Star Menu Items</div>
+            <table>
+              <thead>
+                <tr><th>Item Name</th><th>Category</th><th class="text-right">Units Sold</th><th class="text-right">Price (₹)</th><th class="text-right">Revenue (₹)</th></tr>
+              </thead>
+              <tbody>
+                ${realStarItems.map(item => `
+                  <tr>
+                    <td><strong>${item.name}</strong></td>
+                    <td>${item.cat}</td>
+                    <td class="text-right">${item.units}</td>
+                    <td class="text-right">${formatINR(item.price)}</td>
+                    <td class="text-right">${item.rev}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          ` : ''}
+
+          ${expensesList.length > 0 ? `
+            <div class="section-title">Operating Expense Vouchers (${expensesList.length} records)</div>
+            <table>
+              <thead>
+                <tr><th>Voucher</th><th>Date</th><th>Outlet</th><th>Category</th><th>Description</th><th>Mode</th><th class="text-right">Amount (₹)</th></tr>
+              </thead>
+              <tbody>
+                ${expensesList.slice(0, 15).map((e: any) => `
+                  <tr>
+                    <td><code>${e.id}</code></td>
+                    <td>${e.date}</td>
+                    <td>${e.branch}</td>
+                    <td>${e.cat}</td>
+                    <td>${e.title || '-'}</td>
+                    <td>${e.mode}</td>
+                    <td class="text-right"><strong>${formatINR(e.amt)}</strong></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          ` : ''}
+
+          <div class="footer">Generated automatically by AJALKAR Multi-Branch Central Command on ${new Date().toLocaleString('en-IN')}.</div>
         </body>
         </html>
       `;
@@ -761,22 +882,76 @@ export const OwnerDashboardScreen: React.FC = () => {
   // Top Download Action 1: ALL BRANCHES EXCEL (.CSV)
   const handleExportAllBranchesExcel = async () => {
     try {
-      let csv = '﻿';
-      csv += 'AJALKAR SPECIALTY CAFE & BISTRO\n';
-      csv += 'MULTI-BRANCH CONSOLIDATED EXECUTIVE AUDIT REPORT\n';
+      let csv = '\uFEFF';
+      csv += 'AJALKAR MULTI-BRANCH SPECIALTY CAFE & BISTRO\n';
+      csv += 'CONSOLIDATED CHAIN-WIDE SALES & FINANCIAL AUDIT REPORT\n';
+      csv += `Scope,All Branches (${branches.length} Outlets Consolidated)\n`;
       csv += `Period,"${getPeriodLabel()}"\n`;
-      csv += `Active Branches,${branches.length}\n`;
       csv += `Generated At,"${new Date().toLocaleString('en-IN')}"\n\n`;
-      csv += 'BRANCH-WISE SALES BREAKDOWN\n';
-      csv += 'Branch ID,Branch Name,Code,City,Orders,Gross Sales (INR),AOV (INR),Share %,Status\n';
+
+      csv += 'EXECUTIVE FINANCIAL SUMMARY\n';
+      csv += `Gross Turnover (INR),${grossSalesCalc}\n`;
+      csv += `Discounts Given (INR),${discountCalc}\n`;
+      csv += `Taxable Sales Turnover (INR),${netSalesCalc}\n`;
+      csv += `CGST @ 2.5% (INR),${Math.round(taxCollectedCalc / 2)}\n`;
+      csv += `SGST @ 2.5% (INR),${Math.round(taxCollectedCalc / 2)}\n`;
+      csv += `Total GST (INR),${taxCollectedCalc}\n`;
+      csv += `Net Billed Revenue (INR),${grossSalesCalc}\n`;
+      csv += `Total Bills / Orders,${Math.round(totalOrdersToday * timeMultiplier)}\n`;
+      csv += `Average Ticket Size (AOV),${aovToday}\n\n`;
+
+      csv += 'OPERATING EXPENSES & FINANCIAL SURPLUS\n';
+      csv += `Gross Sales Revenue (INR),${grossSalesCalc}\n`;
+      csv += `Total Operating Expenses (INR),${totalOperatingExpenses}\n`;
+      csv += `Net Operating Surplus (INR),${netOperatingSurplus}\n`;
+      csv += `Operating Expense Ratio,${grossSalesCalc > 0 ? ((totalOperatingExpenses / grossSalesCalc) * 100).toFixed(1) : 0}%\n\n`;
+
+      csv += 'GST & TAX LIABILITY REGISTER (SAC 996331 - RESTAURANT & CAFE SERVICES)\n';
+      csv += `Taxable Turnover (INR),${netSalesCalc}\n`;
+      csv += `Central Tax (CGST) Rate & Amount,2.5%,${Math.round(taxCollectedCalc / 2)}\n`;
+      csv += `State Tax (SGST) Rate & Amount,2.5%,${Math.round(taxCollectedCalc / 2)}\n`;
+      csv += `Total GST Rate & Liability,5.0%,${taxCollectedCalc}\n`;
+      csv += `Net Tax Payable (INR),${taxCollectedCalc}\n\n`;
+
+      csv += 'BRANCH-WISE COMPARATIVE PERFORMANCE\n';
+      csv += 'Branch Name,Outlet Code,Location,Orders Count,Gross Turnover (INR),Average Spend (AOV),Revenue Share (%),Status\n';
       branchComparison.forEach((b) => {
-        csv += `${b.id},"${b.name}",${b.code},"${b.city}",${b.orders},${b.sales},${b.aov},${b.share}%,${b.status}\n`;
+        csv += `"${b.name}","${b.code}","${b.city}",${b.orders},${b.sales},${b.aov},${b.share}%,${b.status}\n`;
       });
-      csv += '\nOVERALL TOTALS\n';
-      csv += `Total Gross Sales,${grossSalesCalc}\n`;
-      csv += `Total Orders,${Math.round(totalOrdersToday * timeMultiplier)}\n`;
-      csv += `GST Tax Collected (5%),${taxCollectedCalc}\n`;
-      csv += `Average Order Value,${aovToday}\n`;
+
+      csv += '\nBRANCH-WISE EXPENSES BREAKDOWN\n';
+      csv += 'Branch Name,Location,Total Operating Expenses (INR),Expense Vouchers Count\n';
+      branchExpenseBreakdown.forEach((b) => {
+        csv += `"${b.branchName}","${b.city}",${b.total},${b.count}\n`;
+      });
+
+      csv += '\nORDER CHANNELS DISTRIBUTION\n';
+      csv += 'Channel,Orders Count,Turnover (INR),Percentage Share (%)\n';
+      channelsList.forEach((ch) => {
+        csv += `"${ch.channel}",${ch.orders},${ch.amount},${ch.share}\n`;
+      });
+
+      csv += '\nPAYMENT TENDER DISTRIBUTION (ALL BRANCHES)\n';
+      csv += 'Payment Method,Total Amount (INR),Transaction Count,Percentage Share (%)\n';
+      paymentsList.forEach((p) => {
+        csv += `"${p.method}",${p.amount},${p.count},${p.share}\n`;
+      });
+
+      csv += '\nCHAIN-WIDE STAR MENU ITEMS VELOCITY\n';
+      csv += 'Item Name,Category,Units Sold,Unit Price (INR),Total Revenue (INR)\n';
+      realStarItems.forEach((item) => {
+        csv += `"${item.name}","${item.cat}",${item.units},${item.price},"${item.rev}"\n`;
+      });
+
+      csv += '\nITEMIZED OPERATING EXPENSES VOUCHERS\n';
+      csv += 'Voucher ID,Date,Branch/Outlet,Category,Description,Vendor / Payee,Payment Mode,Amount (INR)\n';
+      if (expensesList.length === 0) {
+        csv += 'None,N/A,All Outlets,General,"No expenses logged for this period",N/A,N/A,0\n';
+      } else {
+        expensesList.forEach((e: any) => {
+          csv += `"${e.id}","${e.date}","${e.branch}","${e.cat}","${(e.title || '').replace(/"/g, '""')}","${(e.vendor || '').replace(/"/g, '""')}","${e.mode}",${e.amt}\n`;
+        });
+      }
 
       await Share.share({
         message: csv,
@@ -798,6 +973,13 @@ export const OwnerDashboardScreen: React.FC = () => {
       const bOrders = Math.round(84 * timeMultiplier * weight);
       const bAov = bOrders > 0 ? Math.round(bSales / bOrders) : 340;
       const bTax = Math.round(bSales * 0.05);
+      const bNetSales = Math.round(bSales * 0.94);
+
+      const branchExpenses = expensesList.filter((e: any) =>
+        e.branchId ? String(e.branchId) === String(targetBranchId) : (e.branch || '').toLowerCase() === bObj.branchName.toLowerCase()
+      );
+      const branchTotalExpenses = branchExpenses.reduce((sum: number, e: any) => sum + (e.amt || 0), 0);
+      const branchNetSurplus = Math.max(0, bSales - branchTotalExpenses);
 
       const html = `
         <!DOCTYPE html>
@@ -807,34 +989,160 @@ export const OwnerDashboardScreen: React.FC = () => {
           <title>AJALKAR Outlet Audit - ${bObj.branchName}</title>
           <style>
             body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 24px; color: #0F172A; }
-            .header { border-bottom: 2px solid #D97706; padding-bottom: 12px; margin-bottom: 18px; }
+            .header { border-bottom: 2px solid #D97706; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
             h1 { font-size: 20px; color: #1E293B; margin: 0 0 4px 0; }
             .subtitle { font-size: 12px; color: #64748B; }
-            .info-grid { display: flex; gap: 12px; margin: 12px 0 18px 0; font-size: 12px; background: #F8FAFC; padding: 10px; border-radius: 8px; border: 1px solid #E2E8F0; }
-            .info-col { flex: 1; }
-            .kpi-grid { display: flex; gap: 12px; margin: 18px 0; }
-            .kpi { flex: 1; padding: 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; }
-            .kpi-title { font-size: 10px; color: #64748B; text-transform: uppercase; }
-            .kpi-value { font-size: 18px; font-weight: 700; color: #0F172A; margin-top: 4px; }
-            .footer { margin-top: 24px; font-size: 10px; color: #94A3B8; text-align: center; }
+            .badge { background: #FEF3C7; color: #92400E; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 11px; }
+            .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 18px 0; font-size: 11.5px; background: #F8FAFC; padding: 10px 14px; border-radius: 8px; border: 1px solid #E2E8F0; }
+            .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 18px 0; }
+            .kpi { padding: 10px 12px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; }
+            .kpi-title { font-size: 10px; color: #64748B; text-transform: uppercase; font-weight: 700; }
+            .kpi-value { font-size: 16px; font-weight: 800; color: #0F172A; margin-top: 3px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 8px; margin-bottom: 18px; font-size: 12px; }
+            th { background: #F1F5F9; text-align: left; padding: 7px 9px; border: 1px solid #CBD5E1; color: #334155; font-weight: 700; }
+            td { padding: 7px 9px; border: 1px solid #E2E8F0; }
+            .text-right { text-align: right; }
+            .section-title { font-size: 13px; font-weight: 800; margin: 16px 0 6px 0; color: #1E293B; border-left: 3px solid #D97706; padding-left: 8px; }
+            .footer { margin-top: 24px; font-size: 10px; color: #94A3B8; text-align: center; border-top: 1px solid #E2E8F0; padding-top: 10px; }
           </style>
         </head>
         <body>
           <div class="header">
-            <h1>AJALKAR SPECIALTY CAFE &amp; BISTRO</h1>
-            <div class="subtitle">Individual Outlet Audit &bull; ${bObj.branchName} &bull; ${getPeriodLabel()}</div>
+            <div>
+              <h1>AJALKAR SPECIALTY CAFE</h1>
+              <div class="subtitle">Individual Outlet Audit &bull; ${bObj.branchName} &bull; ${getPeriodLabel()}</div>
+            </div>
+            <div style="text-align: right;">
+              <span class="badge">${bObj.branchName}</span>
+            </div>
           </div>
+
           <div class="info-grid">
-            <div class="info-col"><strong>Outlet Code:</strong> ${bObj.branchCode || 'N/A'}<br/><strong>Manager:</strong> ${bObj.managerName || 'General Manager'}</div>
-            <div class="info-col"><strong>Contact:</strong> ${bObj.phone || 'N/A'}<br/><strong>City:</strong> ${bObj.city || 'Pune'}, ${bObj.state || 'Maharashtra'}</div>
+            <div><strong>Outlet Code:</strong> ${bObj.branchCode || 'N/A'}</div>
+            <div><strong>Location:</strong> ${bObj.city || 'Pune'}, ${bObj.state || 'Maharashtra'}</div>
+            <div><strong>Address:</strong> ${bObj.address || 'Location'}</div>
+            <div><strong>Manager:</strong> ${bObj.managerName || 'General Manager'}</div>
+            <div><strong>Contact:</strong> ${bObj.phone || 'N/A'}</div>
+            <div><strong>Status:</strong> <span style="color: #059669; font-weight: 700;">${bObj.status || 'ACTIVE'}</span></div>
           </div>
+
           <div class="kpi-grid">
             <div class="kpi"><div class="kpi-title">Gross Sales</div><div class="kpi-value">${formatINR(bSales)}</div></div>
             <div class="kpi"><div class="kpi-title">Orders Settled</div><div class="kpi-value">${bOrders}</div></div>
-            <div class="kpi"><div class="kpi-title">Average Ticket (AOV)</div><div class="kpi-value">${formatINR(bAov)}</div></div>
-            <div class="kpi"><div class="kpi-title">GST Collected (5%)</div><div class="kpi-value">${formatINR(bTax)}</div></div>
+            <div class="kpi"><div class="kpi-title">Average Ticket</div><div class="kpi-value">${formatINR(bAov)}</div></div>
+            <div class="kpi"><div class="kpi-title">GST (5%)</div><div class="kpi-value">${formatINR(bTax)}</div></div>
+            <div class="kpi"><div class="kpi-title">Expenses</div><div class="kpi-value">${formatINR(branchTotalExpenses)}</div></div>
+            <div class="kpi"><div class="kpi-title">Net Surplus</div><div class="kpi-value" style="color: #059669;">${formatINR(branchNetSurplus)}</div></div>
           </div>
-          <div class="footer">Generated by AJALKAR Multi-Branch Central Command on ${new Date().toLocaleString('en-IN')}.</div>
+
+          <div class="section-title">GST &amp; Tax Liability Register (SAC: 996331 - Cafe / Restaurant Services)</div>
+          <table>
+            <thead>
+              <tr>
+                <th>Description / SAC</th>
+                <th class="text-right">Taxable Turnover</th>
+                <th class="text-right">CGST Rate</th>
+                <th class="text-right">CGST (₹)</th>
+                <th class="text-right">SGST Rate</th>
+                <th class="text-right">SGST (₹)</th>
+                <th class="text-right">Total Tax (5%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Food &amp; Beverage Dining / Takeaway (SAC 996331)</strong></td>
+                <td class="text-right">${formatINR(bNetSales)}</td>
+                <td class="text-right">2.5%</td>
+                <td class="text-right">${formatINR(bTax / 2)}</td>
+                <td class="text-right">2.5%</td>
+                <td class="text-right">${formatINR(bTax / 2)}</td>
+                <td class="text-right"><strong>${formatINR(bTax)}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+            <div>
+              <div class="section-title">Order Channels Distribution</div>
+              <table>
+                <thead>
+                  <tr><th>Channel</th><th class="text-right">Orders</th><th class="text-right">Volume (₹)</th><th class="text-right">Share</th></tr>
+                </thead>
+                <tbody>
+                  ${channelsList.map(ch => `
+                    <tr>
+                      <td><strong>${ch.channel}</strong></td>
+                      <td class="text-right">${ch.orders}</td>
+                      <td class="text-right">${ch.amount}</td>
+                      <td class="text-right">${ch.share}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <div>
+              <div class="section-title">Payment Tenders at this Outlet</div>
+              <table>
+                <thead>
+                  <tr><th>Payment Method</th><th class="text-right">Txns</th><th class="text-right">Volume (₹)</th><th class="text-right">Share</th></tr>
+                </thead>
+                <tbody>
+                  ${paymentsList.map(p => `
+                    <tr>
+                      <td><strong>${p.method}</strong></td>
+                      <td class="text-right">${p.count}</td>
+                      <td class="text-right">${formatINR(p.amount)}</td>
+                      <td class="text-right">${p.share}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          ${realStarItems.length > 0 ? `
+            <div class="section-title">Top Selling Dishes at this Outlet</div>
+            <table>
+              <thead>
+                <tr><th>Item Name</th><th>Category</th><th class="text-right">Units Sold</th><th class="text-right">Price (₹)</th><th class="text-right">Revenue (₹)</th></tr>
+              </thead>
+              <tbody>
+                ${realStarItems.map(item => `
+                  <tr>
+                    <td><strong>${item.name}</strong></td>
+                    <td>${item.cat}</td>
+                    <td class="text-right">${item.units}</td>
+                    <td class="text-right">${formatINR(item.price)}</td>
+                    <td class="text-right">${item.rev}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          ` : ''}
+
+          ${branchExpenses.length > 0 ? `
+            <div class="section-title">Itemized Operating Expenses at this Outlet</div>
+            <table>
+              <thead>
+                <tr><th>Voucher ID</th><th>Date</th><th>Category</th><th>Description</th><th>Payment Mode</th><th class="text-right">Amount (₹)</th></tr>
+              </thead>
+              <tbody>
+                ${branchExpenses.map((e: any) => `
+                  <tr>
+                    <td><code>${e.id}</code></td>
+                    <td>${e.date}</td>
+                    <td>${e.cat}</td>
+                    <td>${e.title || '-'}</td>
+                    <td>${e.mode}</td>
+                    <td class="text-right"><strong>${formatINR(e.amt)}</strong></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          ` : ''}
+
+          <div class="footer">Generated for Outlet: ${bObj.branchName} by Central Admin on ${new Date().toLocaleString('en-IN')}.</div>
         </body>
         </html>
       `;
@@ -853,8 +1161,16 @@ export const OwnerDashboardScreen: React.FC = () => {
       const bOrders = Math.round(84 * timeMultiplier * weight);
       const bAov = bOrders > 0 ? Math.round(bSales / bOrders) : 340;
       const bTax = Math.round(bSales * 0.05);
+      const bNetSales = Math.round(bSales * 0.94);
+      const bDiscounts = Math.round(bSales * 0.06);
 
-      let csv = '﻿';
+      const branchExpenses = expensesList.filter((e: any) =>
+        e.branchId ? String(e.branchId) === String(targetBranchId) : (e.branch || '').toLowerCase() === bObj.branchName.toLowerCase()
+      );
+      const branchTotalExpenses = branchExpenses.reduce((sum: number, e: any) => sum + (e.amt || 0), 0);
+      const branchNetSurplus = Math.max(0, bSales - branchTotalExpenses);
+
+      let csv = '\uFEFF';
       csv += 'AJALKAR SPECIALTY CAFE & BISTRO\n';
       csv += 'INDIVIDUAL OUTLET AUDIT & PERFORMANCE REPORT\n';
       csv += `Branch Name,"${bObj.branchName}"\n`;
@@ -864,12 +1180,58 @@ export const OwnerDashboardScreen: React.FC = () => {
       csv += `Contact Phone,${bObj.phone || 'N/A'}\n`;
       csv += `Period,"${getPeriodLabel()}"\n`;
       csv += `Generated At,"${new Date().toLocaleString('en-IN')}"\n\n`;
-      csv += 'KEY PERFORMANCE INDICATORS\n';
-      csv += 'Metric,Value\n';
-      csv += `Gross Sales (INR),${bSales}\n`;
-      csv += `Orders Settled,${bOrders}\n`;
-      csv += `Average Order Value (INR),${bAov}\n`;
-      csv += `GST Liability (5%),${bTax}\n`;
+
+      csv += 'OUTLET FINANCIAL SUMMARY\n';
+      csv += `Gross Turnover (INR),${bSales}\n`;
+      csv += `Discounts Given (INR),${bDiscounts}\n`;
+      csv += `Taxable Sales Turnover (INR),${bNetSales}\n`;
+      csv += `CGST @ 2.5% (INR),${Math.round(bTax / 2)}\n`;
+      csv += `SGST @ 2.5% (INR),${Math.round(bTax / 2)}\n`;
+      csv += `Total Tax (INR),${bTax}\n`;
+      csv += `Net Turnover Billed (INR),${bSales}\n`;
+      csv += `Completed Orders,${bOrders}\n`;
+      csv += `Average Order Value (AOV),${bAov}\n\n`;
+
+      csv += 'OUTLET OPERATING EXPENSES & FINANCIAL SURPLUS\n';
+      csv += `Gross Sales Revenue (INR),${bSales}\n`;
+      csv += `Total Operating Expenses (INR),${branchTotalExpenses}\n`;
+      csv += `Net Operating Surplus (INR),${branchNetSurplus}\n`;
+      csv += `Operating Expense Ratio,${bSales > 0 ? ((branchTotalExpenses / bSales) * 100).toFixed(1) : 0}%\n\n`;
+
+      csv += 'GST & TAX LIABILITY REGISTER (SAC 996331 - RESTAURANT & CAFE SERVICES)\n';
+      csv += `Taxable Turnover (INR),${bNetSales}\n`;
+      csv += `Central Tax (CGST) Rate & Amount,2.5%,${Math.round(bTax / 2)}\n`;
+      csv += `State Tax (SGST) Rate & Amount,2.5%,${Math.round(bTax / 2)}\n`;
+      csv += `Total GST Rate & Liability,5.0%,${bTax}\n`;
+      csv += `Net Tax Payable (INR),${bTax}\n\n`;
+
+      csv += 'ORDER CHANNELS DISTRIBUTION (THIS OUTLET)\n';
+      csv += 'Channel,Orders Count,Turnover (INR),Percentage Share (%)\n';
+      channelsList.forEach((ch) => {
+        csv += `"${ch.channel}",${ch.orders},${ch.amount},${ch.share}\n`;
+      });
+
+      csv += '\nPAYMENT TENDER AT THIS OUTLET\n';
+      csv += 'Payment Method,Total Amount (INR),Transaction Count,Percentage Share (%)\n';
+      paymentsList.forEach((p) => {
+        csv += `"${p.method}",${p.amount},${p.count},${p.share}\n`;
+      });
+
+      csv += '\nTOP SELLING MENU ITEMS AT THIS OUTLET\n';
+      csv += 'Item Name,Category,Units Sold,Price (INR),Revenue (INR)\n';
+      realStarItems.forEach((item) => {
+        csv += `"${item.name}","${item.cat}",${item.units},${item.price},"${item.rev}"\n`;
+      });
+
+      csv += '\nITEMIZED OPERATING EXPENSES VOUCHERS (THIS OUTLET)\n';
+      csv += 'Voucher ID,Date,Category,Description,Vendor / Payee,Payment Mode,Amount (INR)\n';
+      if (branchExpenses.length === 0) {
+        csv += 'None,N/A,General,"No expenses logged for this outlet",N/A,N/A,0\n';
+      } else {
+        branchExpenses.forEach((e: any) => {
+          csv += `"${e.id}","${e.date}","${e.cat}","${(e.title || '').replace(/"/g, '""')}","${(e.vendor || '').replace(/"/g, '""')}","${e.mode}",${e.amt}\n`;
+        });
+      }
 
       await Share.share({
         message: csv,
@@ -963,10 +1325,10 @@ export const OwnerDashboardScreen: React.FC = () => {
                 {profile.brandName}
               </Text>
               <View style={[styles.ownerBadge, { backgroundColor: theme.accent }]}>
-                <Text style={styles.ownerBadgeText}>Owner</Text>
+                <Text style={styles.ownerBadgeText}>{tr('Owner')}</Text>
               </View>
             </View>
-            <Text style={styles.headerSubtitle}>Multi-Branch Central Command</Text>
+            <Text style={styles.headerSubtitle}>{tr('Multi-Branch Central')}</Text>
           </View>
         </View>
 
@@ -976,7 +1338,7 @@ export const OwnerDashboardScreen: React.FC = () => {
           activeOpacity={0.8}
         >
           <Feather name="arrow-left" size={13} color="#FEF3C7" />
-          <Text style={styles.returnPosText}>Cafe POS</Text>
+          <Text style={styles.returnPosText}>{tr('Return to POS')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -987,7 +1349,7 @@ export const OwnerDashboardScreen: React.FC = () => {
             <Feather name="user" size={12} color={theme.accent} />
           </View>
           <Text style={[styles.subHeaderName, { color: theme.textPrimary }]}>
-            {profile.ownerName} <Text style={{ color: theme.textSecondary, fontWeight: '400' }}>(Central Admin)</Text>
+            {profile.ownerName} <Text style={{ color: theme.textSecondary, fontWeight: '400' }}>({tr('Central Admin')})</Text>
           </Text>
         </View>
 
@@ -1004,7 +1366,7 @@ export const OwnerDashboardScreen: React.FC = () => {
             style={isRefreshing ? { transform: [{ rotate: '45deg' }] } : undefined}
           />
           <Text style={[styles.syncBtnText, { color: theme.textSecondary }]}>
-            {isRefreshing ? 'Syncing...' : 'Live Sync'}
+            {isRefreshing ? tr('Syncing...') : tr('Live Sync')}
           </Text>
         </TouchableOpacity>
       </View>
@@ -1015,10 +1377,10 @@ export const OwnerDashboardScreen: React.FC = () => {
       <View style={[styles.moduleTabBar, { backgroundColor: theme.surface, borderBottomColor: theme.borderSubtle }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabScrollWrap}>
           {[
-            { id: 'overview', label: 'Overview', icon: 'activity' },
-            { id: 'branches', label: 'Branch Management', icon: 'git-branch', badge: `${branches.length}` },
-            { id: 'reports', label: 'Reports Hub', icon: 'bar-chart-2' },
-            { id: 'settings', label: 'Settings & Theme', icon: 'settings', badge: isDirty ? 'Unsaved' : undefined },
+            { id: 'overview', label: tr('Overview'), icon: 'activity' },
+            { id: 'branches', label: tr('Branch Management'), icon: 'git-branch', badge: `${branches.length}` },
+            { id: 'reports', label: tr('Reports & Analytics'), icon: 'bar-chart-2' },
+            { id: 'settings', label: tr('Settings'), icon: 'settings', badge: isDirty ? tr('Unsaved') : undefined },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -1108,7 +1470,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                     {/* Card 1: Today's Chain Sales */}
                     <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
                       <View style={styles.kpiHeaderRow}>
-                        <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Today's Chain Sales</Text>
+                        <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>{tr("Today's Chain Sales")}</Text>
                         <Feather name="dollar-sign" size={17} color="#059669" />
                       </View>
                       <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{formatINR(totalGrossToday)}</Text>
@@ -1123,7 +1485,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                     {/* Card 2: Total Bills Punched */}
                     <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
                       <View style={styles.kpiHeaderRow}>
-                        <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Bills Punched</Text>
+                        <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>{tr('Bills Punched')}</Text>
                         <Feather name="shopping-bag" size={17} color="#2563EB" />
                       </View>
                       <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{totalOrdersToday}</Text>
@@ -1138,7 +1500,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                     {/* Card 3: Active Outlets */}
                     <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
                       <View style={styles.kpiHeaderRow}>
-                        <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Active Outlets</Text>
+                        <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>{tr('Active Branches')}</Text>
                         <Feather name="git-branch" size={17} color={theme.accent} />
                       </View>
                       <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{activeBranchesCount} / {branches.length}</Text>
@@ -1153,7 +1515,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                     {/* Card 4: Average Order Value */}
                     <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
                       <View style={styles.kpiHeaderRow}>
-                        <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Avg Ticket Size</Text>
+                        <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>{tr('Avg Ticket Size')}</Text>
                         <Feather name="trending-up" size={17} color="#7C3AED" />
                       </View>
                       <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{formatINR(aovToday)}</Text>
@@ -1177,7 +1539,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                         <Feather name="git-branch" size={16} color="#2563EB" />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={[styles.quickNavTitle, { color: theme.textPrimary }]}>Branch Directory</Text>
+                        <Text style={[styles.quickNavTitle, { color: theme.textPrimary }]}>{tr('Branch Directory')}</Text>
                         <Text style={[styles.quickNavDesc, { color: theme.textSecondary }]}>{branches.length} locations active</Text>
                       </View>
                       <Feather name="arrow-right" size={14} color={theme.textSecondary} />
@@ -1192,7 +1554,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                         <Feather name="file-text" size={16} color="#059669" />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={[styles.quickNavTitle, { color: theme.textPrimary }]}>Financial Reports</Text>
+                        <Text style={[styles.quickNavTitle, { color: theme.textPrimary }]}>{tr('Financial Reports')}</Text>
                         <Text style={[styles.quickNavDesc, { color: theme.textSecondary }]}>Sales, GST &amp; items</Text>
                       </View>
                       <Feather name="arrow-right" size={14} color={theme.textSecondary} />
@@ -1207,19 +1569,19 @@ export const OwnerDashboardScreen: React.FC = () => {
                         <Feather name="sliders" size={16} color={theme.accent} />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={[styles.quickNavTitle, { color: theme.textPrimary }]}>Brand &amp; Themes</Text>
+                        <Text style={[styles.quickNavTitle, { color: theme.textPrimary }]}>{tr('Brand & Themes')}</Text>
                         <Text style={[styles.quickNavDesc, { color: theme.textSecondary }]}>Mode, color &amp; logo</Text>
                       </View>
                       <Feather name="arrow-right" size={14} color={theme.textSecondary} />
                     </TouchableOpacity>
                   </View>
 
-                  {/* 7-Day Revenue Velocity Chart */}
+                  {/* {tr('7-Day Revenue Velocity')} Chart */}
                   <View style={[styles.panelCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
                     <View style={styles.panelHeaderRow}>
                       <View>
                         <Text style={[styles.panelTitle, { color: theme.textPrimary }]}>
-                          7-Day Revenue Velocity
+                          {tr('7-Day Revenue Velocity')}
                         </Text>
                         <Text style={[styles.panelSubtitle, { color: theme.textSecondary }]}>
                           Multi-branch sales trajectory (Mon - Sun)
@@ -1274,7 +1636,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                     <View style={styles.panelHeaderRow}>
                       <View>
                         <Text style={[styles.panelTitle, { color: theme.textPrimary }]}>
-                          Peak Rush Hours Heatmap
+                          {tr('Peak Rush Hours Heatmap')}
                         </Text>
                         <Text style={[styles.panelSubtitle, { color: theme.textSecondary }]}>
                           Hourly footfall distribution across dining shifts
@@ -1303,7 +1665,7 @@ export const OwnerDashboardScreen: React.FC = () => {
 
                     <View style={[styles.insightBox, { backgroundColor: theme.subtle, borderColor: theme.borderSubtle }]}>
                       <Text style={[styles.insightText, { color: theme.textSecondary }]}>
-                        Ã°Å¸â€Â¥ <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Staffing Insight:</Text> Evening shift (5 PM - 8 PM) drives 34% of daily espresso &amp; food ticket volume.
+                        🔥 <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Staffing Insight:</Text> Evening shift (5 PM - 8 PM) drives 34% of daily espresso &amp; food ticket volume.
                       </Text>
                     </View>
                   </View>
@@ -1313,7 +1675,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                     <View style={styles.panelHeaderRow}>
                       <View>
                         <Text style={[styles.panelTitle, { color: theme.textPrimary }]}>
-                          Live Branch Status ({branches.length})
+                          {tr('Live Branch Status')} ({branches.length})
                         </Text>
                         <Text style={[styles.panelSubtitle, { color: theme.textSecondary }]}>
                           Real-time outlet sync and sales
@@ -1324,7 +1686,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                         onPress={() => setActiveTab('branches')}
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
                       >
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: theme.accent }}>View All</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: theme.accent }}>{tr('View All')}</Text>
                         <Feather name="chevron-right" size={14} color={theme.accent} />
                       </TouchableOpacity>
                     </View>
@@ -2226,6 +2588,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                         branchId={Number(reportScope)}
                         branchName={currentBranchName}
                         hideHeaderNavigation={true}
+                        readOnly={true}
                         initialDateFilter={
                           reportPeriod === 'today'
                             ? 'Today'
@@ -2287,17 +2650,17 @@ export const OwnerDashboardScreen: React.FC = () => {
                     </View>
                   )}
 
-                  {/* Section 1: Appearance Mode (Light / Dark / System) */}
+                  {/* Section 1: Appearance Mode (Light / Dark) */}
                   <View style={[styles.panelCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
                     <View style={styles.panelHeaderRow}>
                       <View>
                         <Text style={[styles.panelTitle, { color: theme.textPrimary }]}>Display Appearance Mode</Text>
                         <Text style={[styles.panelSubtitle, { color: theme.textSecondary }]}>
-                          Daylight clarity, low-glare obsidian night, or auto-sync
+                          Daylight clarity or low-glare obsidian night
                         </Text>
                       </View>
                       <Text style={{ fontSize: 11, fontWeight: '700', color: theme.accent }}>
-                        {themeMode === 'system' ? `Auto (${isDark ? 'Dark' : 'Light'})` : themeMode.toUpperCase()}
+                        {themeMode.toUpperCase()}
                       </Text>
                     </View>
 
@@ -2349,113 +2712,46 @@ export const OwnerDashboardScreen: React.FC = () => {
                         <Text style={[styles.themeModeTitle, { color: theme.textPrimary }]}>Dark</Text>
                         <Text style={[styles.themeModeDesc, { color: theme.textSecondary }]}>Obsidian night</Text>
                       </TouchableOpacity>
-
-                      {/* System */}
-                      <TouchableOpacity
-                        onPress={() => handleSelectThemeMode('system')}
-                        style={[
-                          styles.themeModeCard,
-                          {
-                            backgroundColor: theme.subtle,
-                            borderColor: themeMode === 'system' ? theme.accent : theme.borderSubtle,
-                          },
-                        ]}
-                        activeOpacity={0.8}
-                      >
-                        {themeMode === 'system' && (
-                          <View style={[styles.themeModeCheck, { backgroundColor: theme.accent }]}>
-                            <Feather name="check" size={10} color="#FFFFFF" />
-                          </View>
-                        )}
-                        <View style={[styles.themeModeIconBox, { backgroundColor: themeMode === 'system' ? theme.accentBg : theme.surface }]}>
-                          <Feather name="monitor" size={18} color={themeMode === 'system' ? theme.accent : theme.textSecondary} />
-                        </View>
-                        <Text style={[styles.themeModeTitle, { color: theme.textPrimary }]}>System</Text>
-                        <Text style={[styles.themeModeDesc, { color: theme.textSecondary }]}>Auto sync</Text>
-                      </TouchableOpacity>
                     </View>
                   </View>
 
-                  {/* Section 2: Preset Color Palettes */}
+                  {/* Section 2: Active Brand Palette (Locked to Specialty Coffee Amber) */}
                   <View style={[styles.panelCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
                     <View style={styles.panelHeaderRow}>
                       <View>
-                        <Text style={[styles.panelTitle, { color: theme.textPrimary }]}>Color Accent Palette</Text>
+                        <Text style={[styles.panelTitle, { color: theme.textPrimary }]}>Active Brand Theme</Text>
                         <Text style={[styles.panelSubtitle, { color: theme.textSecondary }]}>
-                          Curated themes inspired by artisanal espresso &amp; hospitality
+                          Official palette active across all branches &amp; admin portal
                         </Text>
                       </View>
                       <Feather name="feather" size={16} color={theme.accent} />
                     </View>
 
-                    <View style={{ gap: 8 }}>
-                      {PRESET_PALETTES.map((pal) => {
-                        const isSelected = selectedThemeId === pal.id;
-                        return (
-                          <TouchableOpacity
-                            key={pal.id}
-                            onPress={() => handleSelectPalette(pal)}
-                            style={[
-                              styles.paletteCard,
-                              {
-                                backgroundColor: isSelected ? theme.subtle : theme.surface,
-                                borderColor: isSelected ? pal.accentColor : theme.borderSubtle,
-                              },
-                            ]}
-                            activeOpacity={0.8}
-                          >
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                              <View style={[styles.swatchDot, { backgroundColor: pal.accentColor }]}>
-                                {isSelected && <Feather name="check" size={12} color="#FFFFFF" />}
-                              </View>
-                              <View style={{ flex: 1, minWidth: 0 }}>
-                                <Text style={[styles.paletteName, { color: theme.textPrimary }]}>{pal.name}</Text>
-                                <Text style={[styles.paletteDesc, { color: theme.textSecondary }]} numberOfLines={1}>
-                                  {pal.description}
-                                </Text>
-                              </View>
-                            </View>
-
-                            <View style={{ flexDirection: 'row', gap: 4 }}>
-                              <View style={[styles.miniChip, { backgroundColor: pal.bgDark }]} />
-                              <View style={[styles.miniChip, { backgroundColor: pal.accentColor }]} />
-                            </View>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-
-                    {/* Custom Hex Bar */}
-                    <View style={[styles.customHexBar, { backgroundColor: theme.subtle, borderColor: theme.borderSubtle }]}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.customHexTitle, { color: theme.textPrimary }]}>Custom Brand Accent</Text>
-                        <Text style={[styles.customHexDesc, { color: theme.textSecondary }]}>Type exact hex code</Text>
+                    <View
+                      style={[
+                        styles.paletteCard,
+                        {
+                          backgroundColor: theme.subtle,
+                          borderColor: BRAND_THEME.accentColor,
+                        },
+                      ]}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                        <View style={[styles.swatchDot, { backgroundColor: BRAND_THEME.accentColor }]}>
+                          <Feather name="check" size={12} color="#FFFFFF" />
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={[styles.paletteName, { color: theme.textPrimary }]}>{BRAND_THEME.name}</Text>
+                          <Text style={[styles.paletteDesc, { color: theme.textSecondary }]} numberOfLines={1}>
+                            {BRAND_THEME.description}
+                          </Text>
+                        </View>
                       </View>
 
-                      <TextInput
-                        style={[styles.customHexInput, { color: theme.textPrimary, borderColor: theme.borderStrong, backgroundColor: theme.surface }]}
-                        value={customAccent.toUpperCase()}
-                        onChangeText={handleCustomHexChange}
-                        maxLength={7}
-                      />
-                    </View>
-
-                    {/* Quick Swatches */}
-                    <View style={styles.quickSwatchesRow}>
-                      <Text style={[styles.quickSwatchLabel, { color: theme.textSecondary }]}>Quick:</Text>
-                      {QUICK_SWATCHES.map((hex) => (
-                        <TouchableOpacity
-                          key={hex}
-                          onPress={() => handleCustomHexChange(hex)}
-                          style={[
-                            styles.quickSwatchCircle,
-                            {
-                              backgroundColor: hex,
-                              borderColor: customAccent.toLowerCase() === hex.toLowerCase() ? theme.textPrimary : 'transparent',
-                            },
-                          ]}
-                        />
-                      ))}
+                      <View style={{ flexDirection: 'row', gap: 4 }}>
+                        <View style={[styles.miniChip, { backgroundColor: BRAND_THEME.bgDark }]} />
+                        <View style={[styles.miniChip, { backgroundColor: BRAND_THEME.accentColor }]} />
+                      </View>
                     </View>
                   </View>
 

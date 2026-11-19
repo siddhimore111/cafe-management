@@ -14,6 +14,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
 import { Feather } from '@expo/vector-icons';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 import {
   DEFAULT_SERVER_IP,
   APP_STORAGE_KEYS,
@@ -135,6 +136,7 @@ interface LoginScreenProps {
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted }) => {
   const { login } = useAuth();
+  const { language, setLanguage, tr } = useCafeLanguage();
   const [selectedIndustry, setSelectedIndustry] = useState<IndustryCode>('CAFE');
   const [identifier, setIdentifier] = useState('admin');
   const [password, setPassword] = useState('admin');
@@ -281,10 +283,40 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
         >
           {/* Main Notion/Clean Card */}
           <View style={styles.card}>
+            {/* Top Language Switcher Bar */}
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginBottom: 14 }}>
+              <View style={{ flexDirection: 'row', backgroundColor: '#F1F5F9', borderRadius: 8, padding: 3, borderWidth: 1, borderColor: '#E2E8F0' }}>
+                {(['English', 'Hindi', 'Marathi'] as const).map((l) => (
+                  <TouchableOpacity
+                    key={l}
+                    onPress={() => setLanguage(l)}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 6,
+                      backgroundColor: language === l ? '#FFFFFF' : 'transparent',
+                      shadowColor: language === l ? '#000' : 'transparent',
+                      shadowOpacity: language === l ? 0.08 : 0,
+                      shadowRadius: 2,
+                      elevation: language === l ? 1 : 0,
+                    }}
+                  >
+                    <Text style={{
+                      fontSize: 12,
+                      fontWeight: language === l ? '700' : '500',
+                      color: language === l ? '#0F172A' : '#64748B',
+                    }}>
+                      {l === 'English' ? 'English' : l === 'Hindi' ? 'हिन्दी' : 'मराठी'}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
             {/* Segmented Auth Navigation Tabs */}
             <View style={styles.tabContainer}>
               <View style={styles.activeTab}>
-                <Text style={styles.activeTabText}>Login</Text>
+                <Text style={styles.activeTabText}>{tr('Login', language)}</Text>
               </View>
               {onNavigateToGetStarted && (
                 <TouchableOpacity
@@ -296,14 +328,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                   }}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.inactiveTabText}>New User Setup</Text>
+                  <Text style={styles.inactiveTabText}>{tr('New User Setup', language)}</Text>
                 </TouchableOpacity>
               )}
             </View>
 
             {/* Choose Workspace Industry */}
             <View style={styles.industrySection}>
-              <Text style={styles.sectionTitle}>Choose Workspace Industry:</Text>
+              <Text style={styles.sectionTitle}>{tr('Choose Workspace Industry:', language)}</Text>
               <View style={styles.industryGrid}>
                 {(['CAFE', 'HOTEL', 'MESS'] as const).map((code) => {
                   const cfg = INDUSTRY_CONFIG[code];
@@ -338,7 +370,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                           isActive && { fontWeight: '800' },
                         ]}
                       >
-                        {cfg.shortName}
+                        {tr(cfg.shortName, language)}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -359,14 +391,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
               >
                 <Feather name="zap" size={12} color={activeCfg.color} />
                 <Text style={[styles.badgeText, { color: activeCfg.badgeText }]}>
-                  {activeCfg.tagline}
+                  {tr(activeCfg.tagline, language)}
                 </Text>
               </View>
 
               <Text style={styles.brandTitle}>
-                Login to {activeCfg.shortName} Workspace
+                {`${tr('Login to', language)} ${tr(activeCfg.shortName, language)} ${tr('Workspace', language)}`}
               </Text>
-              <Text style={styles.brandDesc}>{activeCfg.desc}</Text>
+              <Text style={styles.brandDesc}>{tr(activeCfg.desc, language)}</Text>
             </View>
 
             {/* Form Fields */}
@@ -374,7 +406,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
               {/* Identifier Input */}
               <View style={styles.fieldGroup}>
                 <Text style={styles.fieldLabel}>
-                  Username, Email Address, or Mobile Number
+                  {tr('Username, Email Address, or Mobile Number', language)}
                 </Text>
                 <View
                   style={[
@@ -432,7 +464,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
               {/* Password Input */}
               <View style={styles.fieldGroup}>
                 <View style={styles.passwordLabelRow}>
-                  <Text style={styles.fieldLabel}>Password</Text>
+                  <Text style={styles.fieldLabel}>{tr('Password', language)}</Text>
                   <TouchableOpacity
                     onPress={() => {
                       setFieldError('');
@@ -443,7 +475,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                     }}
                     activeOpacity={0.7}
                   >
-                    <Text style={styles.forgotBtnText}>Forgot Password?</Text>
+                    <Text style={styles.forgotBtnText}>{tr('Forgot Password?', language)}</Text>
                   </TouchableOpacity>
                 </View>
                 <View
@@ -463,7 +495,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                   <TextInput
                     ref={passwordInputRef}
                     style={styles.textInput}
-                    placeholder="Enter your account password"
+                    placeholder={tr('Enter your account password', language)}
                     placeholderTextColor="#94A3B8"
                     value={password}
                     secureTextEntry={!showPassword}
@@ -500,7 +532,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                 {isPasswordInvalid ? (
                   <View style={styles.errorRow}>
                     <Feather name="alert-circle" size={12} color="#EF4444" />
-                    <Text style={styles.errorText}>{passwordError}</Text>
+                    <Text style={styles.errorText}>{tr(passwordError, language)}</Text>
                   </View>
                 ) : null}
               </View>
@@ -519,7 +551,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                 >
                   {rememberMe && <Feather name="check" size={13} color="#FFFFFF" />}
                 </View>
-                <Text style={styles.checkboxText}>Remember login on this computer</Text>
+                <Text style={styles.checkboxText}>{tr('Remember login on this computer', language)}</Text>
               </TouchableOpacity>
 
               {/* Submit Button */}
@@ -538,18 +570,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                 {loading ? (
                   <View style={styles.btnInner}>
                     <ActivityIndicator size="small" color="#FFFFFF" />
-                    <Text style={styles.submitBtnText}>Authenticating Session...</Text>
+                    <Text style={styles.submitBtnText}>{tr('Authenticating Session...', language)}</Text>
                   </View>
                 ) : (
                   <View style={styles.btnInner}>
-                    <Text style={styles.submitBtnText}>Login to Dashboard</Text>
+                    <Text style={styles.submitBtnText}>{tr('Login to Dashboard', language)}</Text>
                     <Feather name="arrow-right" size={17} color="#FFFFFF" />
                   </View>
                 )}
               </TouchableOpacity>
 
               <Text style={styles.credentialsHint}>
-                Default credentials: admin / admin
+                {tr('Default credentials: admin / admin', language)}
               </Text>
             </View>
 
@@ -557,10 +589,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
             {onNavigateToGetStarted && (
               <View style={styles.footerSection}>
                 <View style={styles.regRow}>
-                  <Text style={styles.regMutedText}>New to Ajalkar POS-Billing? </Text>
+                  <Text style={styles.regMutedText}>{tr('New to Ajalkar POS-Billing? ', language)}</Text>
                   <TouchableOpacity onPress={onNavigateToGetStarted} activeOpacity={0.7}>
                     <Text style={styles.regBoldText}>
-                      Start Business Registration (4 Steps) →
+                      {tr('Start Business Registration (4 Steps) →', language)}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -571,7 +603,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                   activeOpacity={0.7}
                 >
                   <Text style={styles.backSelectionText}>
-                    â† Back to Business Selection
+                    ← {tr('Back to Business Selection', language)}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -585,7 +617,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
             >
               <Feather name="server" size={13} color={activeCfg.color} />
               <Text style={[styles.serverText, { color: activeCfg.color }]}>
-                Server IP: {serverIp}:8080 (Tap to change)
+                {tr('Server IP', language)}: {serverIp}:8080 ({tr('Tap to change', language)})
               </Text>
             </TouchableOpacity>
           </View>
@@ -604,7 +636,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Feather name="help-circle" size={20} color="#2563EB" />
-                <Text style={styles.modalTitle}>Reset Password</Text>
+                <Text style={styles.modalTitle}>{tr('Reset Password', language)}</Text>
               </View>
               <TouchableOpacity
                 onPress={() => setShowForgotModal(false)}
@@ -622,7 +654,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                   color="#10B981"
                   style={{ marginBottom: 12 }}
                 />
-                <Text style={styles.sentTitle}>Instructions Sent!</Text>
+                <Text style={styles.sentTitle}>{tr('Instructions Sent!', language)}</Text>
                 <Text style={styles.sentDesc}>
                   We have sent password reset instructions to{' '}
                   <Text style={{ fontWeight: '700' }}>{forgotEmail}</Text>. Please
@@ -632,7 +664,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                   style={[styles.modalPrimaryBtn, { marginTop: 20, width: '100%' }]}
                   onPress={() => setShowForgotModal(false)}
                 >
-                  <Text style={styles.modalPrimaryBtnText}>Return to Login</Text>
+                  <Text style={styles.modalPrimaryBtnText}>{tr('Return to Login', language)}</Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -660,13 +692,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                     style={styles.modalCancelBtn}
                     onPress={() => setShowForgotModal(false)}
                   >
-                    <Text style={styles.modalCancelBtnText}>Cancel</Text>
+                    <Text style={styles.modalCancelBtnText}>{tr('Cancel', language)}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.modalPrimaryBtn, { flex: 1 }]}
                     onPress={handleForgotPassword}
                   >
-                    <Text style={styles.modalPrimaryBtnText}>Send Recovery</Text>
+                    <Text style={styles.modalPrimaryBtnText}>{tr('Send Recovery', language)}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -686,7 +718,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
           <View style={styles.modalContent}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <Feather name="server" size={18} color={activeCfg.color} />
-              <Text style={styles.modalTitle}>Configure Backend Server IP</Text>
+              <Text style={styles.modalTitle}>{tr('Configure Backend Server IP', language)}</Text>
             </View>
             <Text style={styles.modalSubDesc}>
               Enter your computer's local Wi-Fi IP address running the Spring Boot backend on port 8080.
@@ -710,13 +742,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                 style={styles.modalCancelBtn}
                 onPress={() => setServerModalVisible(false)}
               >
-                <Text style={styles.modalCancelBtnText}>Cancel</Text>
+                <Text style={styles.modalCancelBtnText}>{tr('Cancel', language)}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalPrimaryBtn, { backgroundColor: activeCfg.buttonColor, flex: 1 }]}
                 onPress={handleSaveIp}
               >
-                <Text style={styles.modalPrimaryBtnText}>Save & Apply</Text>
+                <Text style={styles.modalPrimaryBtnText}>{tr('Save & Apply', language)}</Text>
               </TouchableOpacity>
             </View>
           </View>

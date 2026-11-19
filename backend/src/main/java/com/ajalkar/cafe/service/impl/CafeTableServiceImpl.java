@@ -28,6 +28,27 @@ public class CafeTableServiceImpl implements CafeTableService {
     private final CafeOrderRepository orderRepository;
     private final CafeBillRepository billRepository;
     private final CafeKOTRepository kotRepository;
+    private final com.ajalkar.cafe.service.CafeRealTimeSyncService realTimeSyncService;
+    private final com.ajalkar.cafe.repository.CafeBranchRepository branchRepository;
+
+    private void publishTableEvent(CafeTable table, String action, String message) {
+        if (realTimeSyncService == null || table == null) return;
+        try {
+            Long bId = table.getBranchId() != null ? table.getBranchId() : 1L;
+            String branchName = branchRepository != null ? branchRepository.findById(bId).map(com.ajalkar.cafe.entity.CafeBranch::getBranchName).orElse("Branch #" + bId) : "Branch #" + bId;
+            realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                    .eventType("TABLE_UPDATED")
+                    .businessId(table.getBusinessId())
+                    .branchId(bId)
+                    .branchName(branchName)
+                    .entityId(String.valueOf(table.getId()))
+                    .action(action)
+                    .timestamp(System.currentTimeMillis())
+                    .message(message != null ? message : ("Table " + table.getTableNumber() + " is now " + table.getStatus()))
+                    .payload(table)
+                    .build());
+        } catch (Exception ignored) {}
+    }
 
     @Override
     public CafeTable getTableById(Long id) {
@@ -52,7 +73,9 @@ public class CafeTableServiceImpl implements CafeTableService {
         if (table.getStatus() == null) {
             table.setStatus(TableStatus.AVAILABLE);
         }
-        return tableRepository.save(table);
+        CafeTable saved = tableRepository.save(table);
+        publishTableEvent(saved, "CREATE", "Table " + saved.getTableNumber() + " created");
+        return saved;
     }
 
     @Override
@@ -63,7 +86,9 @@ public class CafeTableServiceImpl implements CafeTableService {
         table.setSeatingCapacity(tableDetails.getSeatingCapacity());
         table.setSection(tableDetails.getSection());
         if (tableDetails.getNote() != null) table.setNote(tableDetails.getNote());
-        return tableRepository.save(table);
+        CafeTable saved = tableRepository.save(table);
+        publishTableEvent(saved, "UPDATE", "Table " + saved.getTableNumber() + " details updated");
+        return saved;
     }
 
     @Override
@@ -96,7 +121,9 @@ public class CafeTableServiceImpl implements CafeTableService {
         if (note != null) table.setNote(note);
         if (guests != null) table.setGuests(guests);
         if (time != null) table.setTime(time);
-        return tableRepository.save(table);
+        CafeTable saved = tableRepository.save(table);
+        publishTableEvent(saved, "UPDATE", "Table " + saved.getTableNumber() + " is now " + saved.getStatus());
+        return saved;
     }
 
     @Override
@@ -116,7 +143,9 @@ public class CafeTableServiceImpl implements CafeTableService {
             table.setGuests(guests);
         }
         table.setTime("Just now");
-        return tableRepository.save(table);
+        CafeTable saved = tableRepository.save(table);
+        publishTableEvent(saved, "UPDATE", "Table " + saved.getTableNumber() + " occupied with Order " + orderNumber);
+        return saved;
     }
 
     @Override
@@ -159,7 +188,9 @@ public class CafeTableServiceImpl implements CafeTableService {
         table.setGuests(null);
         table.setNote(null);
         table.setTime(null);
-        return tableRepository.save(table);
+        CafeTable saved = tableRepository.save(table);
+        publishTableEvent(saved, "UPDATE", "Table " + saved.getTableNumber() + " is now AVAILABLE");
+        return saved;
     }
 
     @Override

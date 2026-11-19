@@ -56,6 +56,8 @@ import {
   ThermalPrinterConnectionType,
   UniversalPrinterConfig,
 } from '../services/thermalPrinterManager';
+import { CafeLanguage, translateDbText } from '../utils/dbTranslate';
+import { useCafeLanguage, getStoredCafeLanguage, setStoredCafeLanguage } from '../utils/useCafeLanguage';
 
 export type SettingsTab =
   | 'business'
@@ -66,7 +68,9 @@ export type SettingsTab =
   | 'tables'
   | 'pos'
   | 'orders'
-  | 'account';
+  | 'language'
+  | 'account'
+  | 'plans';
 
 interface TabCategory {
   groupName: string;
@@ -83,6 +87,8 @@ const SETTINGS_CATEGORIES: TabCategory[] = [
     groupName: 'Store Profile & Identity',
     tabs: [
       { id: 'business', label: 'Business Profile', icon: 'home' },
+      { id: 'plans', label: 'Upgrade Plan & Subscription', icon: 'award', badge: 'PRO' },
+      { id: 'language', label: 'Language & Localization (भाषा)', icon: 'globe', badge: 'i18n' },
     ],
   },
   {
@@ -174,6 +180,7 @@ const getPaymentMethodVisual = (name: string) => {
 
 export const SettingsScreen: React.FC = () => {
   const { businessId, user, logout } = useAuth();
+  const { language, changeLanguage, tr, tDb } = useCafeLanguage();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('business');
   const [form, setForm] = useState<CafeSettingsConfig | null>(null);
@@ -225,6 +232,49 @@ export const SettingsScreen: React.FC = () => {
 
   // Live Receipt Preview Mode
   const [previewPaperWidth, setPreviewPaperWidth] = useState<'80mm' | '58mm'>('80mm');
+
+  // Plan & Subscription Upgrade State
+  const [billingCycle, setBillingCycle] = useState<'MONTHLY' | 'ANNUAL'>('MONTHLY');
+  const [currentPlanTier, setCurrentPlanTier] = useState<string>('pro');
+  const [upgradingPlan, setUpgradingPlan] = useState<boolean>(false);
+
+  const handleUpgradePlan = (planId: string, planName: string) => {
+    if (planId === currentPlanTier) {
+      Alert.alert(
+        tr('Active Plan'),
+        `${planName} ${tr('is currently active for your workspace.')}`
+      );
+      return;
+    }
+    setUpgradingPlan(true);
+    setTimeout(() => {
+      setCurrentPlanTier(planId);
+      setUpgradingPlan(false);
+      toast.saved(`${planName} ${tr('plan activated successfully!')}`);
+    }, 450);
+  };
+
+  // Localization & Language State
+  const [selectedLanguage, setSelectedLanguage] = useState<CafeLanguage>(language);
+  const [sandboxDish, setSandboxDish] = useState<string>('Special Paneer Tikka Masala');
+  const [sandboxHi, setSandboxHi] = useState<string>('स्पेशल पनीर टिक्का मसाला');
+  const [sandboxMr, setSandboxMr] = useState<string>('स्पेशल पनीर टिक्का मसाला');
+
+  useEffect(() => {
+    setSelectedLanguage(language);
+  }, [language]);
+
+  const handleSelectLanguage = async (lang: CafeLanguage) => {
+    setSelectedLanguage(lang);
+    await changeLanguage(lang);
+    toast.saved(`Language set to ${lang}`);
+  };
+
+  const handleRunSandbox = () => {
+    if (!sandboxDish.trim()) return;
+    setSandboxHi(translateDbText(sandboxDish, 'Hindi'));
+    setSandboxMr(translateDbText(sandboxDish, 'Marathi'));
+  };
 
   const scanPrinters = useCallback(async () => {
     setLoadingPrinters(true);
@@ -348,6 +398,10 @@ export const SettingsScreen: React.FC = () => {
       if (fetchedSettings?.paperWidth) {
         setPreviewPaperWidth(fetchedSettings.paperWidth);
       }
+      const storedLang = await getStoredCafeLanguage();
+      setSelectedLanguage(storedLang);
+      setSandboxHi(translateDbText(sandboxDish || 'Special Paneer Tikka Masala', 'Hindi'));
+      setSandboxMr(translateDbText(sandboxDish || 'Special Paneer Tikka Masala', 'Marathi'));
     } catch (e) {
       console.warn('Settings load error', e);
     } finally {
@@ -736,7 +790,7 @@ export const SettingsScreen: React.FC = () => {
                     color={active ? COLORS.textOnPrimary : COLORS.textSecondary}
                   />
                   <Text style={[styles.tabItemText, active && styles.tabItemTextActive]}>
-                    {tab.label}
+                    {tr(tab.label)}
                   </Text>
                   {tab.badge && (
                     <View style={[styles.tabBadge, active && styles.tabBadgeActive]}>
@@ -894,6 +948,355 @@ export const SettingsScreen: React.FC = () => {
                         </Text>
                       </TouchableOpacity>
                     ))}
+                  </View>
+                </View>
+              </View>
+            </View>
+          )}
+
+          {/* ========================================================================= */}
+          {/* UPGRADE PLAN & SUBSCRIPTION TAB                                           */}
+          {/* ========================================================================= */}
+          {activeTab === 'plans' && (
+            <View style={styles.sectionWrap}>
+              {/* 1. Current Active Plan Summary Card */}
+              <View style={[styles.panelCard, styles.planHeroCard, SHADOWS.card]}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={styles.planHeroIconWrap}>
+                      <Feather name="award" size={20} color="#C18553" />
+                    </View>
+                    <View>
+                      <Text style={styles.planHeroTitle}>{currentPlanTier === 'enterprise' ? 'Franchise Enterprise Plan' : currentPlanTier === 'starter' ? 'Cafe Starter Plan' : 'Bistro POS Pro Plan'}</Text>
+                      <Text style={styles.planHeroSubtitle}>{'Valid Till: 31 Dec 2026 • Auto-renews'}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.planActivePill}>
+                    <View style={styles.planActiveDot} />
+                    <Text style={styles.planActiveText}>{'ACTIVE'}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.planHeroDivider} />
+
+                <View style={styles.planHeroStatsRow}>
+                  <View style={styles.planHeroStat}>
+                    <Text style={styles.planHeroStatLabel}>{'Industry Mode'}</Text>
+                    <Text style={styles.planHeroStatVal}>{'Cafe & Bistro'}</Text>
+                  </View>
+                  <View style={styles.planHeroStat}>
+                    <Text style={styles.planHeroStatLabel}>{'Terminals'}</Text>
+                    <Text style={styles.planHeroStatVal}>{currentPlanTier === 'enterprise' ? 'Unlimited' : currentPlanTier === 'starter' ? '1 Terminal' : 'Multi-Terminal'}</Text>
+                  </View>
+                  <View style={styles.planHeroStat}>
+                    <Text style={styles.planHeroStatLabel}>{'Kitchen KOT'}</Text>
+                    <Text style={styles.planHeroStatVal}>{'Enabled'}</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* 2. Billing Cycle Switcher */}
+              <View style={[styles.panelCard, SHADOWS.card, { paddingVertical: 12 }]}>
+                <View style={styles.planCycleToggleWrap}>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={[styles.planCycleBtn, billingCycle === 'MONTHLY' && styles.planCycleBtnActive]}
+                    onPress={() => setBillingCycle('MONTHLY')}
+                  >
+                    <Text style={[styles.planCycleBtnText, billingCycle === 'MONTHLY' && styles.planCycleBtnTextActive]}>
+                      {'Monthly Billing'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={[styles.planCycleBtn, billingCycle === 'ANNUAL' && styles.planCycleBtnActive]}
+                    onPress={() => setBillingCycle('ANNUAL')}
+                  >
+                    <Text style={[styles.planCycleBtnText, billingCycle === 'ANNUAL' && styles.planCycleBtnTextActive]}>
+                      {'Annual Billing'}
+                    </Text>
+                    <View style={styles.planSaveBadge}>
+                      <Text style={styles.planSaveBadgeText}>{'SAVE 20%'}</Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* 3. Available Plans List */}
+              {[
+                {
+                  id: 'starter',
+                  name: 'Cafe Starter',
+                  badge: 'ENTRY LEVEL',
+                  price: billingCycle === 'MONTHLY' ? '₹799' : '₹649',
+                  desc: 'Perfect for small kiosks, juice centers & single-counter takeouts.',
+                  features: [
+                    '1 POS Terminal with Quick Billing',
+                    'Thermal Receipt & KOT Printing',
+                    'Up to 12 Tables Layout Grid',
+                    'Universal GST Compliance & Invoicing',
+                    'End of Day Sales Summary',
+                    'Standard Email Support',
+                  ],
+                },
+                {
+                  id: 'pro',
+                  name: 'Bistro POS Pro',
+                  badge: 'MOST POPULAR',
+                  isPopular: true,
+                  price: billingCycle === 'MONTHLY' ? '₹1,499' : '₹1,199',
+                  desc: 'Full operational suite engineered for high-volume cafes & bistros.',
+                  features: [
+                    'Multi-Terminal Realtime POS Sync',
+                    'Live Kitchen KOT & Table Layouts',
+                    'Bluetooth / Wi-Fi / USB Thermal Printing',
+                    'Advanced Audit Analytics & Daily Z-Report',
+                    'Bilingual Marathi & Hindi Language Support',
+                    'Customer Khata / Due Management',
+                    '24/7 Priority WhatsApp Support',
+                  ],
+                },
+                {
+                  id: 'enterprise',
+                  name: 'Franchise & Enterprise',
+                  badge: 'ENTERPRISE HQ',
+                  price: billingCycle === 'MONTHLY' ? '₹2,799' : '₹2,249',
+                  desc: 'Multi-outlet cafe chains with central HQ reporting and warehouse inventory.',
+                  features: [
+                    'Unlimited Outlets & Central Branch HQ',
+                    'Unlimited Cashier & Waiter Accounts',
+                    'Recipe & Raw Material Stock Inventory',
+                    'Automated WhatsApp Bill Dispatch',
+                    'Custom ERP Integration & Open API',
+                    'Dedicated Account Manager & 99.9% SLA',
+                  ],
+                },
+              ].map((plan) => {
+                const isActive = currentPlanTier === plan.id;
+                return (
+                  <View
+                    key={plan.id}
+                    style={[
+                      styles.panelCard,
+                      styles.planTierCard,
+                      isActive && styles.planTierCardActive,
+                      SHADOWS.card,
+                    ]}
+                  >
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={styles.planTierName}>{plan.name}</Text>
+                        {isActive && (
+                          <View style={styles.planCurrentTag}>
+                            <Text style={styles.planCurrentTagText}>{'CURRENT'}</Text>
+                          </View>
+                        )}
+                      </View>
+                      <View style={[styles.planBadgePill, plan.isPopular && styles.planBadgePillPopular]}>
+                        <Text style={[styles.planBadgePillText, plan.isPopular && styles.planBadgePillTextPopular]}>
+                          {plan.badge}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Text style={styles.planTierDesc}>{plan.desc}</Text>
+
+                    <View style={styles.planTierPriceRow}>
+                      <Text style={styles.planTierPrice}>{plan.price}</Text>
+                      <Text style={styles.planTierPeriod}>
+                        {billingCycle === 'MONTHLY' ? '/ month' : '/ mo (billed yearly)'}
+                      </Text>
+                    </View>
+
+                    <View style={styles.planTierDivider} />
+
+                    <View style={styles.planTierFeatures}>
+                      {plan.features.map((feat, idx) => (
+                        <View key={idx} style={styles.planFeatureItem}>
+                          <View style={styles.planFeatureCheck}>
+                            <Feather name="check" size={12} color={COLORS.success} />
+                          </View>
+                          <Text style={styles.planFeatureText}>{feat}</Text>
+                        </View>
+                      ))}
+                    </View>
+
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      disabled={isActive || upgradingPlan}
+                      onPress={() => handleUpgradePlan(plan.id, plan.name)}
+                      style={[
+                        styles.planCtaButton,
+                        isActive ? styles.planCtaButtonCurrent : plan.isPopular ? styles.planCtaButtonPopular : styles.planCtaButtonOutline,
+                      ]}
+                    >
+                      {upgradingPlan && !isActive ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <>
+                          {isActive ? (
+                            <Feather name="check-circle" size={15} color="#16A34A" />
+                          ) : (
+                            <Feather name="zap" size={15} color={plan.isPopular ? '#FFFFFF' : COLORS.primary} />
+                          )}
+                          <Text
+                            style={[
+                              styles.planCtaButtonText,
+                              isActive ? styles.planCtaButtonTextCurrent : plan.isPopular ? styles.planCtaButtonTextPopular : styles.planCtaButtonTextOutline,
+                            ]}
+                          >
+                            {isActive ? 'Current Active Plan' : plan.id === 'enterprise' ? 'Upgrade to Enterprise' : 'Switch to ' + plan.name}
+                          </Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+
+              {/* 4. Enterprise Assistance Footer Card */}
+              <View style={[styles.panelCard, styles.planHelpCard, SHADOWS.card]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View style={styles.planHelpIconWrap}>
+                    <Feather name="headphones" size={20} color={COLORS.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.planHelpTitle}>{'Need Custom Multi-Branch Setup?'}</Text>
+                    <Text style={styles.planHelpSubtitle}>
+                      {'Contact our enterprise deployment engineers for hardware bundling and on-site staff training.'}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+          )}
+
+          {/* ========================================================================= */}
+          {/* LANGUAGE & LOCALIZATION TAB (1:1 with Web LanguageTab.tsx)                */}
+          {/* ========================================================================= */}
+          {activeTab === 'language' && (
+            <View style={styles.sectionWrap}>
+              {/* Header Info Card */}
+              <View style={[styles.panelCard, SHADOWS.card]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: COLORS.subtle, alignItems: 'center', justifyContent: 'center' }}>
+                    <Feather name="globe" size={18} color={COLORS.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.panelTitle}>{"Language & Localization (भाषा)"}</Text>
+                    <Text style={styles.panelSubtitle}>
+                      {"Select application interface language, auto-translate menu items and receipt text into Hindi or Marathi."}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* 3 Language Choice Cards */}
+              <View style={[styles.panelCard, SHADOWS.card]}>
+                <Text style={[styles.inputLabel, { marginBottom: 12 }]}>{"Choose Primary Language"}</Text>
+                <View style={{ gap: 12 }}>
+                  {[
+                    {
+                      id: 'English' as CafeLanguage,
+                      flag: '🇬🇧',
+                      title: 'English',
+                      subtitle: 'Global standard for international billing and POS operations.',
+                      script: 'LATIN SCRIPT • GLOBAL',
+                    },
+                    {
+                      id: 'Hindi' as CafeLanguage,
+                      flag: '🇮🇳',
+                      title: 'हिन्दी (Hindi)',
+                      subtitle: 'राष्ट्रीय भाषा - मेन्यू, बिलिंग आणि पावतीसाठी संपूर्ण देवनागरी समर्थन.',
+                      script: 'DEVANAGARI • NATIONAL',
+                    },
+                    {
+                      id: 'Marathi' as CafeLanguage,
+                      flag: '🚩',
+                      title: 'मराठी (Marathi)',
+                      subtitle: 'स्थानिक प्रादेशिक भाषा - स्थानिक ग्राहकांसाठी सोपे बिलिंग आणि केओटी.',
+                      script: 'DEVANAGARI • REGIONAL',
+                    },
+                  ].map((lang) => {
+                    const isSelected = selectedLanguage === lang.id;
+                    return (
+                      <TouchableOpacity
+                        key={lang.id}
+                        activeOpacity={0.8}
+                        onPress={() => handleSelectLanguage(lang.id)}
+                        style={[
+                          styles.langCard,
+                          isSelected && styles.langCardSelected,
+                        ]}
+                      >
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                          <Text style={{ fontSize: 24 }}>{lang.flag}</Text>
+                          <View
+                            style={[
+                              styles.langRadioOuter,
+                              isSelected && styles.langRadioOuterSelected,
+                            ]}
+                          >
+                            {isSelected && <View style={styles.langRadioInner} />}
+                          </View>
+                        </View>
+                        <Text style={[styles.langCardTitle, isSelected && styles.langCardTitleSelected]}>
+                          {lang.title}
+                        </Text>
+                        <Text style={[styles.langCardScript, isSelected && styles.langCardScriptSelected]}>
+                          {lang.script}
+                        </Text>
+                        <Text style={styles.langCardSubtitle}>{lang.subtitle}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* Interactive Dish Translation Sandbox */}
+              <View style={[styles.panelCard, SHADOWS.card]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                  <Feather name="zap" size={16} color={COLORS.primary} />
+                  <Text style={styles.panelTitle}>{"Live Dish Translation Sandbox"}</Text>
+                </View>
+                <Text style={[styles.panelSubtitle, { marginBottom: 12 }]}>
+                  {"Test the real-time Indian culinary dictionary. Type any dish or recipe name to see live translations into Hindi and Marathi."}
+                </Text>
+
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+                  <TextInput
+                    style={[styles.textInput, { flex: 1 }]}
+                    placeholder="e.g. Special Paneer Tikka Masala"
+                    placeholderTextColor={COLORS.textPlaceholder}
+                    value={sandboxDish}
+                    onChangeText={setSandboxDish}
+                  />
+                  <TouchableOpacity
+                    style={styles.sandboxRunBtn}
+                    onPress={handleRunSandbox}
+                    activeOpacity={0.8}
+                  >
+                    <Feather name="check" size={16} color={COLORS.textOnPrimary} />
+                    <Text style={styles.sandboxRunBtnText}>{"Translate"}</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Translation Results */}
+                <View style={styles.sandboxResultWrap}>
+                  <View style={styles.sandboxResultRow}>
+                    <View style={styles.sandboxFlagBadge}>
+                      <Text style={{ fontSize: 13 }}>🇮🇳</Text>
+                      <Text style={styles.sandboxFlagText}>{"Hindi"}</Text>
+                    </View>
+                    <Text style={styles.sandboxResultText}>{sandboxHi || '—'}</Text>
+                  </View>
+                  <View style={[styles.sandboxResultRow, { borderBottomWidth: 0 }]}>
+                    <View style={styles.sandboxFlagBadge}>
+                      <Text style={{ fontSize: 13 }}>🚩</Text>
+                      <Text style={styles.sandboxFlagText}>{"Marathi"}</Text>
+                    </View>
+                    <Text style={styles.sandboxResultText}>{sandboxMr || '—'}</Text>
                   </View>
                 </View>
               </View>
@@ -3476,5 +3879,384 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     color: COLORS.primary,
+  },
+  langCard: {
+    padding: SPACING.md,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  langCardSelected: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.subtle,
+  },
+  langRadioOuter: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surface,
+  },
+  langRadioOuterSelected: {
+    borderColor: COLORS.primary,
+  },
+  langRadioInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: COLORS.primary,
+  },
+  langCardTitle: {
+    fontSize: FONT_SIZES.md,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  langCardTitleSelected: {
+    color: COLORS.primary,
+  },
+  langCardScript: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+    letterSpacing: 0.5,
+    marginTop: 2,
+    marginBottom: 4,
+  },
+  langCardScriptSelected: {
+    color: COLORS.primary,
+  },
+  langCardSubtitle: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    lineHeight: 16,
+  },
+  sandboxRunBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
+    justifyContent: 'center',
+  },
+  sandboxRunBtnText: {
+    color: COLORS.textOnPrimary,
+    fontWeight: '800',
+    fontSize: 12,
+  },
+  sandboxResultWrap: {
+    backgroundColor: COLORS.subtle,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+  },
+  sandboxResultRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: SPACING.sm + 2,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle,
+    gap: 12,
+  },
+  sandboxFlagBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  sandboxFlagText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  sandboxResultText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    flex: 1,
+  },
+  // Plan & Subscription Styles
+  planHeroCard: {
+    backgroundColor: '#FFFBF7',
+    borderColor: '#F3E5D8',
+    borderWidth: 1.5,
+  },
+  planHeroIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FBEFE5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  planHeroTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  planHeroSubtitle: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  planActivePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+  },
+  planActiveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#16A34A',
+  },
+  planActiveText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#15803D',
+    letterSpacing: 0.5,
+  },
+  planHeroDivider: {
+    height: 1,
+    backgroundColor: '#F3E5D8',
+    marginVertical: 12,
+  },
+  planHeroStatsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  planHeroStat: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    padding: 10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: '#F3E5D8',
+  },
+  planHeroStatLabel: {
+    fontSize: 10,
+    color: COLORS.textSecondary,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  planHeroStatVal: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginTop: 3,
+  },
+  planCycleToggleWrap: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.subtle,
+    borderRadius: RADIUS.lg,
+    padding: 4,
+    gap: 4,
+  },
+  planCycleBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    borderRadius: RADIUS.md,
+    gap: 6,
+  },
+  planCycleBtnActive: {
+    backgroundColor: '#FFFFFF',
+    elevation: 2,
+    shadowColor: '#332218',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+  },
+  planCycleBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  planCycleBtnTextActive: {
+    color: COLORS.primary,
+    fontWeight: '700',
+  },
+  planSaveBadge: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+  },
+  planSaveBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#D97706',
+  },
+  planTierCard: {
+    borderColor: COLORS.border,
+    borderWidth: 1,
+  },
+  planTierCardActive: {
+    borderColor: COLORS.primary,
+    borderWidth: 2,
+    backgroundColor: '#FFFCF9',
+  },
+  planTierName: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  planCurrentTag: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  planCurrentTagText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#15803D',
+  },
+  planBadgePill: {
+    backgroundColor: COLORS.subtle,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+  },
+  planBadgePillPopular: {
+    backgroundColor: '#FBEFE5',
+  },
+  planBadgePillText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  planBadgePillTextPopular: {
+    color: COLORS.primary,
+    fontWeight: '800',
+  },
+  planTierDesc: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginBottom: 10,
+    lineHeight: 16,
+  },
+  planTierPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+    marginBottom: 10,
+  },
+  planTierPrice: {
+    fontSize: 26,
+    fontWeight: '900',
+    color: COLORS.textPrimary,
+    letterSpacing: -0.5,
+  },
+  planTierPeriod: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    fontWeight: '500',
+  },
+  planTierDivider: {
+    height: 1,
+    backgroundColor: COLORS.borderSubtle,
+    marginVertical: 10,
+  },
+  planTierFeatures: {
+    gap: 8,
+    marginBottom: 16,
+  },
+  planFeatureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  planFeatureCheck: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#F0FDF4',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  planFeatureText: {
+    fontSize: 12,
+    color: COLORS.textPrimary,
+    flex: 1,
+  },
+  planCtaButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: RADIUS.md,
+  },
+  planCtaButtonCurrent: {
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1.5,
+    borderColor: '#BBF7D0',
+  },
+  planCtaButtonPopular: {
+    backgroundColor: COLORS.primary,
+  },
+  planCtaButtonOutline: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+  },
+  planCtaButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  planCtaButtonTextCurrent: {
+    color: '#15803D',
+  },
+  planCtaButtonTextPopular: {
+    color: COLORS.textOnPrimary,
+  },
+  planCtaButtonTextOutline: {
+    color: COLORS.primary,
+  },
+  planHelpCard: {
+    backgroundColor: '#FAF5F0',
+    borderColor: '#EEDFCF',
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  planHelpIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#EEDFCF',
+  },
+  planHelpTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  planHelpSubtitle: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+    lineHeight: 15,
   },
 });

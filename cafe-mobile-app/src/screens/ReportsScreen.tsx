@@ -32,6 +32,7 @@ import { Feather } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapPressable } from '../components/GsapScreenWrapper';
 import { ReportsSkeleton } from '../components/CafeSkeleton';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 export interface CafeExpense {
   id: string; // e.g. "EXP-001"
@@ -242,6 +243,7 @@ export interface ReportsScreenProps {
   branchName?: string;
   initialDateFilter?: DateFilter;
   hideHeaderNavigation?: boolean;
+  readOnly?: boolean;
 }
 
 export const ReportsScreen: React.FC<ReportsScreenProps> = ({
@@ -250,9 +252,12 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
   branchName,
   initialDateFilter,
   hideHeaderNavigation = false,
+  readOnly = false,
 }) => {
   const navigation = useNavigation<any>();
   const { businessId, token, user, selectedBranchId } = useAuth();
+  const { language, tr, t, tDb } = useCafeLanguage();
+  const isReadOnly = readOnly || hideHeaderNavigation || embedded;
 
   const branchId = useMemo(() => {
     if (branchIdProp !== undefined && branchIdProp !== null) return branchIdProp;
@@ -1303,7 +1308,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
           </thead>
           <tbody>
             ${invoiceRecords.map((b: any) => {
-              const billNum = b.billNumber || (b.orderNumber ? `BILL-${b.orderNumber}` : `INV-${b.id}`);
+              const billNum = b.billNumber || b.id || (b.orderNumber ? `INV-${b.orderNumber.replace(/^ORD-/, '')}` : `INV-${b.id}`);
               let bDate = '';
               try {
                 const parsed = new Date(b.createdAt || Date.now());
@@ -1445,7 +1450,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
 
     const invoiceRecords = paidBills.length > 0 ? paidBills : filteredOrders;
     const invoiceLines = invoiceRecords.map((b: any) => {
-      const billNum = b.billNumber || (b.orderNumber ? `BILL-${b.orderNumber}` : `INV-${b.id}`);
+      const billNum = b.billNumber || b.id || (b.orderNumber ? `INV-${b.orderNumber.replace(/^ORD-/, '')}` : `INV-${b.id}`);
       let bDate = '';
       try {
         const parsed = new Date(b.createdAt || Date.now());
@@ -1701,9 +1706,9 @@ Good Food, Better Mood • Bistro POS Pro`;
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.dropdownTriggerSublabel}>{"Date Range"}</Text>
+                <Text style={styles.dropdownTriggerSublabel}>{tr('Date')}</Text>
                 <Text style={styles.dropdownTriggerValue} numberOfLines={1}>
-                  {dateFilter === 'Custom Range' ? filterRange.label : dateFilter}
+                  {dateFilter === 'Custom Range' ? filterRange.label : tr(dateFilter)}
                 </Text>
               </View>
             </View>
@@ -1728,9 +1733,9 @@ Good Food, Better Mood • Bistro POS Pro`;
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.dropdownTriggerSublabel}>{"Report Section"}</Text>
+                <Text style={styles.dropdownTriggerSublabel}>{tr('Reports')}</Text>
                 <Text style={styles.dropdownTriggerValue} numberOfLines={1}>
-                  {REPORT_SECTIONS.find((s) => s.key === activeTab)?.label || 'Overview'}
+                  {tr(REPORT_SECTIONS.find((s) => s.key === activeTab)?.label || 'Overview')}
                 </Text>
               </View>
             </View>
@@ -1753,38 +1758,38 @@ Good Food, Better Mood • Bistro POS Pro`;
             <View style={styles.kpiGrid}>
               <View style={[styles.kpiCard, SHADOWS.card]}>
                 <View style={styles.kpiHeaderRow}>
-                  <Text style={styles.kpiLabel}>{"Total Revenue"}</Text>
+                  <Text style={styles.kpiLabel}>{tr('Revenue')}</Text>
                   <Feather name="trending-up" size={15} color={COLORS.primary} />
                 </View>
                 <Text style={styles.kpiVal}>₹{Math.round(metrics.revenue).toLocaleString()}</Text>
-                <Text style={styles.kpiSub}>{"Settled bills"}</Text>
+                <Text style={styles.kpiSub}>{tr('Settled bills')}</Text>
               </View>
 
               <View style={[styles.kpiCard, SHADOWS.card]}>
                 <View style={styles.kpiHeaderRow}>
-                  <Text style={styles.kpiLabel}>{"Total Orders"}</Text>
+                  <Text style={styles.kpiLabel}>{tr('Orders')}</Text>
                   <Feather name="shopping-bag" size={15} color="#2563EB" />
                 </View>
                 <Text style={styles.kpiVal}>{metrics.totalOrders}</Text>
-                <Text style={styles.kpiSub}>{"All channels"}</Text>
+                <Text style={styles.kpiSub}>{tr('All')}</Text>
               </View>
 
               <View style={[styles.kpiCard, SHADOWS.card]}>
                 <View style={styles.kpiHeaderRow}>
-                  <Text style={styles.kpiLabel}>{"Avg Order (AOV)"}</Text>
+                  <Text style={styles.kpiLabel}>{tr('Avg. Bill')}</Text>
                   <Feather name="target" size={15} color="#16A34A" />
                 </View>
                 <Text style={styles.kpiVal}>₹{metrics.aov}</Text>
-                <Text style={styles.kpiSub}>{"Average ticket"}</Text>
+                <Text style={styles.kpiSub}>{tr('/ ticket')}</Text>
               </View>
 
               <View style={[styles.kpiCard, SHADOWS.card]}>
                 <View style={styles.kpiHeaderRow}>
-                  <Text style={styles.kpiLabel}>{"GST Collected"}</Text>
+                  <Text style={styles.kpiLabel}>{tr('Tax')}</Text>
                   <Feather name="shield" size={15} color="#D97706" />
                 </View>
                 <Text style={[styles.kpiVal, { color: COLORS.primary }]}>₹{Math.round(metrics.totalGst).toLocaleString()}</Text>
-                <Text style={styles.kpiSub}>5% GST liability</Text>
+                <Text style={styles.kpiSub}>5% GST</Text>
               </View>
             </View>
 
@@ -1930,14 +1935,16 @@ Good Food, Better Mood • Bistro POS Pro`;
                     )}
                   </View>
 
-                  <TouchableOpacity
-                    style={[styles.expenseAddSideBtn, SHADOWS.card]}
-                    onPress={handleOpenAddExpense}
-                    activeOpacity={0.8}
-                  >
-                    <Feather name="plus" size={15} color="#FFFFFF" />
-                    <Text style={styles.expenseAddSideBtnText}>{"Add Expense"}</Text>
-                  </TouchableOpacity>
+                  {!isReadOnly && (
+                    <TouchableOpacity
+                      style={[styles.expenseAddSideBtn, SHADOWS.card]}
+                      onPress={handleOpenAddExpense}
+                      activeOpacity={0.8}
+                    >
+                      <Feather name="plus" size={15} color="#FFFFFF" />
+                      <Text style={styles.expenseAddSideBtnText}>{"Add Expense"}</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
 
                 {/* 3. Dual Dropdowns: All Categories & All Payment Methods */}
@@ -2038,12 +2045,14 @@ Good Food, Better Mood • Bistro POS Pro`;
                       <Feather name="file-text" size={38} color={COLORS.textPlaceholder} />
                       <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.textPrimary }}>{"No Expenses Found"}</Text>
                       <Text style={{ fontSize: 11, color: COLORS.textSecondary, textAlign: 'center', paddingHorizontal: 20 }}>{"No expense records match your current filters and date range."}</Text>
-                      <TouchableOpacity
-                        style={[styles.scopeBadge, { backgroundColor: COLORS.primary, marginTop: 8, paddingHorizontal: 12, paddingVertical: 6 }]}
-                        onPress={handleOpenAddExpense}
-                      >
-                        <Text style={[styles.scopeBadgeText, { color: '#FFFFFF' }]}>{"+ Add New Expense"}</Text>
-                      </TouchableOpacity>
+                      {!isReadOnly && (
+                        <TouchableOpacity
+                          style={[styles.scopeBadge, { backgroundColor: COLORS.primary, marginTop: 8, paddingHorizontal: 12, paddingVertical: 6 }]}
+                          onPress={handleOpenAddExpense}
+                        >
+                          <Text style={[styles.scopeBadgeText, { color: '#FFFFFF' }]}>{"+ Add New Expense"}</Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
                   ) : (
                     paginatedExpenses.map((item) => (
@@ -2096,20 +2105,24 @@ Good Food, Better Mood • Bistro POS Pro`;
                             >
                               <Feather name="eye" size={13} color={COLORS.primary} />
                             </TouchableOpacity>
-                            <TouchableOpacity
-                              style={styles.expenseActionBtn}
-                              onPress={() => handleOpenEditExpense(item)}
-                              activeOpacity={0.7}
-                            >
-                              <Feather name="edit-2" size={13} color={COLORS.info} />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              style={[styles.expenseActionBtn, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}
-                              onPress={() => handleDeleteExpense(item)}
-                              activeOpacity={0.7}
-                            >
-                              <Feather name="trash-2" size={13} color="#DC2626" />
-                            </TouchableOpacity>
+                            {!isReadOnly && (
+                              <>
+                                <TouchableOpacity
+                                  style={styles.expenseActionBtn}
+                                  onPress={() => handleOpenEditExpense(item)}
+                                  activeOpacity={0.7}
+                                >
+                                  <Feather name="edit-2" size={13} color={COLORS.info} />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  style={[styles.expenseActionBtn, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}
+                                  onPress={() => handleDeleteExpense(item)}
+                                  activeOpacity={0.7}
+                                >
+                                  <Feather name="trash-2" size={13} color="#DC2626" />
+                                </TouchableOpacity>
+                              </>
+                            )}
                           </View>
                         </View>
                       </View>
@@ -2167,16 +2180,6 @@ Good Food, Better Mood • Bistro POS Pro`;
                     </View>
                   </View>
                 </View>
-
-                {/* 7. Bottom Quick Download Button (Matches GST tab) */}
-                <TouchableOpacity
-                  onPress={() => setDownloadModalVisible(true)}
-                  style={styles.exportBannerBtn}
-                  activeOpacity={0.8}
-                >
-                  <Feather name="download-cloud" size={18} color="#FFFFFF" />
-                  <Text style={styles.exportBannerText}>{"Download Date-Wise Expense & Sales Report"}</Text>
-                </TouchableOpacity>
               </View>
             )}
 
@@ -2392,12 +2395,6 @@ Good Food, Better Mood • Bistro POS Pro`;
                     </View>
                   </View>
                 </View>
-
-                {/* Export Action Card */}
-                <TouchableOpacity onPress={() => setDownloadModalVisible(true)} style={styles.exportBannerBtn} activeOpacity={0.8}>
-                  <Feather name="download-cloud" size={18} color="#FFFFFF" />
-                  <Text style={styles.exportBannerText}>{"Download GSTR-1 Sales Report"}</Text>
-                </TouchableOpacity>
               </View>
             )}
           </ScrollView>

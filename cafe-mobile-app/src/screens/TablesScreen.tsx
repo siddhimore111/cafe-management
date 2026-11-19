@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,9 +12,11 @@ import {
   Alert,
   ScrollView,
   Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { tableService, orderService } from '../services/cafeApi';
+import { tableService, orderService, billService } from '../services/cafeApi';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeTable, TableStatus } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { toast } from '../services/cafeToastService';
@@ -24,6 +26,7 @@ import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING, TABLE_STATUS_COLOR } from
 import { Feather } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable, GsapPulse, GsapModalContent } from '../components/GsapScreenWrapper';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 export const TablesScreen: React.FC = () => {
   const { businessId, token, user, selectedBranchId } = useAuth();
@@ -33,6 +36,7 @@ export const TablesScreen: React.FC = () => {
     return 1;
   }, [user?.branchId, selectedBranchId]);
   const navigation = useNavigation<any>();
+  const { language, tr, t, tDb } = useCafeLanguage();
 
   const [tables, setTables] = useState<CafeTable[]>(() => tableService.getInstantTables(businessId));
   const [loading, setLoading] = useState(() => tableService.getInstantTables(businessId).length === 0);
@@ -62,11 +66,24 @@ export const TablesScreen: React.FC = () => {
   const [transferModalVisible, setTransferModalVisible] = useState(false);
   const [transferTargetId, setTransferTargetId] = useState<number | null>(null);
 
+  // Add Table Modal State
+  const [addTableModalVisible, setAddTableModalVisible] = useState(false);
+  const [newTableNumber, setNewTableNumber] = useState('');
+  const [newTableCapacity, setNewTableCapacity] = useState('4');
+  const [newTableSection, setNewTableSection] = useState('Main Hall');
+  const [addTableSubmitting, setAddTableSubmitting] = useState(false);
+  const [addTableError, setAddTableError] = useState<string | null>(null);
+
   const loadTables = useCallback(async () => {
     try {
-      const data = await tableService.getTables(businessId, undefined, effectiveBranchId);
+      const [data, bills, orders] = await Promise.all([
+        tableService.getTables(businessId, undefined, effectiveBranchId),
+        billService.getBills(businessId, undefined, effectiveBranchId).catch(() => []),
+        orderService.getOrders(businessId, undefined, undefined, effectiveBranchId).catch(() => []),
+      ]);
       if (Array.isArray(data) && data.length > 0) {
-        setTables(data);
+        const reconciled = tableService.reconcileTables(businessId, bills, orders, effectiveBranchId);
+        setTables(reconciled);
       }
     } catch (e) {
       console.warn('Load tables failed', e);
@@ -74,11 +91,81 @@ export const TablesScreen: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [businessId]);
+  }, [businessId, effectiveBranchId]);
+
+  useRealTimeSync(
+    ['TABLE_UPDATED', 'TABLES_SEEDED', 'ORDER_CREATED', 'ORDER_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'BRANCH_UPDATED'],
+    () => {
+      loadTables();
+    },
+    [loadTables]
+  );
+
+  const handleOpenAddTable = () => {
+    let maxNum = 0;
+    tables.forEach((t) => {
+      const match = (t.tableNumber || '').match(/\d+/);
+      if (match) {
+        const num = parseInt(match[0], 10);
+        if (num > maxNum) maxNum = num;
+      }
+    });
+    const nextTableNumber = `T-${maxNum + 1}`;
+    setNewTableNumber(nextTableNumber);
+    setNewTableCapacity('4');
+    const defaultSec = selectedSection !== 'ALL' ? selectedSection : (sections.find((s) => s !== 'ALL') || 'Main Hall');
+    setNewTableSection(defaultSec);
+    setAddTableError(null);
+    setAddTableModalVisible(true);
+  };
+
+  const handleSaveAddTable = async () => {
+    const cleanNum = newTableNumber.trim();
+    if (!cleanNum) {
+      setAddTableError('Table number is required (e.g. T-11)');
+      toast.warning('Please enter a table number.');
+      return;
+    }
+    const exists = tables.some((t) => t.tableNumber?.toUpperCase() === cleanNum.toUpperCase());
+    if (exists) {
+      setAddTableError(`Table "${cleanNum}" already exists.`);
+      toast.warning(`Table "${cleanNum}" already exists.`);
+      return;
+    }
+    const cap = parseInt(newTableCapacity, 10);
+    if (isNaN(cap) || cap < 1 || cap > 50) {
+      setAddTableError('Capacity must be between 1 and 50 seats.');
+      toast.warning('Please enter a valid seating capacity (1-50).');
+      return;
+    }
+
+    setAddTableSubmitting(true);
+    setAddTableError(null);
+    try {
+      await tableService.createTable({
+        businessId,
+        branchId: effectiveBranchId,
+        tableNumber: cleanNum,
+        seatingCapacity: cap,
+        section: newTableSection.trim() || 'Main Hall',
+        status: 'AVAILABLE',
+      });
+      toast.saved(`Table ${cleanNum} added successfully`);
+      setAddTableModalVisible(false);
+      await loadTables();
+    } catch (err: any) {
+      setAddTableError(err?.message || 'Failed to create table');
+      toast.error('Failed to create table');
+    } finally {
+      setAddTableSubmitting(false);
+    }
+  };
 
   useFocusEffect(
     useCallback(() => {
       loadTables();
+      const interval = setInterval(loadTables, 3500);
+      return () => clearInterval(interval);
     }, [loadTables])
   );
 
@@ -282,12 +369,18 @@ export const TablesScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <CafeHeader
-        title="Table Layout"
-        subtitle={`${tables.length} Tables â€¢ ${counts.occupied} Occupied â€¢ ${counts.available} Available`}
+        title={tr('Tables')}
+        subtitle={`${tables.length} ${tr('Tables')} • ${counts.occupied} ${tr('Occupied')} • ${counts.available} ${tr('Available')}`}
         rightAction={
-          <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
-            <Feather name="refresh-cw" size={18} color={COLORS.primary} />
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TouchableOpacity onPress={handleOpenAddTable} style={styles.addTableBtn} activeOpacity={0.85}>
+              <Feather name="plus" size={15} color="#FFFFFF" />
+              <Text style={styles.addTableBtnText}>{tr('Add Table')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
+              <Feather name="refresh-cw" size={18} color={COLORS.primary} />
+            </TouchableOpacity>
+          </View>
         }
       />
 
@@ -307,7 +400,7 @@ export const TablesScreen: React.FC = () => {
               onPress={() => setSelectedSection(sec)}
             >
               <Text style={[styles.secPillText, selectedSection === sec && styles.secPillTextActive]}>
-                {sec === 'ALL' ? 'All' : sec}
+                {sec === 'ALL' ? tr('All') : tDb(sec)}
               </Text>
             </GsapPressable>
           ))}
@@ -320,9 +413,9 @@ export const TablesScreen: React.FC = () => {
       ) : filteredTables.length === 0 ? (
         <View style={styles.centerContainer}>
           <Feather name="grid" size={48} color={COLORS.textPlaceholder} />
-          <Text style={styles.emptyTitle}>No tables found</Text>
+          <Text style={styles.emptyTitle}>{tr('No tables found')}</Text>
           <GsapPressable style={styles.retryBtn} onPress={loadTables}>
-            <Text style={styles.retryBtnText}>Reload Floor</Text>
+            <Text style={styles.retryBtnText}>{tr('Reload Floor')}</Text>
           </GsapPressable>
         </View>
       ) : (
@@ -352,7 +445,7 @@ export const TablesScreen: React.FC = () => {
                     <Text style={styles.tableNumText}>{item.tableNumber}</Text>
                     <GsapPulse active={isOccupied}>
                       <View style={[styles.badgePill, { backgroundColor: meta.bg }]}>
-                        <Text style={[styles.badgePillText, { color: meta.text }]}>{item.status}</Text>
+                        <Text style={[styles.badgePillText, { color: meta.text }]}>{tr(item.status)}</Text>
                       </View>
                     </GsapPulse>
                   </View>
@@ -360,11 +453,11 @@ export const TablesScreen: React.FC = () => {
                   <View style={styles.cardMidRow}>
                     <View style={styles.metaRow}>
                       <Feather name="users" size={13} color={COLORS.textSecondary} />
-                      <Text style={styles.metaText}>{item.seatingCapacity} Seats</Text>
+                      <Text style={styles.metaText}>{item.seatingCapacity} {tr('Seats')}</Text>
                     </View>
                     <View style={styles.metaRow}>
                       <Feather name="map-pin" size={13} color={COLORS.textSecondary} />
-                      <Text style={styles.metaText}>{item.section || 'Main Hall'}</Text>
+                      <Text style={styles.metaText}>{tDb(item.section || 'Main Hall')}</Text>
                     </View>
                   </View>
 
@@ -379,7 +472,7 @@ export const TablesScreen: React.FC = () => {
                     <View style={[styles.orderPill, { backgroundColor: COLORS.infoBg }]}>
                       <Feather name="clock" size={11} color={COLORS.info} />
                       <Text style={[styles.orderPillText, { color: COLORS.info }]} numberOfLines={1}>
-                        {item.time ? `@ ${item.time}` : 'Reserved'}
+                        {item.time ? `@ ${item.time}` : tr('Reserved')}
                       </Text>
                     </View>
                   ) : (
@@ -391,7 +484,7 @@ export const TablesScreen: React.FC = () => {
                         navigation.navigate('POS', { selectedTable: item, tableId: item.id, timestamp: Date.now() });
                       }}
                     >
-                      <Text style={styles.tapActionText}>Take Order</Text>
+                      <Text style={styles.tapActionText}>{tr('Order Now')}</Text>
                       <Feather name="arrow-right" size={12} color={COLORS.primary} />
                     </TouchableOpacity>
                   )}
@@ -430,7 +523,7 @@ export const TablesScreen: React.FC = () => {
                     </View>
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <Text style={styles.sheetTableTitle}>Table {activeActionTable.tableNumber}</Text>
+                        <Text style={styles.sheetTableTitle}>{tr('Table')} {activeActionTable.tableNumber}</Text>
                         <View
                           style={[
                             styles.sheetStatusPill,
@@ -449,7 +542,7 @@ export const TablesScreen: React.FC = () => {
                               },
                             ]}
                           >
-                            {activeActionTable.status}
+                            {tr(activeActionTable.status)}
                           </Text>
                         </View>
                       </View>
@@ -459,13 +552,13 @@ export const TablesScreen: React.FC = () => {
                         <View style={styles.sheetMetaChip}>
                           <Feather name="users" size={12} color={COLORS.textSecondary} />
                           <Text style={styles.sheetMetaChipText}>
-                            {activeActionTable.seatingCapacity} Seats
+                            {activeActionTable.seatingCapacity} {tr('Seats')}
                           </Text>
                         </View>
                         <View style={styles.sheetMetaChip}>
                           <Feather name="map-pin" size={12} color={COLORS.textSecondary} />
                           <Text style={styles.sheetMetaChipText}>
-                            {activeActionTable.section || 'Main Hall'}
+                            {tDb(activeActionTable.section || 'Main Hall')}
                           </Text>
                         </View>
                       </View>
@@ -486,7 +579,7 @@ export const TablesScreen: React.FC = () => {
                   <View style={styles.sheetBody}>
                     <View style={styles.sheetInfoBox}>
                       <Feather name="check-circle" size={16} color={COLORS.success} />
-                      <Text style={styles.sheetInfoText}>Table is vacant and ready for guests.</Text>
+                      <Text style={styles.sheetInfoText}>{tr('Table is vacant and ready for guests.')}</Text>
                     </View>
 
                     <View style={styles.sheetActionsStack}>
@@ -499,7 +592,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="coffee" size={18} color="#FFFFFF" />
-                        <Text style={styles.sheetActionBtnPrimaryText}>Take Order (Live POS)</Text>
+                        <Text style={styles.sheetActionBtnPrimaryText}>{tr('Order Now')} ({tr('Live POS')})</Text>
                       </GsapPressable>
 
                       <GsapPressable
@@ -518,7 +611,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="calendar" size={18} color={COLORS.primary} />
-                        <Text style={styles.sheetActionBtnSecondaryText}>Reserve Table</Text>
+                        <Text style={styles.sheetActionBtnSecondaryText}>{tr('Reserve Table')}</Text>
                       </GsapPressable>
                     </View>
                   </View>
@@ -531,11 +624,11 @@ export const TablesScreen: React.FC = () => {
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.sheetInfoTitle, { color: COLORS.primary }]}>
                           {activeActionTable.currentOrderNumber
-                            ? `Active Order: ${activeActionTable.currentOrderNumber}`
-                            : 'Active Dining Order'}
+                            ? `${tr('Order')}: ${activeActionTable.currentOrderNumber}`
+                            : tr('Active Dining Order')}
                         </Text>
                         <Text style={styles.sheetInfoText}>
-                          {activeActionTable.guests ? `${activeActionTable.guests} guests seated` : 'Dine-in order active'}
+                          {activeActionTable.guests ? `${activeActionTable.guests} ${tr('Guests')}` : tr('Dine-In')}
                         </Text>
                       </View>
                     </View>
@@ -550,7 +643,7 @@ export const TablesScreen: React.FC = () => {
                         }}
                       >
                         <Feather name="plus-circle" size={18} color="#FFFFFF" />
-                        <Text style={styles.sheetActionBtnPrimaryText}>View / Add Items (POS)</Text>
+                        <Text style={styles.sheetActionBtnPrimaryText}>{tr('View Order')} / {tr('Add')} (POS)</Text>
                       </GsapPressable>
 
                       <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -564,7 +657,7 @@ export const TablesScreen: React.FC = () => {
                           }}
                         >
                           <Feather name="shuffle" size={16} color={COLORS.primary} />
-                          <Text style={styles.sheetActionBtnSecondaryText}>Transfer Table</Text>
+                          <Text style={styles.sheetActionBtnSecondaryText}>{tr('Transfer Table')}</Text>
                         </GsapPressable>
 
                         <GsapPressable
@@ -575,9 +668,26 @@ export const TablesScreen: React.FC = () => {
                           }}
                         >
                           <Feather name="credit-card" size={16} color={COLORS.success} />
-                          <Text style={[styles.sheetActionBtnSecondaryText, { color: COLORS.success }]}>Settle Bill</Text>
+                          <Text style={[styles.sheetActionBtnSecondaryText, { color: COLORS.success }]}>{tr('Settle Bill')}</Text>
                         </GsapPressable>
                       </View>
+
+                      <GsapPressable
+                        style={[styles.sheetActionBtnSecondary, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0', borderWidth: 1 }]}
+                        onPress={async () => {
+                          const tbl = activeActionTable;
+                          setActionSheetVisible(false);
+                          await tableService.freeTable(tbl.id);
+                          if (tbl.tableNumber) {
+                            await tableService.freeTableByNumber(tbl.tableNumber, businessId);
+                          }
+                          toast.saved(`Table ${tbl.tableNumber} is now marked Available.`);
+                          loadTables();
+                        }}
+                      >
+                        <Feather name="check-circle" size={16} color="#16A34A" />
+                        <Text style={[styles.sheetActionBtnSecondaryText, { color: '#16A34A', fontWeight: '700' }]}>{tr('Free Table / Mark Available')}</Text>
+                      </GsapPressable>
                     </View>
                   </View>
                 )}
@@ -591,7 +701,7 @@ export const TablesScreen: React.FC = () => {
                           Reserved for {activeActionTable.note || 'Guest'}
                         </Text>
                         <Text style={styles.sheetInfoText}>
-                          Guests: {activeActionTable.guests || 2} â€¢ {activeActionTable.time ? `Arrival Time: ${activeActionTable.time}` : 'Table on hold'}
+                          Guests: {activeActionTable.guests || 2} • {activeActionTable.time ? `Arrival Time: ${activeActionTable.time}` : 'Table on hold'}
                         </Text>
                       </View>
                     </View>
@@ -661,7 +771,7 @@ export const TablesScreen: React.FC = () => {
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Reserve Table {targetTable?.tableNumber}</Text>
-                <Text style={styles.modalSubtitle}>{targetTable?.seatingCapacity} seats â€¢ {targetTable?.section}</Text>
+                <Text style={styles.modalSubtitle}>{targetTable?.seatingCapacity} seats • {targetTable?.section}</Text>
               </View>
               <TouchableOpacity
                 onPress={() => {
@@ -958,6 +1068,142 @@ export const TablesScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
         </View>
+      </Modal>
+
+      {/* Add Table Modal */}
+      <Modal
+        visible={addTableModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!addTableSubmitting) setAddTableModalVisible(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
+          <View style={styles.addTableCard}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={styles.addTableIconBadge}>
+                  <Feather name="grid" size={18} color={COLORS.primary} />
+                </View>
+                <View>
+                  <Text style={styles.modalTitle}>Add New Table</Text>
+                  <Text style={styles.modalSubtitle}>Configure dining table number and seating</Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                onPress={() => setAddTableModalVisible(false)}
+                style={styles.sheetCloseBtn}
+                disabled={addTableSubmitting}
+              >
+                <Feather name="x" size={18} color={COLORS.textPrimary} />
+              </TouchableOpacity>
+            </View>
+
+            {addTableError ? (
+              <View style={styles.formErrorBanner}>
+                <Feather name="alert-circle" size={14} color={COLORS.error} />
+                <Text style={styles.formErrorText}>{addTableError}</Text>
+              </View>
+            ) : null}
+
+            {/* Table Number */}
+            <View style={styles.formGroup}>
+              <Text style={styles.formLabel}>Table Identifier / Number *</Text>
+              <TextInput
+                style={styles.formInput}
+                placeholder="e.g. T-11 or Patio-02"
+                placeholderTextColor={COLORS.textPlaceholder}
+                value={newTableNumber}
+                onChangeText={(t) => {
+                  setNewTableNumber(t);
+                  setAddTableError(null);
+                }}
+                autoCapitalize="characters"
+              />
+            </View>
+
+            {/* Seating Capacity */}
+            <View style={styles.formGroup}>
+              <Text style={styles.formLabel}>Seating Capacity (Guests)</Text>
+              <View style={styles.capacityRow}>
+                {['2', '4', '6', '8', '10'].map((cap) => (
+                  <TouchableOpacity
+                    key={cap}
+                    style={[
+                      styles.capPill,
+                      newTableCapacity === cap && styles.capPillActive,
+                    ]}
+                    onPress={() => setNewTableCapacity(cap)}
+                  >
+                    <Text
+                      style={[
+                        styles.capPillText,
+                        newTableCapacity === cap && styles.capPillTextActive,
+                      ]}
+                    >
+                      {cap} Seats
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* Section */}
+            <View style={styles.formGroup}>
+              <Text style={styles.formLabel}>Dining Section</Text>
+              <View style={styles.sectionSelectGrid}>
+                {['Main Hall', 'Terrace', 'Patio', 'Private Dining'].map((sec) => (
+                  <TouchableOpacity
+                    key={sec}
+                    style={[
+                      styles.sectionSelectPill,
+                      newTableSection === sec && styles.sectionSelectPillActive,
+                    ]}
+                    onPress={() => setNewTableSection(sec)}
+                  >
+                    <Text
+                      style={[
+                        styles.sectionSelectText,
+                        newTableSection === sec && styles.sectionSelectTextActive,
+                      ]}
+                    >
+                      {sec}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* Action Buttons */}
+            <View style={styles.modalBtnRow}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setAddTableModalVisible(false)}
+                disabled={addTableSubmitting}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalSubmitBtn, addTableSubmitting && { opacity: 0.6 }]}
+                onPress={handleSaveAddTable}
+                disabled={addTableSubmitting}
+              >
+                {addTableSubmitting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Feather name="plus" size={16} color="#FFFFFF" />
+                    <Text style={styles.modalSubmitText}>Create Table</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -1579,5 +1825,154 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZES.sm,
     fontWeight: '800',
     color: COLORS.primary,
+  },
+  addTableBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADIUS.pill,
+  },
+  addTableBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  addTableCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    maxHeight: '90%',
+  },
+  addTableIconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.subtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  formErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FEE2E2',
+    padding: 10,
+    borderRadius: RADIUS.md,
+    marginBottom: SPACING.sm,
+  },
+  formErrorText: {
+    color: COLORS.error,
+    fontSize: 12,
+    fontWeight: '600',
+    flex: 1,
+  },
+  formGroup: {
+    marginBottom: SPACING.md,
+  },
+  formLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 6,
+  },
+  formInput: {
+    backgroundColor: COLORS.canvas,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: COLORS.textPrimary,
+  },
+  capacityRow: {
+    flexDirection: 'row',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  capPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.canvas,
+  },
+  capPillActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  capPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  capPillTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  sectionSelectGrid: {
+    flexDirection: 'row',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  sectionSelectPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.canvas,
+  },
+  sectionSelectPillActive: {
+    backgroundColor: '#EFF6FF',
+    borderColor: COLORS.primary,
+  },
+  sectionSelectText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  sectionSelectTextActive: {
+    color: COLORS.primary,
+    fontWeight: '700',
+  },
+  modalBtnRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: SPACING.sm,
+    paddingTop: SPACING.md,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderSubtle,
+  },
+  modalCancelBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  modalCancelText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  modalSubmitBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+  },
+  modalSubmitText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

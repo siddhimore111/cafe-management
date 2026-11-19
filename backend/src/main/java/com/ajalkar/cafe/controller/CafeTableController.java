@@ -20,6 +20,9 @@ import java.util.List;
 public class CafeTableController {
 
     private final CafeTableService tableService;
+    private final com.ajalkar.cafe.repository.CafeTableRepository tableRepository;
+    private final com.ajalkar.cafe.repository.CafeOrderRepository orderRepository;
+    private final com.ajalkar.cafe.repository.CafeBillRepository billRepository;
 
     @GetMapping
     public ResponseEntity<List<CafeTable>> getAllTables(
@@ -27,18 +30,82 @@ public class CafeTableController {
             @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) String status) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
-        List<CafeTable> tables = tableService.getAllTablesByBusinessId(bId);
-        if (branchId != null) {
-            List<CafeTable> branchTables = tables.stream()
-                    .filter(t -> {
-                        Long br = t.getBranchId() != null ? t.getBranchId() : 1L;
-                        return branchId.equals(br);
-                    })
-                    .toList();
-            if (!branchTables.isEmpty()) {
-                tables = branchTables;
+        Long effBranchId = branchId != null ? branchId : 1L;
+        List<CafeTable> tables = tableRepository.findByBusinessIdAndBranchId(bId, effBranchId);
+
+        // If this branch has NO tables seeded yet, auto-seed default tables T1-T12 for this branch!
+        if (tables.isEmpty()) {
+            List<CafeTable> newTables = new java.util.ArrayList<>();
+            for (int i = 1; i <= 12; i++) {
+                String section = i <= 6 ? "Main Hall" : i <= 9 ? "Terrace" : "Private Dining";
+                int capacity = (i == 5 || i == 12) ? 6 : (i == 10) ? 8 : (i % 2 == 0) ? 4 : 2;
+                newTables.add(CafeTable.builder()
+                        .businessId(bId)
+                        .branchId(effBranchId)
+                        .tableNumber("T" + i)
+                        .seatingCapacity(capacity)
+                        .status(com.ajalkar.cafe.entity.enums.TableStatus.AVAILABLE)
+                        .section(section)
+                        .build());
             }
+            tables = tableRepository.saveAll(newTables);
         }
+
+        // Dynamically reconcile table statuses with active orders and unsettled bills so tables with active orders/bills are NEVER reported as AVAILABLE!
+        try {
+            List<com.ajalkar.cafe.entity.CafeOrder> branchOrders = orderRepository.findByBusinessIdAndBranchId(bId, effBranchId);
+            List<com.ajalkar.cafe.entity.CafeBill> branchBills = billRepository.findByBusinessIdAndBranchId(bId, effBranchId);
+
+            for (CafeTable table : tables) {
+                // Find active order for this table
+                com.ajalkar.cafe.entity.CafeOrder activeOrder = branchOrders.stream()
+                        .filter(o -> o.getStatus() != null &&
+                                o.getStatus() != com.ajalkar.cafe.entity.enums.OrderStatus.COMPLETED &&
+                                o.getStatus() != com.ajalkar.cafe.entity.enums.OrderStatus.CANCELLED &&
+                                o.getStatus() != com.ajalkar.cafe.entity.enums.OrderStatus.PAID &&
+                                ((table.getId() != null && table.getId().equals(o.getTableId())) ||
+                                 (table.getTableNumber() != null && table.getTableNumber().equalsIgnoreCase(o.getTableNumber()))))
+                        .findFirst()
+                        .orElse(null);
+
+                // Find unsettled bill for this table or active order
+                com.ajalkar.cafe.entity.CafeBill unsettledBill = branchBills.stream()
+                        .filter(b -> b.getStatus() != null &&
+                                b.getStatus() != com.ajalkar.cafe.entity.enums.BillStatus.PAID &&
+                                b.getStatus() != com.ajalkar.cafe.entity.enums.BillStatus.CANCELLED &&
+                                ((activeOrder != null && ((b.getOrderId() != null && b.getOrderId().equals(activeOrder.getId())) ||
+                                                          (b.getOrderNumber() != null && b.getOrderNumber().equalsIgnoreCase(activeOrder.getOrderNumber())))) ||
+                                 (table.getId() != null && table.getId().equals(b.getTableId())) ||
+                                 (table.getTableNumber() != null && table.getTableNumber().equalsIgnoreCase(b.getTableNumber()))))
+                        .findFirst()
+                        .orElse(null);
+
+                if (activeOrder != null || unsettledBill != null) {
+                    com.ajalkar.cafe.entity.enums.TableStatus targetStatus =
+                            (unsettledBill != null || (activeOrder != null && activeOrder.getStatus() == com.ajalkar.cafe.entity.enums.OrderStatus.BILL_REQUESTED))
+                            ? com.ajalkar.cafe.entity.enums.TableStatus.BILLING
+                            : com.ajalkar.cafe.entity.enums.TableStatus.OCCUPIED;
+
+                    Long orderId = activeOrder != null ? activeOrder.getId() : (unsettledBill != null ? unsettledBill.getOrderId() : null);
+                    String orderNumber = activeOrder != null ? activeOrder.getOrderNumber() : (unsettledBill != null ? unsettledBill.getOrderNumber() : null);
+
+                    if (table.getStatus() != targetStatus ||
+                        (orderId != null && !orderId.equals(table.getCurrentOrderId())) ||
+                        (orderNumber != null && !orderNumber.equals(table.getCurrentOrderNumber()))) {
+                        table.setStatus(targetStatus);
+                        if (orderId != null) table.setCurrentOrderId(orderId);
+                        if (orderNumber != null) table.setCurrentOrderNumber(orderNumber);
+                        tableRepository.save(table);
+                    }
+                } else if (table.getStatus() == com.ajalkar.cafe.entity.enums.TableStatus.OCCUPIED || table.getStatus() == com.ajalkar.cafe.entity.enums.TableStatus.BILLING) {
+                    table.setStatus(com.ajalkar.cafe.entity.enums.TableStatus.AVAILABLE);
+                    table.setCurrentOrderId(null);
+                    table.setCurrentOrderNumber(null);
+                    tableRepository.save(table);
+                }
+            }
+        } catch (Exception ignored) {}
+
         if (status != null && !status.equalsIgnoreCase("ALL")) {
             tables = tables.stream()
                     .filter(t -> t.getStatus() != null && t.getStatus().name().equalsIgnoreCase(status))

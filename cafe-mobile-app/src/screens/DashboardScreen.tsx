@@ -10,6 +10,8 @@ import {
   Modal,
   Dimensions,
   Platform,
+  TextInput,
+  Alert,
 } from 'react-native';
 import { BlurView, BlurTargetView } from 'expo-blur';
 import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle, Rect, Pattern, Text as SvgText } from 'react-native-svg';
@@ -25,6 +27,7 @@ import {
   dashboardService,
   addSettingsChangeListener,
 } from '../services/cafeApi';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import {
   CafeTable,
   CafeOrder,
@@ -44,6 +47,7 @@ import { LinearGradient as ExpoLinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable } from '../components/GsapScreenWrapper';
 import { gsap } from 'gsap';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -57,6 +61,7 @@ const getLocalDateKey = (d: Date): string => {
 export const DashboardScreen: React.FC = () => {
   const { businessId, user, token, selectedBranchId } = useAuth();
   const navigation = useNavigation<any>();
+  const { language, tr, t, tDb } = useCafeLanguage();
 
   const effectiveBranchId = useMemo(() => {
     if (user?.branchId != null) return Number(user.branchId);
@@ -76,6 +81,17 @@ export const DashboardScreen: React.FC = () => {
 
   // Z-Report Modal
   const [zReportModalVisible, setZReportModalVisible] = useState(false);
+
+  // Table Reservation Modal State
+  const [reserveModalVisible, setReserveModalVisible] = useState(false);
+  const [reserveTableId, setReserveTableId] = useState<number | null>(null);
+  const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
+  const [guestCount, setGuestCount] = useState('2');
+  const [reserveTime, setReserveTime] = useState('07:30 PM');
+  const [specialRequest, setSpecialRequest] = useState('');
+  const [reserveSubmitting, setReserveSubmitting] = useState(false);
+  const [reserveError, setReserveError] = useState<string | null>(null);
 
   // Privacy Mode Toggle & Blur Target Ref
   const [isPrivacyMode, setIsPrivacyMode] = useState(false);
@@ -121,11 +137,12 @@ export const DashboardScreen: React.FC = () => {
         kotService.getKOTs(businessId, undefined, undefined, effectiveBranchId).catch(() => []),
         billService.getBills(businessId, undefined, effectiveBranchId).catch(() => []),
         paymentService.getPayments(businessId, undefined, effectiveBranchId).catch(() => []),
-        menuService.getMenuItems(businessId).catch(() => []),
+        menuService.getMenuItems(businessId, undefined, effectiveBranchId).catch(() => []),
         settingsService.getSettings(businessId).catch(() => null),
         dashboardService.getMetrics(businessId).catch(() => null),
       ]);
-      setTables(tData);
+      const reconciledTables = tableService.reconcileTables(businessId, bData, oData, effectiveBranchId);
+      setTables(reconciledTables && reconciledTables.length > 0 ? reconciledTables : tData);
       setOrders(oData);
       setKots(kData);
       setBills(bData);
@@ -140,6 +157,14 @@ export const DashboardScreen: React.FC = () => {
       setRefreshing(false);
     }
   }, [businessId, effectiveBranchId]);
+
+  useRealTimeSync(
+    ['TABLE_UPDATED', 'TABLES_SEEDED', 'ORDER_CREATED', 'ORDER_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'BRANCH_UPDATED'],
+    () => {
+      loadData();
+    },
+    [loadData]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -194,11 +219,86 @@ export const DashboardScreen: React.FC = () => {
   }, [kots, effectiveBranchId]);
 
   const branchTables = useMemo(() => {
-    return tables.filter((t) => {
+    const list = tables.filter((t) => {
       const bId = (t as any).branchId != null ? Number((t as any).branchId) : 1;
       return bId === effectiveBranchId;
     });
-  }, [tables, effectiveBranchId]);
+
+    return list.map((t) => {
+      const tblId = t.id ? Number(t.id) : null;
+      const tblNum = t.tableNumber ? t.tableNumber.trim().toUpperCase() : null;
+
+      // Check if this table has an active order
+      const activeOrder = branchOrders.find(
+        (o) =>
+          (o.status === 'OPEN' || o.status === 'PREPARING' || o.status === 'READY' || o.status === 'SERVED' || o.status === 'BILL_REQUESTED') &&
+          ((tblId != null && o.tableId != null && Number(o.tableId) === tblId) ||
+           (tblNum && o.tableNumber && o.tableNumber.trim().toUpperCase() === tblNum))
+      );
+
+      // Check if this table has an unsettled bill
+      const unsettledBill = branchBills.find(
+        (b) =>
+          b.status !== 'PAID' && b.status !== 'CANCELLED' &&
+          ((tblId != null && b.tableId != null && Number(b.tableId) === tblId) ||
+           (tblNum && b.tableNumber && b.tableNumber.trim().toUpperCase() === tblNum) ||
+           (activeOrder && (b.orderId === activeOrder.id || b.orderNumber === activeOrder.orderNumber)))
+      );
+
+      if (activeOrder || unsettledBill) {
+        return {
+          ...t,
+          status: (unsettledBill || activeOrder?.status === 'BILL_REQUESTED') ? ('BILLING' as const) : ('OCCUPIED' as const),
+          currentOrderId: activeOrder?.id || (unsettledBill?.orderId ? Number(unsettledBill.orderId) : t.currentOrderId),
+          currentOrderNumber: activeOrder?.orderNumber || unsettledBill?.orderNumber || t.currentOrderNumber,
+        };
+      }
+      return t;
+    });
+  }, [tables, effectiveBranchId, branchOrders, branchBills]);
+
+  const availableTableList = useMemo(() => {
+    return branchTables.filter((t) => t.status === 'AVAILABLE');
+  }, [branchTables]);
+
+  const handleReserveSubmit = async () => {
+    const tableId = reserveTableId || (availableTableList[0]?.id ?? branchTables[0]?.id);
+    if (!tableId) {
+      Alert.alert('No Table', 'No table available for reservation.');
+      return;
+    }
+    const cleanName = guestName.trim();
+    if (!cleanName || cleanName.length < 2) {
+      setReserveError('Guest name must be at least 2 characters.');
+      return;
+    }
+    const cleanPhone = guestPhone.trim();
+    if (cleanPhone && (!/^\d{10}$/.test(cleanPhone) || !/^[6-9]\d{9}$/.test(cleanPhone))) {
+      setReserveError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    const targetTable = branchTables.find((t) => t.id === tableId);
+    setReserveSubmitting(true);
+    setReserveError(null);
+    try {
+      await tableService.updateTableStatus(tableId, 'RESERVED', {
+        note: `Reserved for ${cleanName}${cleanPhone ? ` (${cleanPhone})` : ''} at ${reserveTime}${specialRequest ? ` - ${specialRequest}` : ''}`,
+        guests: parseInt(guestCount, 10) || 2,
+        time: reserveTime,
+      });
+      Alert.alert('Table Reserved', `Table ${targetTable?.tableNumber || ''} reserved for ${cleanName}`);
+      setReserveModalVisible(false);
+      setGuestName('');
+      setGuestPhone('');
+      setSpecialRequest('');
+      await loadData();
+    } catch (e: any) {
+      setReserveError(e?.message || 'Failed to reserve table');
+      Alert.alert('Reservation Failed', e?.message || 'Could not complete reservation');
+    } finally {
+      setReserveSubmitting(false);
+    }
+  };
 
   // Today's Sales
   const todayPayments = useMemo(() => {
@@ -436,7 +536,12 @@ export const DashboardScreen: React.FC = () => {
 
   // Greeting
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
+  const greeting =
+    hour < 12
+      ? t.dashboard?.goodMorning || tr('Good Morning')
+      : hour < 17
+      ? t.dashboard?.goodAfternoon || tr('Good Afternoon')
+      : t.dashboard?.goodEvening || tr('Good Evening');
 
   if (loading && !refreshing) {
     return <DashboardSkeleton />;
@@ -446,19 +551,29 @@ export const DashboardScreen: React.FC = () => {
     <View style={styles.container}>
       <CafeHeader
         title={`${greeting}, ${user?.fullName || 'Manager'}`}
-        subtitle="Live Sales & Floor Overview"
+        subtitle={tr('Live Sales & Floor Overview')}
         rightAction={
           <View style={styles.headerRightActions}>
+            {/* Quick Reserve Table Button */}
+            <TouchableOpacity
+              onPress={() => setReserveModalVisible(true)}
+              style={styles.headerIconBtn}
+              activeOpacity={0.8}
+              accessibilityLabel={tr('Reserve Table')}
+            >
+              <Feather name="calendar" size={16} color={COLORS.primary} />
+            </TouchableOpacity>
+
             {/* Day-End Settlement Z-Report Button */}
             <TouchableOpacity
               onPress={() => setZReportModalVisible(true)}
               style={styles.headerIconBtn}
               activeOpacity={0.7}
-              accessibilityLabel="Daily Settlement Z-Report"
+              accessibilityLabel={tr('Daily Settlement Z-Report')}
             >
               <Feather
                 name="file-text"
-                size={17}
+                size={16}
                 color={COLORS.primary}
               />
             </TouchableOpacity>
@@ -468,10 +583,11 @@ export const DashboardScreen: React.FC = () => {
               onPress={() => setIsPrivacyMode((prev) => !prev)}
               style={[styles.headerIconBtn, isPrivacyMode && styles.headerIconBtnActive]}
               activeOpacity={0.7}
+              accessibilityLabel={tr('Privacy Mode')}
             >
               <Feather
                 name={isPrivacyMode ? 'eye-off' : 'eye'}
-                size={17}
+                size={16}
                 color={isPrivacyMode ? COLORS.textOnPrimary : COLORS.primary}
               />
             </TouchableOpacity>
@@ -499,10 +615,10 @@ export const DashboardScreen: React.FC = () => {
             <View style={styles.overviewHeader}>
               <View style={styles.overviewTitleRow}>
                 <View style={styles.overviewTitleDot} />
-                <Text style={styles.overviewTitle}>Business Overview</Text>
+                <Text style={styles.overviewTitle}>{tr('Business Overview')}</Text>
               </View>
               <View style={styles.overviewBadge}>
-                <Text style={styles.overviewBadgeText}>Today</Text>
+                <Text style={styles.overviewBadgeText}>{tr('Today')}</Text>
               </View>
             </View>
 
@@ -513,12 +629,12 @@ export const DashboardScreen: React.FC = () => {
                 activeOpacity={0.75}
                 onPress={() => navigation.navigate('Payments')}
               >
-                <Text style={styles.metricLabel} numberOfLines={1}>Today's Sales</Text>
+                <Text style={styles.metricLabel} numberOfLines={1}>{tr("Today's Sales")}</Text>
                 <Text style={styles.metricValue} numberOfLines={1}>
                   ₹{todaySales.toLocaleString('en-IN')}
                 </Text>
                 <View style={styles.metricFooter}>
-                  <Text style={styles.metricUnit} numberOfLines={1}>{todayPayments.length} paid</Text>
+                  <Text style={styles.metricUnit} numberOfLines={1}>{todayPayments.length} {tr('paid')}</Text>
                   <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(33, 134, 83, 0.22)' }]}>
                     <Feather name="trending-up" size={13} color="#34D399" />
                   </View>
@@ -533,12 +649,12 @@ export const DashboardScreen: React.FC = () => {
                 activeOpacity={0.75}
                 onPress={() => navigation.navigate('POS')}
               >
-                <Text style={styles.metricLabel} numberOfLines={1}>Orders</Text>
+                <Text style={styles.metricLabel} numberOfLines={1}>{tr('Orders')}</Text>
                 <Text style={styles.metricValue} numberOfLines={1}>
                   {todayOrdersCount}
                 </Text>
                 <View style={styles.metricFooter}>
-                  <Text style={styles.metricUnit} numberOfLines={1}>total</Text>
+                  <Text style={styles.metricUnit} numberOfLines={1}>{tr('total')}</Text>
                   <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(193, 133, 83, 0.22)' }]}>
                     <Feather name="shopping-bag" size={13} color="#E5A672" />
                   </View>
@@ -549,12 +665,12 @@ export const DashboardScreen: React.FC = () => {
 
               {/* Metric 3: Average Bill Value */}
               <View style={styles.metricColumn}>
-                <Text style={styles.metricLabel} numberOfLines={1}>Avg. Bill</Text>
+                <Text style={styles.metricLabel} numberOfLines={1}>{tr('Avg. Bill')}</Text>
                 <Text style={styles.metricValue} numberOfLines={1}>
                   ₹{averageBillValue.toLocaleString('en-IN')}
                 </Text>
                 <View style={styles.metricFooter}>
-                  <Text style={styles.metricUnit} numberOfLines={1}>/ ticket</Text>
+                  <Text style={styles.metricUnit} numberOfLines={1}>{tr('/ ticket')}</Text>
                   <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(193, 133, 83, 0.22)' }]}>
                     <Feather name="credit-card" size={13} color="#F3C298" />
                   </View>
@@ -586,18 +702,18 @@ export const DashboardScreen: React.FC = () => {
                       <View style={styles.occupancyTagIconWrap}>
                         <Feather name="zap" size={11} color="#C18553" />
                       </View>
-                      <Text style={styles.occupancyTagText}>Live Floor</Text>
+                      <Text style={styles.occupancyTagText}>{tr('Live Floor')}</Text>
                     </View>
 
-                    <Text style={styles.occupancyBannerTitle}>Table Occupancy</Text>
+                    <Text style={styles.occupancyBannerTitle}>{tr('Table Occupancy')}</Text>
 
                     <View style={styles.occupancyStatsRow}>
                       <Text style={styles.occupancyStatsMain}>
-                        <Text style={styles.occupancyStatsBold}>{occupiedTables}</Text> of {totalTables} occupied
+                        <Text style={styles.occupancyStatsBold}>{occupiedTables}</Text> {tr('of')} {totalTables} {tr('occupied')}
                       </Text>
                       <Text style={styles.occupancyStatsDot}>•</Text>
                       <Text style={styles.occupancyStatsAvail}>
-                        {availableTables} free
+                        {availableTables} {tr('available')}
                       </Text>
                     </View>
                   </View>
@@ -632,7 +748,7 @@ export const DashboardScreen: React.FC = () => {
                     {/* Inner White Disc with Centered Metric and Subtitle */}
                     <View style={styles.bannerGaugeCenterDisc}>
                       <Text style={styles.bannerGaugeCenterValue}>{displayOccupancy}%</Text>
-                      <Text style={styles.bannerGaugeCenterLabel}>active</Text>
+                      <Text style={styles.bannerGaugeCenterLabel}>{tr('active')}</Text>
                     </View>
                   </View>
                 </View>
@@ -644,7 +760,7 @@ export const DashboardScreen: React.FC = () => {
         {/* Quick Access / Operations Hub (Reference Circular Icon Action Card) */}
         <GsapAnimatedItem index={2}>
           <View style={[styles.quickAccessCard, SHADOWS.card]}>
-            <Text style={styles.quickAccessTitle}>Quick Access</Text>
+            <Text style={styles.quickAccessTitle}>{tr('Quick Access')}</Text>
             <View style={styles.quickAccessRow}>
               {/* Action 1: Kitchen */}
               <TouchableOpacity
@@ -656,7 +772,7 @@ export const DashboardScreen: React.FC = () => {
                   <Feather name="zap" size={20} color="#2563EB" />
                 </View>
                 <Text style={styles.quickActionLabel} numberOfLines={2}>
-                  Kitchen
+                  {tr('Kitchen')}
                 </Text>
               </TouchableOpacity>
 
@@ -670,7 +786,7 @@ export const DashboardScreen: React.FC = () => {
                   <Feather name="coffee" size={20} color="#475569" />
                 </View>
                 <Text style={styles.quickActionLabel} numberOfLines={2}>
-                  Menu
+                  {tr('Menu')}
                 </Text>
               </TouchableOpacity>
 
@@ -684,7 +800,7 @@ export const DashboardScreen: React.FC = () => {
                   <Feather name="bar-chart-2" size={20} color="#475569" />
                 </View>
                 <Text style={styles.quickActionLabel} numberOfLines={2}>
-                  Reports
+                  {tr('Reports')}
                 </Text>
               </TouchableOpacity>
 
@@ -714,9 +830,9 @@ export const DashboardScreen: React.FC = () => {
                 <>
                   <View style={styles.analyticsHeader}>
                     <View>
-                      <Text style={styles.analyticsTitle}>Sales Analytics</Text>
+                      <Text style={styles.analyticsTitle}>{tr('Sales Analytics')}</Text>
                       <Text style={styles.analyticsSubtitle}>
-                        Average per day{' '}
+                        {tr('Average per day')}{' '}
                         <Text style={styles.analyticsSubtitleBold}>
                           ₹{sevenDayAvgRevenue.toLocaleString('en-IN')}
                         </Text>
@@ -863,9 +979,9 @@ export const DashboardScreen: React.FC = () => {
             <View style={styles.panelHeader}>
               <View style={styles.panelTitleRow}>
                 <Feather name="pie-chart" size={16} color={COLORS.primary} />
-                <Text style={styles.panelTitle}>Payment Breakdown</Text>
+                <Text style={styles.panelTitle}>{tr('Payment Breakdown')}</Text>
               </View>
-              <Text style={styles.panelTag}>Total: ₹{totalTender.toLocaleString('en-IN')}</Text>
+              <Text style={styles.panelTag}>{tr('Total')}: ₹{totalTender.toLocaleString('en-IN')}</Text>
             </View>
 
             <View style={styles.tenderList}>
@@ -889,7 +1005,7 @@ export const DashboardScreen: React.FC = () => {
                         <Feather name={method.icon} size={15} color={method.color} />
                       </View>
                       <View>
-                        <Text style={styles.tenderName}>{method.label}</Text>
+                        <Text style={styles.tenderName}>{tr(method.label)}</Text>
                         <View style={styles.tenderTrack}>
                           <View style={[styles.tenderFill, { width: `${animatedWidth}%`, backgroundColor: method.color }]} />
                         </View>
@@ -914,15 +1030,15 @@ export const DashboardScreen: React.FC = () => {
             <View style={styles.panelHeader}>
               <View style={styles.panelTitleRow}>
                 <Feather name="award" size={16} color={COLORS.primary} />
-                <Text style={styles.panelTitle}>Top-Selling Items</Text>
+                <Text style={styles.panelTitle}>{tr('Top-Selling Items')}</Text>
               </View>
-              <Text style={styles.panelTag}>By Units Sold</Text>
+              <Text style={styles.panelTag}>{tr('By Units Sold')}</Text>
             </View>
 
             {topSellingItems.length === 0 ? (
               <View style={styles.emptyItemsBox}>
                 <Feather name="coffee" size={32} color={COLORS.textPlaceholder} />
-                <Text style={styles.emptyItemsText}>No items sold today yet.</Text>
+                <Text style={styles.emptyItemsText}>{tr('No items sold today yet.')}</Text>
               </View>
             ) : (
               topSellingItems.map((item, idx) => {
@@ -941,8 +1057,8 @@ export const DashboardScreen: React.FC = () => {
                     </View>
                     <View style={styles.topItemMain}>
                       <View style={styles.topItemMeta}>
-                        <Text style={styles.topItemName}>{item.name}</Text>
-                        <Text style={styles.topItemCat}>{item.category}</Text>
+                        <Text style={styles.topItemName}>{tDb(item.name)}</Text>
+                        <Text style={styles.topItemCat}>{tDb(item.category)}</Text>
                       </View>
                       <View style={styles.topItemTrack}>
                         <View style={[styles.topItemFill, { width: `${animatedWidth}%` }]} />
@@ -950,7 +1066,7 @@ export const DashboardScreen: React.FC = () => {
                     </View>
                     <View style={{ alignItems: 'flex-end', minWidth: 65 }}>
                       <Text style={styles.topItemRev}>₹{item.revenue.toLocaleString('en-IN')}</Text>
-                      <Text style={styles.topItemUnits}>{item.count} units</Text>
+                      <Text style={styles.topItemUnits}>{item.count} {tr('units')}</Text>
                     </View>
                   </TouchableOpacity>
                 );
@@ -998,8 +1114,8 @@ export const DashboardScreen: React.FC = () => {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle}>Daily Settlement Z-Report</Text>
-                <Text style={styles.modalSubtitle}>Date: {todayKey} • Shift Summary</Text>
+                <Text style={styles.modalTitle}>{tr('Daily Settlement Z-Report')}</Text>
+                <Text style={styles.modalSubtitle}>{tr('Date')}: {todayKey} • {tr('Shift Summary')}</Text>
               </View>
               <TouchableOpacity onPress={() => setZReportModalVisible(false)}>
                 <Feather name="x" size={22} color={COLORS.textPrimary} />
@@ -1008,45 +1124,45 @@ export const DashboardScreen: React.FC = () => {
 
             <ScrollView style={{ maxHeight: 380, marginVertical: SPACING.md }}>
               <View style={styles.zReportSection}>
-                <Text style={styles.zReportSecTitle}>Revenue Summary</Text>
+                <Text style={styles.zReportSecTitle}>{tr('Revenue Summary')}</Text>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Total Gross Sales</Text>
+                  <Text style={styles.zLabel}>{tr('Total Gross Sales')}</Text>
                   <Text style={styles.zVal}>₹{todaySales.toLocaleString('en-IN')}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Total Orders Closed</Text>
+                  <Text style={styles.zLabel}>{tr('Total Orders Closed')}</Text>
                   <Text style={styles.zVal}>{todayOrdersCount}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Average Bill Size</Text>
+                  <Text style={styles.zLabel}>{tr('Average Bill Size')}</Text>
                   <Text style={styles.zVal}>₹{averageBillValue}</Text>
                 </View>
               </View>
 
               <View style={styles.zReportSection}>
-                <Text style={styles.zReportSecTitle}>Tender Settlement</Text>
+                <Text style={styles.zReportSecTitle}>{tr('Tender Settlement')}</Text>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>UPI / QR Payments</Text>
+                  <Text style={styles.zLabel}>{tr('UPI / QR Payments')}</Text>
                   <Text style={styles.zVal}>₹{upiTotal.toLocaleString('en-IN')}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Card / POS Payments</Text>
+                  <Text style={styles.zLabel}>{tr('Card / POS Payments')}</Text>
                   <Text style={styles.zVal}>₹{cardTotal.toLocaleString('en-IN')}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Cash Collected in Till</Text>
+                  <Text style={styles.zLabel}>{tr('Cash Collected in Till')}</Text>
                   <Text style={styles.zVal}>₹{cashTotal.toLocaleString('en-IN')}</Text>
                 </View>
               </View>
 
               <View style={styles.zReportSection}>
-                <Text style={styles.zReportSecTitle}>Kitchen Performance</Text>
+                <Text style={styles.zReportSecTitle}>{tr('Kitchen Performance')}</Text>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Total KOTs Generated</Text>
+                  <Text style={styles.zLabel}>{tr('Total KOTs Generated')}</Text>
                   <Text style={styles.zVal}>{kots.length}</Text>
                 </View>
                 <View style={styles.zRow}>
-                  <Text style={styles.zLabel}>Pending in Kitchen</Text>
+                  <Text style={styles.zLabel}>{tr('Pending in Kitchen')}</Text>
                   <Text style={styles.zVal}>{pendingKOTCount}</Text>
                 </View>
               </View>
@@ -1056,8 +1172,186 @@ export const DashboardScreen: React.FC = () => {
               style={styles.closeZReportBtn}
               onPress={() => setZReportModalVisible(false)}
             >
-              <Text style={styles.closeZReportText}>Close Summary</Text>
+              <Text style={styles.closeZReportText}>{tr('Close')}</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ========================================================================= */}
+      {/* 7. TABLE RESERVATION MODAL (Matching Web CafeDashboard.tsx)                */}
+      {/* ========================================================================= */}
+      <Modal
+        visible={reserveModalVisible}
+        animationType="fade"
+        transparent
+        onRequestClose={() => {
+          if (!reserveSubmitting) setReserveModalVisible(false);
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { maxHeight: '92%' }]}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={styles.reserveIconBadge}>
+                  <Feather name="calendar" size={17} color={COLORS.primary} />
+                </View>
+                <View>
+                  <Text style={styles.modalTitle}>{tr('Reserve Table')}</Text>
+                  <Text style={styles.modalSubtitle}>{tr('Seat guest in dining room floor')}</Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                onPress={() => setReserveModalVisible(false)}
+                disabled={reserveSubmitting}
+              >
+                <Feather name="x" size={20} color={COLORS.textPrimary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} style={{ marginVertical: SPACING.sm }}>
+              {reserveError ? (
+                <View style={styles.formErrorBanner}>
+                  <Feather name="alert-circle" size={14} color={COLORS.error} />
+                  <Text style={styles.formErrorText}>{reserveError}</Text>
+                </View>
+              ) : null}
+
+              {/* Table Selector */}
+              <View style={styles.formGroup}>
+                <Text style={styles.formLabel}>{tr('Select Dining Table *')}</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {branchTables.map((t) => {
+                    const isSelected = (reserveTableId ? reserveTableId === t.id : availableTableList[0]?.id === t.id);
+                    const isAvail = t.status === 'AVAILABLE';
+                    return (
+                      <TouchableOpacity
+                        key={t.id}
+                        style={[
+                          styles.tablePickerPill,
+                          isSelected && styles.tablePickerPillActive,
+                          !isAvail && styles.tablePickerPillOccupied,
+                        ]}
+                        onPress={() => setReserveTableId(t.id)}
+                      >
+                        <Text style={[styles.tablePickerText, isSelected && styles.tablePickerTextActive]}>
+                          {t.tableNumber}
+                        </Text>
+                        <Text style={[styles.tablePickerSub, isSelected && styles.tablePickerSubActive]}>
+                          {t.seatingCapacity}p • {tr(t.status)}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+
+              {/* Guest Name */}
+              <View style={styles.formGroup}>
+                <Text style={styles.formLabel}>{tr('Customer Name')} *</Text>
+                <TextInput
+                  style={styles.formInput}
+                  placeholder="e.g. Rahul Sharma"
+                  placeholderTextColor={COLORS.textPlaceholder}
+                  value={guestName}
+                  onChangeText={(val: string) => {
+                    setGuestName(val);
+                    setReserveError(null);
+                  }}
+                />
+              </View>
+
+              {/* Guest Phone */}
+              <View style={styles.formGroup}>
+                <Text style={styles.formLabel}>{tr('Phone Number')}</Text>
+                <TextInput
+                  style={styles.formInput}
+                  placeholder="e.g. 9876543210"
+                  placeholderTextColor={COLORS.textPlaceholder}
+                  value={guestPhone}
+                  onChangeText={(val: string) => {
+                    setGuestPhone(val);
+                    setReserveError(null);
+                  }}
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                />
+              </View>
+
+              {/* Guest Count */}
+              <View style={styles.formGroup}>
+                <Text style={styles.formLabel}>{tr('Guests')}</Text>
+                <View style={styles.capRow}>
+                  {['1', '2', '4', '6', '8', '12'].map((cnt) => (
+                    <TouchableOpacity
+                      key={cnt}
+                      style={[styles.capBtn, guestCount === cnt && styles.capBtnActive]}
+                      onPress={() => setGuestCount(cnt)}
+                    >
+                      <Text style={[styles.capBtnText, guestCount === cnt && styles.capBtnTextActive]}>
+                        {cnt}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              {/* Reservation Time */}
+              <View style={styles.formGroup}>
+                <Text style={styles.formLabel}>{tr('Time')}</Text>
+                <View style={styles.capRow}>
+                  {['01:00 PM', '07:00 PM', '07:30 PM', '08:00 PM', '08:30 PM', '09:00 PM'].map((tm) => (
+                    <TouchableOpacity
+                      key={tm}
+                      style={[styles.capBtn, reserveTime === tm && styles.capBtnActive]}
+                      onPress={() => setReserveTime(tm)}
+                    >
+                      <Text style={[styles.capBtnText, reserveTime === tm && styles.capBtnTextActive]}>
+                        {tm}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              {/* Special Request */}
+              <View style={styles.formGroup}>
+                <Text style={styles.formLabel}>{tr('Notes')}</Text>
+                <TextInput
+                  style={[styles.formInput, { height: 60, textAlignVertical: 'top' }]}
+                  placeholder="e.g. Window seat, anniversary, high chair..."
+                  placeholderTextColor={COLORS.textPlaceholder}
+                  value={specialRequest}
+                  onChangeText={setSpecialRequest}
+                  multiline
+                />
+              </View>
+            </ScrollView>
+
+            {/* Actions */}
+            <View style={styles.modalActionsRow}>
+              <TouchableOpacity
+                style={styles.btnCancelModal}
+                onPress={() => setReserveModalVisible(false)}
+                disabled={reserveSubmitting}
+              >
+                <Text style={styles.btnCancelModalText}>{tr('Cancel')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.btnSubmitModal, reserveSubmitting && { opacity: 0.6 }]}
+                onPress={handleReserveSubmit}
+                disabled={reserveSubmitting}
+              >
+                {reserveSubmitting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Feather name="check" size={16} color="#FFFFFF" />
+                    <Text style={styles.btnSubmitModalText}>{tr('Confirm')}</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -1095,15 +1389,17 @@ const styles = StyleSheet.create({
   headerRightActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 5,
   },
   headerIconBtn: {
-    width: 36,
-    height: 36,
+    width: 33,
+    height: 33,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: COLORS.subtle,
     borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   headerIconBtnActive: {
     backgroundColor: COLORS.primary,
@@ -1177,6 +1473,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flex: 1,
+    marginRight: 8,
   },
   overviewTitleDot: {
     width: 7,
@@ -1189,6 +1487,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFF8F0', // warm light cream text
     letterSpacing: -0.2,
+    flexShrink: 1,
   },
   overviewBadge: {
     flexDirection: 'row',
@@ -1731,5 +2030,156 @@ const styles = StyleSheet.create({
     color: COLORS.textOnPrimary,
     fontWeight: '800',
     fontSize: FONT_SIZES.base,
+  },
+  headerReserveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+  },
+  headerReserveBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  reserveIconBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.subtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  formErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FEE2E2',
+    padding: 8,
+    borderRadius: RADIUS.md,
+    marginBottom: SPACING.xs,
+  },
+  formErrorText: {
+    color: COLORS.error,
+    fontSize: 12,
+    fontWeight: '600',
+    flex: 1,
+  },
+  formGroup: {
+    marginBottom: SPACING.sm,
+  },
+  formLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: 4,
+  },
+  formInput: {
+    backgroundColor: COLORS.canvas,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 13,
+    color: COLORS.textPrimary,
+  },
+  tablePickerPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.canvas,
+    alignItems: 'center',
+    minWidth: 70,
+  },
+  tablePickerPillActive: {
+    backgroundColor: '#EFF6FF',
+    borderColor: COLORS.primary,
+  },
+  tablePickerPillOccupied: {
+    opacity: 0.5,
+  },
+  tablePickerText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  tablePickerTextActive: {
+    color: COLORS.primary,
+  },
+  tablePickerSub: {
+    fontSize: 10,
+    color: COLORS.textPlaceholder,
+    marginTop: 2,
+  },
+  tablePickerSubActive: {
+    color: COLORS.primary,
+    fontWeight: '600',
+  },
+  capRow: {
+    flexDirection: 'row',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  capBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.canvas,
+  },
+  capBtnActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  capBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  capBtnTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  modalActionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: SPACING.sm,
+    paddingTop: SPACING.sm,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderSubtle,
+  },
+  btnCancelModal: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  btnCancelModalText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  btnSubmitModal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+  },
+  btnSubmitModalText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

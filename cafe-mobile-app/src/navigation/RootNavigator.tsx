@@ -18,6 +18,7 @@ import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme
 import { Feather } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { BottomBlurMask } from '../components/BottomBlurMask';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -204,6 +205,7 @@ const AnimatedTabItem: React.FC<{
 
 const CustomFloatingTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }) => {
   const insets = useSafeAreaInsets();
+  const { tr } = useCafeLanguage();
   const bottomOffset = Math.max(insets.bottom, SPACING.md);
 
   // Render the primary navigation tabs in the floating bar
@@ -219,7 +221,11 @@ const CustomFloatingTabBar: React.FC<BottomTabBarProps> = ({ state, navigation }
         />
         {visibleRoutes.map((route) => {
           const isFocused = state.routes[state.index]?.name === route.name;
-          const meta = TAB_CONFIG[route.name];
+          const rawMeta = TAB_CONFIG[route.name];
+          const meta = {
+            ...rawMeta,
+            label: tr(rawMeta.label),
+          };
 
           const onPress = () => {
             const event = navigation.emit({
@@ -261,7 +267,7 @@ const MainTabNavigator: React.FC = () => {
       <Tab.Screen name="POS" component={POSScreen} />
       <Tab.Screen name="Payments" component={PaymentsScreen} />
       <Tab.Screen name="Settings" component={SettingsScreen} />
-      <Tab.Screen name="Purchases" component={KitchenScreen} />
+      <Tab.Screen name="Purchases" component={ReportsScreen} />
       <Tab.Screen name="MenuManagement" component={MenuManagementScreen} />
       <Tab.Screen name="Reports" component={ReportsScreen} />
       <Tab.Screen name="Kitchen" component={KitchenScreen} />
@@ -279,7 +285,7 @@ export const RootNavigator: React.FC = () => {
       <Stack.Screen name="Reports" component={ReportsScreen} />
       <Stack.Screen name="BranchManagement" component={BranchManagementScreen} />
       <Stack.Screen name="OwnerDashboard" component={OwnerDashboardScreen} />
-      <Stack.Screen name="Purchases" component={KitchenScreen} />
+      <Stack.Screen name="Purchases" component={ReportsScreen} />
     </Stack.Navigator>
   );
 };

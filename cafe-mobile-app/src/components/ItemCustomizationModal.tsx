@@ -17,6 +17,7 @@ import {
 } from '../config/customizationConfig';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 import { GsapModalContent, GsapPressable, GsapPop } from './GsapScreenWrapper';
 
 interface Props {
@@ -38,6 +39,7 @@ export const ItemCustomizationModal: React.FC<Props> = ({
   onClose,
   onAddToCart,
 }) => {
+  const { language, tr, tDb } = useCafeLanguage();
   const [selectedMap, setSelectedMap] = useState<Record<string, SelectedCustomization[]>>({});
   const [specialNotes, setSpecialNotes] = useState('');
   const [quantity, setQuantity] = useState(1);
@@ -155,10 +157,10 @@ export const ItemCustomizationModal: React.FC<Props> = ({
                     ]}
                   />
                   <Text style={styles.itemName} numberOfLines={1}>
-                    {item.itemName}
+                    {tDb(item.itemName)}
                   </Text>
                 </View>
-                <Text style={styles.basePrice}>Base Price: ₹{item.price}</Text>
+                <Text style={styles.basePrice}>{tr('Base Price')}: ₹{item.price}</Text>
               </View>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -174,10 +176,10 @@ export const ItemCustomizationModal: React.FC<Props> = ({
               return (
                 <View key={group.id} style={styles.groupCard}>
                   <View style={styles.groupHeader}>
-                    <Text style={styles.groupTitle}>{group.name}</Text>
+                    <Text style={styles.groupTitle}>{tr(group.name)}</Text>
                     <View style={styles.groupSubBadge}>
                       <Text style={styles.groupSub}>
-                        {group.type === 'single' ? 'Select 1' : 'Multi-select'}
+                        {group.type === 'single' ? tr('Select 1') : tr('Multi-select')}
                       </Text>
                     </View>
                   </View>
@@ -201,7 +203,7 @@ export const ItemCustomizationModal: React.FC<Props> = ({
                               isSelected && styles.optNameSelected,
                             ]}
                           >
-                            {opt.name}
+                            {tDb(opt.name)}
                           </Text>
                           {opt.price > 0 ? (
                             <Text
@@ -225,11 +227,11 @@ export const ItemCustomizationModal: React.FC<Props> = ({
             <View style={styles.notesCard}>
               <View style={styles.notesHeader}>
                 <Feather name="edit-3" size={13} color={COLORS.primary} />
-                <Text style={styles.notesTitle}>Special Kitchen Note / Instruction</Text>
+                <Text style={styles.notesTitle}>{tr('Special Kitchen Note / Instruction')}</Text>
               </View>
               <TextInput
                 style={styles.notesInput}
-                placeholder="e.g. Extra hot, Less sugar, No ice, Allergies..."
+                placeholder={tr("e.g. Extra hot, Less sugar, No ice, Allergies...")}
                 placeholderTextColor={COLORS.textPlaceholder}
                 value={specialNotes}
                 onChangeText={setSpecialNotes}
@@ -261,7 +263,7 @@ export const ItemCustomizationModal: React.FC<Props> = ({
 
             <GsapPressable style={styles.btnAdd} onPress={handleAdd}>
               <Feather name="shopping-bag" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text style={styles.btnAddText}>Add to Cart • ₹{grandTotal}</Text>
+              <Text style={styles.btnAddText}>{tr('Add to Cart')} • ₹{grandTotal}</Text>
             </GsapPressable>
           </View>
         </GsapModalContent>

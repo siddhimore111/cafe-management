@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 public class CafeMenuItemResponseDto {
     private Long id;
     private Long businessId;
+    private Long branchId;
     private String categoryName;
     private String itemName;
     private String description;

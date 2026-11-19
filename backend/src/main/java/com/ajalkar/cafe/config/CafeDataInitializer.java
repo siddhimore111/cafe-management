@@ -30,6 +30,7 @@ public class CafeDataInitializer implements CommandLineRunner {
     @Override
     public void run(String... args) {
         normalizeBranchIds();
+        normalizeMenuCategories();
         seedSettings();
         seedTables();
         seedMenuItems();
@@ -37,6 +38,22 @@ public class CafeDataInitializer implements CommandLineRunner {
             seedOrdersAndPayments();
         } else {
             log.info("Production mode: automatic dummy Cafe orders and payments seeding is disabled (app.seed-demo-data=false).");
+        }
+    }
+
+    private void normalizeMenuCategories() {
+        try {
+            jdbcTemplate.update("UPDATE cafe_menu_items SET branch_id = 1 WHERE branch_id IS NULL");
+            jdbcTemplate.update("UPDATE cafe_menu_items SET category_name = 'Coffee' WHERE category_name IN ('Hot Coffee', 'Cold Coffee', 'hot coffee', 'cold coffee', 'coffee', 'Coffee')");
+            jdbcTemplate.update("UPDATE cafe_menu_items SET category_name = 'Tea & Beverages' WHERE category_name IN ('Tea', 'tea', 'Beverages', 'beverages')");
+            jdbcTemplate.update("UPDATE cafe_menu_items SET category_name = 'Sandwiches & Burgers' WHERE category_name IN ('Sandwich', 'sandwich', 'Burger', 'Burgers')");
+            jdbcTemplate.update("UPDATE cafe_menu_items SET category_name = 'Sides & Snacks' WHERE category_name IN ('Sides', 'sides', 'Snacks', 'snacks')");
+            jdbcTemplate.update("UPDATE cafe_menu_items SET category_name = 'Pizzas & Pastas' WHERE category_name IN ('Pizza', 'pizza', 'Main Course', 'main course', 'Pasta', 'Pastas')");
+            jdbcTemplate.update("UPDATE cafe_menu_items SET category_name = 'Bakery & Pastries' WHERE category_name IN ('Bakery', 'bakery', 'Pastries')");
+            jdbcTemplate.update("UPDATE cafe_menu_items SET category_name = 'Desserts' WHERE category_name IN ('Dessert', 'dessert')");
+            log.info("Successfully standardized Cafe menu categories into unified clean categories.");
+        } catch (Exception ex) {
+            log.warn("Could not normalize menu categories: {}", ex.getMessage());
         }
     }
 
@@ -99,66 +116,66 @@ public class CafeDataInitializer implements CommandLineRunner {
         }
 
         log.info("Seeding initial Cafe Menu Items...");
-        CafeMenuItem cappuccino = CafeMenuItem.builder().businessId(1L).categoryName("Hot Coffee").itemName("Artisan Cappuccino")
+        CafeMenuItem cappuccino = CafeMenuItem.builder().businessId(1L).branchId(1L).categoryName("Coffee").itemName("Artisan Cappuccino")
                 .description("Double shot espresso with silky microfoam and latte art")
                 .price(new BigDecimal("160.00")).vegetarian(true).preparationTimeMins(4).available(true)
                 .image("https://images.unsplash.com/photo-1577968897966-3d4325b36b61?w=700&q=85").build();
 
-        CafeMenuItem fries = CafeMenuItem.builder().businessId(1L).categoryName("Sides").itemName("Peri Peri French Fries")
+        CafeMenuItem fries = CafeMenuItem.builder().businessId(1L).branchId(1L).categoryName("Sides & Snacks").itemName("Peri Peri French Fries")
                 .description("Crispy salted potato fries tossed in spicy peri-peri dust")
                 .price(new BigDecimal("130.00")).vegetarian(true).preparationTimeMins(6).available(true)
                 .image("https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=700&q=85").build();
 
         List<CafeMenuItem> items = List.of(
                 cappuccino,
-                CafeMenuItem.builder().businessId(1L).categoryName("Cold Coffee").itemName("Hazelnut Cold Coffee")
+                CafeMenuItem.builder().businessId(1L).branchId(1L).categoryName("Coffee").itemName("Hazelnut Cold Coffee")
                         .description("Rich espresso blended with hazelnut and creamy milk")
                         .price(new BigDecimal("180.00")).vegetarian(true).preparationTimeMins(5).available(true)
                         .image("https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=700&q=85").build(),
 
                 fries,
 
-                CafeMenuItem.builder().businessId(1L).categoryName("Sides").itemName("French Fries")
+                CafeMenuItem.builder().businessId(1L).branchId(1L).categoryName("Sides & Snacks").itemName("French Fries")
                         .description("Golden crunchy salted French fries with tomato ketchup")
                         .price(new BigDecimal("110.00")).vegetarian(true).preparationTimeMins(5).available(true)
                         .image("https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=700&q=85").build(),
 
-                CafeMenuItem.builder().businessId(1L).categoryName("Sandwich").itemName("Paneer Tikka Sandwich")
+                CafeMenuItem.builder().businessId(1L).branchId(1L).categoryName("Sandwiches & Burgers").itemName("Paneer Tikka Sandwich")
                         .description("Charcoal grilled cottage cheese in artisan sourdough")
                         .price(new BigDecimal("190.00")).vegetarian(true).preparationTimeMins(8).available(true)
                         .image("https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=700&q=85").build(),
 
-                CafeMenuItem.builder().businessId(1L).categoryName("Bakery").itemName("Butter Croissant")
+                CafeMenuItem.builder().businessId(1L).branchId(1L).categoryName("Bakery & Pastries").itemName("Butter Croissant")
                         .description("Flaky golden French butter pastry baked fresh daily")
                         .price(new BigDecimal("120.00")).vegetarian(true).preparationTimeMins(2).available(true)
                         .image("https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=700&q=85").build(),
 
-                CafeMenuItem.builder().businessId(1L).categoryName("Cold Coffee").itemName("Cold Brew")
+                CafeMenuItem.builder().businessId(1L).branchId(1L).categoryName("Coffee").itemName("Cold Brew")
                         .description("Slow steeped 18-hour single origin cold black coffee")
                         .price(new BigDecimal("170.00")).vegetarian(true).preparationTimeMins(2).available(true)
                         .image("https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=700&q=85").build(),
 
-                CafeMenuItem.builder().businessId(1L).categoryName("Desserts").itemName("Chocolate Brownie")
+                CafeMenuItem.builder().businessId(1L).branchId(1L).categoryName("Desserts").itemName("Chocolate Brownie")
                         .description("Warm fudge chocolate brownie with Belgian chocolate ganache")
                         .price(new BigDecimal("160.00")).vegetarian(true).preparationTimeMins(3).available(true)
                         .image("https://images.unsplash.com/photo-1564355808539-22fda35bed7e?w=700&q=85").build(),
 
-                CafeMenuItem.builder().businessId(1L).categoryName("Pizza").itemName("Farmhouse Pizza")
+                CafeMenuItem.builder().businessId(1L).branchId(1L).categoryName("Pizzas & Pastas").itemName("Farmhouse Pizza")
                         .description("Hand tossed crust with mozzarella, bell peppers, olives & corn")
                         .price(new BigDecimal("280.00")).vegetarian(true).preparationTimeMins(14).available(true)
                         .image("https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=700&q=85").build(),
 
-                CafeMenuItem.builder().businessId(1L).categoryName("Main Course").itemName("Creamy Alfredo Pasta")
+                CafeMenuItem.builder().businessId(1L).branchId(1L).categoryName("Pizzas & Pastas").itemName("Creamy Alfredo Pasta")
                         .description("Penne in rich parmesan herb cream sauce with garlic toast")
                         .price(new BigDecimal("240.00")).vegetarian(true).preparationTimeMins(12).available(true)
                         .image("https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=700&q=85").build(),
 
-                CafeMenuItem.builder().businessId(1L).categoryName("Cold Coffee").itemName("Iced Caramel Macchiato")
+                CafeMenuItem.builder().businessId(1L).branchId(1L).categoryName("Coffee").itemName("Iced Caramel Macchiato")
                         .description("Layered espresso, vanilla syrup, cold milk and caramel drizzle")
                         .price(new BigDecimal("195.00")).vegetarian(true).preparationTimeMins(4).available(true)
                         .image("https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=700&q=85").build(),
 
-                CafeMenuItem.builder().businessId(1L).categoryName("Tea").itemName("Masala Chai")
+                CafeMenuItem.builder().businessId(1L).branchId(1L).categoryName("Tea & Beverages").itemName("Masala Chai")
                         .description("Authentic Indian spiced milk tea brewed with cardamom & ginger")
                         .price(new BigDecimal("60.00")).vegetarian(true).preparationTimeMins(4).available(true)
                         .image("https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=700&q=85").build()

@@ -1,6 +1,7 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL, APP_STORAGE_KEYS, getServerUrl } from '../config/api';
+import { sanitizePayload } from '../utils/sanitizeEncoding';
 
 let memToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
@@ -166,7 +167,12 @@ apiClient.interceptors.request.use(
 );
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response && response.data) {
+      response.data = sanitizePayload(response.data);
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
     // Auto-recovery on 401 with synchronized mutex
@@ -201,11 +207,33 @@ apiClient.interceptors.response.use(
       }
     }
 
-    let message = error.response?.data?.message || error.message || 'API request failed';
+    const status = error.response?.status;
+    const data = error.response?.data;
+    let message = data?.message || error.message || 'API request failed';
+
+    if (status === 400) {
+      if (data?.fieldErrors && typeof data.fieldErrors === 'object') {
+        message = `Validation Error: ${Object.entries(data.fieldErrors).map(([k, v]) => `${k} (${v})`).join(', ')}`;
+      }
+    } else if (status === 402) {
+      message = data?.message || 'Payment or subscription required to proceed.';
+    } else if (status === 403) {
+      message = data?.message || 'Access denied: insufficient permissions to perform this action.';
+    } else if (status === 500) {
+      message = 'Internal server error. Please retry or contact technical support.';
+    } else if (status === 501) {
+      message = 'This operation is not implemented on the server.';
+    } else if (status === 503) {
+      message = 'Backend service is temporarily unavailable. Operating in offline/cached mode.';
+    }
+
     if (message === 'Network Error' || error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED') {
       message = 'Network connection unavailable. Operating in offline/cached mode.';
     }
-    return Promise.reject(new Error(message));
+    const enhancedError = new Error(message);
+    (enhancedError as any).status = status;
+    (enhancedError as any).response = error.response;
+    return Promise.reject(enhancedError);
   }
 );
 

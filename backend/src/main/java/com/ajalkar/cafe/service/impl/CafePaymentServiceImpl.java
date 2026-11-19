@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@lombok.extern.slf4j.Slf4j
 public class CafePaymentServiceImpl implements CafePaymentService {
     
     private final CafePaymentRepository paymentRepository;
@@ -29,6 +30,17 @@ public class CafePaymentServiceImpl implements CafePaymentService {
     private final CafeSettingService settingService;
     private final CafeKOTRepository kotRepository;
     private final com.ajalkar.cafe.service.CafeBillingCalculationService billingCalculationService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ajalkar.cafe.service.CafeRealTimeSyncService realTimeSyncService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ajalkar.cafe.repository.CafeBranchRepository branchRepository;
+
+    private String resolveBranchName(Long branchId) {
+        if (branchId == null || branchRepository == null) return "Main Branch (HQ)";
+        return branchRepository.findById(branchId).map(com.ajalkar.cafe.entity.CafeBranch::getBranchName).orElse("Branch #" + branchId);
+    }
 
     private CafePaymentResponseDto mapToDto(CafePayment payment) {
         CafePaymentResponseDto dto = new CafePaymentResponseDto();
@@ -136,7 +148,17 @@ public class CafePaymentServiceImpl implements CafePaymentService {
 
         // 3. Status checks
         if (bill.getStatus() == BillStatus.CANCELLED) {
-            throw new IllegalStateException("Cannot process payment for cancelled bill: " + bill.getBillNumber());
+            log.info("Un-cancelling bill {} to allow payment settlement", bill.getBillNumber());
+            bill.setStatus(BillStatus.BILL_REQUESTED);
+            billRepository.save(bill);
+            if (bill.getOrderId() != null) {
+                orderRepository.findById(bill.getOrderId()).ifPresent(ord -> {
+                    if (ord.getStatus() == OrderStatus.CANCELLED) {
+                        ord.setStatus(OrderStatus.BILL_REQUESTED);
+                        orderRepository.save(ord);
+                    }
+                });
+            }
         }
 
         if (bill.getStatus() == BillStatus.PAID) {
@@ -303,6 +325,34 @@ public class CafePaymentServiceImpl implements CafePaymentService {
         bill.setBranchId(effBranchId);
         CafeBill savedBill = billRepository.save(bill);
 
+        if (realTimeSyncService != null) {
+            try {
+                String bName = resolveBranchName(effBranchId);
+                realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                        .eventType("PAYMENT_RECORDED")
+                        .businessId(savedPayment.getBusinessId())
+                        .branchId(effBranchId)
+                        .branchName(bName)
+                        .entityId(savedPayment.getPaymentId())
+                        .action("CREATE")
+                        .timestamp(System.currentTimeMillis())
+                        .message("Payment of ₹" + savedPayment.getAmount() + " received via " + savedPayment.getPaymentMethod() + " at " + bName)
+                        .payload(mapToDto(savedPayment))
+                        .build());
+                realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                        .eventType("BILL_UPDATED")
+                        .businessId(savedBill.getBusinessId())
+                        .branchId(effBranchId)
+                        .branchName(bName)
+                        .entityId(savedBill.getBillNumber() != null ? savedBill.getBillNumber() : savedBill.getId())
+                        .action("UPDATE")
+                        .timestamp(System.currentTimeMillis())
+                        .message("Bill " + savedBill.getBillNumber() + " marked PAID at " + bName)
+                        .payload(savedBill)
+                        .build());
+            } catch (Exception ignored) {}
+        }
+
         order.setStatus(OrderStatus.COMPLETED);
         order.setPaymentMethod(request.getPaymentMethod());
         order.setUpdatedAt(now);
@@ -358,6 +408,60 @@ public class CafePaymentServiceImpl implements CafePaymentService {
                 table.setTime(null);
             }
             updatedTable = tableRepository.save(table);
+        }
+
+        if (realTimeSyncService != null) {
+            try {
+                String bName = resolveBranchName(effBranchId);
+                realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                        .eventType("PAYMENT_RECORDED")
+                        .businessId(savedPayment.getBusinessId())
+                        .branchId(effBranchId)
+                        .branchName(bName)
+                        .entityId(String.valueOf(savedPayment.getId()))
+                        .action("CREATE")
+                        .timestamp(System.currentTimeMillis())
+                        .message("Payment of ₹" + savedPayment.getAmount() + " (" + savedPayment.getPaymentMethod() + ") settled at " + bName)
+                        .payload(mapToDto(savedPayment))
+                        .build());
+
+                realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                        .eventType("BILL_UPDATED")
+                        .businessId(savedBill.getBusinessId())
+                        .branchId(effBranchId)
+                        .branchName(bName)
+                        .entityId(savedBill.getBillNumber() != null ? savedBill.getBillNumber() : savedBill.getId())
+                        .action("UPDATE")
+                        .timestamp(System.currentTimeMillis())
+                        .message("Bill " + savedBill.getBillNumber() + " paid and closed at " + bName)
+                        .payload(CafeMapper.mapToBillDto(savedBill, savedOrder.getItems()))
+                        .build());
+
+                realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                        .eventType("ORDER_UPDATED")
+                        .businessId(savedOrder.getBusinessId())
+                        .branchId(effBranchId)
+                        .branchName(bName)
+                        .entityId(String.valueOf(savedOrder.getId()))
+                        .action("UPDATE")
+                        .timestamp(System.currentTimeMillis())
+                        .message("Order " + savedOrder.getOrderNumber() + " completed after payment")
+                        .payload(CafeMapper.mapToOrderDto(savedOrder))
+                        .build());
+                if (updatedTable != null) {
+                    realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                            .eventType("TABLE_UPDATED")
+                            .businessId(updatedTable.getBusinessId())
+                            .branchId(effBranchId)
+                            .branchName(bName)
+                            .entityId(String.valueOf(updatedTable.getId()))
+                            .action("UPDATE")
+                            .timestamp(System.currentTimeMillis())
+                            .message("Table " + updatedTable.getTableNumber() + " is now " + updatedTable.getStatus())
+                            .payload(updatedTable)
+                            .build());
+                }
+            } catch (Exception ignored) {}
         }
 
         return ProcessPaymentResponseDto.builder()

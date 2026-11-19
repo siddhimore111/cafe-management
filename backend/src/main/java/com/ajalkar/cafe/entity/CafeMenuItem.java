@@ -23,6 +23,8 @@ public class CafeMenuItem {
     @Column(nullable = false)
     private Long businessId;
 
+    private Long branchId;
+
     @Column(nullable = false)
     private String categoryName;
 

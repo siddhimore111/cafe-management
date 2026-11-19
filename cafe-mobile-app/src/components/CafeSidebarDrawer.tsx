@@ -17,6 +17,7 @@ import { gsap } from 'gsap';
 import { useDrawer } from '../context/DrawerContext';
 import { useAuth } from '../context/AuthContext';
 import { navigate, getCurrentRouteName } from '../navigation/navigationRef';
+import { useCafeLanguage, CafeLanguage } from '../utils/useCafeLanguage';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const DRAWER_WIDTH = Math.min(Math.round(SCREEN_WIDTH * 0.82), 310);
@@ -47,7 +48,8 @@ interface NavItem {
 export const CafeSidebarDrawer: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { isOpen, closeDrawer } = useDrawer();
-  const { user, isOwner, logout } = useAuth();
+  const { user, isOwner, logout, selectedBranchName } = useAuth();
+  const { language, changeLanguage, tr } = useCafeLanguage();
 
   const [visible, setVisible] = useState(false);
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
@@ -138,10 +140,10 @@ export const CafeSidebarDrawer: React.FC = () => {
   const handleLogout = () => {
     closeDrawer();
     setTimeout(() => {
-      Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-        { text: 'Cancel', style: 'cancel' },
+      Alert.alert(tr('Sign Out'), tr('Are you sure you want to sign out?'), [
+        { text: tr('Cancel'), style: 'cancel' },
         {
-          text: 'Sign Out',
+          text: tr('Sign Out'),
           style: 'destructive',
           onPress: async () => {
             await logout();
@@ -153,12 +155,12 @@ export const CafeSidebarDrawer: React.FC = () => {
 
   const handlePurchaseInfo = () => {
     Alert.alert(
-      'Purchases & Orders',
+      tr('Purchases & Orders'),
       'Stock purchases & supplier invoices are managed in central ERP and synced automatically. You can review inventory consumption in Reports.',
       [
-        { text: 'Dismiss', style: 'cancel' },
+        { text: tr('Dismiss'), style: 'cancel' },
         {
-          text: 'Open Reports',
+          text: tr('Open Reports'),
           onPress: () => {
             setActiveItemId('reports');
             navigate('Reports');
@@ -172,62 +174,62 @@ export const CafeSidebarDrawer: React.FC = () => {
     () => [
       {
         id: 'dashboard',
-        label: 'Dashboard',
+        label: tr('Dashboard'),
         icon: 'grid',
         target: 'Dashboard',
         isTab: true,
       },
       {
         id: 'tables',
-        label: 'Tables',
+        label: tr('Tables'),
         icon: 'layout',
         target: 'Tables',
         isTab: true,
       },
       {
         id: 'pos',
-        label: 'Live POS',
+        label: tr('Live POS'),
         icon: 'shopping-bag',
         target: 'POS',
         isTab: true,
       },
       {
         id: 'menu',
-        label: 'Menu & Pricing',
+        label: tr('Menu & Pricing'),
         icon: 'coffee',
         target: 'MenuManagement',
         isTab: true,
       },
       {
         id: 'kitchen',
-        label: 'Kitchen / KOT',
+        label: tr('Kitchen / KOT'),
         icon: 'zap',
         target: 'Kitchen',
         isTab: true,
       },
       {
         id: 'payments',
-        label: 'Payments',
+        label: tr('Payments'),
         icon: 'credit-card',
         target: 'Payments',
         isTab: true,
       },
       {
         id: 'reports',
-        label: 'Reports & Analytics',
+        label: tr('Reports & Analytics'),
         icon: 'bar-chart-2',
         target: 'Reports',
         isTab: true,
       },
       {
         id: 'settings',
-        label: 'Settings',
+        label: tr('Settings'),
         icon: 'settings',
         target: 'Settings',
         isTab: true,
       },
     ],
-    []
+    [language, tr]
   );
 
   if (!visible && !isOpen) {
@@ -312,8 +314,8 @@ export const CafeSidebarDrawer: React.FC = () => {
                     <Feather name="award" size={17} color="#F59E0B" />
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.ownerAdminTitle}>Owner Admin Panel</Text>
-                    <Text style={styles.ownerAdminSubtitle}>Multi-Branch Central</Text>
+                    <Text style={styles.ownerAdminTitle}>{tr('Owner Admin Panel')}</Text>
+                    <Text style={styles.ownerAdminSubtitle}>{tr('Multi-Branch Central')}</Text>
                   </View>
                 </TouchableOpacity>
               </View>
@@ -321,7 +323,10 @@ export const CafeSidebarDrawer: React.FC = () => {
 
             {/* Section Header */}
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionHeaderText}>Branch Operations</Text>
+              <Text style={styles.sectionHeaderText}>{tr('Branch Operations')}</Text>
+              <Text style={{ fontSize: 11, color: THEME.accent, fontWeight: '700' }} numberOfLines={1}>
+                {selectedBranchName}
+              </Text>
             </View>
 
             <View style={styles.navGroup}>
@@ -350,15 +355,41 @@ export const CafeSidebarDrawer: React.FC = () => {
             </View>
           </View>
 
-          {/* Bottom Section: Plan Card -> Tagline -> Sign Out Button */}
+          {/* Bottom Section: Language -> Plan Card -> Tagline -> Sign Out Button */}
           <View style={styles.bottomSection}>
+            {/* Quick Language Selector */}
+            <View style={styles.languageSection}>
+              <View style={styles.languageHeader}>
+                <Feather name="globe" size={13} color={THEME.textSecondary} />
+                <Text style={styles.languageTitle}>{tr('Language')}</Text>
+              </View>
+              <View style={styles.languageToggleRow}>
+                {(['English', 'Hindi', 'Marathi'] as CafeLanguage[]).map((lang) => {
+                  const isSelected = language === lang;
+                  const label = lang === 'English' ? 'English' : lang === 'Hindi' ? 'हिन्दी' : 'मराठी';
+                  return (
+                    <TouchableOpacity
+                      key={lang}
+                      onPress={() => changeLanguage(lang)}
+                      style={[styles.langBtn, isSelected && styles.langBtnActive]}
+                      activeOpacity={0.75}
+                    >
+                      <Text style={[styles.langBtnText, isSelected && styles.langBtnTextActive]}>
+                        {label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
             {/* Bistro POS Pro Plan Card */}
             <View style={styles.planCard}>
               <View style={styles.planHeader}>
                 <Feather name="award" size={16} color={THEME.accent} />
-                <Text style={styles.planTitle}>Bistro POS Pro Plan</Text>
+                <Text style={styles.planTitle}>{tr('Bistro POS Pro Plan')}</Text>
               </View>
-              <Text style={styles.planValidity}>Valid Till : 31 Dec 2026</Text>
+              <Text style={styles.planValidity}>{tr('Valid Till')} : 31 Dec 2026</Text>
               <TouchableOpacity
                 style={styles.planUpgradeBtn}
                 activeOpacity={0.85}
@@ -366,14 +397,14 @@ export const CafeSidebarDrawer: React.FC = () => {
                   closeDrawer();
                   setTimeout(() => {
                     Alert.alert(
-                      'Bistro POS Pro Plan',
+                      tr('Bistro POS Pro Plan'),
                       'Your Enterprise license is fully active with unlimited KOT, tables, GST billing and cloud sync.',
                       [{ text: 'OK' }]
                     );
                   }, 200);
                 }}
               >
-                <Text style={styles.planUpgradeText}>Upgrade Plan</Text>
+                <Text style={styles.planUpgradeText}>{tr('Upgrade Plan')}</Text>
               </TouchableOpacity>
             </View>
 
@@ -383,7 +414,7 @@ export const CafeSidebarDrawer: React.FC = () => {
             <TouchableOpacity onPress={handleLogout} style={styles.signOutBtn} activeOpacity={0.75}>
               <Feather name="log-out" size={16} color="#FF8A80" />
               <Text style={styles.signOutText}>
-                Sign Out ({user?.username || 'admin'})
+                {tr('Sign Out')} ({user?.username || 'admin'})
               </Text>
             </TouchableOpacity>
           </View>
@@ -595,6 +626,52 @@ const styles = StyleSheet.create({
   },
   bottomSection: {
     paddingTop: 16,
+  },
+  languageSection: {
+    marginHorizontal: 12,
+    marginBottom: 12,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderWidth: 1,
+    borderColor: THEME.borderSubtle,
+  },
+  languageHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+  },
+  languageTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.textSecondary,
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
+  },
+  languageToggleRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  langBtn: {
+    flex: 1,
+    paddingVertical: 6,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  langBtnActive: {
+    backgroundColor: THEME.accent,
+  },
+  langBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: THEME.textSecondary,
+  },
+  langBtnTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
   planCard: {
     marginHorizontal: 12,

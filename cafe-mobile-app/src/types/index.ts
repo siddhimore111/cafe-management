@@ -63,6 +63,7 @@ export interface CafeTable {
 export interface CafeMenuItem {
   id: number;
   businessId: number;
+  branchId?: number | null;
   categoryName: string;
   itemName: string;
   description?: string | null;
@@ -141,6 +142,7 @@ export interface CafeKOT {
   tableNumber?: string | null;
   tableName?: string | null;
   customerName?: string | null;
+  notes?: string | null;
   specialInstructions?: string | null;
   orderType?: OrderType | null;
   status: KOTStatus;

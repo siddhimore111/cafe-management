@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { FONT_SIZES, RADIUS, TABLE_STATUS_COLOR } from '../theme/cafeTheme';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 interface BadgeProps {
   status: string;
@@ -8,6 +9,7 @@ interface BadgeProps {
 }
 
 export const CafeBadge: React.FC<BadgeProps> = ({ status, label }) => {
+  const { tr } = useCafeLanguage();
   const meta = TABLE_STATUS_COLOR[status] || {
     bg: '#FAF0E4',
     text: '#7B6252',
@@ -16,7 +18,7 @@ export const CafeBadge: React.FC<BadgeProps> = ({ status, label }) => {
 
   return (
     <View style={[styles.badge, { backgroundColor: meta.bg, borderColor: meta.border }]}>
-      <Text style={[styles.text, { color: meta.text }]}>{label || status}</Text>
+      <Text style={[styles.text, { color: meta.text }]}>{tr(label || status)}</Text>
     </View>
   );
 };

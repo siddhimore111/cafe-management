@@ -17,6 +17,7 @@ import { onboardingService, OnboardingPayload } from '../services/onboardingServ
 import { useAuth } from '../context/AuthContext';
 import { ThemedValidatedInput } from '../components/ThemedValidatedInput';
 import { isValidPhone, isValidEmail, isValidGstin } from '../utils/validation';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 export type IndustryCode = 'HOTEL' | 'MESS' | 'CAFE';
 
@@ -308,6 +309,7 @@ interface GetStartedScreenProps {
 
 export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateToLogin }) => {
   const { setSession } = useAuth();
+  const { language, setLanguage, tr } = useCafeLanguage();
   const [currentStep, setCurrentStep] = useState<number>(1);
 
   // Step 1: Industry
@@ -470,13 +472,37 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
             <Feather name="arrow-left" size={20} color={COLORS.primary} />
           </TouchableOpacity>
           <View>
-            <Text style={styles.headerTitle}>Get Started</Text>
+            <Text style={styles.headerTitle}>{tr('Get Started')}</Text>
           </View>
         </View>
 
-        <TouchableOpacity onPress={onNavigateToLogin} style={styles.signInBtn}>
-          <Text style={styles.signInText}>Sign In</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flexDirection: 'row', backgroundColor: '#F1F5F9', borderRadius: 8, padding: 2, borderWidth: 1, borderColor: '#E2E8F0' }}>
+            {(['English', 'Hindi', 'Marathi'] as const).map((l) => (
+              <TouchableOpacity
+                key={l}
+                onPress={() => setLanguage(l)}
+                style={{
+                  paddingHorizontal: 7,
+                  paddingVertical: 3,
+                  borderRadius: 6,
+                  backgroundColor: language === l ? '#FFFFFF' : 'transparent',
+                }}
+              >
+                <Text style={{
+                  fontSize: 11,
+                  fontWeight: language === l ? '700' : '500',
+                  color: language === l ? '#0F172A' : '#64748B',
+                }}>
+                  {l === 'English' ? 'EN' : l === 'Hindi' ? 'हिन्दी' : 'मराठी'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <TouchableOpacity onPress={onNavigateToLogin} style={styles.signInBtn}>
+            <Text style={styles.signInText}>{tr('Sign In')}</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Stepper Progress Bar */}
@@ -520,7 +546,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                     isDone && styles.stepTitleDone,
                   ]}
                 >
-                  {s.title}
+                  {tr(s.title)}
                 </Text>
               </TouchableOpacity>
               {idx < STEPS.length - 1 && (
@@ -553,9 +579,9 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                   <Feather name="grid" size={22} color={COLORS.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.stepHeading}>Choose Your Business</Text>
+                  <Text style={styles.stepHeading}>{tr("Choose your business type")}</Text>
                   <Text style={styles.stepSubheading}>
-                    Select the operational model that matches your venue
+                    {tr("Select the operational model that matches your venue")}
                   </Text>
                 </View>
               </View>
@@ -587,7 +613,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                         </View>
                         <View style={{ flex: 1, marginLeft: 12 }}>
                           <View style={styles.badgeRow}>
-                            <Text style={styles.optTitle}>{opt.name}</Text>
+                            <Text style={styles.optTitle}>{tr(opt.name)}</Text>
                             {opt.badge ? (
                               <View
                                 style={[
@@ -601,12 +627,12 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                                     { color: isSelected ? '#FFFFFF' : COLORS.textSecondary },
                                   ]}
                                 >
-                                  {opt.badge}
+                                  {tr(opt.badge)}
                                 </Text>
                               </View>
                             ) : null}
                           </View>
-                          <Text style={styles.optSubtitle}>{opt.subtitle}</Text>
+                          <Text style={styles.optSubtitle}>{tr(opt.subtitle)}</Text>
                         </View>
                         <View
                           style={[
@@ -630,7 +656,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                               size={13}
                               color={isSelected ? opt.themeColor : COLORS.textPlaceholder}
                             />
-                            <Text style={styles.featureText}>{feat}</Text>
+                            <Text style={styles.featureText}>{tr(feat)}</Text>
                           </View>
                         ))}
                       </View>
@@ -643,7 +669,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                 style={styles.primaryActionButton}
                 onPress={handleNextFromStep1}
               >
-                <Text style={styles.primaryActionText}>Continue to Business Setup</Text>
+                <Text style={styles.primaryActionText}>{tr("Next Step")}</Text>
                 <Feather name="arrow-right" size={18} color="#FFFFFF" />
               </TouchableOpacity>
             </GsapAnimatedItem>
@@ -659,16 +685,16 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                   <Feather name="file-text" size={22} color={COLORS.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.stepHeading}>Business Registration</Text>
+                  <Text style={styles.stepHeading}>{tr("Business Profile")}</Text>
                   <Text style={styles.stepSubheading}>
-                    Enter your cafe details and administrative credentials
+                    {tr("Enter credentials to access terminal")}
                   </Text>
                 </View>
               </View>
 
               {/* Form Inputs */}
               <ThemedValidatedInput
-                label="Cafe / Business Name *"
+                label={tr("Business Name") + " *"}
                 value={businessName}
                 onChangeText={setBusinessName}
                 placeholder="e.g. Ajalkar Boutique Cafe"
@@ -680,7 +706,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
               />
 
               <ThemedValidatedInput
-                label="Owner / Manager Full Name *"
+                label={tr("Owner Name") + " *"}
                 value={ownerName}
                 onChangeText={setOwnerName}
                 placeholder="e.g. Om More"
@@ -693,7 +719,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
 
               <View style={styles.formRow}>
                 <ThemedValidatedInput
-                  label="Mobile Number *"
+                  label={tr("Mobile Number") + " *"}
                   value={mobile}
                   onChangeText={(t) => setMobile(t.replace(/\D/g, '').slice(0, 10))}
                   placeholder="9876543210"
@@ -708,7 +734,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                 />
 
                 <ThemedValidatedInput
-                  label="Email Address *"
+                  label={tr("Email Address") + " *"}
                   value={email}
                   onChangeText={setEmail}
                   placeholder="cafe@ajalkar.com"
@@ -724,7 +750,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
               </View>
 
               <ThemedValidatedInput
-                label="Operating Address *"
+                label={tr("Address") + " *"}
                 value={address}
                 onChangeText={setAddress}
                 placeholder="Shop 12, Main Street, Near City Center"
@@ -737,7 +763,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
 
               <View style={styles.formRow}>
                 <ThemedValidatedInput
-                  label="City *"
+                  label={tr("City") + " *"}
                   value={city}
                   onChangeText={setCity}
                   placeholder="Pune"
@@ -750,7 +776,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                 />
 
                 <ThemedValidatedInput
-                  label="State *"
+                  label={tr("State") + " *"}
                   value={state}
                   onChangeText={setState}
                   placeholder="Maharashtra"
@@ -764,7 +790,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
               </View>
 
               <ThemedValidatedInput
-                label="GSTIN (Optional)"
+                label={tr("GSTIN") + " (" + tr("Optional") + ")"}
                 value={gstin}
                 onChangeText={(t) => setGstin(t.toUpperCase())}
                 placeholder="27AAAAA0000A1Z5"
@@ -778,7 +804,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
 
               {/* Password Setup */}
               <ThemedValidatedInput
-                label="Admin Password *"
+                label={tr("Password") + " *"}
                 value={adminPassword}
                 onChangeText={setAdminPassword}
                 placeholder="Create secure admin password"
@@ -820,7 +846,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
               )}
 
               <ThemedValidatedInput
-                label="Confirm Password *"
+                label={tr("Confirm Password") + " *"}
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 placeholder="Re-enter admin password"
@@ -848,14 +874,14 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                   onPress={() => setCurrentStep(1)}
                 >
                   <Feather name="arrow-left" size={16} color={COLORS.primary} />
-                  <Text style={styles.secondaryButtonText}>Back</Text>
+                  <Text style={styles.secondaryButtonText}>{tr("Back")}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   style={[styles.primaryActionButton, { flex: 1, marginLeft: 12 }]}
                   onPress={handleNextFromStep2}
                 >
-                  <Text style={styles.primaryActionText}>Continue to Plans</Text>
+                  <Text style={styles.primaryActionText}>{tr("Next Step")}</Text>
                   <Feather name="arrow-right" size={18} color="#FFFFFF" />
                 </TouchableOpacity>
               </View>
@@ -872,7 +898,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                   <Feather name="credit-card" size={22} color={COLORS.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.stepHeading}>Select Your Plan</Text>
+                  <Text style={styles.stepHeading}>{tr("Select Plan")}</Text>
                   <Text style={styles.stepSubheading}>
                     Flexible plans designed to grow with your business
                   </Text>
@@ -894,7 +920,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                       billingCycle === 'MONTHLY' && styles.toggleBtnTextActive,
                     ]}
                   >
-                    Monthly Billing
+                    {tr("Monthly")}
                   </Text>
                 </TouchableOpacity>
 
@@ -912,10 +938,10 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                         billingCycle === 'ANNUAL' && styles.toggleBtnTextActive,
                       ]}
                     >
-                      Annual Billing
+                      {tr("Annual")}
                     </Text>
                     <View style={styles.discountBadge}>
-                      <Text style={styles.discountBadgeText}>Save 20%</Text>
+                      <Text style={styles.discountBadgeText}>{tr("Save 20%")}</Text>
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -941,14 +967,14 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                     >
                       {plan.isPopular && (
                         <View style={styles.popularRibbon}>
-                          <Text style={styles.popularRibbonText}>MOST POPULAR</Text>
+                          <Text style={styles.popularRibbonText}>{tr("Popular")}</Text>
                         </View>
                       )}
 
                       <View style={styles.planCardHeader}>
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.planName}>{plan.name}</Text>
-                          <Text style={styles.planDesc}>{plan.description}</Text>
+                          <Text style={styles.planName}>{tr(plan.name)}</Text>
+                          <Text style={styles.planDesc}>{tr(plan.description)}</Text>
                         </View>
 
                         <View style={{ alignItems: 'flex-end', marginLeft: 10 }}>
@@ -970,7 +996,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                               size={14}
                               color={isSelected ? COLORS.primary : '#16A34A'}
                             />
-                            <Text style={styles.planFeatureText}>{feat}</Text>
+                            <Text style={styles.planFeatureText}>{tr(feat)}</Text>
                           </View>
                         ))}
                       </View>
@@ -993,7 +1019,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                             isSelected && { color: COLORS.primary, fontWeight: '800' },
                           ]}
                         >
-                          {isSelected ? 'Selected Plan' : 'Tap to Choose'}
+                          {isSelected ? tr("Selected Plan") : tr("Tap to Choose")}
                         </Text>
                       </View>
                     </TouchableOpacity>
@@ -1008,14 +1034,14 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                   onPress={() => setCurrentStep(2)}
                 >
                   <Feather name="arrow-left" size={16} color={COLORS.primary} />
-                  <Text style={styles.secondaryButtonText}>Back</Text>
+                  <Text style={styles.secondaryButtonText}>{tr("Back")}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   style={[styles.primaryActionButton, { flex: 1, marginLeft: 12 }]}
                   onPress={handleNextFromStep3}
                 >
-                  <Text style={styles.primaryActionText}>Review & Confirm</Text>
+                  <Text style={styles.primaryActionText}>{tr("Next Step")}</Text>
                   <Feather name="arrow-right" size={18} color="#FFFFFF" />
                 </TouchableOpacity>
               </View>
@@ -1032,7 +1058,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                   <Feather name="check-circle" size={24} color="#166534" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.stepHeading}>Review & Activate Terminal</Text>
+                  <Text style={styles.stepHeading}>{tr("Review & Activate Terminal")}</Text>
                   <Text style={styles.stepSubheading}>
                     Verify setup configuration before deploying your cafe
                   </Text>
@@ -1055,7 +1081,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                   </View>
                   <View style={styles.verifiedBadge}>
                     <Feather name="shield" size={12} color="#16A34A" />
-                    <Text style={styles.verifiedText}>Ready to Launch</Text>
+                    <Text style={styles.verifiedText}>{tr("Ready to Launch")}</Text>
                   </View>
                 </View>
 
@@ -1064,22 +1090,22 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                 {/* Key-Value Details */}
                 <View style={styles.summaryGrid}>
                   <View style={styles.summaryCol}>
-                    <Text style={styles.summaryColLabel}>Owner / In-Charge</Text>
+                    <Text style={styles.summaryColLabel}>{tr("Owner Name")}</Text>
                     <Text style={styles.summaryColVal}>{ownerName || 'Manager'}</Text>
                   </View>
                   <View style={styles.summaryCol}>
-                    <Text style={styles.summaryColLabel}>Contact Number</Text>
+                    <Text style={styles.summaryColLabel}>{tr("Mobile Number")}</Text>
                     <Text style={styles.summaryColVal}>+91 {mobile}</Text>
                   </View>
                 </View>
 
                 <View style={[styles.summaryGrid, { marginTop: 10 }]}>
                   <View style={styles.summaryCol}>
-                    <Text style={styles.summaryColLabel}>Email Address</Text>
+                    <Text style={styles.summaryColLabel}>{tr("Email Address")}</Text>
                     <Text style={styles.summaryColVal}>{email}</Text>
                   </View>
                   <View style={styles.summaryCol}>
-                    <Text style={styles.summaryColLabel}>GSTIN Tax ID</Text>
+                    <Text style={styles.summaryColLabel}>{tr("GSTIN")}</Text>
                     <Text style={styles.summaryColVal}>
                       {gstin ? gstin : 'Unregistered (Regular Composition)'}
                     </Text>
@@ -1091,8 +1117,8 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                 {/* Plan Summary */}
                 <View style={styles.planSummaryRow}>
                   <View>
-                    <Text style={styles.planSummaryLabel}>Subscribed Tier</Text>
-                    <Text style={styles.planSummaryName}>{currentPlan.name}</Text>
+                    <Text style={styles.planSummaryLabel}>{tr("Subscribed Tier")}</Text>
+                    <Text style={styles.planSummaryName}>{tr(currentPlan.name)}</Text>
                     <Text style={styles.planSummaryCycle}>
                       Billing: {billingCycle === 'ANNUAL' ? 'Annual (20% Off)' : 'Monthly Standard'}
                     </Text>
@@ -1116,7 +1142,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                   disabled={submitting}
                 >
                   <Feather name="arrow-left" size={16} color={COLORS.primary} />
-                  <Text style={styles.secondaryButtonText}>Back</Text>
+                  <Text style={styles.secondaryButtonText}>{tr("Back")}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -1132,7 +1158,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
                     <>
-                      <Text style={styles.primaryActionText}>Setup Cafe & Launch</Text>
+                      <Text style={styles.primaryActionText}>{tr("Complete Registration")}</Text>
                       <Feather name="zap" size={18} color="#FFFFFF" />
                     </>
                   )}

@@ -20,6 +20,7 @@ import { LinearGradient } from 'expo-linear-gradient';
  import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
  import { useAuth } from '../context/AuthContext';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
  import { branchService } from '../services/cafeApi';
 import { CafeBranch, CreateBranchRequest } from '../types';
  
@@ -189,7 +190,8 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { width: windowWidth } = useWindowDimensions();
-  const { user, isOwner, businessId, selectedBranchId, setSelectedBranchId } = useAuth();
+  const { user, isOwner, businessId, selectedBranchId, setSelectedBranchId, switchBranch } = useAuth();
+  const { language, tr } = useCafeLanguage();
 
   useEffect(() => {
     if (user && !isOwner) {
@@ -700,7 +702,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Feather name="arrow-left" size={17} color="#0F172A" />
-          <Text style={styles.backNavText}>Back</Text>
+          <Text style={styles.backNavText}>{tr('Back')}</Text>
         </TouchableOpacity>
       ) : (
         <View />
@@ -734,43 +736,54 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
               <Feather name="git-branch" size={19} color={ACCENT_COLOR} />
              </View>
             <View style={styles.ownerTitleTexts}>
-              <Text style={styles.ownerHeading}>Branch Management</Text>
+              <Text style={styles.ownerHeading}>{tr('Branch Management')}</Text>
               <Text style={styles.ownerSubheading} numberOfLines={1}>
-                Manage cafe outlets & branches
+                {tr('Manage cafe outlets & branches')}
                </Text>
              </View>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => {
-              setErrorMsg('');
-              setShowPassword(false);
-              setForm({
-                branchName: '',
-                branchCode: '',
-                address: '',
-                city: 'Pune',
-                state: 'Maharashtra',
-                phone: '',
-                managerName: '',
-                adminUsername: '',
-                adminPassword: '',
-              });
-              setIsModalOpen(true);
-            }}
-            style={styles.addBtnContainer}
-          >
-            <LinearGradient
-              colors={['#D97706', '#92400E']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.addBtnGradient}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => loadBranches(false)}
+              style={styles.refreshIconBtn}
+              accessibilityLabel="Refresh Branches"
             >
-              <Feather name="plus" size={14} color="#FFFFFF" />
-              <Text style={styles.addBtnText}>Add Branch</Text>
-            </LinearGradient>
-          </TouchableOpacity>
+              <Feather name="refresh-cw" size={15} color={ACCENT_COLOR} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                setErrorMsg('');
+                setShowPassword(false);
+                setForm({
+                  branchName: '',
+                  branchCode: '',
+                  address: '',
+                  city: 'Pune',
+                  state: 'Maharashtra',
+                  phone: '',
+                  managerName: '',
+                  adminUsername: '',
+                  adminPassword: '',
+                });
+                setIsModalOpen(true);
+              }}
+              style={styles.addBtnContainer}
+            >
+              <LinearGradient
+                colors={['#D97706', '#92400E']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.addBtnGradient}
+              >
+                <Feather name="plus" size={14} color="#FFFFFF" />
+                <Text style={styles.addBtnText}>{tr('Add Branch')}</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -779,7 +792,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
           <Feather name="search" size={17} color="#94A3B8" />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search branches by outlet, code, city..."
+            placeholder={tr("Search branches by outlet, code, city...")}
             placeholderTextColor="#94A3B8"
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -801,11 +814,11 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
           {/* Panel Header */}
           <View style={styles.ownerPanelHeader}>
             <Text style={styles.ownerPanelTitle}>
-              Active Cafe Outlets ({filteredBranches.length})
+              {tr('Active Branches')} ({filteredBranches.length})
             </Text>
  
             <View style={styles.headerRightGroup}>
-              <Text style={styles.realtimeText}>Real-time Status</Text>
+              <Text style={styles.realtimeText}>{tr('Real-time Status')}</Text>
              </View>
            </View>
  
@@ -904,6 +917,37 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
                         </Text>
                       </TouchableOpacity>
                     </View>
+
+                    {/* Active Outlet / Switch Outlet Button */}
+                    <TouchableOpacity
+                      onPress={() => {
+                        if (!isActive) {
+                          Alert.alert('Branch Inactive', 'This branch is currently deactivated.');
+                          return;
+                        }
+                        switchBranch(b.id);
+                        navigation.navigate('MainTabs', { screen: 'POS' });
+                      }}
+                      style={[
+                        styles.cardSwitchBtn,
+                        isSelected ? styles.cardSwitchBtnActive : styles.cardSwitchBtnInactive,
+                      ]}
+                      activeOpacity={0.8}
+                    >
+                      <Feather
+                        name={isSelected ? 'check-circle' : 'external-link'}
+                        size={14}
+                        color={isSelected ? '#059669' : '#C18553'}
+                      />
+                      <Text
+                        style={[
+                          styles.cardSwitchBtnText,
+                          isSelected ? styles.cardSwitchBtnTextActive : styles.cardSwitchBtnTextInactive,
+                        ]}
+                      >
+                        {isSelected ? '✓ Active POS Terminal (Current)' : '⚡ Switch to this Branch & Open POS'}
+                      </Text>
+                    </TouchableOpacity>
 
                     {/* Dedicated Actions Row (Full Width, Balanced Flex, Never Overflows) */}
                     <View style={styles.cardActionsRow}>
@@ -1814,6 +1858,16 @@ const styles = StyleSheet.create({
     marginTop: 3,
     lineHeight: 17,
    },
+  refreshIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 8,
+    backgroundColor: '#FAF5EE',
+    borderWidth: 1,
+    borderColor: '#E8CFB8',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   addBtnContainer: {
     alignSelf: 'flex-start',
     borderRadius: 8,
@@ -2320,6 +2374,36 @@ const styles = StyleSheet.create({
   cardCopyBtnTextCopied: {
     color: '#059669',
     fontWeight: '700',
+  },
+  cardSwitchBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    marginTop: 8,
+    marginBottom: 4,
+    borderWidth: 1,
+  },
+  cardSwitchBtnActive: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
+  },
+  cardSwitchBtnInactive: {
+    backgroundColor: '#FAF0E4',
+    borderColor: '#E8CFB8',
+  },
+  cardSwitchBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  cardSwitchBtnTextActive: {
+    color: '#059669',
+  },
+  cardSwitchBtnTextInactive: {
+    color: '#C18553',
   },
   cardActionsRow: {
     flexDirection: 'row',

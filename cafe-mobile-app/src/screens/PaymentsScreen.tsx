@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import {
 import * as Print from 'expo-print';
 import { useAuth } from '../context/AuthContext';
 import { billService, settingsService, tableService, orderService, paymentService, addSettingsChangeListener } from '../services/cafeApi';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeBill, CafeSettingsConfig, CafeTable, CafeOrder } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { toast } from '../services/cafeToastService';
@@ -27,6 +28,7 @@ import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable, GsapPulse } from '.
 import { SettleBillModal } from '../components/SettleBillModal';
 import { ThermalReceiptModal } from '../components/ThermalReceiptModal';
 import { PaymentsSkeleton } from '../components/CafeSkeleton';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 export type DateFilter = 'Today' | 'Week' | 'Month' | 'Custom Range';
 
@@ -40,6 +42,7 @@ const DATE_FILTER_OPTIONS: { key: DateFilter; label: string; subtitle: string; i
 export const PaymentsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { businessId, token, user, selectedBranchId } = useAuth();
+  const { language, tr, t, tDb } = useCafeLanguage();
   const effectiveBranchId = useMemo(() => {
     if (user?.branchId != null) return Number(user.branchId);
     if (selectedBranchId != null) return Number(selectedBranchId);
@@ -113,90 +116,142 @@ export const PaymentsScreen: React.FC = () => {
         (t: CafeTable) => t.status === 'OCCUPIED' || t.status === 'BILLING'
       );
 
+      const invPrefix = settingsData?.invoicePrefix || settings?.invoicePrefix || 'INV';
       const syntheticBills: CafeBill[] = [];
 
       // 1. Process occupied tables so their bills always appear in pending
       for (const t of occupiedTables) {
+        // Auto-reconcile check: if this table's order or bill is ALREADY settled/paid, free the table and skip!
+        const isSettledInBills = existingBills.some(
+          (b) =>
+            b.status === 'PAID' &&
+            ((t.currentOrderNumber && b.orderNumber && b.orderNumber.trim().toUpperCase() === t.currentOrderNumber.trim().toUpperCase()) ||
+              (t.currentOrderId && String(b.orderId) === String(t.currentOrderId)) ||
+              (b.tableNumber && b.tableNumber.trim().toUpperCase() === t.tableNumber.trim().toUpperCase()))
+        );
+
+        const isCompletedInOrders = (ordersData || []).some(
+          (o: CafeOrder) =>
+            (o.status === 'COMPLETED' || o.status === 'PAID' || o.status === 'CANCELLED') &&
+            ((t.currentOrderNumber && o.orderNumber && o.orderNumber.trim().toUpperCase() === t.currentOrderNumber.trim().toUpperCase()) ||
+              (t.currentOrderId && String(o.id) === String(t.currentOrderId)))
+        );
+
+        if (isSettledInBills || isCompletedInOrders) {
+          tableService.freeTable(t.id).catch(() => null);
+          continue;
+        }
+
         // Find matching active order for this table
         const matchingOrder = activeOrders.find(
           (o) =>
-            (t.currentOrderId && o.id === t.currentOrderId) ||
-            (t.currentOrderNumber && o.orderNumber?.toUpperCase() === t.currentOrderNumber.toUpperCase()) ||
-            (o.tableId && o.tableId === t.id) ||
-            (o.tableNumber && o.tableNumber.toUpperCase() === t.tableNumber.toUpperCase())
+            (t.currentOrderId && String(o.id) === String(t.currentOrderId)) ||
+            (t.currentOrderNumber && o.orderNumber && o.orderNumber.trim().toUpperCase() === t.currentOrderNumber.trim().toUpperCase()) ||
+            (o.tableId && String(o.tableId) === String(t.id)) ||
+            (o.tableNumber && o.tableNumber.trim().toUpperCase() === t.tableNumber.trim().toUpperCase())
         );
 
         if (matchingOrder) {
           const existing = existingBills.find(
             (b) =>
               String(b.orderId) === String(matchingOrder.id) ||
-              b.orderNumber?.toUpperCase() === matchingOrder.orderNumber?.toUpperCase()
+              (b.orderNumber && matchingOrder.orderNumber && b.orderNumber.trim().toUpperCase() === matchingOrder.orderNumber.trim().toUpperCase()) ||
+              (matchingOrder.billId && (String(b.id) === String(matchingOrder.billId) || b.billNumber === matchingOrder.billId))
+          );
+
+          if (existing) {
+            if (!existing.tableNumber) existing.tableNumber = t.tableNumber;
+            // If existing bill has 0 grandTotal, recalculate from items
+            if ((existing.grandTotal || 0) <= 0) {
+              const itemSum = (matchingOrder.items || existing.items || []).reduce(
+                (acc, it) => acc + (Number(it.unitPrice || it.totalPrice || (it as any).price || 0) * (Number(it.quantity) || 1)),
+                0
+              );
+              if (itemSum > 0) {
+                const taxRate = settingsData?.taxRate || settings?.taxRate || 5;
+                existing.subtotal = itemSum;
+                existing.taxableAmount = itemSum;
+                existing.gstRate = taxRate;
+                existing.gstAmount = Number(((itemSum * taxRate) / 100).toFixed(2));
+                existing.grandTotal = Number((existing.subtotal + existing.gstAmount).toFixed(2));
+              }
+            }
+          } else {
+            const itemSum = Array.isArray(matchingOrder.items) && matchingOrder.items.length > 0
+              ? matchingOrder.items.reduce(
+                  (acc, it) => acc + (Number(it.unitPrice || it.totalPrice || (it as any).price || 0) * (Number(it.quantity) || 1)),
+                  0
+                )
+              : 0;
+            const subtotal = matchingOrder.subtotal || itemSum || matchingOrder.totalAmount || 0;
+            const taxRate = settingsData?.taxRate || settings?.taxRate || 5;
+            const gstAmount = matchingOrder.taxAmount || Number(((subtotal * taxRate) / 100).toFixed(2));
+            const grandTotal = matchingOrder.totalAmount && matchingOrder.totalAmount > 0
+              ? matchingOrder.totalAmount
+              : Number((subtotal + gstAmount).toFixed(2));
+
+            // CRITICAL: A pending bill must have an actual amount! Never create a pending bill of 0!
+            if (grandTotal > 0) {
+              const resolvedBillNumber = matchingOrder.billId || `${invPrefix}-${matchingOrder.orderNumber ? matchingOrder.orderNumber.replace(/^ORD-/, '') : matchingOrder.id}`;
+
+              syntheticBills.push({
+                id: matchingOrder.billId || `pending_order_${matchingOrder.id}`,
+                businessId,
+                billNumber: resolvedBillNumber,
+                orderId: matchingOrder.id,
+                orderNumber: matchingOrder.orderNumber || `ORD-${matchingOrder.id}`,
+                tableId: t.id,
+                tableNumber: t.tableNumber,
+                orderType: matchingOrder.orderType || 'DINE_IN',
+                customerName: matchingOrder.customerName,
+                customerPhone: matchingOrder.customerPhone,
+                subtotal,
+                taxableAmount: subtotal,
+                gstRate: taxRate,
+                gstAmount,
+                serviceChargeRate: 0,
+                serviceChargeAmount: 0,
+                discountAmount: matchingOrder.discountAmount || 0,
+                roundOff: 0,
+                grandTotal,
+                status: 'PENDING',
+                createdAt: matchingOrder.createdAt || new Date().toISOString(),
+                items: matchingOrder.items || [],
+              });
+              billOrderIdSet.add(String(matchingOrder.id));
+            }
+          }
+        } else {
+          // Table marked occupied/billing without separate active order record in activeOrders
+          const existing = existingBills.find(
+            (b) =>
+              b.status !== 'PAID' &&
+              ((b.tableNumber && b.tableNumber.trim().toUpperCase() === t.tableNumber.trim().toUpperCase()) ||
+                (t.currentOrderId && String(b.orderId) === String(t.currentOrderId)) ||
+                (t.currentOrderNumber && b.orderNumber && b.orderNumber.trim().toUpperCase() === t.currentOrderNumber.trim().toUpperCase()))
           );
 
           if (existing) {
             if (!existing.tableNumber) existing.tableNumber = t.tableNumber;
           } else {
-            const subtotal = matchingOrder.subtotal || matchingOrder.totalAmount || 0;
-            const gstAmount = matchingOrder.taxAmount || Number((subtotal * 0.05).toFixed(2));
-            const grandTotal = matchingOrder.totalAmount || Number((subtotal + gstAmount).toFixed(2));
+            // Check if there is an order record anywhere in ordersData (even if status was completed/paid/cancelled)
+            const anyOrder = (ordersData || []).find(
+              (o: CafeOrder) =>
+                (t.currentOrderId && String(o.id) === String(t.currentOrderId)) ||
+                (t.currentOrderNumber && o.orderNumber && o.orderNumber.trim().toUpperCase() === t.currentOrderNumber.trim().toUpperCase()) ||
+                (o.tableId && String(o.tableId) === String(t.id)) ||
+                (o.tableNumber && o.tableNumber.trim().toUpperCase() === t.tableNumber.trim().toUpperCase())
+            );
 
-            syntheticBills.push({
-              id: `pending_order_${matchingOrder.id}`,
-              businessId,
-              billNumber: `BILL-${matchingOrder.orderNumber || t.tableNumber}`,
-              orderId: matchingOrder.id,
-              orderNumber: matchingOrder.orderNumber || `ORD-${matchingOrder.id}`,
-              tableId: t.id,
-              tableNumber: t.tableNumber,
-              orderType: matchingOrder.orderType || 'DINE_IN',
-              customerName: matchingOrder.customerName,
-              customerPhone: matchingOrder.customerPhone,
-              subtotal,
-              taxableAmount: subtotal,
-              gstRate: 5,
-              gstAmount,
-              serviceChargeRate: 0,
-              serviceChargeAmount: 0,
-              discountAmount: matchingOrder.discountAmount || 0,
-              roundOff: 0,
-              grandTotal,
-              status: 'PENDING',
-              createdAt: matchingOrder.createdAt || new Date().toISOString(),
-              items: matchingOrder.items || [],
-            });
-            billOrderIdSet.add(String(matchingOrder.id));
-          }
-        } else {
-          // Table marked occupied without order record
-          const existing = existingBills.find(
-            (b) =>
-              b.tableNumber?.toUpperCase() === t.tableNumber.toUpperCase() &&
-              b.status !== 'PAID'
-          );
-
-          if (!existing) {
-            syntheticBills.push({
-              id: `pending_table_${t.id}`,
-              businessId,
-              billNumber: `BILL-TBL-${t.tableNumber}`,
-              orderId: t.currentOrderId || t.id,
-              orderNumber: t.currentOrderNumber || `TBL-${t.tableNumber}`,
-              tableId: t.id,
-              tableNumber: t.tableNumber,
-              orderType: 'DINE_IN',
-              subtotal: 0,
-              taxableAmount: 0,
-              gstRate: 5,
-              gstAmount: 0,
-              serviceChargeRate: 0,
-              serviceChargeAmount: 0,
-              discountAmount: 0,
-              roundOff: 0,
-              grandTotal: 0,
-              status: 'PENDING',
-              createdAt: new Date().toISOString(),
-              items: [],
-            });
+            if (!anyOrder || anyOrder.status === 'COMPLETED' || anyOrder.status === 'PAID' || anyOrder.status === 'CANCELLED') {
+              // The table was left as OCCUPIED or BILLING without any active open order. Auto-free it!
+              tableService.freeTable(t.id).catch(() => null);
+              if (t.tableNumber) {
+                tableService.freeTableByNumber(t.tableNumber, businessId).catch(() => null);
+              }
+            }
+            // NEVER generate a synthetic bill with grandTotal = 0!
+            // If there is no active order with items, there is NO pending bill.
           }
         }
       }
@@ -204,38 +259,52 @@ export const PaymentsScreen: React.FC = () => {
       // 2. Also check any other active takeaway/delivery orders without bills
       for (const ord of activeOrders) {
         if (!billOrderIdSet.has(String(ord.id)) && (!ord.orderNumber || !billOrderNumSet.has(ord.orderNumber.toUpperCase()))) {
-          const subtotal = ord.subtotal || ord.totalAmount || 0;
-          const gstAmount = ord.taxAmount || Number((subtotal * 0.05).toFixed(2));
-          const grandTotal = ord.totalAmount || Number((subtotal + gstAmount).toFixed(2));
+          const itemSum = Array.isArray(ord.items) && ord.items.length > 0
+            ? ord.items.reduce(
+                (acc, it) => acc + (Number(it.unitPrice || it.totalPrice || (it as any).price || 0) * (Number(it.quantity) || 1)),
+                0
+              )
+            : 0;
+          const subtotal = ord.subtotal || itemSum || ord.totalAmount || 0;
+          const taxRate = settingsData?.taxRate || settings?.taxRate || 5;
+          const gstAmount = ord.taxAmount || Number(((subtotal * taxRate) / 100).toFixed(2));
+          const grandTotal = ord.totalAmount && ord.totalAmount > 0
+            ? ord.totalAmount
+            : Number((subtotal + gstAmount).toFixed(2));
 
-          syntheticBills.push({
-            id: `pending_order_${ord.id}`,
-            businessId,
-            billNumber: `BILL-${ord.orderNumber || ord.id}`,
-            orderId: ord.id,
-            orderNumber: ord.orderNumber || `ORD-${ord.id}`,
-            tableId: ord.tableId || null,
-            tableNumber: ord.tableNumber || undefined,
-            orderType: ord.orderType || 'TAKEAWAY',
-            customerName: ord.customerName,
-            customerPhone: ord.customerPhone,
-            subtotal,
-            taxableAmount: subtotal,
-            gstRate: 5,
-            gstAmount,
-            serviceChargeRate: 0,
-            serviceChargeAmount: 0,
-            discountAmount: ord.discountAmount || 0,
-            roundOff: 0,
-            grandTotal,
-            status: 'PENDING',
-            createdAt: ord.createdAt || new Date().toISOString(),
-            items: ord.items || [],
-          });
+          // Only create pending bill if grandTotal > 0
+          if (grandTotal > 0) {
+            const resolvedBillNumber = ord.billId || `${invPrefix}-${ord.orderNumber ? ord.orderNumber.replace(/^ORD-/, '') : ord.id}`;
+
+            syntheticBills.push({
+              id: ord.billId || `pending_order_${ord.id}`,
+              businessId,
+              billNumber: resolvedBillNumber,
+              orderId: ord.id,
+              orderNumber: ord.orderNumber || `ORD-${ord.id}`,
+              tableId: ord.tableId || null,
+              tableNumber: ord.tableNumber || undefined,
+              orderType: ord.orderType || 'TAKEAWAY',
+              customerName: ord.customerName,
+              customerPhone: ord.customerPhone,
+              subtotal,
+              taxableAmount: subtotal,
+              gstRate: taxRate,
+              gstAmount,
+              serviceChargeRate: 0,
+              serviceChargeAmount: 0,
+              discountAmount: ord.discountAmount || 0,
+              roundOff: 0,
+              grandTotal,
+              status: 'PENDING',
+              createdAt: ord.createdAt || new Date().toISOString(),
+              items: ord.items || [],
+            });
+          }
         }
       }
 
-      const combinedBills = [...syntheticBills, ...existingBills];
+      const combinedBills = [...existingBills, ...syntheticBills];
 
       // DEDUPLICATION: Prevent duplicate payment receipt entries
       // For pending Dine-In bills on tables: keep only the latest/consolidated active bill per table
@@ -280,11 +349,19 @@ export const PaymentsScreen: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [businessId]);
+  }, [businessId, effectiveBranchId]);
+
+  useRealTimeSync(
+    ['BILL_CREATED', 'BILL_UPDATED', 'ORDER_CREATED', 'ORDER_UPDATED', 'PAYMENT_RECORDED', 'TABLE_UPDATED', 'BRANCH_UPDATED'],
+    () => {
+      loadData();
+    },
+    [loadData]
+  );
 
   useEffect(() => {
     loadData();
-    const interval = setInterval(loadData, 10000);
+    const interval = setInterval(loadData, 3500);
     return () => clearInterval(interval);
   }, [loadData, token]);
 
@@ -348,18 +425,28 @@ export const PaymentsScreen: React.FC = () => {
   }, [dateFilter, customStartDate, customEndDate]);
 
   const isDateInRange = useCallback(
-    (dateStr?: string | null): boolean => {
+    (dateStr?: string | null, isPending = false): boolean => {
+      // Pending / Unpaid bills MUST ALWAYS be visible on Today / Pending views so cashier can collect payment!
+      if (isPending && (dateFilter === 'Today' || filterStatus === 'PENDING')) {
+        return true;
+      }
       if (!dateStr) return true;
       const t = new Date(dateStr).getTime();
       if (isNaN(t)) return true;
       return t >= filterRange.start && t <= filterRange.end;
     },
-    [filterRange]
+    [dateFilter, filterStatus, filterRange]
   );
 
   const dateFilteredBills = useMemo(() => {
-    return bills.filter((b) => isDateInRange(b.createdAt));
-  }, [bills, isDateInRange]);
+    return bills.filter((b) => {
+      const isPending = b.status !== 'PAID';
+      if (isPending && (dateFilter === 'Today' || filterStatus === 'PENDING')) {
+        return true;
+      }
+      return isDateInRange(b.createdAt, isPending);
+    });
+  }, [bills, dateFilter, filterStatus, isDateInRange]);
 
   // KPI Calculations based on active date range
   const metrics = useMemo(() => {
@@ -371,11 +458,14 @@ export const PaymentsScreen: React.FC = () => {
     const upiTotal = paidBills
       .filter((b) => b.paymentMethod?.toUpperCase().includes('UPI') || b.paymentMethod?.toUpperCase().includes('QR'))
       .reduce((acc, b) => acc + (b.grandTotal || 0), 0);
-    const pendingCount = dateFilteredBills.filter((b) => b.status !== 'PAID').length;
+    const allPendingBills = bills.filter((b) => b.status !== 'PAID' && (b.grandTotal || 0) > 0);
+    const pendingCount = (dateFilter === 'Today' || filterStatus === 'PENDING')
+      ? allPendingBills.length
+      : dateFilteredBills.filter((b) => b.status !== 'PAID' && (b.grandTotal || 0) > 0).length;
     const paidCount = paidBills.length;
 
     return { totalCollected, cashTotal, upiTotal, pendingCount, paidCount };
-  }, [dateFilteredBills]);
+  }, [bills, dateFilteredBills, dateFilter, filterStatus]);
 
   // Auto-default: Fix pending bills as default if pending bills exist; if not pending then open all bills
   useEffect(() => {
@@ -397,6 +487,10 @@ export const PaymentsScreen: React.FC = () => {
   const filteredBills = useMemo(() => {
     return dateFilteredBills.filter((b) => {
       const isPaid = b.status === 'PAID';
+      // In PENDING filter: only show pending bills that have a real pending amount (> 0)
+      if (filterStatus === 'PENDING' && (isPaid || (b.grandTotal || 0) <= 0)) {
+        return false;
+      }
       const matchStatus =
         filterStatus === 'ALL' ||
         (filterStatus === 'PAID' && isPaid) ||
@@ -470,7 +564,7 @@ export const PaymentsScreen: React.FC = () => {
         return `
           <tr style="border-bottom: 1px solid #E2E8F0;">
             <td style="padding: 8px 6px; font-size: 11px; text-align: center;">${idx + 1}</td>
-            <td style="padding: 8px 6px; font-size: 11px; font-weight: 700; color: #1E293B;">${b.billNumber || `BILL-${b.id}`}</td>
+            <td style="padding: 8px 6px; font-size: 11px; font-weight: 700; color: #1E293B;">${b.billNumber || b.id || `INV-${idx + 1}`}</td>
             <td style="padding: 8px 6px; font-size: 11px; color: #475569;">${orderInfo}</td>
             <td style="padding: 8px 6px; font-size: 11px; color: #475569;">${tableOrType}</td>
             <td style="padding: 8px 6px; font-size: 11px; color: #64748B;">${dateStr} ${timeStr}</td>
@@ -480,7 +574,7 @@ export const PaymentsScreen: React.FC = () => {
                 ${isPaid ? 'PAID' : 'PENDING'}
               </span>
             </td>
-            <td style="padding: 8px 6px; font-size: 11px; font-weight: 800; text-align: right; color: #0F172A;">â‚¹${Math.round(b.grandTotal || 0).toLocaleString()}</td>
+            <td style="padding: 8px 6px; font-size: 11px; font-weight: 800; text-align: right; color: #0F172A;">₹${Math.round(b.grandTotal || 0).toLocaleString()}</td>
           </tr>
         `;
       })
@@ -514,7 +608,7 @@ export const PaymentsScreen: React.FC = () => {
       <body>
         <div class="header">
           <h1 class="cafe-title">${cafeName}</h1>
-          <div class="cafe-sub">${address ? address + ' â€¢ ' : ''}${phone ? 'Phone: ' + phone : ''}</div>
+          <div class="cafe-sub">${address ? address + ' • ' : ''}${phone ? 'Phone: ' + phone : ''}</div>
           ${gstin ? `<div class="cafe-sub"><strong>GSTIN:</strong> ${gstin}</div>` : ''}
           <div style="font-size: 13px; font-weight: 700; color: #1E293B; margin-top: 8px;">PAYMENT RECORDS REPORT</div>
         </div>
@@ -528,15 +622,15 @@ export const PaymentsScreen: React.FC = () => {
         <div class="summary-grid">
           <div class="summary-card">
             <div class="summary-lbl">Collected</div>
-            <div class="summary-val" style="color: #166534;">â‚¹${Math.round(metrics.totalCollected).toLocaleString()}</div>
+            <div class="summary-val" style="color: #166534;">₹${Math.round(metrics.totalCollected).toLocaleString()}</div>
           </div>
           <div class="summary-card">
             <div class="summary-lbl">Cash Total</div>
-            <div class="summary-val">â‚¹${Math.round(metrics.cashTotal).toLocaleString()}</div>
+            <div class="summary-val">₹${Math.round(metrics.cashTotal).toLocaleString()}</div>
           </div>
           <div class="summary-card">
             <div class="summary-lbl">UPI Total</div>
-            <div class="summary-val">â‚¹${Math.round(metrics.upiTotal).toLocaleString()}</div>
+            <div class="summary-val">₹${Math.round(metrics.upiTotal).toLocaleString()}</div>
           </div>
           <div class="summary-card">
             <div class="summary-lbl">Pending Bills</div>
@@ -567,13 +661,13 @@ export const PaymentsScreen: React.FC = () => {
           <tfoot>
             <tr style="background: #F8FAFC; border-top: 2px solid #CBD5E1;">
               <td colspan="7" style="padding: 10px 6px; font-weight: 800; text-align: right; font-size: 12px;">Total Sum (${recordsToExport.length} Bills):</td>
-              <td style="padding: 10px 6px; font-weight: 900; text-align: right; font-size: 13px; color: #8C5B3D;">â‚¹${Math.round(totalAmt).toLocaleString()}</td>
+              <td style="padding: 10px 6px; font-weight: 900; text-align: right; font-size: 13px; color: #8C5B3D;">₹${Math.round(totalAmt).toLocaleString()}</td>
             </tr>
           </tfoot>
         </table>
 
         <div class="footer">
-          Generated automatically by Cafe Management System â€¢ Strictly Confidential
+          Generated automatically by Cafe Management System • Strictly Confidential
         </div>
       </body>
       </html>
@@ -634,7 +728,7 @@ export const PaymentsScreen: React.FC = () => {
           setTimeout(() => {
             printWindow.print();
           }, 350);
-          toast.success('Print window opened â€” Select "Save as PDF"');
+          toast.success('Print window opened — Select "Save as PDF"');
         } else {
           const blob = new Blob([html], { type: 'text/html' });
           const url = URL.createObjectURL(blob);
@@ -696,6 +790,17 @@ export const PaymentsScreen: React.FC = () => {
     setSelectedBillToPay(null);
     setPaymentInfo(payInfo);
 
+    // 1. Immediately optimistically update bills state in React for instant 0ms UI reflection
+    setBills((prevBills) =>
+      prevBills.map((b) =>
+        b.id === settledBill.id ||
+        (settledBill.billNumber && b.billNumber === settledBill.billNumber) ||
+        (settledBill.orderNumber && b.orderNumber === settledBill.orderNumber)
+          ? { ...b, ...settledBill, status: 'PAID' as const, paidAt: new Date().toISOString() }
+          : b
+      )
+    );
+
     // Ensure the table status is freed across memory and backend immediately
     if (settledBill.tableId) {
       tableService.freeTable(settledBill.tableId).catch(() => null);
@@ -704,8 +809,25 @@ export const PaymentsScreen: React.FC = () => {
       tableService.freeTableByNumber(settledBill.tableNumber, businessId).catch(() => null);
     }
 
-    // If settling the last pending bill, automatically open all bills
-    if (metrics.pendingCount <= 1 && filterStatus === 'PENDING') {
+    // Also match any table in instant memory cache by order reference
+    try {
+      const instant = tableService.getInstantTables(businessId);
+      const matchingTbl = instant.find(
+        (t) =>
+          (settledBill.orderNumber && t.currentOrderNumber === settledBill.orderNumber) ||
+          (settledBill.orderId && Number(t.currentOrderId) === Number(settledBill.orderId)) ||
+          (settledBill.tableNumber && t.tableNumber === settledBill.tableNumber)
+      );
+      if (matchingTbl) {
+        tableService.freeTable(matchingTbl.id).catch(() => null);
+        if (matchingTbl.tableNumber) {
+          tableService.freeTableByNumber(matchingTbl.tableNumber, businessId).catch(() => null);
+        }
+      }
+    } catch (e) {}
+
+    // Automatically switch to ALL tab after settlement
+    if (filterStatus === 'PENDING') {
       setFilterStatus('ALL');
     }
 
@@ -732,8 +854,8 @@ export const PaymentsScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <CafeHeader
-        title="Billing & Payments"
-        subtitle={`Total Collected: â‚¹${Math.round(metrics.totalCollected).toLocaleString()} â€¢ ${metrics.pendingCount} Pending`}
+        title={tr('Payments')}
+        subtitle={`${tr('Total')}: ₹${Math.round(metrics.totalCollected).toLocaleString()} • ${metrics.pendingCount} ${tr('Pending')}`}
         showPaymentBtn={false}
         rightAction={
           <View style={styles.headerRightActions}>
@@ -741,7 +863,7 @@ export const PaymentsScreen: React.FC = () => {
               onPress={() => setDownloadModalVisible(true)}
               style={styles.headerBtn}
               activeOpacity={0.7}
-              accessibilityLabel="Download Payment Records"
+              accessibilityLabel={tr('Export')}
             >
               <Feather name="download" size={17} color={COLORS.primary} />
             </TouchableOpacity>
@@ -756,19 +878,19 @@ export const PaymentsScreen: React.FC = () => {
         {/* KPI Stats Bar */}
         <View style={styles.kpiBar}>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Collected</Text>
-            <Text style={styles.kpiValue}>â‚¹{Math.round(metrics.totalCollected)}</Text>
+            <Text style={styles.kpiLabel}>{tr('Total')}</Text>
+            <Text style={styles.kpiValue}>₹{Math.round(metrics.totalCollected)}</Text>
           </View>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Cash</Text>
-            <Text style={[styles.kpiValue, { color: COLORS.success }]}>â‚¹{Math.round(metrics.cashTotal)}</Text>
+            <Text style={styles.kpiLabel}>{tr('Cash')}</Text>
+            <Text style={[styles.kpiValue, { color: COLORS.success }]}>₹{Math.round(metrics.cashTotal)}</Text>
           </View>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>UPI</Text>
-            <Text style={[styles.kpiValue, { color: COLORS.info }]}>â‚¹{Math.round(metrics.upiTotal)}</Text>
+            <Text style={styles.kpiLabel}>{tr('UPI')}</Text>
+            <Text style={[styles.kpiValue, { color: COLORS.info }]}>₹{Math.round(metrics.upiTotal)}</Text>
           </View>
           <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Pending</Text>
+            <Text style={styles.kpiLabel}>{tr('Pending')}</Text>
             <Text style={[styles.kpiValue, { color: COLORS.error }]}>{metrics.pendingCount}</Text>
           </View>
         </View>
@@ -797,9 +919,9 @@ export const PaymentsScreen: React.FC = () => {
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.dropdownTriggerSublabel}>Date Filter</Text>
+              <Text style={styles.dropdownTriggerSublabel}>{tr('Date')}</Text>
               <Text style={styles.dropdownTriggerValue} numberOfLines={1}>
-                {dateFilter === 'Custom Range' ? filterRange.label : dateFilter}
+                {dateFilter === 'Custom Range' ? filterRange.label : tr(dateFilter)}
               </Text>
             </View>
             <Feather name="chevron-down" size={14} color={COLORS.textSecondary} />
@@ -826,7 +948,7 @@ export const PaymentsScreen: React.FC = () => {
               )}
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.dropdownTriggerSublabel}>Status</Text>
+              <Text style={styles.dropdownTriggerSublabel}>{tr('Status')}</Text>
               <Text
                 style={[
                   styles.dropdownTriggerValue,
@@ -834,7 +956,7 @@ export const PaymentsScreen: React.FC = () => {
                 ]}
                 numberOfLines={1}
               >
-                {filterStatus === 'ALL' ? 'All Bills' : filterStatus === 'PENDING' ? 'Pending' : 'Paid'}
+                {filterStatus === 'ALL' ? tr('All') : filterStatus === 'PENDING' ? tr('Pending') : tr('Paid')}
               </Text>
             </View>
             <Feather
@@ -917,7 +1039,7 @@ export const PaymentsScreen: React.FC = () => {
                   <View style={styles.billCardHeader}>
                     <View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Text style={styles.billNumber}>{item.billNumber || `Bill #${item.id}`}</Text>
+                        <Text style={styles.billNumber}>{item.billNumber || item.id || `INV-${item.orderId || index + 1}`}</Text>
                         <View
                           style={[
                             styles.statusBadge,
@@ -935,16 +1057,16 @@ export const PaymentsScreen: React.FC = () => {
                         </View>
                       </View>
                       <Text style={styles.billMeta}>
-                        Order: {item.orderNumber} â€¢{' '}
-                        {item.tableNumber ? `Table ${item.tableNumber}` : item.orderType || 'Order'} â€¢{' '}
+                        Order: {item.orderNumber} •{' '}
+                        {item.tableNumber ? `Table ${item.tableNumber}` : item.orderType || 'Order'} •{' '}
                         {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </Text>
                     </View>
 
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={styles.billGrandTotal}>â‚¹{Math.round(item.grandTotal)}</Text>
+                      <Text style={styles.billGrandTotal}>₹{Math.round(item.grandTotal)}</Text>
                       {item.gstAmount ? (
-                        <Text style={styles.billTaxSub}>Incl. GST: â‚¹{Math.round(item.gstAmount)}</Text>
+                        <Text style={styles.billTaxSub}>Incl. GST: ₹{Math.round(item.gstAmount)}</Text>
                       ) : null}
                     </View>
                   </View>
@@ -1413,7 +1535,7 @@ export const PaymentsScreen: React.FC = () => {
               <View style={styles.downloadSummaryRow}>
                 <Text style={styles.downloadSummaryLabel}>Collected Total:</Text>
                 <Text style={[styles.downloadSummaryVal, { color: COLORS.success }]}>
-                  â‚¹{Math.round(metrics.totalCollected).toLocaleString()}
+                  ₹{Math.round(metrics.totalCollected).toLocaleString()}
                 </Text>
               </View>
             </View>

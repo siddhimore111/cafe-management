@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 interface StatCardProps {
   label: string;
@@ -20,6 +21,7 @@ export const CafeStatCard: React.FC<StatCardProps> = ({
   variant = 'primary',
   onPress,
 }) => {
+  const { tr } = useCafeLanguage();
   const iconColor =
     variant === 'success'
       ? COLORS.success
@@ -36,13 +38,13 @@ export const CafeStatCard: React.FC<StatCardProps> = ({
       style={[styles.card, SHADOWS.card]}
     >
       <View style={styles.topRow}>
-        <Text style={styles.label}>{label}</Text>
+        <Text style={styles.label}>{tr(label)}</Text>
         <View style={[styles.iconBox, { backgroundColor: COLORS.subtle }]}>
           <Feather name={iconName} size={18} color={iconColor} />
         </View>
       </View>
       <Text style={styles.value}>{value}</Text>
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      {subtitle ? <Text style={styles.subtitle}>{tr(subtitle)}</Text> : null}
     </TouchableOpacity>
   );
 };

@@ -36,6 +36,7 @@ public class CafeOwnerAnalyticsController {
     private final CafeUserRepository userRepository;
     private final CafeExpenseRepository expenseRepository;
     private final CafeMenuItemRepository menuItemRepository;
+    private final com.ajalkar.cafe.service.CafeRealTimeSyncService realTimeSyncService;
 
     @GetMapping("/dashboard")
     @Operation(summary = "Consolidated KPI Dashboard across all business branches")
@@ -47,36 +48,59 @@ public class CafeOwnerAnalyticsController {
 
         List<CafeOrder> allOrders = orderRepository.findByBusinessId(businessId);
         List<CafeBill> allBills = billRepository.findByBusinessId(businessId);
+        LocalDate today = LocalDate.now();
 
-        BigDecimal totalSales = allBills.stream()
-                .filter(b -> b.getStatus() != null && !"CANCELLED".equalsIgnoreCase(b.getStatus().name()))
+        List<CafeBill> todayPaidBills = allBills.stream()
+                .filter(b -> b.getStatus() != null && "PAID".equalsIgnoreCase(b.getStatus().name()))
+                .filter(b -> {
+                    LocalDate bDate = b.getPaidAt() != null ? b.getPaidAt().toLocalDate() : (b.getCreatedAt() != null ? b.getCreatedAt().toLocalDate() : today);
+                    return bDate.equals(today);
+                })
+                .collect(Collectors.toList());
+
+        BigDecimal todaySales = todayPaidBills.stream()
                 .map(CafeBill::getGrandTotal)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        Map<Long, CafeBill> billByOrderId = allBills.stream()
+                .filter(b -> b.getOrderId() != null)
+                .collect(Collectors.toMap(CafeBill::getOrderId, b -> b, (b1, b2) -> b1));
+
+        List<CafeOrder> todayOrders = allOrders.stream()
+                .filter(o -> o.getStatus() != null && !"CANCELLED".equalsIgnoreCase(o.getStatus().name()))
+                .filter(o -> {
+                    CafeBill b = billByOrderId.get(o.getId());
+                    LocalDate oDate = (b != null && b.getPaidAt() != null)
+                            ? b.getPaidAt().toLocalDate()
+                            : ("COMPLETED".equalsIgnoreCase(o.getStatus().name()) && o.getUpdatedAt() != null
+                                    ? o.getUpdatedAt().toLocalDate()
+                                    : (o.getCreatedAt() != null ? o.getCreatedAt().toLocalDate() : today));
+                    return oDate.equals(today);
+                })
+                .collect(Collectors.toList());
+
         Map<Long, BigDecimal> salesByBranch = new HashMap<>();
         Map<Long, Long> ordersByBranch = new HashMap<>();
 
-        for (CafeBill b : allBills) {
-            if (b.getStatus() != null && !"CANCELLED".equalsIgnoreCase(b.getStatus().name()) && b.getGrandTotal() != null) {
+        for (CafeBill b : todayPaidBills) {
+            if (b.getGrandTotal() != null) {
                 Long brId = b.getBranchId() != null ? b.getBranchId() : 1L;
                 salesByBranch.put(brId, salesByBranch.getOrDefault(brId, BigDecimal.ZERO).add(b.getGrandTotal()));
             }
         }
 
-        for (CafeOrder o : allOrders) {
-            if (o.getStatus() != null && !"CANCELLED".equalsIgnoreCase(o.getStatus().name())) {
-                Long brId = o.getBranchId() != null ? o.getBranchId() : 1L;
-                ordersByBranch.put(brId, ordersByBranch.getOrDefault(brId, 0L) + 1L);
-            }
+        for (CafeOrder o : todayOrders) {
+            Long brId = o.getBranchId() != null ? o.getBranchId() : 1L;
+            ordersByBranch.put(brId, ordersByBranch.getOrDefault(brId, 0L) + 1L);
         }
 
         List<CafeOwnerAnalyticsDto.BranchSalesSummary> rankings = branches.stream()
                 .map(b -> {
                     BigDecimal brSales = salesByBranch.getOrDefault(b.getId(), BigDecimal.ZERO);
                     long brOrders = ordersByBranch.getOrDefault(b.getId(), 0L);
-                    double share = totalSales.compareTo(BigDecimal.ZERO) > 0
-                            ? brSales.divide(totalSales, 4, RoundingMode.HALF_UP).doubleValue() * 100
+                    double share = todaySales.compareTo(BigDecimal.ZERO) > 0
+                            ? brSales.divide(todaySales, 4, RoundingMode.HALF_UP).doubleValue() * 100
                             : 0.0;
                     return CafeOwnerAnalyticsDto.BranchSalesSummary.builder()
                             .branchId(b.getId())
@@ -91,16 +115,16 @@ public class CafeOwnerAnalyticsController {
                 .sorted((a, b) -> b.getTotalSales().compareTo(a.getTotalSales()))
                 .collect(Collectors.toList());
 
-        BigDecimal estimatedPurchases = totalSales.multiply(new BigDecimal("0.38")).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal estimatedProfit = totalSales.subtract(estimatedPurchases);
+        BigDecimal estimatedPurchases = todaySales.multiply(new BigDecimal("0.38")).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal estimatedProfit = todaySales.subtract(estimatedPurchases);
 
         CafeOwnerAnalyticsDto.DashboardOverview overview = CafeOwnerAnalyticsDto.DashboardOverview.builder()
                 .totalBranches(branches.size())
                 .activeBranches(activeBranches)
-                .todayTotalSales(totalSales)
-                .todayTotalOrders(allOrders.size())
-                .monthlyTotalSales(totalSales)
-                .collectedPayments(totalSales)
+                .todayTotalSales(todaySales)
+                .todayTotalOrders(todayOrders.size())
+                .monthlyTotalSales(todaySales)
+                .collectedPayments(todaySales)
                 .totalPurchases(estimatedPurchases)
                 .estimatedGrossProfit(estimatedProfit)
                 .branchRankings(rankings)
@@ -320,15 +344,38 @@ public class CafeOwnerAnalyticsController {
 
         // Fetch DB Bills & Orders
         List<CafeBill> allBills = billRepository.findByBusinessId(businessId);
+        List<CafeOrder> allOrders = orderRepository.findByBusinessId(businessId);
+
         List<CafeBill> filteredBills = allBills.stream()
-                .filter(b -> b.getStatus() != null && !"CANCELLED".equalsIgnoreCase(b.getStatus().name()))
+                .filter(b -> b.getStatus() != null && "PAID".equalsIgnoreCase(b.getStatus().name()))
                 .filter(b -> {
                     if (finalBranchId != null) {
                         Long brId = b.getBranchId() != null ? b.getBranchId() : 1L;
                         if (!finalBranchId.equals(brId)) return false;
                     }
-                    LocalDate bDate = b.getCreatedAt() != null ? b.getCreatedAt().toLocalDate() : LocalDate.now();
+                    LocalDate bDate = b.getPaidAt() != null ? b.getPaidAt().toLocalDate() : (b.getCreatedAt() != null ? b.getCreatedAt().toLocalDate() : LocalDate.now());
                     return !bDate.isBefore(finalStart) && !bDate.isAfter(finalEnd);
+                })
+                .collect(Collectors.toList());
+
+        Map<Long, CafeBill> repBillByOrderId = allBills.stream()
+                .filter(b -> b.getOrderId() != null)
+                .collect(Collectors.toMap(CafeBill::getOrderId, b -> b, (b1, b2) -> b1));
+
+        List<CafeOrder> filteredOrders = allOrders.stream()
+                .filter(o -> o.getStatus() != null && !"CANCELLED".equalsIgnoreCase(o.getStatus().name()))
+                .filter(o -> {
+                    if (finalBranchId != null) {
+                        Long brId = o.getBranchId() != null ? o.getBranchId() : 1L;
+                        if (!finalBranchId.equals(brId)) return false;
+                    }
+                    CafeBill b = repBillByOrderId.get(o.getId());
+                    LocalDate oDate = (b != null && b.getPaidAt() != null)
+                            ? b.getPaidAt().toLocalDate()
+                            : ("COMPLETED".equalsIgnoreCase(o.getStatus().name()) && o.getUpdatedAt() != null
+                                    ? o.getUpdatedAt().toLocalDate()
+                                    : (o.getCreatedAt() != null ? o.getCreatedAt().toLocalDate() : LocalDate.now()));
+                    return !oDate.isBefore(finalStart) && !oDate.isAfter(finalEnd);
                 })
                 .collect(Collectors.toList());
 
@@ -366,7 +413,7 @@ public class CafeOwnerAnalyticsController {
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             netTaxableSales = totalGrossSales.subtract(taxCollected);
-            totalOrders = filteredBills.size();
+            totalOrders = filteredOrders.size() > 0 ? (long) filteredOrders.size() : (long) filteredBills.size();
             averageTicket = totalOrders > 0
                     ? totalGrossSales.divide(BigDecimal.valueOf(totalOrders), 2, RoundingMode.HALF_UP)
                     : BigDecimal.ZERO;
@@ -415,7 +462,8 @@ public class CafeOwnerAnalyticsController {
         BigDecimal morningSales = BigDecimal.ZERO, lunchSales = BigDecimal.ZERO, afternoonSales = BigDecimal.ZERO, eveningSales = BigDecimal.ZERO, dinnerSales = BigDecimal.ZERO;
 
         for (CafeBill b : filteredBills) {
-            int hr = b.getCreatedAt() != null ? b.getCreatedAt().getHour() : 12;
+            LocalDateTime effTime = b.getPaidAt() != null ? b.getPaidAt() : (b.getCreatedAt() != null ? b.getCreatedAt() : LocalDateTime.now());
+            int hr = effTime.getHour();
             BigDecimal amt = b.getGrandTotal() != null ? b.getGrandTotal() : BigDecimal.ZERO;
             if (hr >= 8 && hr < 11) { morningOrders++; morningSales = morningSales.add(amt); }
             else if (hr >= 11 && hr < 14) { lunchOrders++; lunchSales = lunchSales.add(amt); }
@@ -493,8 +541,8 @@ public class CafeOwnerAnalyticsController {
 
         List<CafeOwnerAnalyticsDto.StarMenuItem> starItems = buildRealStarItems(relevantOrders);
 
-        // Branch comparisons (calculated from actual bills per branch)
-        List<CafeOwnerAnalyticsDto.BranchComparisonItem> comparisons = buildBranchComparisons(branches, allBills, finalStart, finalEnd, totalGrossSales);
+        // Branch comparisons (calculated from actual bills and orders per branch)
+        List<CafeOwnerAnalyticsDto.BranchComparisonItem> comparisons = buildBranchComparisons(branches, allBills, allOrders, finalStart, finalEnd, totalGrossSales);
 
         // Expense vouchers
         List<CafeOwnerAnalyticsDto.ExpenseVoucherItem> expenseItems = rawExpenses.stream().map(e -> {
@@ -626,6 +674,20 @@ public class CafeOwnerAnalyticsController {
                 .notes(saved.getNotes())
                 .build();
 
+        if (realTimeSyncService != null) {
+            realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                    .eventType("EXPENSE_CREATED")
+                    .businessId(businessId)
+                    .branchId(saved.getBranchId())
+                    .branchName(saved.getBranchName())
+                    .entityId(String.valueOf(saved.getId()))
+                    .action("CREATE")
+                    .timestamp(System.currentTimeMillis())
+                    .message("Expense voucher " + saved.getVoucherCode() + " (₹" + saved.getAmount() + ") recorded for " + saved.getBranchName())
+                    .payload(item)
+                    .build());
+        }
+
         return ResponseEntity.ok(ApiResponse.ok("Expense voucher recorded successfully", item));
     }
 
@@ -637,7 +699,20 @@ public class CafeOwnerAnalyticsController {
     ) {
         Optional<CafeExpense> exp = expenseRepository.findByIdAndBusinessId(id, businessId);
         if (exp.isPresent()) {
-            expenseRepository.delete(exp.get());
+            CafeExpense toDelete = exp.get();
+            expenseRepository.delete(toDelete);
+            if (realTimeSyncService != null) {
+                realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                        .eventType("EXPENSE_DELETED")
+                        .businessId(businessId)
+                        .branchId(toDelete.getBranchId())
+                        .branchName(toDelete.getBranchName())
+                        .entityId(String.valueOf(id))
+                        .action("DELETE")
+                        .timestamp(System.currentTimeMillis())
+                        .message("Expense voucher " + toDelete.getVoucherCode() + " deleted")
+                        .build());
+            }
             return ResponseEntity.ok(ApiResponse.ok("Expense voucher removed", true));
         }
         return ResponseEntity.ok(ApiResponse.ok("Expense voucher not found", false));
@@ -715,6 +790,7 @@ public class CafeOwnerAnalyticsController {
     private List<CafeOwnerAnalyticsDto.BranchComparisonItem> buildBranchComparisons(
             List<CafeBranch> branches,
             List<CafeBill> allBills,
+            List<CafeOrder> allOrders,
             LocalDate startDate,
             LocalDate endDate,
             BigDecimal overallTotalSales
@@ -724,15 +800,35 @@ public class CafeOwnerAnalyticsController {
         }
 
         List<CafeBill> periodBills = allBills != null ? allBills.stream()
-                .filter(b -> b.getStatus() != null && !"CANCELLED".equalsIgnoreCase(b.getStatus().name()))
+                .filter(b -> b.getStatus() != null && "PAID".equalsIgnoreCase(b.getStatus().name()))
                 .filter(b -> {
-                    LocalDate bDate = b.getCreatedAt() != null ? b.getCreatedAt().toLocalDate() : LocalDate.now();
+                    LocalDate bDate = b.getPaidAt() != null ? b.getPaidAt().toLocalDate() : (b.getCreatedAt() != null ? b.getCreatedAt().toLocalDate() : LocalDate.now());
                     return !bDate.isBefore(startDate) && !bDate.isAfter(endDate);
                 })
                 .collect(Collectors.toList()) : Collections.emptyList();
 
         Map<Long, List<CafeBill>> billsByBranch = periodBills.stream()
                 .collect(Collectors.groupingBy(b -> b.getBranchId() != null ? b.getBranchId() : 1L));
+
+        Map<Long, CafeBill> compBillByOrderId = allBills != null ? allBills.stream()
+                .filter(b -> b.getOrderId() != null)
+                .collect(Collectors.toMap(CafeBill::getOrderId, b -> b, (b1, b2) -> b1)) : Collections.emptyMap();
+
+        List<CafeOrder> periodOrders = allOrders != null ? allOrders.stream()
+                .filter(o -> o.getStatus() != null && !"CANCELLED".equalsIgnoreCase(o.getStatus().name()))
+                .filter(o -> {
+                    CafeBill b = compBillByOrderId.get(o.getId());
+                    LocalDate oDate = (b != null && b.getPaidAt() != null)
+                            ? b.getPaidAt().toLocalDate()
+                            : ("COMPLETED".equalsIgnoreCase(o.getStatus().name()) && o.getUpdatedAt() != null
+                                    ? o.getUpdatedAt().toLocalDate()
+                                    : (o.getCreatedAt() != null ? o.getCreatedAt().toLocalDate() : LocalDate.now()));
+                    return !oDate.isBefore(startDate) && !oDate.isAfter(endDate);
+                })
+                .collect(Collectors.toList()) : Collections.emptyList();
+
+        Map<Long, Long> ordersByBranch = periodOrders.stream()
+                .collect(Collectors.groupingBy(o -> o.getBranchId() != null ? o.getBranchId() : 1L, Collectors.counting()));
 
         BigDecimal totalSalesSum = (overallTotalSales != null && overallTotalSales.compareTo(BigDecimal.ZERO) > 0)
                 ? overallTotalSales
@@ -742,7 +838,7 @@ public class CafeOwnerAnalyticsController {
         for (CafeBranch b : branches) {
             List<CafeBill> bBills = billsByBranch.getOrDefault(b.getId(), Collections.emptyList());
             BigDecimal bSales = bBills.stream().map(CafeBill::getGrandTotal).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
-            long bOrders = bBills.size();
+            long bOrders = ordersByBranch.getOrDefault(b.getId(), (long) bBills.size());
             BigDecimal aov = bOrders > 0
                     ? bSales.divide(BigDecimal.valueOf(bOrders), 2, RoundingMode.HALF_UP)
                     : BigDecimal.ZERO;
@@ -763,6 +859,7 @@ public class CafeOwnerAnalyticsController {
                     .growth(growth)
                     .build());
         }
+        list.sort((a, b) -> b.getTodaySales().compareTo(a.getTodaySales()));
         return list;
     }
 

@@ -16,6 +16,7 @@ public class CafeKOTItem {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "kot_id", nullable = false)
     private CafeKOT kot;

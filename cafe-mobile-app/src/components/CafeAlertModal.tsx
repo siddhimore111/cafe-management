@@ -17,6 +17,7 @@ import {
   AlertType,
 } from '../services/cafeAlertService';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -60,6 +61,7 @@ const THEMES: Record<AlertType, AlertThemeConfig> = {
 };
 
 export const CafeAlertModal: React.FC = () => {
+  const { tr } = useCafeLanguage();
   const [alert, setAlert] = useState<CafeAlertPayload | null>(null);
   const scaleAnim = useRef(new Animated.Value(0.92)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -158,9 +160,9 @@ export const CafeAlertModal: React.FC = () => {
 
           {/* Title & Message */}
           <View style={styles.textWrap}>
-            <Text style={styles.title}>{alert.title}</Text>
+            <Text style={styles.title}>{tr(alert.title)}</Text>
             {Boolean(alert.message) && (
-              <Text style={styles.message}>{alert.message}</Text>
+              <Text style={styles.message}>{tr(alert.message)}</Text>
             )}
           </View>
 

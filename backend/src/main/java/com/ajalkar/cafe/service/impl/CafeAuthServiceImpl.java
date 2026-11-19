@@ -212,10 +212,17 @@ public class CafeAuthServiceImpl implements CafeAuthService {
     }
 
     private UserDto toUserDto(CafeUser user) {
+        String branchName = null;
+        if (user.getBranchId() != null) {
+            branchName = branchRepository.findById(user.getBranchId())
+                    .map(b -> b.getBranchName())
+                    .orElse(null);
+        }
         return UserDto.builder()
                 .id(user.getId())
                 .businessId(user.getBusinessId())
                 .branchId(user.getBranchId())
+                .branchName(branchName)
                 .username(user.getUsername())
                 .email(user.getEmail())
                 .fullName(user.getFullName())

@@ -19,6 +19,7 @@ import {
   ToastAction,
 } from '../services/cafeToastService';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 interface ToastThemeConfig {
   icon: keyof typeof Feather.glyphMap;
@@ -77,6 +78,7 @@ interface ToastItemProps {
 }
 
 const ToastPillItem: React.FC<ToastItemProps> = ({ toast, onDismiss, index, total }) => {
+  const { tr } = useCafeLanguage();
   const isTop = index === total - 1;
   const config = TYPE_CONFIGS[toast.type] || TYPE_CONFIGS.info;
 
@@ -241,7 +243,7 @@ const ToastPillItem: React.FC<ToastItemProps> = ({ toast, onDismiss, index, tota
 
         {/* Message Text */}
         <Text style={styles.messageText} numberOfLines={1} ellipsizeMode="tail">
-          {toast.message}
+          {tr(toast.message)}
         </Text>
 
         {/* Duplicate Count Badge */}

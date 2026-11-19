@@ -30,6 +30,7 @@ import { Feather } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable } from '../components/GsapScreenWrapper';
 import { MenuManagementSkeleton } from '../components/CafeSkeleton';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 import {
   CustomizationGroup,
   CustomizationOption,
@@ -40,19 +41,25 @@ import {
 
 const STANDARD_CATEGORIES = [
   'ALL',
-  'Hot Coffee',
-  'Cold Coffee',
-  'Beverages',
-  'Sides',
-  'Sandwich',
-  'Pizza',
-  'Bakery',
+  'Coffee',
+  'Tea & Beverages',
+  'Sandwiches & Burgers',
+  'Sides & Snacks',
+  'Pizzas & Pastas',
+  'Bakery & Pastries',
   'Desserts',
 ];
 
 export const MenuManagementScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { businessId, token } = useAuth();
+  const { businessId, token, user, selectedBranchId } = useAuth();
+  const { language, tr, t, tDb } = useCafeLanguage();
+  const effectiveBranchId = useMemo(() => {
+    if (selectedBranchId != null) return Number(selectedBranchId);
+    if (user?.branchId != null) return Number(user.branchId);
+    return undefined;
+  }, [user?.branchId, selectedBranchId]);
+
   const [items, setItems] = useState<CafeMenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -67,7 +74,7 @@ export const MenuManagementScreen: React.FC = () => {
 
   // Form Fields
   const [formName, setFormName] = useState('');
-  const [formCategory, setFormCategory] = useState('Hot Coffee');
+  const [formCategory, setFormCategory] = useState('Coffee');
   const [formPrice, setFormPrice] = useState('');
   const [formVeg, setFormVeg] = useState(true);
   const [formHsn, setFormHsn] = useState('996331');
@@ -86,7 +93,7 @@ export const MenuManagementScreen: React.FC = () => {
 
   const loadMenu = useCallback(async () => {
     try {
-      const data = await menuService.getMenuItems(businessId);
+      const data = await menuService.getMenuItems(businessId, undefined, effectiveBranchId);
       setItems(data || []);
     } catch (e) {
       console.warn('Failed to load menu items', e);
@@ -94,7 +101,7 @@ export const MenuManagementScreen: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [businessId]);
+  }, [businessId, effectiveBranchId]);
 
   useEffect(() => {
     loadMenu();
@@ -137,7 +144,7 @@ export const MenuManagementScreen: React.FC = () => {
   const handleOpenAdd = () => {
     setEditingItem(null);
     setFormName('');
-    setFormCategory('Hot Coffee');
+    setFormCategory('Coffee');
     setFormPrice('');
     setFormVeg(true);
     setFormHsn('996331');
@@ -347,6 +354,7 @@ export const MenuManagementScreen: React.FC = () => {
 
       const payload: Partial<CafeMenuItem> = {
         businessId,
+        branchId: effectiveBranchId || 1,
         itemName: formName.trim(),
         categoryName: formCategory,
         price: priceNum,
@@ -412,8 +420,8 @@ export const MenuManagementScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <CafeHeader
-        title="Menu Management"
-        subtitle={`${items.length} items • ${availableCount} in stock`}
+        title={tr('Menu & Pricing')}
+        subtitle={`${items.length} ${tr('Items')} • ${availableCount} ${tr('In Stock')}`}
         rightAction={
           <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
             <Feather name="refresh-cw" size={18} color={COLORS.primary} />
@@ -428,7 +436,7 @@ export const MenuManagementScreen: React.FC = () => {
           <Feather name="search" size={16} color={COLORS.textPlaceholder} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search dish, drink..."
+            placeholder={tr('Search...')}
             placeholderTextColor={COLORS.textPlaceholder}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -461,7 +469,7 @@ export const MenuManagementScreen: React.FC = () => {
                   selectedCategory === cat && styles.categoryPillTextActive,
                 ]}
               >
-                {cat === 'ALL' ? 'All' : cat}
+                {cat === 'ALL' ? tr('All') : tDb(cat)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -472,7 +480,7 @@ export const MenuManagementScreen: React.FC = () => {
       {loading && !refreshing ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>Loading menu...</Text>
+          <Text style={styles.loadingText}>{tr('Loading...')}</Text>
         </View>
       ) : (
         <FlatList
@@ -485,8 +493,8 @@ export const MenuManagementScreen: React.FC = () => {
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
               <Feather name="coffee" size={44} color={COLORS.textPlaceholder} />
-              <Text style={styles.emptyTitle}>No Items Found</Text>
-              <Text style={styles.emptySubtitle}>No menu items found.</Text>
+              <Text style={styles.emptyTitle}>{tr('No Menu Items Found')}</Text>
+              <Text style={styles.emptySubtitle}>{tr('No menu items found.')}</Text>
             </View>
           }
           renderItem={({ item, index }) => {
@@ -509,16 +517,16 @@ export const MenuManagementScreen: React.FC = () => {
 
                     <View style={{ flex: 1, marginLeft: 8 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <Text style={styles.itemName}>{item.itemName}</Text>
+                        <Text style={styles.itemName}>{tDb(item.itemName)}</Text>
                         {isCustomizable && (
                           <View style={styles.customBadge}>
                             <Feather name="sliders" size={10} color={COLORS.primary} />
-                            <Text style={styles.customBadgeText}>Customizable</Text>
+                            <Text style={styles.customBadgeText}>{tr('Custom')}</Text>
                           </View>
                         )}
                       </View>
                       <Text style={styles.itemMeta}>
-                        {item.categoryName} • {item.preparationTimeMins || 5}m prep
+                        {tDb(item.categoryName)} • {item.preparationTimeMins || 5}m prep
                       </Text>
                       {item.description ? (
                         <Text style={styles.itemDesc} numberOfLines={1}>
@@ -532,7 +540,7 @@ export const MenuManagementScreen: React.FC = () => {
                       {/* Availability Toggle Switch */}
                       <View style={styles.switchWrap}>
                         <Text style={[styles.switchLabel, { color: item.available ? COLORS.success : COLORS.error }]}>
-                          {item.available ? 'In Stock' : 'Sold Out'}
+                          {item.available ? tr('In Stock') : tr('Out of Stock')}
                         </Text>
                         <Switch
                           value={item.available}
@@ -551,7 +559,7 @@ export const MenuManagementScreen: React.FC = () => {
                       onPress={() => handleOpenEdit(item)}
                     >
                       <Feather name="edit-2" size={14} color={COLORS.primary} />
-                      <Text style={styles.actionBtnEditText}>Edit</Text>
+                      <Text style={styles.actionBtnEditText}>{tr('Edit')}</Text>
                     </GsapPressable>
 
                     <GsapPressable
@@ -559,7 +567,7 @@ export const MenuManagementScreen: React.FC = () => {
                       onPress={() => handleDelete(item)}
                     >
                       <Feather name="trash-2" size={14} color={COLORS.error} />
-                      <Text style={styles.actionBtnDeleteText}>Delete</Text>
+                      <Text style={styles.actionBtnDeleteText}>{tr('Delete')}</Text>
                     </GsapPressable>
                   </View>
                 </View>
