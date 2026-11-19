@@ -396,20 +396,50 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
           <div style={{ borderTop: '1px dashed #94A3B8', margin: '8px 0' }} />
 
           {/* Table Items Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: is80mm ? '0.72rem' : '0.65rem' }}>
-            <span>Item</span>
-            <span>Qty x Price</span>
-            <span>Amount</span>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+              alignItems: 'center',
+              gap: '8px',
+              fontWeight: 800,
+              fontSize: is80mm ? '0.72rem' : '0.65rem',
+            }}
+          >
+            <span style={{ textAlign: 'left' }}>Item</span>
+            <span style={{ textAlign: 'center' }}>Qty x Price</span>
+            <span style={{ textAlign: 'right' }}>Amount</span>
           </div>
 
           {/* Items */}
           {sampleItems.map((it, i) => (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px' }}>
-              <span style={{ maxWidth: is80mm ? '150px' : '100px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div
+              key={i}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+                alignItems: 'center',
+                gap: '8px',
+                marginTop: '3px',
+              }}
+            >
+              <span
+                style={{
+                  textAlign: 'left',
+                  maxWidth: is80mm ? '150px' : '100px',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 {it.name}
               </span>
-              <span>{it.qty} x {it.price.toFixed(2)}</span>
-              <span style={{ fontWeight: 700 }}>{it.total.toFixed(2)}</span>
+              <span style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                {it.qty} x {it.price.toFixed(2)}
+              </span>
+              <span style={{ textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                {it.total.toFixed(2)}
+              </span>
             </div>
           ))}
 

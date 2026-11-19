@@ -1,5 +1,6 @@
 import React from 'react';
 import { Inbox } from 'lucide-react';
+import { useCafeLanguage } from '../useCafeLanguage';
 
 export interface CafeEmptyStateProps {
   icon?: React.ReactNode;
@@ -20,6 +21,7 @@ export const CafeEmptyState: React.FC<CafeEmptyStateProps> = ({
   className = '',
   style,
 }) => {
+  const { tr } = useCafeLanguage();
   return (
     <div
       className={`cafe-empty-state ${className}`}
@@ -65,7 +67,7 @@ export const CafeEmptyState: React.FC<CafeEmptyStateProps> = ({
           letterSpacing: '-0.01em',
         }}
       >
-        {title}
+        {tr(title)}
       </h3>
 
       {description && (
@@ -78,7 +80,7 @@ export const CafeEmptyState: React.FC<CafeEmptyStateProps> = ({
             lineHeight: 1.45,
           }}
         >
-          {description}
+          {tr(description)}
         </p>
       )}
 

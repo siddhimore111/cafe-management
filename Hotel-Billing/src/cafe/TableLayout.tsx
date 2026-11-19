@@ -1,91 +1,53 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { cafeService } from '../services/cafeService';
-import { printBillHardware } from '../services/hardwarePrintService';
-import { CafeSettingsConfig } from '../types';
-import { CafeTable, CafeOrder } from '../types';
-import { useToast } from '../context/ToastContext';
-import { useAuth } from '../context/AuthContext';
-import { Modal } from '../common/Modal';
 import {
   Grid,
   Users,
+  MapPin,
   Clock,
-  ReceiptIndianRupee,
-  Sparkles,
-  Search,
   Plus,
   RefreshCw,
   ShoppingBag,
   ArrowRight,
-  Layers,
-  Wrench,
   CheckCircle,
   AlertCircle,
   X,
   CreditCard,
-  Utensils,
+  Coffee,
+  Calendar,
+  PlusCircle,
   ArrowRightLeft,
-  ChevronDown,
+  XCircle,
   Check,
+  ChevronDown,
 } from 'lucide-react';
-import { useCafeLanguage } from './useCafeLanguage';
-import { translateDbText } from './dbTranslate';
+import { cafeService } from '../services/cafeService';
+import { CafeTable } from '../types';
+import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
 import { useTenant } from '../hooks/useTenant';
-import { CafePageHeader, CafeAlertBanner, CafeStatCard, CafeStatGrid, CafeSearchBar } from './components';
+import { useCafeLanguage } from './useCafeLanguage';
+import { CafePageHeader } from './components/CafePageHeader';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import './TableLayout.css';
 
-/**
- * Smooth ease-out cubic count-up animation hook for statistics counters
- */
-const useCountUp = (endValue: number, duration = 650): number => {
-  const [displayValue, setDisplayValue] = useState<number>(0);
-  const prevEndRef = useRef<number>(0);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setDisplayValue(endValue);
-      prevEndRef.current = endValue;
-      return;
-    }
-
-    const startValue = prevEndRef.current;
-    const diff = endValue - startValue;
-    if (diff === 0) {
-      setDisplayValue(endValue);
-      return;
-    }
-
-    let startTime: number | null = null;
-    let frameId: number;
-
-    const step = (timestamp: number) => {
-      if (!startTime) startTime = timestamp;
-      const progress = Math.min((timestamp - startTime) / duration, 1);
-      // easeOutCubic: 1 - (1 - t)^3
-      const ease = 1 - Math.pow(1 - progress, 3);
-      setDisplayValue(Math.round(startValue + diff * ease));
-
-      if (progress < 1) {
-        frameId = requestAnimationFrame(step);
-      } else {
-        prevEndRef.current = endValue;
-      }
-    };
-
-    frameId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frameId);
-  }, [endValue, duration]);
-
-  return displayValue;
+// Status colors matching cafe-mobile-app / cafeTheme.ts
+const TABLE_STATUS_COLOR: Record<string, { bg: string; text: string; border: string }> = {
+  AVAILABLE: { bg: '#EDF5EE', text: '#218653', border: '#CCE6D1' },
+  OCCUPIED: { bg: '#FAF0E4', text: '#8C5B3D', border: '#E8CFB8' },
+  RESERVED: { bg: '#EFF6FF', text: '#2563EB', border: '#BFDBFE' },
+  BILLING: { bg: '#FDF0EE', text: '#C74646', border: '#F8CAC4' },
+  CLEANING: { bg: '#F3F4F6', text: '#6B7280', border: '#E5E7EB' },
+  OUT_OF_SERVICE: { bg: '#F3F4F6', text: '#6B7280', border: '#E5E7EB' },
 };
 
 export const TableLayout: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const { language, t: dict } = useCafeLanguage();
+  const { t: dict } = useCafeLanguage();
   const businessId = useTenant();
   const { user, selectedBranchId } = useAuth();
+
   const effectiveBranchId = useMemo(() => {
     if (selectedBranchId != null) return Number(selectedBranchId);
     if (user?.branchId != null) return Number(user.branchId);
@@ -93,1125 +55,496 @@ export const TableLayout: React.FC = () => {
   }, [user?.branchId, selectedBranchId]);
 
   const [tables, setTables] = useState<CafeTable[]>([]);
-  const [orders, setOrders] = useState<CafeOrder[]>([]);
-  const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
   const [loading, setLoading] = useState(true);
-  const [backendConnected, setBackendConnected] = useState<boolean>(true);
-  const [backendError, setBackendError] = useState<string | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const isRefreshingRef = useRef<boolean>(false);
-
-  // Filters & Search
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedSection, setSelectedSection] = useState<string>('ALL');
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Modals
-  const [selectedTable, setSelectedTable] = useState<CafeTable | null>(null);
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-  const [isAddTableModalOpen, setIsAddTableModalOpen] = useState(false);
-  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
-  const [transferTargetId, setTransferTargetId] = useState<string>('');
+  // Table Quick Action Sheet State
+  const [actionSheetVisible, setActionSheetVisible] = useState(false);
+  const [activeActionTable, setActiveActionTable] = useState<CafeTable | null>(null);
 
-  // New Table Form State
-  const [newTable, setNewTable] = useState({
-    tableNumber: '',
-    seatingCapacity: 4,
-    section: 'Main Hall',
-  });
-  const [addTableErrors, setAddTableErrors] = useState<Record<string, string>>({});
-  const [addTableTouched, setAddTableTouched] = useState<Record<string, boolean>>({});
-  const [transferError, setTransferError] = useState<string>('');
+  // Reservation Modal State
+  const [reserveModalVisible, setReserveModalVisible] = useState(false);
+  const [targetTable, setTargetTable] = useState<CafeTable | null>(null);
+  const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
+  const [guestCount, setGuestCount] = useState('2');
+  const [reserveTime, setReserveTime] = useState('07:30 PM');
+  const [guestNameError, setGuestNameError] = useState<string | null>(null);
+  const [guestPhoneError, setGuestPhoneError] = useState<string | null>(null);
+  const [reserveTimeError, setReserveTimeError] = useState<string | null>(null);
 
-  // Load live data from cafeService strictly from backend
-  const loadData = async (): Promise<boolean> => {
+  // Time Picker State
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
+  const [selectedHour, setSelectedHour] = useState('07');
+  const [selectedMinute, setSelectedMinute] = useState('30');
+  const [selectedPeriod, setSelectedPeriod] = useState<'AM' | 'PM'>('PM');
+
+  // Transfer Modal State
+  const [transferModalVisible, setTransferModalVisible] = useState(false);
+  const [transferTargetId, setTransferTargetId] = useState<number | null>(null);
+
+  // Add Table Modal State
+  const [addTableModalVisible, setAddTableModalVisible] = useState(false);
+  const [newTableNumber, setNewTableNumber] = useState('');
+  const [newTableCapacity, setNewTableCapacity] = useState('4');
+  const [newTableSection, setNewTableSection] = useState('Main Hall');
+  const [addTableSubmitting, setAddTableSubmitting] = useState(false);
+  const [addTableError, setAddTableError] = useState<string | null>(null);
+
+  // Load Tables
+  const loadTables = useCallback(async () => {
     try {
-      let [tableList, orderList] = await Promise.all([
-        cafeService.getTables(businessId, undefined, effectiveBranchId),
-        cafeService.getOrders(businessId, undefined, effectiveBranchId),
-      ]);
-      if (!Array.isArray(tableList) || tableList.length === 0) {
-        const fallbackTables = await cafeService.getTables(businessId);
-        if (Array.isArray(fallbackTables) && fallbackTables.length > 0) {
-          tableList = fallbackTables;
-        }
+      const data = await cafeService.getTables(businessId, undefined, effectiveBranchId);
+      if (Array.isArray(data) && data.length > 0) {
+        setTables(data);
       }
-      setTables(Array.isArray(tableList) ? tableList : []);
-      setOrders(Array.isArray(orderList) ? orderList : []);
-      setBackendConnected(true);
-      setBackendError(null);
-
-      // Refresh currently selected table modal if open
-      setSelectedTable((prev) => {
-        if (!prev) return null;
-        return tableList.find((t) => t.id === prev.id) || prev;
-      });
-      return true;
-    } catch (err: any) {
-      console.error('Failed to load floor tables and orders:', err);
-      const msg = err?.message || 'Backend server is not reachable on http://localhost:8080/api.';
-      setBackendConnected(false);
-      setBackendError(msg);
-      setTables([]);
-      setOrders([]);
-      showToast('error', 'Backend disconnected! ' + msg);
-      return false;
+    } catch (e: any) {
+      console.warn('Load tables failed:', e);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  };
-
-  const handleRefresh = async () => {
-    if (isRefreshing || isRefreshingRef.current) return;
-    isRefreshingRef.current = true;
-    setIsRefreshing(true);
-    try {
-      const ok = await loadData();
-      if (ok) {
-        showToast('success', 'Tables & floor layout refreshed');
-      }
-    } catch (err: any) {
-      console.error('Failed to refresh tables', err);
-      showToast('error', err?.message || 'Failed to refresh tables');
-    } finally {
-      setIsRefreshing(false);
-      isRefreshingRef.current = false;
-    }
-  };
+  }, [businessId, effectiveBranchId]);
 
   useEffect(() => {
-    loadData();
+    loadTables();
 
-    // Event-based real-time reactivity
     const handleUpdate = () => {
-      loadData();
+      loadTables();
     };
     window.addEventListener('cafe_data_updated', handleUpdate);
-
-    // Polling safeguard to keep real-time live ticker in sync (only when visible)
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      loadData();
-    }, 20000);
+      loadTables();
+    }, 15000);
 
     return () => {
       window.removeEventListener('cafe_data_updated', handleUpdate);
       clearInterval(interval);
     };
-  }, []);
+  }, [loadTables]);
 
-  // Dropdown states for custom UI
-  const [isSectionOpen, setIsSectionOpen] = useState<boolean>(false);
-  const [isStatusOpen, setIsStatusOpen] = useState<boolean>(false);
-  const sectionDropdownRef = useRef<HTMLDivElement>(null);
-  const statusDropdownRef = useRef<HTMLDivElement>(null);
+  useRealTimeSync(
+    ['TABLE_UPDATED', 'TABLES_SEEDED', 'ORDER_CREATED', 'ORDER_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'BRANCH_UPDATED'],
+    () => {
+      loadTables();
+    },
+    [loadTables]
+  );
 
-  // Close custom dropdowns on outside click
-  useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (sectionDropdownRef.current && !sectionDropdownRef.current.contains(e.target as Node)) {
-        setIsSectionOpen(false);
-      }
-      if (statusDropdownRef.current && !statusDropdownRef.current.contains(e.target as Node)) {
-        setIsStatusOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, []);
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadTables();
+    showToast('success', 'Tables floor layout refreshed');
+  };
+
   const sections = useMemo(() => {
-    const list = Array.from(new Set(tables.map((t) => t.section?.trim()).filter(Boolean) as string[]));
-    if (list.length <= 1) return list;
-    return ['ALL', ...list];
-  }, [tables]);
-
-  // Section options strictly from existing tables (defaulting cleanly to 'Main Hall')
-  const floorSections = useMemo(() => {
-    const fromTables = Array.from(new Set(tables.map((t) => t.section?.trim()).filter(Boolean) as string[]));
-    return fromTables.length > 0 ? fromTables : ['Main Hall'];
-  }, [tables]);
-
-  // Statistics
-  const totalCount = tables.length;
-  const availableCount = tables.filter((t) => t.status === 'AVAILABLE').length;
-  const occupiedCount = tables.filter((t) => t.status === 'OCCUPIED').length;
-  const billingCount = tables.filter((t) => t.status === 'BILLING' || t.status === 'BILLED').length;
-  const cleaningCount = tables.filter((t) => t.status === 'CLEANING').length;
-  const outOfServiceCount = tables.filter((t) => t.status === 'OUT_OF_SERVICE').length;
-  const reservedCount = tables.filter((t) => t.status === 'RESERVED').length;
-
-  // Smooth Count Animation for Stats Strip
-  const animatedTotal = useCountUp(totalCount);
-  const animatedAvailable = useCountUp(availableCount);
-  const animatedOccupied = useCountUp(occupiedCount);
-  const animatedBilled = useCountUp(billingCount);
-  const animatedReserved = useCountUp(reservedCount);
-  const animatedOutOfService = useCountUp(outOfServiceCount);
-
-  // Find active order for a given table
-  const getActiveOrderForTable = (table: CafeTable) => {
-    return orders.find(
-      (o) =>
-        (o.tableId === table.id || (o.tableNumber && o.tableNumber.toUpperCase() === table.tableNumber.toUpperCase())) &&
-        ['OPEN', 'PREPARING', 'READY', 'SERVED', 'BILL_REQUESTED'].includes(o.status.toUpperCase())
-    );
-  };
-
-  // Count inactive tables (tables marked occupied/cleaning without any live active order)
-  const ghostTables = useMemo(() => {
-    return tables.filter(
-      (t) => (t.status === 'CLEANING' || t.status === 'OCCUPIED' || t.status === 'BILLING') && !getActiveOrderForTable(t)
-    );
-  }, [tables, orders]);
-
-  const handleResetGhostTables = async () => {
-    if (ghostTables.length === 0) return;
-    try {
-      await Promise.all(
-        ghostTables.map((t) => cafeService.updateTableStatus(t.id, 'AVAILABLE').catch(() => null))
-      );
-      showToast('success', `Reset ${ghostTables.length} inactive table(s) to Available.`);
-      await loadData();
-    } catch (err: any) {
-      showToast('error', err?.message || 'Failed to reset tables');
-    }
-  };
-
-  // Filtered Tables
-  const filteredTables = useMemo(() => {
-    return tables.filter((table) => {
-      const matchesSection = selectedSection === 'ALL' || table.section.toUpperCase() === selectedSection.toUpperCase();
-      const matchesStatus =
-        statusFilter === 'ALL' ||
-        table.status.toUpperCase() === statusFilter.toUpperCase() ||
-        (statusFilter === 'BILLING' && table.status === 'BILLED');
-
-      const matchesSearch =
-        searchQuery.trim() === '' ||
-        table.tableNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        table.section.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (table.note && table.note.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (table.currentOrderNumber && table.currentOrderNumber.toLowerCase().includes(searchQuery.toLowerCase()));
-
-      return matchesSection && matchesStatus && matchesSearch;
+    const s = new Set<string>();
+    tables.forEach((t) => {
+      if (t.section) s.add(t.section);
     });
-  }, [tables, selectedSection, statusFilter, searchQuery]);
+    return ['ALL', ...Array.from(s)];
+  }, [tables]);
 
-  // Table Actions
-  const handleOpenPOS = (table: CafeTable) => {
-    navigate(`/cafe/pos?table=${encodeURIComponent(table.tableNumber)}`);
+  const filteredTables = useMemo(() => {
+    return tables.filter((t) => {
+      return selectedSection === 'ALL' || t.section === selectedSection;
+    });
+  }, [tables, selectedSection]);
+
+  const counts = useMemo(() => {
+    const available = tables.filter((t) => t.status === 'AVAILABLE').length;
+    const occupied = tables.filter((t) => t.status === 'OCCUPIED' || t.status === 'BILLING' || t.status === 'BILLED').length;
+    const reserved = tables.filter((t) => t.status === 'RESERVED').length;
+    const cleaning = tables.filter((t) => t.status === 'CLEANING').length;
+    return { available, occupied, reserved, cleaning };
+  }, [tables]);
+
+  const handleTableTap = (table: CafeTable) => {
+    setActiveActionTable(table);
+    setActionSheetVisible(true);
   };
 
-  const handleOpenTableDetails = (table: CafeTable) => {
-    setSelectedTable(table);
-    setIsDetailModalOpen(true);
-  };
+  // Quick Time Slots generator matching mobile
+  const quickTimeSlots = useMemo(() => {
+    const slots: { label: string; value: string }[] = [];
+    const now = new Date();
 
-  const handleRequestBill = async (table: CafeTable) => {
-    const activeOrder = getActiveOrderForTable(table);
-    if (!activeOrder) {
-      showToast('warning', `No active open order found for Table ${table.tableNumber}`);
-      return;
-    }
-
-    try {
-      const bill = await cafeService.requestBill(activeOrder.id);
-      showToast('success', `Bill ${bill.billNumber} generated for Table ${table.tableNumber}!`);
-      // If direct thermal printing is enabled, dispatch table pre-check immediately
-      if (settings?.directPrintEnabled !== false && bill?.id) {
-        const paperWidth = (settings?.paperWidth as any) || (settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm');
-        printBillHardware(bill.id, {
-          printerName: settings?.receiptPrinter,
-          paperWidth,
-          copies: 1,
-          cutPaper: settings?.cutPaper ?? true,
-        }).then((pRes) => {
-          if (pRes?.success) {
-            showToast('success', `Pre-bill printed for Table ${table.tableNumber} on ${pRes.printerUsed || 'thermal printer'}`);
-          }
-        }).catch((e) => console.warn('Pre-bill print error:', e));
+    const formatSlot = (d: Date) => {
+      let h = d.getHours();
+      let m = Math.ceil(d.getMinutes() / 15) * 15;
+      if (m >= 60) {
+        h += 1;
+        m = 0;
       }
-      await loadData();
-    } catch (err: any) {
-      showToast('error', err?.message || 'Failed to request bill');
+      const period = h >= 12 && h < 24 ? 'PM' : 'AM';
+      let h12 = h % 12;
+      if (h12 === 0) h12 = 12;
+      return `${h12.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')} ${period}`;
+    };
+
+    const addMins = (mins: number) => {
+      const d = new Date(now.getTime() + mins * 60 * 1000);
+      return formatSlot(d);
+    };
+
+    slots.push({ label: 'Now', value: formatSlot(now) });
+    slots.push({ label: '+30m', value: addMins(30) });
+    slots.push({ label: '+1h', value: addMins(60) });
+    slots.push({ label: '+2h', value: addMins(120) });
+    slots.push({ label: '1:00 PM', value: '01:00 PM' });
+    slots.push({ label: '7:30 PM', value: '07:30 PM' });
+    slots.push({ label: '8:30 PM', value: '08:30 PM' });
+    slots.push({ label: '9:30 PM', value: '09:30 PM' });
+
+    return slots;
+  }, [reserveModalVisible]);
+
+  const syncTimePicker = useCallback((val: string) => {
+    const trimmed = (val || '').trim();
+    const match = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+    if (match) {
+      let h = parseInt(match[1], 10);
+      const m = match[2];
+      let p: 'AM' | 'PM' = 'PM';
+      if (match[3]) {
+        p = match[3].toUpperCase() as 'AM' | 'PM';
+      } else if (h >= 12) {
+        p = 'PM';
+        if (h > 12) h -= 12;
+      } else {
+        p = 'AM';
+        if (h === 0) h = 12;
+      }
+      setSelectedHour(h.toString().padStart(2, '0'));
+      const minNum = parseInt(m, 10);
+      let closestMin = '00';
+      if (minNum >= 38) closestMin = '45';
+      else if (minNum >= 23) closestMin = '30';
+      else if (minNum >= 8) closestMin = '15';
+      else closestMin = '00';
+      setSelectedMinute(closestMin);
+      setSelectedPeriod(p);
+    } else {
+      setSelectedHour('07');
+      setSelectedMinute('30');
+      setSelectedPeriod('PM');
     }
+  }, []);
+
+  // Open Add Table Modal
+  const handleOpenAddTable = () => {
+    let maxNum = 0;
+    tables.forEach((t) => {
+      const match = (t.tableNumber || '').match(/\d+/);
+      if (match) {
+        const num = parseInt(match[0], 10);
+        if (num > maxNum) maxNum = num;
+      }
+    });
+    const nextTableNumber = `T-${maxNum + 1}`;
+    setNewTableNumber(nextTableNumber);
+    setNewTableCapacity('4');
+    const defaultSec = selectedSection !== 'ALL' ? selectedSection : (sections.find((s) => s !== 'ALL') || 'Main Hall');
+    setNewTableSection(defaultSec);
+    setAddTableError(null);
+    setAddTableModalVisible(true);
   };
 
-  const handleSettlePayment = (table: CafeTable) => {
-    const activeOrder = getActiveOrderForTable(table);
-    const billParam = activeOrder?.billId ? `billId=${activeOrder.billId}&` : '';
-    navigate(`/cafe/payments?${billParam}table=${encodeURIComponent(table.tableNumber)}`);
-  };
-
-  const handleCompleteCleaning = async (tableId: number | string) => {
-    try {
-      await cafeService.completeCleaning(tableId);
-      showToast('success', `Table cleaned & marked Available!`);
-      await loadData();
-    } catch (err: any) {
-      showToast('error', err?.message || 'Failed to complete cleaning');
+  // Save Add Table
+  const handleSaveAddTable = async () => {
+    const cleanNum = newTableNumber.trim();
+    if (!cleanNum) {
+      setAddTableError('Table number is required (e.g. T-11)');
+      showToast('warning', 'Please enter a table number.');
+      return;
     }
-  };
-
-  const handleUpdateStatus = async (tableId: number | string, newStatus: string, extraNote?: string) => {
-    try {
-      await cafeService.updateTableStatus(tableId, newStatus, { note: extraNote });
-      showToast('success', `Table status updated to ${newStatus}`);
-      await loadData();
-    } catch (err: any) {
-      showToast('error', err?.message || 'Failed to update table status');
+    const exists = tables.some((t) => t.tableNumber?.toUpperCase() === cleanNum.toUpperCase());
+    if (exists) {
+      setAddTableError(`Table "${cleanNum}" already exists.`);
+      showToast('warning', `Table "${cleanNum}" already exists.`);
+      return;
     }
-  };
-
-  const validateNewTable = (data: typeof newTable) => {
-    const errs: Record<string, string> = {};
-    const tableNum = (data.tableNumber || '').trim();
-    if (!tableNum) {
-      errs.tableNumber = 'Table number is required (e.g. T15, VIP-1).';
-    } else if (tableNum.length < 1 || tableNum.length > 10) {
-      errs.tableNumber = 'Table number must be between 1 and 10 characters.';
-    } else if (!/^[A-Za-z0-9\-_]+$/.test(tableNum)) {
-      errs.tableNumber = 'Table number can only contain letters, numbers, hyphens, and underscores.';
-    } else if (tables.some((t) => t.tableNumber.trim().toUpperCase() === tableNum.toUpperCase())) {
-      errs.tableNumber = `Table "${tableNum}" already exists! Please enter a unique table identifier.`;
-    }
-
-    const cap = Number(data.seatingCapacity);
-    if (!cap || isNaN(cap) || cap < 1 || cap > 50) {
-      errs.seatingCapacity = 'Seating capacity must be between 1 and 50 seats.';
-    }
-
-    if (!data.section || !data.section.trim()) {
-      errs.section = 'Floor / Section selection is required.';
-    }
-
-    return errs;
-  };
-
-  const handleCreateTable = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAddTableTouched({ tableNumber: true, seatingCapacity: true, section: true });
-    const errs = validateNewTable(newTable);
-    if (Object.keys(errs).length > 0) {
-      setAddTableErrors(errs);
-      showToast('error', Object.values(errs)[0]);
+    const cap = parseInt(newTableCapacity, 10);
+    if (isNaN(cap) || cap < 1 || cap > 50) {
+      setAddTableError('Capacity must be between 1 and 50 seats.');
+      showToast('warning', 'Please enter a valid seating capacity (1-50).');
       return;
     }
 
-    setAddTableErrors({});
-    const tableNum = newTable.tableNumber.trim();
+    setAddTableSubmitting(true);
+    setAddTableError(null);
     try {
       await cafeService.createTable({
         businessId,
-        tableNumber: tableNum,
-        seatingCapacity: Number(newTable.seatingCapacity) || 4,
-        section: newTable.section || 'Main Hall',
+        tableNumber: cleanNum,
+        seatingCapacity: cap,
+        section: newTableSection.trim() || 'Main Hall',
         status: 'AVAILABLE',
       });
-      showToast('success', `Table ${tableNum} added to ${newTable.section}!`);
-      setIsAddTableModalOpen(false);
-      setNewTable({ tableNumber: '', seatingCapacity: 4, section: 'Main Hall' });
-      setAddTableErrors({});
-      setAddTableTouched({});
-      await loadData();
+      showToast('success', `Table ${cleanNum} added successfully`);
+      setAddTableModalVisible(false);
+      await loadTables();
     } catch (err: any) {
-      showToast('error', err?.message || 'Failed to create table');
+      setAddTableError(err?.message || 'Failed to create table');
+      showToast('error', 'Failed to create table');
+    } finally {
+      setAddTableSubmitting(false);
     }
   };
 
-  const handleTransferTable = async () => {
-    if (!selectedTable) return;
-    if (!transferTargetId) {
-      setTransferError('Please select a destination table.');
-      showToast('error', 'Please select a destination table');
-      return;
-    }
-    setTransferError('');
-
-    const target = tables.find(
-      (t) =>
-        t.tableNumber.toUpperCase() === transferTargetId.toUpperCase() ||
-        t.id === Number(transferTargetId)
-    );
-    if (!target) {
-      setTransferError('Target table not found or unavailable.');
-      showToast('error', 'Target table not found');
+  // Submit Reservation
+  const submitReservation = async () => {
+    if (!targetTable) {
+      showToast('warning', 'Please select a table to reserve.');
       return;
     }
 
-    const activeOrder = getActiveOrderForTable(selectedTable);
-    if (!activeOrder) {
-      showToast('warning', 'No active order to transfer');
+    const trimmedName = guestName.trim();
+    if (!trimmedName) {
+      setGuestNameError('Guest name is required');
+      showToast('warning', 'Please enter guest name.');
+      return;
+    }
+    if (trimmedName.length < 2) {
+      setGuestNameError('Name must be at least 2 characters');
+      showToast('warning', 'Guest name must be at least 2 characters.');
+      return;
+    }
+    if (!/^[a-zA-Z\s]+$/.test(trimmedName)) {
+      setGuestNameError('Name can only contain letters and spaces');
+      showToast('warning', 'Please enter a valid guest name (letters only).');
+      return;
+    }
+    setGuestNameError(null);
+
+    const cleanPhone = guestPhone.replace(/\D/g, '');
+    if (!cleanPhone) {
+      setGuestPhoneError('Contact phone number is required');
+      showToast('warning', 'Please enter customer phone number.');
+      return;
+    }
+    if (cleanPhone.length !== 10) {
+      setGuestPhoneError('Must be a 10-digit mobile number');
+      showToast('warning', 'Phone number must be exactly 10 digits.');
+      return;
+    }
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setGuestPhoneError('Must start with 6, 7, 8, or 9');
+      showToast('warning', 'Mobile number must start with 6, 7, 8, or 9.');
+      return;
+    }
+    setGuestPhoneError(null);
+
+    const guests = parseInt(guestCount, 10);
+    if (isNaN(guests) || guests < 1 || guests > 50) {
+      showToast('warning', 'Guest count must be between 1 and 50.');
+      return;
+    }
+    const trimmedTime = reserveTime.trim();
+    if (!trimmedTime) {
+      setReserveTimeError('Reservation time is required');
+      showToast('warning', 'Please select a reservation time.');
+      return;
+    }
+    const is24Hr = /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(trimmedTime);
+    const is12Hr = /^(0?[1-9]|1[0-2]):[0-5][0-9]\s*(AM|PM)?$/i.test(trimmedTime);
+    if (!is24Hr && !is12Hr) {
+      setReserveTimeError('Invalid time format (e.g. 07:30 PM)');
+      showToast('warning', 'Please select a valid reservation time.');
+      return;
+    }
+    setReserveTimeError(null);
+
+    try {
+      await cafeService.updateTableStatus(targetTable.id, 'RESERVED', {
+        note: `Reserved for ${trimmedName} (${cleanPhone}) at ${reserveTime}`,
+        guests,
+        time: reserveTime,
+      });
+      showToast('success', `Table ${targetTable.tableNumber} reserved for ${trimmedName}`);
+      setReserveModalVisible(false);
+      setTimePickerVisible(false);
+      setGuestName('');
+      setGuestPhone('');
+      setGuestNameError(null);
+      setGuestPhoneError(null);
+      setReserveTimeError(null);
+      loadTables();
+    } catch (e: any) {
+      showToast('error', e.message || 'Reservation Failed');
+    }
+  };
+
+  // Submit Transfer
+  const submitTransfer = async () => {
+    if (!targetTable || !transferTargetId) {
+      showToast('warning', 'Please select destination table.');
       return;
     }
 
     try {
-      await cafeService.transferTable(selectedTable.id, target.id);
-      showToast('success', `Transferred Order ${activeOrder.orderNumber} from ${selectedTable.tableNumber} to ${target.tableNumber}!`);
-      setIsTransferModalOpen(false);
-      setIsDetailModalOpen(false);
-      setTransferTargetId('');
-      setTransferError('');
-      await loadData();
-    } catch (err: any) {
-      showToast('error', err?.message || 'Failed to transfer table');
+      await cafeService.transferTable(targetTable.id, transferTargetId);
+      showToast('success', `Table ${targetTable.tableNumber} transferred`);
+      setTransferModalVisible(false);
+      setTransferTargetId(null);
+      loadTables();
+    } catch (e: any) {
+      showToast('error', e.message || 'Transfer Failed');
     }
   };
-
-  // Status Styling Configuration
-  const getStatusBadge = (status: string) => {
-    switch (status.toUpperCase()) {
-      case 'AVAILABLE':
-        return { label: 'Available', bg: '#EDF3EC', text: '#2A6836', border: '#D3E5D2' };
-      case 'OCCUPIED':
-        return { label: 'Occupied', bg: '#FBEDD6', text: '#9B620C', border: '#F3DCB4' };
-      case 'BILLING':
-      case 'BILLED':
-        return { label: 'Billing', bg: '#FFEAE7', text: '#C43827', border: '#FFD2CC' };
-      case 'CLEANING':
-        return { label: 'Cleaning', bg: '#FAF0E4', text: '#7B6252', border: '#EEDFCF' };
-      case 'RESERVED':
-        return { label: 'Reserved', bg: '#E7F3F8', text: '#205E85', border: '#CFE6F2' };
-      case 'OUT_OF_SERVICE':
-      default:
-        return { label: 'Out of Service', bg: '#FAF0E4', text: '#7B6252', border: '#EEDFCF' };
-    }
-  };
-
-  const activeSelectedOrder = selectedTable ? getActiveOrderForTable(selectedTable) : null;
 
   return (
-    <div className="cafe-floor-container animate-fade-slide-up">
-      {/* 0. BACKEND ERROR ALERT BANNER */}
-      {backendError && (
-        <CafeAlertBanner
-          variant="error"
-          title="Connection Error"
-          message={backendError}
-          onRetry={handleRefresh}
-          isRetrying={isRefreshing}
-          action={
-            ghostTables.length > 0 ? (
-              <button
-                type="button"
-                onClick={handleResetGhostTables}
-                className="btn btn-sm btn-outline"
-                style={{
-                  height: '32px',
-                  borderRadius: '6px',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  color: '#15803D',
-                  borderColor: '#BBF7D0',
-                  backgroundColor: '#F0FDF4',
-                  padding: '0 12px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-                title="Reset tables marked occupied/cleaning that have no active orders"
-              >
-                <Sparkles size={13} color="#15803D" />
-                <span>Clear Inactive ({ghostTables.length})</span>
-              </button>
-            ) : undefined
-          }
-        />
-      )}
-
-      {/* 1. HEADER SECTION */}
+    <div className="cafe-mobile-tables-container">
+      {/* 1. Page Header Box */}
       <CafePageHeader
-        title={dict.tables.title}
-        subtitle={dict.tables.subtitle}
+        title={dict.tables?.title || 'Table Floor & Seating Layout'}
+        subtitle={`${tables.length} Tables • ${counts.occupied} Occupied • ${counts.available} Available`}
         actions={
           <>
-
             <button
               type="button"
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              aria-label="Refresh Tables & Floor Layout"
-              className="cafe-btn cafe-btn--outline"
-              style={{ height: '36px' }}
+              onClick={onRefresh}
+              disabled={refreshing}
+              className="cafe-btn cafe-btn--icon"
+              title={refreshing ? (dict.common?.loading || 'Refreshing...') : (dict.common?.refresh || 'Refresh')}
+              aria-label="Refresh Tables"
             >
-              <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
-              <span>{isRefreshing ? dict.common.loading || 'Refreshing...' : dict.common.refresh}</span>
+              <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
             </button>
-
             <button
               type="button"
-              onClick={() => setIsAddTableModalOpen(true)}
+              onClick={handleOpenAddTable}
               className="cafe-btn cafe-btn--primary"
+              aria-label="Add table"
               style={{ height: '36px' }}
             >
-              <Plus size={15} strokeWidth={2.4} />
-              <span>{dict.tables.addTableBtn.replace(/^\+\s*/, '')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate('/cafe/kitchen')}
-              className="cafe-btn cafe-btn--outline"
-              style={{ height: '36px' }}
-            >
-              <Utensils size={14} color="#C18553" />
-              <span>{dict.kitchen.title}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate('/cafe/pos')}
-              className="cafe-btn cafe-btn--pos"
-              style={{ height: '36px' }}
-            >
-              <ShoppingBag size={15} />
-              <span>{dict.dashboard.openLivePosBtn}</span>
-              <ArrowRight size={14} />
+              <Plus size={16} />
+              <span>{dict.tables?.addTableBtn?.replace(/^\+\s*/, '') || 'Add Table'}</span>
             </button>
           </>
         }
       />
 
-      {/* 2. STATS & METRICS STRIP (Clickable Quick-Filters) */}
-      <CafeStatGrid minWidth={140} gap="12px">
-        {[
-          { key: 'ALL', label: dict.tables.allTables, count: animatedTotal, variant: 'neutral' as const },
-          { key: 'AVAILABLE', label: dict.tables.available, count: animatedAvailable, variant: 'green' as const },
-          { key: 'OCCUPIED', label: dict.tables.occupied, count: animatedOccupied, variant: 'amber' as const },
-          { key: 'BILLING', label: dict.tables.billed, count: animatedBilled, variant: 'blue' as const },
-          { key: 'RESERVED', label: dict.tables.reserved, count: animatedReserved, variant: 'purple' as const },
-          { key: 'OUT_OF_SERVICE', label: dict.tables.outOfService || (language === 'Hindi' ? 'सेवा से बाहर' : language === 'Marathi' ? 'सेवेबाहेर' : 'Out of Service'), count: animatedOutOfService, variant: 'neutral' as const },
-        ].map((stat) => {
-          const isActive = statusFilter === stat.key;
-          return (
-            <CafeStatCard
-              key={stat.label}
-              label={stat.label}
-              value={stat.count}
-              variant={stat.variant}
-              interactive
-              onClick={() => setStatusFilter(stat.key)}
-              style={isActive ? { borderColor: 'var(--cafe-primary, #C18553)', boxShadow: '0 0 0 1.5px var(--cafe-primary, #C18553)' } : undefined}
-            />
-          );
-        })}
-      </CafeStatGrid>
-
-      {/* 3. CONTROLS: SEARCH ON LEFT, STATUS & SECTION DROPDOWNS ON RIGHT WITH SPACE BETWEEN */}
-      <div className="cafe-floor-controls-bar" style={{ position: 'relative', zIndex: (isSectionOpen || isStatusOpen) ? 90 : 20 }}>
-        {/* Left: Search Bar */}
-        <div className="cafe-floor-search-area">
-          <CafeSearchBar
-            placeholder={dict.tables.searchPlaceholder}
-            value={searchQuery}
-            onChange={setSearchQuery}
-            maxWidth="280px"
-          />
-        </div>
-
-        {/* Right: Section & Status Dropdowns */}
-        <div className="cafe-floor-status-area" style={{ position: 'relative', zIndex: (isSectionOpen || isStatusOpen) ? 95 : 21 }}>
-          {sections.length > 1 && (
-            <div
-              className={`cafe-custom-dropdown ${isSectionOpen ? 'open' : ''}`}
-              ref={sectionDropdownRef}
-              style={{ position: 'relative', zIndex: isSectionOpen ? 100 : 22 }}
-            >
-              <button
-                type="button"
-                className={`cafe-custom-dropdown-trigger ${isSectionOpen ? 'open' : ''}`}
-                onClick={() => {
-                  setIsSectionOpen(!isSectionOpen);
-                  setIsStatusOpen(false);
-                }}
-                aria-expanded={isSectionOpen}
-                aria-label="Filter by Section"
-              >
-                <span className="cafe-custom-dropdown-title">
-                  {selectedSection === 'ALL' ? dict.tables.allSections : selectedSection}
-                </span>
-                <ChevronDown size={14} className={`cafe-custom-dropdown-arrow ${isSectionOpen ? 'rotated' : ''}`} />
-              </button>
-
-              {isSectionOpen && (
-                <div className="cafe-custom-dropdown-menu">
-                  {sections.map((sec) => {
-                    const isSelected = selectedSection === sec;
-                    const count = sec === 'ALL'
-                      ? tables.length
-                      : tables.filter((t) => t.section?.toUpperCase() === sec.toUpperCase()).length;
-                    return (
-                      <button
-                        key={sec}
-                        type="button"
-                        className={`cafe-custom-dropdown-item ${isSelected ? 'selected' : ''}`}
-                        onClick={() => {
-                          setSelectedSection(sec);
-                          setIsSectionOpen(false);
-                        }}
-                      >
-                        <span className="cafe-custom-dropdown-item-text">
-                          {sec === 'ALL' ? dict.tables.allSections : sec}
-                        </span>
-                        <div className="cafe-custom-dropdown-item-meta">
-                          <span className="cafe-custom-dropdown-badge">{count}</span>
-                          {isSelected && <Check size={14} className="cafe-custom-dropdown-check" />}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Status Custom Dropdown */}
-          <div
-            className={`cafe-custom-dropdown ${isStatusOpen ? 'open' : ''}`}
-            ref={statusDropdownRef}
-            style={{ position: 'relative', zIndex: isStatusOpen ? 100 : 22 }}
+      {/* 2. SECTION FILTER PILLS */}
+      <div className="cafe-mobile-section-bar">
+        {sections.map((sec) => (
+          <button
+            key={sec}
+            type="button"
+            className={`cafe-mobile-sec-pill ${selectedSection === sec ? 'active' : ''}`}
+            onClick={() => setSelectedSection(sec)}
           >
-            <button
-              type="button"
-              className={`cafe-custom-dropdown-trigger ${isStatusOpen ? 'open' : ''}`}
-              onClick={() => {
-                setIsStatusOpen(!isStatusOpen);
-                setIsSectionOpen(false);
-              }}
-              aria-expanded={isStatusOpen}
-              aria-label="Filter by Status"
-            >
-              <span className="cafe-custom-dropdown-title">
-                {statusFilter === 'ALL'
-                  ? dict.tables.allStatuses
-                  : statusFilter === 'AVAILABLE'
-                  ? dict.tables.available
-                  : statusFilter === 'OCCUPIED'
-                  ? dict.tables.occupied
-                  : statusFilter === 'BILLING'
-                  ? dict.tables.billed
-                  : statusFilter === 'CLEANING'
-                  ? dict.tables.cleaning
-                  : statusFilter === 'RESERVED'
-                  ? dict.tables.reserved
-                  : 'Out of Service'}
-              </span>
-              <ChevronDown size={14} className={`cafe-custom-dropdown-arrow ${isStatusOpen ? 'rotated' : ''}`} />
-            </button>
-
-            {isStatusOpen && (
-              <div className="cafe-custom-dropdown-menu">
-                {[
-                  { id: 'ALL', label: dict.tables.allStatuses, count: tables.length },
-                  { id: 'AVAILABLE', label: dict.tables.available, count: availableCount },
-                  { id: 'OCCUPIED', label: dict.tables.occupied, count: occupiedCount },
-                  { id: 'BILLING', label: dict.tables.billed, count: billingCount },
-                  { id: 'CLEANING', label: dict.tables.cleaning, count: cleaningCount },
-                  { id: 'RESERVED', label: dict.tables.reserved, count: reservedCount },
-                  { id: 'OUT_OF_SERVICE', label: 'Out of Service', count: outOfServiceCount },
-                ].map((st) => {
-                  const isSelected = statusFilter === st.id;
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      className={`cafe-custom-dropdown-item ${isSelected ? 'selected' : ''}`}
-                      onClick={() => {
-                        setStatusFilter(st.id);
-                        setIsStatusOpen(false);
-                      }}
-                    >
-                      <span className="cafe-custom-dropdown-item-text">{st.label}</span>
-                      <div className="cafe-custom-dropdown-item-meta">
-                        <span className="cafe-custom-dropdown-badge">{st.count}</span>
-                        {isSelected && <Check size={14} className="cafe-custom-dropdown-check" />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
+            {sec === 'ALL' ? 'All' : sec}
+          </button>
+        ))}
       </div>
 
-      {/* 4. INTERACTIVE TABLE GRID */}
+      {/* 3. TABLES GRID */}
       {loading ? (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
-            gap: '16px',
-            position: 'relative',
-            zIndex: 1,
-          }}
-        >
+        <div className="cafe-mobile-grid-content">
           {[1, 2, 3, 4, 5, 6].map((k) => (
             <div
               key={k}
+              className="cafe-mobile-table-card"
               style={{
-                backgroundColor: '#FFFFFF',
-                borderRadius: '14px',
-                border: '1px solid rgba(0, 0, 0, 0.06)',
-                padding: '20px',
-                height: '170px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
+                borderColor: '#EEDFCF',
                 opacity: 0.6,
+                backgroundColor: '#FFFFFF',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <div style={{ width: '60px', height: '24px', backgroundColor: '#F3F4F6', borderRadius: '6px' }} />
-                <div style={{ width: '80px', height: '22px', backgroundColor: '#F3F4F6', borderRadius: '8px' }} />
+                <div style={{ width: '60px', height: '22px', backgroundColor: '#F3F4F6', borderRadius: '6px' }} />
+                <div style={{ width: '75px', height: '20px', backgroundColor: '#F3F4F6', borderRadius: '9999px' }} />
               </div>
-              <div style={{ width: '100px', height: '16px', backgroundColor: '#F3F4F6', borderRadius: '4px' }} />
-              <div style={{ width: '100%', height: '36px', backgroundColor: '#F3F4F6', borderRadius: '6px' }} />
+              <div style={{ width: '120px', height: '16px', backgroundColor: '#F3F4F6', borderRadius: '4px', margin: '14px 0' }} />
+              <div style={{ width: '90px', height: '22px', backgroundColor: '#F3F4F6', borderRadius: '6px' }} />
             </div>
           ))}
         </div>
       ) : filteredTables.length === 0 ? (
         <div
           style={{
-            backgroundColor: '#FFFFFF',
-            padding: '48px 24px',
-            borderRadius: '14px',
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '60px 20px',
             textAlign: 'center',
-            border: '1px dashed #EEDFCF',
-            color: '#64748B',
           }}
         >
-          <Grid size={40} style={{ opacity: 0.35, marginBottom: '12px', color: 'var(--text-primary, #332218)' }} />
-          <h3 style={{ margin: '0 0 6px', color: '#332218', fontFamily: "'Outfit', sans-serif" }}>
-            No Tables Found
+          <Grid size={48} color="#9E8575" style={{ marginBottom: '12px', opacity: 0.7 }} />
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 12px', color: '#332218' }}>
+            No tables found
           </h3>
-          <p style={{ margin: 0, fontSize: '0.88rem' }}>
-            No tables match your selected section or status filters.
-          </p>
           <button
             type="button"
-            onClick={() => {
-              setSelectedSection('ALL');
-              setStatusFilter('ALL');
-              setSearchQuery('');
-            }}
-            style={{
-              marginTop: '16px',
-              padding: '8px 18px',
-              borderRadius: '8px',
-              border: '1px solid #EEDFCF',
-              backgroundColor: '#FFFFFF',
-              color: '#332218',
-              fontSize: '0.82rem',
-              fontWeight: 650,
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-            }}
+            className="cafe-mobile-add-btn"
+            onClick={loadTables}
           >
-            Clear Filters
+            Reload Floor
           </button>
         </div>
       ) : (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
-            gap: '16px',
-            position: 'relative',
-            zIndex: 1,
-          }}
-        >
+        <div className="cafe-mobile-grid-content">
           {filteredTables.map((table) => {
-            const badge = getStatusBadge(table.status);
-            const activeOrder = getActiveOrderForTable(table);
-            const isAvail = table.status === 'AVAILABLE';
-            const isOcc = table.status === 'OCCUPIED';
-            const isBilling = table.status === 'BILLING' || table.status === 'BILLED';
-            const isCleaning = table.status === 'CLEANING';
-            const isReserved = table.status === 'RESERVED';
-            const isOut = table.status === 'OUT_OF_SERVICE';
-
-            const accentColor = isAvail
-              ? '#16A34A'
-              : isOcc
-              ? '#D97706'
-              : isCleaning
-              ? '#0D9488'
-              : isBilling
-              ? '#C18553'
-              : isReserved
-              ? '#7C3AED'
-              : '#94A3B8';
-
-            const elapsedMins = activeOrder?.createdAt
-              ? Math.max(0, Math.floor((Date.now() - new Date(activeOrder.createdAt).getTime()) / 60000))
-              : null;
-            const isOverdue = (isOcc || isBilling) && elapsedMins !== null && elapsedMins >= 45;
-
-            const tableShape =
-              table.seatingCapacity <= 2
-                ? 'Round 2-Seat'
-                : table.seatingCapacity <= 4
-                ? 'Square 4-Seat'
-                : 'Booth 6-Seat';
+            const statusKey = table.status || 'AVAILABLE';
+            const meta = TABLE_STATUS_COLOR[statusKey] || TABLE_STATUS_COLOR.AVAILABLE;
+            const isOccupied = statusKey === 'OCCUPIED' || statusKey === 'BILLING' || statusKey === 'BILLED';
 
             return (
               <div
                 key={table.id}
-                role="button"
-                tabIndex={0}
-                aria-label={`Table ${table.tableNumber}, ${table.seatingCapacity} seats, ${table.status}`}
-                onClick={() => handleOpenTableDetails(table)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleOpenTableDetails(table);
-                  }
-                }}
-                className={`cafe-floor-card-item ${isOverdue ? 'cafe-table-overdue-pulse' : ''}`}
+                className="cafe-mobile-table-card"
+                style={{ borderColor: meta.border }}
+                onClick={() => handleTableTap(table)}
               >
-                {/* 1. Header: Table Number & Capacity left, Status Pill right */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span
-                          style={{
-                            fontSize: '1.2rem',
-                            fontWeight: 700,
-                            color: '#22201D',
-                            letterSpacing: '-0.02em',
-                          }}
-                        >
-                          {table.tableNumber}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: '0.74rem',
-                            color: '#7B6252',
-                            fontWeight: 500,
-                          }}
-                        >
-                          • {tableShape}
-                        </span>
-                        {elapsedMins !== null && (
-                          <span
-                            className={`cafe-table-time-tag ${isOverdue ? 'overdue' : ''}`}
-                            title={`Session duration: ${elapsedMins}m${isOverdue ? ' (Overdue > 45m)' : ''}`}
-                          >
-                            <Clock size={11} strokeWidth={2.2} />
-                            <span>{elapsedMins}m</span>
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ fontSize: '0.78rem', color: '#9B9A97', marginTop: '2px', fontWeight: 500 }}>
-                        {translateDbText(table.section, language)}
-                      </div>
-                    </div>
-
-                    {/* Clean Status Pill, soft tint, no harsh border or dot */}
-                    <div
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        padding: '4px 9px',
-                        borderRadius: '9999px',
-                        backgroundColor: badge.bg,
-                        color: badge.text,
-                        fontSize: '0.72rem',
-                        fontWeight: 600,
-                        letterSpacing: '0.02em',
-                      }}
-                    >
-                      <span>{translateDbText(table.status, language) || badge.label}</span>
-                    </div>
+                {/* Top Row: Table number & Status Badge */}
+                <div className="cafe-mobile-card-top">
+                  <span className="cafe-mobile-table-num">{table.tableNumber}</span>
+                  <div className="cafe-mobile-badge-pill" style={{ backgroundColor: meta.bg, color: meta.text }}>
+                    {isOccupied && <span className="cafe-mobile-pulse-dot" />}
+                    <span>{table.status}</span>
                   </div>
-
-                  {/* 2. Middle Content: Integrated session metrics without artificial nested boxes */}
-                  {(isOcc || isBilling) && activeOrder ? (
-                    <div style={{ margin: '14px 0 8px' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                        <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#332218' }}>
-                          {activeOrder.orderNumber}
-                        </span>
-                        <strong
-                          style={{
-                            fontSize: '1.15rem',
-                            fontWeight: 700,
-                            color: isBilling ? '#8C5B3D' : '#B45309',
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          ₹{activeOrder.totalAmount}
-                        </strong>
-                      </div>
-                      <div style={{ fontSize: '0.74rem', color: '#7B6252', marginTop: '3px' }}>
-                        {activeOrder.items?.length || 0} items • {table.guests || table.seatingCapacity} guests
-                      </div>
-                    </div>
-                  ) : isOcc && !activeOrder ? (
-                    <div
-                      style={{
-                        margin: '14px 0 8px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        color: '#B45309',
-                        fontSize: '0.78rem',
-                        fontWeight: 500,
-                      }}
-                    >
-                      <Clock size={13} color="#B45309" style={{ flexShrink: 0 }} />
-                      <span>Seated (No active ticket)</span>
-                    </div>
-                  ) : isReserved && table.note ? (
-                    <div
-                      style={{
-                        margin: '14px 0 8px',
-                        fontSize: '0.76rem',
-                        color: '#6D28D9',
-                        fontWeight: 500,
-                      }}
-                    >
-                      {table.note}
-                    </div>
-                  ) : isCleaning ? (
-                    <div
-                      style={{
-                        margin: '14px 0 8px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        color: '#0F766E',
-                        fontSize: '0.78rem',
-                        fontWeight: 500,
-                      }}
-                    >
-                      <Sparkles size={13} color="#0F766E" style={{ flexShrink: 0 }} />
-                      <span>Needs sanitization</span>
-                    </div>
-                  ) : (
-                    /* Natural breathing space for ready tables */
-                    <div style={{ height: '24px' }} />
-                  )}
                 </div>
 
-                {/* 3. Action Buttons - Solid, tactile product controls without wireframe borders */}
-                <div
-                  style={{
-                    paddingTop: '12px',
-                    borderTop: '1px solid #FAF0E4',
-                    display: 'flex',
-                    gap: '8px',
-                    marginTop: 'auto',
-                  }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {isAvail ? (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenPOS(table)}
-                      style={{
-                        width: '100%',
-                        height: '34px',
-                        borderRadius: '6px',
-                        border: 'none',
-                        backgroundColor: '#C18553',
-                        color: '#FFFFFF',
-                        fontSize: '0.82rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '6px',
-                        transition: 'background-color 0.15s ease',
-                      }}
-                      onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#A5663D'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#C18553'; }}
-                    >
-                      <Plus size={14} />
-                      <span>Start Order</span>
-                    </button>
-                  ) : isOcc ? (
-                    activeOrder ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenPOS(table)}
-                          style={{
-                            flex: 1,
-                            height: '34px',
-                            borderRadius: '6px',
-                            border: 'none',
-                            backgroundColor: '#F7F7F5',
-                            color: '#332218',
-                            fontSize: '0.80rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '5px',
-                            transition: 'background-color 0.15s ease',
-                          }}
-                          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#EBEBE9'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#F7F7F5'; }}
-                        >
-                          <ShoppingBag size={13} />
-                          <span>POS</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRequestBill(table)}
-                          style={{
-                            flex: 1,
-                            height: '34px',
-                            borderRadius: '6px',
-                            border: 'none',
-                            backgroundColor: '#FAF0E4',
-                            color: '#C18553',
-                            fontSize: '0.80rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '5px',
-                            transition: 'background-color 0.15s ease',
-                          }}
-                          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F2E0CD'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FAF0E4'; }}
-                        >
-                          <ReceiptIndianRupee size={13} />
-                          <span>Bill</span>
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenPOS(table)}
-                          style={{
-                            flex: 1,
-                            height: '34px',
-                            borderRadius: '6px',
-                            border: 'none',
-                            backgroundColor: '#C18553',
-                            color: '#FFFFFF',
-                            fontSize: '0.80rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '4px',
-                            transition: 'background-color 0.15s ease',
-                          }}
-                          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#A5663D'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#C18553'; }}
-                        >
-                          <Plus size={13} />
-                          <span>Order</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleUpdateStatus(table.id, 'AVAILABLE')}
-                          style={{
-                            flex: 1,
-                            height: '34px',
-                            borderRadius: '6px',
-                            border: 'none',
-                            backgroundColor: '#F7F7F5',
-                            color: '#332218',
-                            fontSize: '0.80rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '4px',
-                            transition: 'background-color 0.15s ease',
-                          }}
-                          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#EBEBE9'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#F7F7F5'; }}
-                        >
-                          <span>Avail</span>
-                        </button>
-                      </>
-                    )
-                  ) : isBilling ? (
-                    <button
-                      type="button"
-                      onClick={() => handleSettlePayment(table)}
-                      style={{
-                        width: '100%',
-                        height: '34px',
-                        borderRadius: '6px',
-                        border: 'none',
-                        backgroundColor: '#16A34A',
-                        color: '#FFFFFF',
-                        fontSize: '0.82rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '6px',
-                        transition: 'background-color 0.15s ease',
-                      }}
-                      onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#15803D'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#16A34A'; }}
-                    >
-                      <CreditCard size={14} />
-                      <span>Settle & Pay Bill</span>
-                    </button>
-                  ) : isCleaning ? (
-                    <button
-                      type="button"
-                      onClick={() => handleUpdateStatus(table.id, 'AVAILABLE')}
-                      style={{
-                        width: '100%',
-                        height: '34px',
-                        borderRadius: '6px',
-                        border: 'none',
-                        backgroundColor: '#F0FDFA',
-                        color: '#0F766E',
-                        fontSize: '0.80rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '6px',
-                        transition: 'background-color 0.15s ease',
-                      }}
-                      onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#CCFBF1'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#F0FDFA'; }}
-                    >
-                      <Sparkles size={14} />
-                      <span>Mark Cleaned</span>
-                    </button>
+                {/* Mid Row: Seats & Section */}
+                <div className="cafe-mobile-card-mid">
+                  <div className="cafe-mobile-meta-row">
+                    <Users size={13} color="#7B6252" />
+                    <span>{table.seatingCapacity} Seats</span>
+                  </div>
+                  <div className="cafe-mobile-meta-row">
+                    <MapPin size={13} color="#7B6252" />
+                    <span>{table.section || 'Main Hall'}</span>
+                  </div>
+                </div>
+
+                {/* Bottom Row: Dynamic pill / Take Order */}
+                <div className="cafe-mobile-card-bottom">
+                  {isOccupied && table.currentOrderNumber ? (
+                    <div className="cafe-mobile-order-pill">
+                      <ShoppingBag size={11} color="#8C5B3D" />
+                      <span>{table.currentOrderNumber}</span>
+                    </div>
+                  ) : table.status === 'RESERVED' ? (
+                    <div className="cafe-mobile-order-pill reserved">
+                      <Clock size={11} color="#2563EB" />
+                      <span>{table.time ? `@ ${table.time}` : 'Reserved'}</span>
+                    </div>
                   ) : (
                     <button
                       type="button"
-                      onClick={() => handleUpdateStatus(table.id, 'AVAILABLE')}
-                      style={{
-                        width: '100%',
-                        height: '34px',
-                        borderRadius: '6px',
-                        border: 'none',
-                        backgroundColor: '#F7F7F5',
-                        color: '#332218',
-                        fontSize: '0.80rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        transition: 'background-color 0.15s ease',
+                      className="cafe-mobile-tap-action"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/cafe/pos?table=${encodeURIComponent(table.tableNumber)}`);
                       }}
-                      onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#EBEBE9'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#F7F7F5'; }}
                     >
-                      <span>Make Available</span>
+                      <span>Take Order</span>
+                      <ArrowRight size={12} color="#C18553" />
                     </button>
                   )}
                 </div>
@@ -1221,599 +554,671 @@ export const TableLayout: React.FC = () => {
         </div>
       )}
 
-      {/* ========================================================= */}
-      {/* MODAL 1: TABLE DETAILS & ORDER ACTION SHEET               */}
-      {/* ========================================================= */}
-      <Modal
-        isOpen={isDetailModalOpen}
-        onClose={() => setIsDetailModalOpen(false)}
-        title={selectedTable ? `Table ${selectedTable.tableNumber} Management` : 'Table Details'}
-        maxWidth="640px"
-      >
-        {selectedTable && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {/* Top Table Summary */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '14px 18px',
-                borderRadius: '14px',
-                backgroundColor: 'rgba(0, 0, 0, 0.03)',
-              }}
-            >
-              <div>
-                <span style={{ fontSize: '1.3rem', fontWeight: 900 }}>{selectedTable.tableNumber}</span>
-                <span style={{ fontSize: '0.84rem', color: '#6E6E73', marginLeft: '10px' }}>
-                  {selectedTable.section} • {selectedTable.seatingCapacity} Seats
-                </span>
-              </div>
-              <span
-                style={{
-                  fontSize: '0.8rem',
-                  fontWeight: 800,
-                  padding: '4px 12px',
-                  borderRadius: '8px',
-                  ...getStatusBadge(selectedTable.status),
-                }}
-              >
-                {selectedTable.status}
-              </span>
-            </div>
+      {/* 4. MODERN CAFE TABLE ACTION BOTTOM SHEET (Modal on Web) */}
+      {actionSheetVisible && activeActionTable && (
+        <div
+          className="cafe-mobile-sheet-overlay"
+          onClick={() => setActionSheetVisible(false)}
+        >
+          <div
+            className="cafe-mobile-sheet-container"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Grab Handle */}
+            <div className="cafe-mobile-sheet-grab" />
 
-            {/* Quick Status Override Dropdown */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <label style={{ fontSize: '0.82rem', fontWeight: 700, color: '#6E6E73' }}>
-                Change Table Status:
-              </label>
-              <select
-                value={selectedTable.status}
-                onChange={(e) => {
-                  const targetStatus = e.target.value;
-                  if (activeSelectedOrder && (selectedTable.status === 'OCCUPIED' || selectedTable.status === 'BILLING') && targetStatus === 'AVAILABLE') {
-                    const confirmClear = window.confirm(
-                      `Table ${selectedTable.tableNumber} has an active order (${activeSelectedOrder.orderNumber} for ₹${activeSelectedOrder.totalAmount}). Are you sure you want to mark it Available without settling payment?`
-                    );
-                    if (!confirmClear) return;
-                  }
-                  handleUpdateStatus(selectedTable.id, targetStatus);
-                }}
-                style={{
-                  flex: 1,
-                  padding: '7px 12px',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(0, 0, 0, 0.12)',
-                  fontSize: '0.82rem',
-                  fontWeight: 650,
-                  outline: 'none',
-                }}
-              >
-                <option value="AVAILABLE">AVAILABLE (Open for Guests)</option>
-                <option value="OCCUPIED">OCCUPIED (Active Dining)</option>
-                <option value="BILLING">BILLING (Bill Requested)</option>
-                <option value="CLEANING">CLEANING (Sanitization Needed)</option>
-                <option value="RESERVED">RESERVED</option>
-                <option value="OUT_OF_SERVICE">OUT OF SERVICE (Maintenance)</option>
-              </select>
-            </div>
-
-            {/* Active Order Details if Dining */}
-            {activeSelectedOrder ? (
-              <div
-                style={{
-                  border: '1px solid rgba(0, 0, 0, 0.08)',
-                  borderRadius: '14px',
-                  padding: '16px',
-                  backgroundColor: '#FFFFFF',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                  <div>
-                    <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800 }}>
-                      Active Ticket: {activeSelectedOrder.orderNumber}
-                    </h4>
-                    <span style={{ fontSize: '0.76rem', color: '#86868B' }}>
-                      Started {new Date(activeSelectedOrder.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • Type: {activeSelectedOrder.orderType}
-                    </span>
-                  </div>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#C45500', backgroundColor: '#FFF1E6', padding: '3px 8px', borderRadius: '6px' }}>
-                    {activeSelectedOrder.status}
-                  </span>
+            {/* Header */}
+            <div className="cafe-mobile-sheet-header">
+              <div className="cafe-mobile-sheet-header-left">
+                <div className="cafe-mobile-sheet-icon-badge">
+                  <Grid size={20} color="#FFFFFF" />
                 </div>
-
-                {/* Items List */}
-                <div style={{ maxHeight: '180px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '12px' }}>
-                  {activeSelectedOrder.items?.map((item, idx) => (
+                <div style={{ flex: 1 }}>
+                  <div className="cafe-mobile-sheet-title-row">
+                    <h2 className="cafe-mobile-sheet-title">Table {activeActionTable.tableNumber}</h2>
                     <div
-                      key={idx}
+                      className="cafe-mobile-badge-pill"
                       style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        fontSize: '0.84rem',
-                        padding: '4px 0',
-                        borderBottom: '1px solid rgba(0, 0, 0, 0.04)',
+                        backgroundColor: (TABLE_STATUS_COLOR[activeActionTable.status] || TABLE_STATUS_COLOR.AVAILABLE).bg,
+                        color: (TABLE_STATUS_COLOR[activeActionTable.status] || TABLE_STATUS_COLOR.AVAILABLE).text,
                       }}
                     >
-                      <span>
-                        <strong style={{ color: '#E06A26' }}>{item.quantity}x</strong> {item.itemName}
-                      </span>
-                      <strong>₹{item.totalPrice}</strong>
+                      <span>{activeActionTable.status}</span>
                     </div>
-                  ))}
-                </div>
+                  </div>
 
-                {/* Order Totals */}
-                <div
-                  style={{
-                    paddingTop: '10px',
-                    borderTop: '1px solid rgba(0, 0, 0, 0.08)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                  }}
-                >
-                  <span style={{ fontSize: '0.84rem', color: '#6E6E73' }}>
-                    Subtotal: ₹{activeSelectedOrder.subtotal} + Tax: ₹{activeSelectedOrder.taxAmount}
-                  </span>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#1D1D1F' }}>
-                    Total: ₹{activeSelectedOrder.totalAmount}
+                  {/* Meta Chips */}
+                  <div className="cafe-mobile-sheet-meta-row">
+                    <div className="cafe-mobile-sheet-meta-chip">
+                      <Users size={12} color="#7B6252" />
+                      <span>{activeActionTable.seatingCapacity} Seats</span>
+                    </div>
+                    <div className="cafe-mobile-sheet-meta-chip">
+                      <MapPin size={12} color="#7B6252" />
+                      <span>{activeActionTable.section || 'Main Hall'}</span>
+                    </div>
                   </div>
                 </div>
               </div>
-            ) : (
-              <div
-                style={{
-                  padding: '24px',
-                  borderRadius: '14px',
-                  backgroundColor: 'rgba(0, 0, 0, 0.02)',
-                  textAlign: 'center',
-                  color: '#86868B',
-                  fontSize: '0.88rem',
-                }}
+
+              <button
+                type="button"
+                className="cafe-mobile-sheet-close-btn"
+                onClick={() => setActionSheetVisible(false)}
               >
-                No active food order on this table currently.
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Status-specific context & actions */}
+            {activeActionTable.status === 'AVAILABLE' && (
+              <div className="cafe-mobile-sheet-body">
+                <div className="cafe-mobile-sheet-info-box">
+                  <CheckCircle size={16} color="#218653" style={{ flexShrink: 0, marginTop: 2 }} />
+                  <p className="cafe-mobile-sheet-info-text">Table is vacant and ready for guests.</p>
+                </div>
+
+                <div className="cafe-mobile-sheet-actions-stack">
+                  <button
+                    type="button"
+                    className="cafe-mobile-btn-primary"
+                    onClick={() => {
+                      setActionSheetVisible(false);
+                      navigate(`/cafe/pos?table=${encodeURIComponent(activeActionTable.tableNumber)}`);
+                    }}
+                  >
+                    <Coffee size={18} color="#FFFFFF" />
+                    <span>Take Order (Live POS)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="cafe-mobile-btn-secondary"
+                    onClick={() => {
+                      setActionSheetVisible(false);
+                      setTargetTable(activeActionTable);
+                      setGuestName('');
+                      setGuestPhone('');
+                      setGuestNameError(null);
+                      setGuestPhoneError(null);
+                      setReserveTimeError(null);
+                      setTimePickerVisible(false);
+                      setReserveModalVisible(true);
+                    }}
+                  >
+                    <Calendar size={18} color="#C18553" />
+                    <span>Reserve Table</span>
+                  </button>
+                </div>
               </div>
             )}
 
-            {/* Modal Actions */}
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '6px' }}>
+            {(activeActionTable.status === 'OCCUPIED' || activeActionTable.status === 'BILLING' || activeActionTable.status === 'BILLED') && (
+              <div className="cafe-mobile-sheet-body">
+                <div
+                  className="cafe-mobile-sheet-info-box"
+                  style={{ backgroundColor: '#FFF6ED', borderColor: '#FDE4CE' }}
+                >
+                  <ShoppingBag size={16} color="#C18553" style={{ flexShrink: 0, marginTop: 2 }} />
+                  <div style={{ flex: 1 }}>
+                    <h4 className="cafe-mobile-sheet-info-title" style={{ color: '#C18553' }}>
+                      {activeActionTable.currentOrderNumber
+                        ? `Active Order: ${activeActionTable.currentOrderNumber}`
+                        : 'Active Dining Order'}
+                    </h4>
+                    <p className="cafe-mobile-sheet-info-text">
+                      {activeActionTable.guests ? `${activeActionTable.guests} guests seated` : 'Dine-in order active'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="cafe-mobile-sheet-actions-stack">
+                  <button
+                    type="button"
+                    className="cafe-mobile-btn-primary"
+                    onClick={() => {
+                      setActionSheetVisible(false);
+                      navigate(`/cafe/pos?table=${encodeURIComponent(activeActionTable.tableNumber)}`);
+                    }}
+                  >
+                    <PlusCircle size={18} color="#FFFFFF" />
+                    <span>View / Add Items (POS)</span>
+                  </button>
+
+                  <div style={{ display: 'flex', gap: '10px' }}>
+                    <button
+                      type="button"
+                      className="cafe-mobile-btn-secondary"
+                      style={{ flex: 1 }}
+                      onClick={() => {
+                        setActionSheetVisible(false);
+                        setTargetTable(activeActionTable);
+                        setTransferModalVisible(true);
+                      }}
+                    >
+                      <ArrowRightLeft size={16} color="#C18553" />
+                      <span>Transfer Table</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="cafe-mobile-btn-secondary cafe-mobile-btn-success"
+                      style={{ flex: 1 }}
+                      onClick={() => {
+                        setActionSheetVisible(false);
+                        navigate(`/cafe/payments?table=${encodeURIComponent(activeActionTable.tableNumber)}`);
+                      }}
+                    >
+                      <CreditCard size={16} color="#218653" />
+                      <span>Settle Bill</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeActionTable.status === 'RESERVED' && (
+              <div className="cafe-mobile-sheet-body">
+                <div
+                  className="cafe-mobile-sheet-info-box"
+                  style={{ backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }}
+                >
+                  <Clock size={16} color="#2563EB" style={{ flexShrink: 0, marginTop: 2 }} />
+                  <div style={{ flex: 1 }}>
+                    <h4 className="cafe-mobile-sheet-info-title" style={{ color: '#2563EB' }}>
+                      Reserved for {activeActionTable.note || 'Guest'}
+                    </h4>
+                    <p className="cafe-mobile-sheet-info-text">
+                      Guests: {activeActionTable.guests || 2} • {activeActionTable.time ? `Arrival Time: ${activeActionTable.time}` : 'Table on hold'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="cafe-mobile-sheet-actions-stack">
+                  <button
+                    type="button"
+                    className="cafe-mobile-btn-primary"
+                    onClick={() => {
+                      setActionSheetVisible(false);
+                      navigate(`/cafe/pos?table=${encodeURIComponent(activeActionTable.tableNumber)}`);
+                    }}
+                  >
+                    <CheckCircle size={18} color="#FFFFFF" />
+                    <span>Seat Guests & Take Order</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="cafe-mobile-btn-secondary cafe-mobile-btn-danger"
+                    onClick={async () => {
+                      setActionSheetVisible(false);
+                      await cafeService.updateTableStatus(activeActionTable.id, 'AVAILABLE', { note: '' });
+                      showToast('success', `Reservation released for Table ${activeActionTable.tableNumber}`);
+                      loadTables();
+                    }}
+                  >
+                    <XCircle size={18} color="#C74646" />
+                    <span>Release Reservation</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {activeActionTable.status === 'CLEANING' && (
+              <div className="cafe-mobile-sheet-body">
+                <div className="cafe-mobile-sheet-info-box">
+                  <AlertCircle size={16} color="#6B7280" style={{ flexShrink: 0, marginTop: 2 }} />
+                  <p className="cafe-mobile-sheet-info-text">Table is being cleaned and prepared.</p>
+                </div>
+
+                <div className="cafe-mobile-sheet-actions-stack">
+                  <button
+                    type="button"
+                    className="cafe-mobile-btn-primary"
+                    style={{ backgroundColor: '#218653' }}
+                    onClick={async () => {
+                      setActionSheetVisible(false);
+                      await cafeService.completeCleaning(activeActionTable.id);
+                      showToast('success', `Table ${activeActionTable.tableNumber} cleaned and available!`);
+                      loadTables();
+                    }}
+                  >
+                    <Check size={18} color="#FFFFFF" />
+                    <span>Mark Clean & Available</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 5. RESERVE TABLE MODAL */}
+      {reserveModalVisible && (
+        <div className="cafe-mobile-modal-overlay">
+          <div className="cafe-mobile-modal-box">
+            <div className="cafe-mobile-modal-header">
+              <div>
+                <h3 className="cafe-mobile-modal-title">Reserve Table {targetTable?.tableNumber}</h3>
+                <p className="cafe-mobile-modal-subtitle">
+                  {targetTable?.seatingCapacity} seats • {targetTable?.section}
+                </p>
+              </div>
               <button
                 type="button"
+                className="cafe-mobile-sheet-close-btn"
                 onClick={() => {
-                  setIsDetailModalOpen(false);
-                  handleOpenPOS(selectedTable);
-                }}
-                style={{
-                  flex: 1,
-                  minWidth: '160px',
-                  padding: '11px 16px',
-                  borderRadius: '12px',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #E06A26 0%, #C45500 100%)',
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  fontSize: '0.86rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
+                  setReserveModalVisible(false);
+                  setTimePickerVisible(false);
+                  setGuestNameError(null);
+                  setGuestPhoneError(null);
+                  setReserveTimeError(null);
                 }}
               >
-                <ShoppingBag size={15} />
-                Open Live POS Terminal
+                <X size={18} />
               </button>
+            </div>
 
-              {activeSelectedOrder && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleRequestBill(selectedTable);
-                    }}
-                    style={{
-                      padding: '11px 16px',
-                      borderRadius: '12px',
-                      border: '1px solid rgba(126, 34, 206, 0.3)',
-                      backgroundColor: '#F3E8FF',
-                      color: '#7E22CE',
-                      fontWeight: 750,
-                      fontSize: '0.86rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <ReceiptIndianRupee size={15} />
-                    Request Bill
-                  </button>
+            {/* Guest Name */}
+            <div className="cafe-mobile-input-group">
+              <div className="cafe-mobile-label-row">
+                <label className="cafe-mobile-label">Guest Name *</label>
+                {guestNameError && <span className="cafe-mobile-error-text">{guestNameError}</span>}
+              </div>
+              <input
+                type="text"
+                className={`cafe-mobile-input ${guestNameError ? 'error' : ''}`}
+                placeholder="e.g. Rahul Sharma"
+                value={guestName}
+                onChange={(e) => {
+                  const lettersOnly = e.target.value.replace(/[^a-zA-Z\s]/g, '');
+                  setGuestName(lettersOnly);
+                  if (guestNameError && lettersOnly.trim().length >= 2) {
+                    setGuestNameError(null);
+                  }
+                }}
+              />
+            </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsDetailModalOpen(false);
-                      handleSettlePayment(selectedTable);
-                    }}
-                    style={{
-                      padding: '11px 16px',
-                      borderRadius: '12px',
-                      border: 'none',
-                      backgroundColor: '#332218',
-                      color: '#FFFFFF',
-                      fontWeight: 700,
-                      fontSize: '0.86rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <CreditCard size={15} />
-                    <span>Settle Payment</span>
-                    <ArrowRight size={14} />
-                  </button>
+            {/* Contact Phone */}
+            <div className="cafe-mobile-input-group">
+              <div className="cafe-mobile-label-row">
+                <label className="cafe-mobile-label">Contact Phone *</label>
+                {guestPhoneError && <span className="cafe-mobile-error-text">{guestPhoneError}</span>}
+              </div>
+              <input
+                type="tel"
+                maxLength={10}
+                className={`cafe-mobile-input ${guestPhoneError ? 'error' : ''}`}
+                placeholder="10-digit mobile number"
+                value={guestPhone}
+                onChange={(e) => {
+                  const cleaned = e.target.value.replace(/\D/g, '').slice(0, 10);
+                  setGuestPhone(cleaned);
+                  if (guestPhoneError && cleaned.length === 10 && /^[6-9]\d{9}$/.test(cleaned)) {
+                    setGuestPhoneError(null);
+                  }
+                }}
+              />
+            </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setIsTransferModalOpen(true)}
-                    style={{
-                      padding: '11px 14px',
-                      borderRadius: '12px',
-                      border: '1px solid rgba(0, 0, 0, 0.1)',
-                      backgroundColor: '#FFFFFF',
-                      color: '#1D1D1F',
-                      fontWeight: 650,
-                      fontSize: '0.84rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <ArrowRightLeft size={14} />
-                    Move Table
-                  </button>
-                </>
-              )}
+            {/* Row: Guests & Time */}
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <div className="cafe-mobile-input-group" style={{ flex: 1 }}>
+                <label className="cafe-mobile-label">Guests *</label>
+                <input
+                  type="text"
+                  maxLength={2}
+                  className="cafe-mobile-input"
+                  value={guestCount}
+                  onChange={(e) => setGuestCount(e.target.value.replace(/\D/g, ''))}
+                />
+              </div>
 
-              {selectedTable.status === 'CLEANING' && (
-                <button
-                  type="button"
+              <div className="cafe-mobile-input-group" style={{ flex: 1.4 }}>
+                <div className="cafe-mobile-label-row">
+                  <label className="cafe-mobile-label">Time *</label>
+                  {reserveTimeError && <span className="cafe-mobile-error-text">{reserveTimeError}</span>}
+                </div>
+                <div
+                  className={`cafe-mobile-time-selector ${reserveTimeError ? 'error' : ''}`}
                   onClick={() => {
-                    handleCompleteCleaning(selectedTable.id);
-                    setIsDetailModalOpen(false);
-                  }}
-                  style={{
-                    padding: '11px 18px',
-                    borderRadius: '12px',
-                    border: 'none',
-                    backgroundColor: '#0F766E',
-                    color: '#FFFFFF',
-                    fontWeight: 750,
-                    fontSize: '0.86rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
+                    syncTimePicker(reserveTime);
+                    setTimePickerVisible(true);
                   }}
                 >
-                  <Sparkles size={15} />
-                  Complete Cleaning & Set Available
-                </button>
-              )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Clock size={15} color="#C18553" />
+                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#332218' }}>
+                      {reserveTime || 'Select Time'}
+                    </span>
+                  </div>
+                  <ChevronDown size={14} color="#7B6252" />
+                </div>
+              </div>
             </div>
-          </div>
-        )}
-      </Modal>
 
-      {/* ========================================================= */}
-      {/* MODAL 2: ADD NEW TABLE MODAL                              */}
-      {/* ========================================================= */}
-      <Modal
-        isOpen={isAddTableModalOpen}
-        onClose={() => {
-          setIsAddTableModalOpen(false);
-          setAddTableErrors({});
-          setAddTableTouched({});
-        }}
-        title="Add New Dining Table"
-      >
-        <form onSubmit={handleCreateTable} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div>
-            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '6px' }}>
-              Table Number <span style={{ color: '#DC2626' }}>*</span>
-            </label>
-            <input
-              type="text"
-              required
-              placeholder={`e.g. T${tables.length + 1}, VIP-1, P1`}
-              value={newTable.tableNumber}
-              onChange={(e) => {
-                const val = e.target.value;
-                setNewTable({ ...newTable, tableNumber: val });
-                if (addTableTouched.tableNumber) {
-                  const tableNum = val.trim();
-                  if (!tableNum) {
-                    setAddTableErrors((prev) => ({ ...prev, tableNumber: 'Table number is required (e.g. T15, VIP-1).' }));
-                  } else if (!/^[A-Za-z0-9\-_]+$/.test(tableNum)) {
-                    setAddTableErrors((prev) => ({ ...prev, tableNumber: 'Only letters, numbers, hyphens, and underscores are allowed.' }));
-                  } else if (tables.some((t) => t.tableNumber.trim().toUpperCase() === tableNum.toUpperCase())) {
-                    setAddTableErrors((prev) => ({ ...prev, tableNumber: `Table "${tableNum}" already exists! Please use a unique number.` }));
-                  } else {
-                    setAddTableErrors((prev) => {
-                      const c = { ...prev };
-                      delete c.tableNumber;
-                      return c;
-                    });
-                  }
-                } else if (addTableErrors.tableNumber && val.trim()) {
-                  setAddTableErrors((prev) => {
-                    const c = { ...prev };
-                    delete c.tableNumber;
-                    return c;
-                  });
-                }
-              }}
-              onBlur={() => {
-                setAddTableTouched((prev) => ({ ...prev, tableNumber: true }));
-                const tableNum = newTable.tableNumber.trim();
-                if (!tableNum) {
-                  setAddTableErrors((prev) => ({ ...prev, tableNumber: 'Table number is required (e.g. T15, VIP-1).' }));
-                } else if (!/^[A-Za-z0-9\-_]+$/.test(tableNum)) {
-                  setAddTableErrors((prev) => ({ ...prev, tableNumber: 'Only letters, numbers, hyphens, and underscores are allowed.' }));
-                } else if (tables.some((t) => t.tableNumber.trim().toUpperCase() === tableNum.toUpperCase())) {
-                  setAddTableErrors((prev) => ({ ...prev, tableNumber: `Table "${tableNum}" already exists! Please use a unique number.` }));
-                }
-              }}
-              aria-invalid={!!addTableErrors.tableNumber}
-              style={{
-                width: '100%',
-                padding: '9px 12px',
-                borderRadius: '8px',
-                border: addTableErrors.tableNumber ? '1.5px solid #DC2626' : '1px solid rgba(0, 0, 0, 0.12)',
-                boxShadow: addTableErrors.tableNumber ? '0 0 0 1px #DC2626' : 'none',
-                boxSizing: 'border-box',
-                outline: 'none',
-              }}
-            />
-            {addTableErrors.tableNumber && (
-              <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <AlertCircle size={12} /> {addTableErrors.tableNumber}
-              </span>
-            )}
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '6px' }}>
-                Seating Capacity <span style={{ color: '#DC2626' }}>*</span>
+            {/* Quick Time Slots */}
+            <div className="cafe-mobile-quick-slots">
+              <label className="cafe-mobile-label" style={{ display: 'block', marginBottom: '6px' }}>
+                Quick Slots:
               </label>
-              <select
-                value={newTable.seatingCapacity}
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  setNewTable({ ...newTable, seatingCapacity: val });
-                  if (addTableErrors.seatingCapacity && val >= 1 && val <= 50) {
-                    setAddTableErrors((prev) => {
-                      const c = { ...prev };
-                      delete c.seatingCapacity;
-                      return c;
-                    });
-                  }
-                }}
-                aria-invalid={!!addTableErrors.seatingCapacity}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  borderRadius: '8px',
-                  border: addTableErrors.seatingCapacity ? '1.5px solid #DC2626' : '1px solid rgba(0, 0, 0, 0.12)',
-                  boxSizing: 'border-box',
-                  outline: 'none',
-                }}
-              >
-                <option value={2}>2 Seats (Duo)</option>
-                <option value={4}>4 Seats (Standard)</option>
-                <option value={6}>6 Seats (Family)</option>
-                <option value={8}>8 Seats (Group)</option>
-                <option value={10}>10 Seats (Banquet / Long)</option>
-                <option value={12}>12 Seats</option>
-              </select>
-              {addTableErrors.seatingCapacity && (
-                <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <AlertCircle size={12} /> {addTableErrors.seatingCapacity}
-                </span>
-              )}
+              <div className="cafe-mobile-quick-scroll">
+                {quickTimeSlots.map((slot) => {
+                  const isSelected = reserveTime === slot.value;
+                  return (
+                    <button
+                      key={slot.label}
+                      type="button"
+                      className={`cafe-mobile-time-chip ${isSelected ? 'active' : ''}`}
+                      onClick={() => {
+                        setReserveTime(slot.value);
+                        setReserveTimeError(null);
+                      }}
+                    >
+                      {slot.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '6px' }}>
-                Floor / Section <span style={{ color: '#DC2626' }}>*</span>
-              </label>
-              <select
-                value={newTable.section}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setNewTable({ ...newTable, section: val });
-                  if (addTableErrors.section && val.trim()) {
-                    setAddTableErrors((prev) => {
-                      const c = { ...prev };
-                      delete c.section;
-                      return c;
-                    });
-                  }
-                }}
-                aria-invalid={!!addTableErrors.section}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  borderRadius: '8px',
-                  border: addTableErrors.section ? '1.5px solid #DC2626' : '1px solid rgba(0, 0, 0, 0.12)',
-                  boxSizing: 'border-box',
-                  outline: 'none',
-                  backgroundColor: '#FFFFFF',
-                  color: '#1D1D1F',
-                  fontWeight: 550,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer',
-                }}
-              >
-                {floorSections.map((sec) => (
-                  <option key={sec} value={sec}>
-                    {sec}
-                  </option>
-                ))}
-              </select>
-              {addTableErrors.section && (
-                <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <AlertCircle size={12} /> {addTableErrors.section}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
             <button
               type="button"
-              onClick={() => {
-                setIsAddTableModalOpen(false);
-                setAddTableErrors({});
-                setAddTableTouched({});
-              }}
-              style={{
-                flex: 1,
-                padding: '10px',
-                borderRadius: '8px',
-                border: '1px solid rgba(0, 0, 0, 0.1)',
-                backgroundColor: '#FFFFFF',
-                color: '#1D1D1F',
-                cursor: 'pointer',
-                fontWeight: 650,
-              }}
+              className="cafe-mobile-btn-primary"
+              onClick={submitReservation}
             >
-              Cancel
+              Confirm Reservation
             </button>
-            <button
-              type="submit"
-              style={{
-                flex: 1,
-                padding: '10px',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: 'var(--primary, #C18553)',
-                color: '#FFFFFF',
-                cursor: 'pointer',
-                fontWeight: 700,
-              }}
-            >
-              Create Table
-            </button>
+
+            {/* Embedded Digital Time Picker Dialog */}
+            {timePickerVisible && (
+              <div className="cafe-mobile-time-dialog">
+                <div className="cafe-mobile-time-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Clock size={16} color="#C18553" />
+                      <span style={{ fontSize: '14px', fontWeight: 800 }}>Select Time</span>
+                    </div>
+                    <button
+                      type="button"
+                      style={{ background: 'none', border: 'none', cursor: 'pointer' }}
+                      onClick={() => setTimePickerVisible(false)}
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+
+                  {/* Digital Clock Box */}
+                  <div className="cafe-mobile-clock-row">
+                    <div style={{ textAlign: 'center', minWidth: '40px' }}>
+                      <div className="cafe-mobile-clock-digit">{selectedHour}</div>
+                      <div style={{ fontSize: '9px', fontWeight: 700, color: '#7B6252' }}>HR</div>
+                    </div>
+                    <span style={{ fontSize: '20px', fontWeight: 800, color: '#C18553', marginBottom: '8px' }}>:</span>
+                    <div style={{ textAlign: 'center', minWidth: '40px' }}>
+                      <div className="cafe-mobile-clock-digit">{selectedMinute}</div>
+                      <div style={{ fontSize: '9px', fontWeight: 700, color: '#7B6252' }}>MIN</div>
+                    </div>
+
+                    <div className="cafe-mobile-period-toggle">
+                      <button
+                        type="button"
+                        className={`cafe-mobile-period-btn ${selectedPeriod === 'AM' ? 'active' : ''}`}
+                        onClick={() => setSelectedPeriod('AM')}
+                      >
+                        AM
+                      </button>
+                      <button
+                        type="button"
+                        className={`cafe-mobile-period-btn ${selectedPeriod === 'PM' ? 'active' : ''}`}
+                        onClick={() => setSelectedPeriod('PM')}
+                      >
+                        PM
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Hours Grid */}
+                  <div style={{ fontSize: '10px', fontWeight: 800, textTransform: 'uppercase', color: '#7B6252', marginBottom: '6px' }}>
+                    Select Hour
+                  </div>
+                  <div className="cafe-mobile-hours-grid">
+                    {['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map((h) => (
+                      <button
+                        key={h}
+                        type="button"
+                        className={`cafe-mobile-hour-chip ${selectedHour === h ? 'active' : ''}`}
+                        onClick={() => setSelectedHour(h)}
+                      >
+                        {parseInt(h, 10)}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Minutes Grid */}
+                  <div style={{ fontSize: '10px', fontWeight: 800, textTransform: 'uppercase', color: '#7B6252', marginBottom: '6px' }}>
+                    Select Minutes
+                  </div>
+                  <div className="cafe-mobile-minutes-grid">
+                    {['00', '15', '30', '45'].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`cafe-mobile-min-chip ${selectedMinute === m ? 'active' : ''}`}
+                        onClick={() => setSelectedMinute(m)}
+                      >
+                        :{m}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Action buttons */}
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button
+                      type="button"
+                      className="cafe-mobile-btn-secondary"
+                      style={{ flex: 1, padding: '9px' }}
+                      onClick={() => setTimePickerVisible(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="cafe-mobile-btn-primary"
+                      style={{ flex: 1.5, padding: '9px' }}
+                      onClick={() => {
+                        const formatted = `${selectedHour}:${selectedMinute} ${selectedPeriod}`;
+                        setReserveTime(formatted);
+                        setReserveTimeError(null);
+                        setTimePickerVisible(false);
+                      }}
+                    >
+                      <Check size={16} />
+                      <span>Confirm Time</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
-        </form>
-      </Modal>
+        </div>
+      )}
 
-      {/* ========================================================= */}
-      {/* MODAL 3: TRANSFER / MOVE TABLE MODAL                      */}
-      {/* ========================================================= */}
-      <Modal
-        isOpen={isTransferModalOpen}
-        onClose={() => {
-          setIsTransferModalOpen(false);
-          setTransferTargetId('');
-          setTransferError('');
-        }}
-        title={selectedTable ? `Move Table ${selectedTable.tableNumber}` : 'Move Table'}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <p style={{ margin: 0, fontSize: '0.86rem', color: '#6E6E73' }}>
-            Transfer active order from <strong>Table {selectedTable?.tableNumber}</strong> to an available dining table:
-          </p>
+      {/* 6. TRANSFER TABLE MODAL */}
+      {transferModalVisible && (
+        <div className="cafe-mobile-modal-overlay">
+          <div className="cafe-mobile-modal-box">
+            <div className="cafe-mobile-modal-header">
+              <div>
+                <h3 className="cafe-mobile-modal-title">Transfer {targetTable?.tableNumber}</h3>
+                <p className="cafe-mobile-modal-subtitle">Move active order to another empty table</p>
+              </div>
+              <button
+                type="button"
+                className="cafe-mobile-sheet-close-btn"
+                onClick={() => setTransferModalVisible(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, marginBottom: '6px' }}>
-              Select Destination Table: <span style={{ color: '#DC2626' }}>*</span>
+            <label className="cafe-mobile-label" style={{ display: 'block', marginBottom: '8px' }}>
+              Select Destination Table:
             </label>
-            <select
-              value={transferTargetId}
-              onChange={(e) => {
-                setTransferTargetId(e.target.value);
-                if (transferError && e.target.value) {
-                  setTransferError('');
-                }
-              }}
-              aria-invalid={!!transferError}
-              style={{
-                width: '100%',
-                padding: '9px 12px',
-                borderRadius: '8px',
-                border: transferError ? '1.5px solid #DC2626' : '1px solid rgba(0, 0, 0, 0.12)',
-                boxShadow: transferError ? '0 0 0 1px #DC2626' : 'none',
-                outline: 'none',
-              }}
-            >
-              <option value="">-- Choose an Available Table --</option>
+            <div style={{ maxHeight: '200px', overflowY: 'auto', marginBottom: '14px' }}>
               {tables
-                .filter((t) => t.status === 'AVAILABLE' && t.id !== selectedTable?.id)
+                .filter((t) => t.id !== targetTable?.id && t.status === 'AVAILABLE')
                 .map((t) => (
-                  <option key={t.id} value={t.tableNumber}>
-                    {t.tableNumber} ({t.seatingCapacity} Seats - {t.section})
-                  </option>
+                  <div
+                    key={t.id}
+                    className={`cafe-mobile-transfer-item ${transferTargetId === t.id ? 'active' : ''}`}
+                    onClick={() => setTransferTargetId(t.id)}
+                  >
+                    Table {t.tableNumber} ({t.seatingCapacity} seats, {t.section})
+                  </div>
                 ))}
-            </select>
-            {transferError && (
-              <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <AlertCircle size={12} /> {transferError}
-              </span>
-            )}
-          </div>
+              {tables.filter((t) => t.id !== targetTable?.id && t.status === 'AVAILABLE').length === 0 && (
+                <p style={{ fontSize: '12px', color: '#7B6252', textAlign: 'center', padding: '16px 0' }}>
+                  No available tables found for transfer.
+                </p>
+              )}
+            </div>
 
-          <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
             <button
               type="button"
-              onClick={() => {
-                setIsTransferModalOpen(false);
-                setTransferTargetId('');
-                setTransferError('');
-              }}
-              style={{
-                flex: 1,
-                padding: '10px',
-                borderRadius: '8px',
-                border: '1px solid rgba(0, 0, 0, 0.1)',
-                backgroundColor: '#FFFFFF',
-                color: '#1D1D1F',
-                cursor: 'pointer',
-                fontWeight: 650,
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
+              className="cafe-mobile-btn-primary"
               disabled={!transferTargetId}
-              onClick={handleTransferTable}
-              style={{
-                flex: 1,
-                padding: '10px',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: '#332218',
-                color: '#FFFFFF',
-                cursor: transferTargetId ? 'pointer' : 'not-allowed',
-                opacity: transferTargetId ? 1 : 0.5,
-                fontWeight: 700,
-              }}
+              style={{ opacity: !transferTargetId ? 0.5 : 1 }}
+              onClick={submitTransfer}
             >
-              Confirm Transfer
+              Execute Table Transfer
             </button>
           </div>
         </div>
-      </Modal>
+      )}
+
+      {/* 7. ADD TABLE MODAL */}
+      {addTableModalVisible && (
+        <div className="cafe-mobile-modal-overlay">
+          <div className="cafe-mobile-modal-box">
+            <div className="cafe-mobile-modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div className="cafe-mobile-sheet-icon-badge" style={{ width: '36px', height: '36px', borderRadius: '18px', backgroundColor: '#FAF0E4' }}>
+                  <Grid size={18} color="#C18553" />
+                </div>
+                <div>
+                  <h3 className="cafe-mobile-modal-title">Add New Table</h3>
+                  <p className="cafe-mobile-modal-subtitle">Configure dining table number and seating</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="cafe-mobile-sheet-close-btn"
+                onClick={() => setAddTableModalVisible(false)}
+                disabled={addTableSubmitting}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {addTableError && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  backgroundColor: '#FEE2E2',
+                  padding: '10px',
+                  borderRadius: '8px',
+                  marginBottom: '12px',
+                  color: '#C74646',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+              >
+                <AlertCircle size={14} color="#C74646" />
+                <span>{addTableError}</span>
+              </div>
+            )}
+
+            {/* Table Identifier / Number */}
+            <div className="cafe-mobile-input-group">
+              <label className="cafe-mobile-label">Table Identifier / Number *</label>
+              <input
+                type="text"
+                className="cafe-mobile-input"
+                placeholder="e.g. T-11 or Patio-02"
+                value={newTableNumber}
+                onChange={(e) => {
+                  setNewTableNumber(e.target.value.toUpperCase());
+                  setAddTableError(null);
+                }}
+              />
+            </div>
+
+            {/* Seating Capacity */}
+            <div className="cafe-mobile-input-group">
+              <label className="cafe-mobile-label">Seating Capacity (Guests)</label>
+              <div className="cafe-mobile-cap-row">
+                {['2', '4', '6', '8', '10'].map((cap) => (
+                  <button
+                    key={cap}
+                    type="button"
+                    className={`cafe-mobile-cap-pill ${newTableCapacity === cap ? 'active' : ''}`}
+                    onClick={() => setNewTableCapacity(cap)}
+                  >
+                    {cap} Seats
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Section */}
+            <div className="cafe-mobile-input-group" style={{ marginBottom: '18px' }}>
+              <label className="cafe-mobile-label">Dining Section</label>
+              <div className="cafe-mobile-sec-select-row">
+                {['Main Hall', 'Terrace', 'Patio', 'Private Dining'].map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    className={`cafe-mobile-sec-select-pill ${newTableSection === sec ? 'active' : ''}`}
+                    onClick={() => setNewTableSection(sec)}
+                  >
+                    {sec}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Action buttons */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <button
+                type="button"
+                className="cafe-mobile-btn-secondary"
+                style={{ width: 'auto', padding: '9px 16px' }}
+                onClick={() => setAddTableModalVisible(false)}
+                disabled={addTableSubmitting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="cafe-mobile-btn-primary"
+                style={{ width: 'auto', padding: '9px 20px' }}
+                onClick={handleSaveAddTable}
+                disabled={addTableSubmitting}
+              >
+                <Plus size={16} />
+                <span>{addTableSubmitting ? 'Creating...' : 'Create Table'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
-// Also export TablesLayout as named alias for maximum compatibility
 export const TablesLayout = TableLayout;
 export default TableLayout;

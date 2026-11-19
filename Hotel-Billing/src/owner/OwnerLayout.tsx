@@ -13,17 +13,23 @@ import {
   Coffee,
   Menu,
   X,
+  Activity,
 } from 'lucide-react';
+import { useRealTimeConnectionStatus } from '../services/realTimeSyncService';
+import { useCafeLanguage } from '../cafe/useCafeLanguage';
+import { CafeLanguageSelector } from '../cafe/components/CafeLanguageSelector';
 import './ownerStyles.css';
 
 export const OwnerLayout: React.FC = () => {
   const { user, business, logout } = useAuth();
   const { activeIndustryCode } = useIndustry();
+  const { language, t, tr } = useCafeLanguage();
   const navigate = useNavigate();
   const location = useLocation();
 
   // Mobile sidebar drawer state
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const { isConnected } = useRealTimeConnectionStatus();
 
   // Load profile and theme from storage or fallbacks
   const [profile, setProfile] = useState<{
@@ -36,7 +42,7 @@ export const OwnerLayout: React.FC = () => {
     logo: '',
   });
 
-  const [accentColor, setAccentColor] = useState<string>('#D97706');
+  const [accentColor, setAccentColor] = useState<string>('#C18553');
 
   const syncSettings = () => {
     try {
@@ -52,24 +58,21 @@ export const OwnerLayout: React.FC = () => {
       }
 
       const rawTheme = localStorage.getItem('ajalkar_owner_theme');
-      let loadedMode = 'system';
+      let loadedMode = 'light';
+      let activeAccent = '#C18553';
       if (rawTheme) {
         const parsedTheme = JSON.parse(rawTheme);
         if (parsedTheme.accentColor) {
-          setAccentColor(parsedTheme.accentColor);
-          document.documentElement.style.setProperty('--owner-theme-accent', parsedTheme.accentColor);
+          activeAccent = parsedTheme.accentColor;
         }
-        if (parsedTheme.themeMode) {
-          loadedMode = parsedTheme.themeMode;
+        if (parsedTheme.themeMode === 'dark') {
+          loadedMode = 'dark';
         }
       }
 
-      // Apply Dark / Light / System Mode
-      let resolvedMode = loadedMode;
-      if (loadedMode === 'system') {
-        resolvedMode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      }
-      document.documentElement.setAttribute('data-theme', resolvedMode);
+      setAccentColor(activeAccent);
+      document.documentElement.style.setProperty('--owner-theme-accent', activeAccent);
+      document.documentElement.setAttribute('data-theme', loadedMode);
     } catch (e) {
       console.error('Error syncing owner settings', e);
     }
@@ -80,30 +83,9 @@ export const OwnerLayout: React.FC = () => {
     window.addEventListener('owner_profile_updated', syncSettings);
     window.addEventListener('owner_theme_updated', syncSettings);
 
-    const mediaQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-    const handleSystemChange = () => {
-      try {
-        const rawTheme = localStorage.getItem('ajalkar_owner_theme');
-        const mode = rawTheme ? JSON.parse(rawTheme).themeMode || 'system' : 'system';
-        if (mode === 'system' && mediaQuery) {
-          const resolved = mediaQuery.matches ? 'dark' : 'light';
-          document.documentElement.setAttribute('data-theme', resolved);
-        }
-      } catch (e) {
-        // ignore
-      }
-    };
-
-    if (mediaQuery?.addEventListener) {
-      mediaQuery.addEventListener('change', handleSystemChange);
-    }
-
     return () => {
       window.removeEventListener('owner_profile_updated', syncSettings);
       window.removeEventListener('owner_theme_updated', syncSettings);
-      if (mediaQuery?.removeEventListener) {
-        mediaQuery.removeEventListener('change', handleSystemChange);
-      }
     };
   }, []);
 
@@ -149,19 +131,22 @@ export const OwnerLayout: React.FC = () => {
               {profile.brandName}
             </div>
             <div style={{ fontSize: '0.64rem', color: accentColor, fontWeight: 700, textTransform: 'uppercase' }}>
-              Admin Panel
+              {t.nav?.adminSuite || tr('Admin Panel')}
             </div>
           </div>
         </div>
 
-        <button
-          type="button"
-          className="owner-hamburger-btn"
-          onClick={() => setIsMobileOpen((prev) => !prev)}
-          aria-label={isMobileOpen ? 'Close Navigation Menu' : 'Open Navigation Menu'}
-        >
-          {isMobileOpen ? <X size={22} /> : <Menu size={22} />}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <CafeLanguageSelector variant="compact" />
+          <button
+            type="button"
+            className="owner-hamburger-btn"
+            onClick={() => setIsMobileOpen((prev) => !prev)}
+            aria-label={isMobileOpen ? 'Close Navigation Menu' : 'Open Navigation Menu'}
+          >
+            {isMobileOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
+        </div>
       </header>
 
       <div style={{ display: 'flex', flex: 1, minHeight: 'calc(100vh - 56px)', position: 'relative' }}>
@@ -248,8 +233,35 @@ export const OwnerLayout: React.FC = () => {
                       textTransform: 'uppercase',
                     }}
                   >
-                    Multi-Branch Admin
+                    {tr('Multi-Branch Admin')}
                   </span>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '2px 8px',
+                      borderRadius: '10px',
+                      background: isConnected ? '#064E3B' : '#78350F',
+                      color: isConnected ? '#6EE7B7' : '#FCD34D',
+                      fontSize: '0.62rem',
+                      fontWeight: 700,
+                      marginTop: '4px',
+                      width: 'fit-content',
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: '6px',
+                        height: '6px',
+                        borderRadius: '50%',
+                        backgroundColor: isConnected ? '#10B981' : '#F59E0B',
+                        boxShadow: isConnected ? '0 0 6px #10B981' : 'none',
+                        display: 'inline-block',
+                      }}
+                    />
+                    {isConnected ? (t.nav?.realTimeSync || tr('Real-Time Sync')) : (t.nav?.reconnecting || tr('Reconnecting...'))}
+                  </div>
                 </div>
               </div>
 
@@ -277,10 +289,10 @@ export const OwnerLayout: React.FC = () => {
                   padding: '0 12px 10px',
                 }}
               >
-                Admin Modules
+                {tr('Admin Modules')}
               </div>
 
-              <nav style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <nav style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 {/* 1. Overview */}
                 <NavLink
                   to="/owner/dashboard"
@@ -296,8 +308,8 @@ export const OwnerLayout: React.FC = () => {
                       : {}
                   }
                 >
-                  <LayoutDashboard size={18} style={{ color: (location.pathname === '/owner/dashboard' || location.pathname === '/owner') ? accentColor : '#94A3B8' }} />
-                  <span>Overview</span>
+                  <LayoutDashboard size={17} style={{ color: (location.pathname === '/owner/dashboard' || location.pathname === '/owner') ? accentColor : '#94A3B8' }} />
+                  <span>{t.nav?.overview || tr('Overview')}</span>
                 </NavLink>
 
                 {/* 2. Branch Management */}
@@ -314,8 +326,8 @@ export const OwnerLayout: React.FC = () => {
                       : {}
                   }
                 >
-                  <GitBranch size={18} style={{ color: location.pathname.includes('/branches') ? accentColor : '#94A3B8' }} />
-                  <span>Branch Management</span>
+                  <GitBranch size={17} style={{ color: location.pathname.includes('/branches') ? accentColor : '#94A3B8' }} />
+                  <span>{t.nav?.branchManagement || tr('Branch Management')}</span>
                 </NavLink>
 
                 {/* 3. Reports & Analytics */}
@@ -332,8 +344,8 @@ export const OwnerLayout: React.FC = () => {
                       : {}
                   }
                 >
-                  <BarChart3 size={18} style={{ color: location.pathname.includes('/reports') ? accentColor : '#94A3B8' }} />
-                  <span>Reports &amp; Analytics</span>
+                  <BarChart3 size={17} style={{ color: location.pathname.includes('/reports') ? accentColor : '#94A3B8' }} />
+                  <span>{t.nav?.chainIntelligence || tr('Reports & Analytics')}</span>
                 </NavLink>
 
                 {/* 4. Settings & Theme */}
@@ -350,8 +362,8 @@ export const OwnerLayout: React.FC = () => {
                       : {}
                   }
                 >
-                  <Palette size={18} style={{ color: location.pathname.includes('/settings') ? accentColor : '#94A3B8' }} />
-                  <span>Settings &amp; Theme</span>
+                  <Palette size={17} style={{ color: location.pathname.includes('/settings') ? accentColor : '#94A3B8' }} />
+                  <span>{t.nav?.themeSettings || tr('Settings & Theme')}</span>
                 </NavLink>
               </nav>
             </div>
@@ -391,9 +403,9 @@ export const OwnerLayout: React.FC = () => {
             >
               <span style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
                 <ArrowLeft size={14} />
-                Return to Cafe POS
+                {t.nav?.returnToPos || tr('Return to Cafe POS')}
               </span>
-              <span style={{ fontSize: '0.70rem', opacity: 0.7 }}>Outlet</span>
+              <span style={{ fontSize: '0.70rem', opacity: 0.7 }}>{t.nav?.outlet || tr('Outlet')}</span>
             </button>
 
             {/* Admin Sign Out */}
@@ -422,7 +434,7 @@ export const OwnerLayout: React.FC = () => {
               }}
             >
               <LogOut size={14} />
-              <span>Sign Out</span>
+              <span>{t.nav?.signOut || tr('Sign Out')}</span>
             </button>
           </div>
         </aside>
@@ -455,53 +467,58 @@ export const OwnerLayout: React.FC = () => {
                   borderRadius: '6px',
                 }}
               >
-                ADMIN SUITE
+                {t.nav?.adminSuite || tr('ADMIN SUITE')}
               </span>
               <span style={{ fontSize: '0.80rem', color: '#64748B', fontWeight: 500 }}>
                 {location.pathname.includes('/branches')
-                  ? 'Branch Outlet Management'
+                  ? tr('Branch Outlet Management')
                   : location.pathname.includes('/reports')
-                  ? 'Reports & Chain Intelligence'
+                  ? tr('Reports & Chain Intelligence')
                   : location.pathname.includes('/settings')
-                  ? 'Theme & Profile Settings'
-                  : 'Executive Dashboard'}
+                  ? tr('Theme & Profile Settings')
+                  : tr('Executive Dashboard')}
               </span>
             </div>
 
-            {/* Trial Pill (Admin Page) */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                background: '#FEF3C7',
-                border: '1px solid #FDE68A',
-                padding: '5px 12px',
-                borderRadius: '8px',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                color: '#92400E',
-              }}
-            >
-              <span style={{ color: '#D97706' }}>⚡</span>
-              <span>28 Days Free Trial • 21 Days Left</span>
-              <button
-                type="button"
-                onClick={() => navigate('/hotel/plans')}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              {/* Executive Language Selector */}
+              <CafeLanguageSelector variant="compact" />
+
+              {/* Trial Pill (Admin Page) */}
+              <div
                 style={{
-                  background: '#D97706',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  padding: '3px 9px',
-                  borderRadius: '5px',
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  marginLeft: '4px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  background: '#FEF3C7',
+                  border: '1px solid #FDE68A',
+                  padding: '5px 12px',
+                  borderRadius: '8px',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  color: '#92400E',
                 }}
               >
-                Renew
-              </button>
+                <span style={{ color: '#D97706' }}>⚡</span>
+                <span>{tr('28 Days Free Trial • 21 Days Left')}</span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/hotel/plans')}
+                  style={{
+                    background: '#D97706',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    padding: '3px 9px',
+                    borderRadius: '5px',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    marginLeft: '4px',
+                  }}
+                >
+                  {t.nav?.renew || tr('Renew')}
+                </button>
+              </div>
             </div>
           </div>
 

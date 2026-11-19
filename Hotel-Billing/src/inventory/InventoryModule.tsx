@@ -138,9 +138,11 @@ export const InventoryModule: React.FC = () => {
             setIsAdjustModalOpen(true);
           }}
           className="btn btn-sm btn-outline"
+          style={{ width: '32px', height: '32px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+          title="Adjust Stock / Inventory"
+          aria-label="Adjust Stock"
         >
-          <ArrowDownUp size={13} />
-          <span>Adjust Stock</span>
+          <ArrowDownUp size={14} />
         </button>
       ),
     },

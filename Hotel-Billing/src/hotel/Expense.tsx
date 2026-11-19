@@ -1,5 +1,7 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { Pagination } from "../common/Pagination";
+import { useToast } from "../context/ToastContext";
+import { exportGenericTablePdf, downloadCsvFile } from "../utils/exportDownloadService";
 import "./Expense.css";
 
 type Expense = {
@@ -230,8 +232,59 @@ const Expense: React.FC = () => {
     }
   };
 
+  const { showToast } = useToast();
+
   const downloadPDF = () => {
-    window.print();
+    try {
+      const headers = ['#', 'Date', 'Expense Title', 'Category', 'Department', 'Vendor', 'Amount (INR)', 'Payment Mode'];
+      const rows = filteredExpenses.map((exp, idx) => [
+        idx + 1,
+        exp.date,
+        exp.expense,
+        exp.category,
+        exp.department,
+        exp.vendor,
+        `Rs. ${Number(exp.amount).toLocaleString('en-IN')}`,
+        exp.paymentMethod,
+      ]);
+      const filename = `Hotel_Expenses_Report_${new Date().toISOString().split('T')[0]}_${Date.now()}.pdf`;
+      exportGenericTablePdf({
+        title: 'HOTEL EXPENSES AUDIT REPORT',
+        subtitle: `Total Expenses: ${filteredExpenses.length} Records | Generated: ${new Date().toLocaleDateString('en-IN')}`,
+        headers,
+        rows,
+        filename,
+      });
+      showToast('success', `📥 Hotel Expenses Report PDF downloaded successfully! (${filename})`);
+    } catch (err: any) {
+      console.error('Failed to export Expense PDF:', err);
+      showToast('error', 'Failed to download Expense PDF: ' + (err?.message || 'Error'));
+    }
+  };
+
+  const downloadCSV = () => {
+    try {
+      const headers = ['#', 'Date', 'Expense Title', 'Category', 'Department', 'Vendor', 'Amount', 'Payment Mode'];
+      const rows = [
+        headers,
+        ...filteredExpenses.map((exp, idx) => [
+          String(idx + 1),
+          exp.date,
+          exp.expense,
+          exp.category,
+          exp.department,
+          exp.vendor,
+          String(exp.amount),
+          exp.paymentMethod,
+        ])
+      ];
+      const filename = `Hotel_Expenses_Report_${new Date().toISOString().split('T')[0]}_${Date.now()}.csv`;
+      downloadCsvFile(filename, rows);
+      showToast('success', `📥 Hotel Expenses Report CSV downloaded successfully! (${filename})`);
+    } catch (err: any) {
+      console.error('Failed to export Expense CSV:', err);
+      showToast('error', 'Failed to download Expense CSV: ' + (err?.message || 'Error'));
+    }
   };
 
   const resetFilters = () => {
@@ -257,7 +310,17 @@ const Expense: React.FC = () => {
         <div className="expense-header-actions">
           <button
             className="secondary-btn"
+            onClick={downloadCSV}
+            title="Download CSV / Excel Report"
+          >
+            <span>⭳</span>
+            Download Excel
+          </button>
+
+          <button
+            className="secondary-btn"
             onClick={downloadPDF}
+            title="Download PDF Report"
           >
             <span>⇩</span>
             Download PDF

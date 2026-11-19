@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { cafeService } from '../services/cafeService';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafePayment, CafeBill, CafeSettingsConfig } from '../types';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -32,8 +33,11 @@ import {
   Filter,
   FileSpreadsheet,
   Share2,
+  UtensilsCrossed,
 } from 'lucide-react';
+import { translateDbText } from './dbTranslate';
 import { shareBillReceiptPdf } from './sharePdf';
+import { exportPaymentsReportPdf } from '../utils/exportDownloadService';
 import { useCafeLanguage } from './useCafeLanguage';
 import { printBillHardware } from '../services/hardwarePrintService';
 import { bluetoothPrinterService } from '../services/bluetoothPrinterService';
@@ -66,7 +70,7 @@ const renderPaymentMethodTag = (method: string) => {
 };
 
 export const Payments: React.FC = () => {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { showToast } = useToast();
   const { language, t: dict } = useCafeLanguage();
   const { user, selectedBranchId } = useAuth();
@@ -219,6 +223,17 @@ export const Payments: React.FC = () => {
     };
   }, []);
 
+  // Real-time synchronization when bills or payments are modified
+  useRealTimeSync(
+    ['BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED'],
+    (event) => {
+      if (!event.branchId || !effectiveBranchId || Number(event.branchId) === Number(effectiveBranchId)) {
+        loadData();
+      }
+    },
+    [effectiveBranchId]
+  );
+
   // Filter available payment method tags strictly based on Cafe Settings
   const availablePaymentMethods = useMemo(() => {
     // Check if settings has paymentMethods array
@@ -326,6 +341,30 @@ export const Payments: React.FC = () => {
     setPaymentNotes('');
     setPaymentFormErrors({});
 
+    // If bill.items is not present or empty, fetch the full bill by ID or order items to ensure menu is always loaded
+    if (!bill.items || bill.items.length === 0) {
+      const loadOrderItemsFallback = () => {
+        if (bill.orderId) {
+          cafeService.getOrderById(bill.orderId).then((order) => {
+            if (order && order.items && order.items.length > 0) {
+              setSelectedBillToPay((prev) => (prev ? { ...prev, items: order.items as any } : prev));
+            }
+          }).catch(() => {});
+        }
+      };
+
+      cafeService.getBillById(bill.id || bill.billNumber).then((fullBill) => {
+        if (fullBill && fullBill.items && fullBill.items.length > 0) {
+          setSelectedBillToPay((prev) => (prev?.id === bill.id || prev?.billNumber === bill.billNumber ? fullBill : prev));
+        } else {
+          loadOrderItemsFallback();
+        }
+      }).catch((e) => {
+        console.warn('Could not load bill details for modal:', e);
+        loadOrderItemsFallback();
+      });
+    }
+
     const upiMethod = availablePaymentMethods.find(m => m.id?.toUpperCase() === 'UPI')?.id;
     const defaultMethod = upiMethod || availablePaymentMethods[0]?.id || 'UPI';
     setSelectedMethod(defaultMethod);
@@ -393,7 +432,33 @@ export const Payments: React.FC = () => {
       setIsCollectModalOpen(false);
       setSelectedBillToPay(null);
 
-            // Auto-print receipt directly to physical thermal printer if configured
+      // 1. Immediately remove ?billId= or ?table= from URL so it doesn't re-trigger or stay stale
+      try {
+        setSearchParams({}, { replace: true });
+      } catch (e) {
+        // ignore
+      }
+
+      // 2. Immediately optimistically update bills and payments in React state for instant 0ms UI update
+      setBills((prevBills) =>
+        prevBills.map((b) =>
+          b.id === res.bill.id || b.billNumber === res.bill.billNumber
+            ? { ...b, ...res.bill, status: 'PAID' as const, paidAt: new Date().toISOString() }
+            : b
+        )
+      );
+
+      if (res.payment) {
+        setPayments((prevPayments) => [
+          res.payment,
+          ...prevPayments.filter((p) => p.id !== res.payment.id && p.paymentId !== res.payment.paymentId),
+        ]);
+      }
+
+      // 3. Invalidate in-flight dedupe cache so fresh data is fetched
+      cafeService.clearCache();
+
+      // Auto-print receipt directly to physical thermal printer if configured
       if (settings?.printReceiptOnPayment && res.bill?.id) {
         const paperWidth = (settings?.paperWidth as any) || (settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm');
         const copies = settings?.receiptCopies ? parseInt(settings.receiptCopies.replace(/\D/g, '')) || 1 : 1;
@@ -421,9 +486,7 @@ export const Payments: React.FC = () => {
       window.dispatchEvent(new Event('cafe_data_updated'));
 
       await loadData();
-      if (pendingBills.length <= 1 && activeTab === 'PENDING') {
-        setActiveTab('ALL');
-      }
+      setActiveTab('ALL');
     } catch (err: any) {
       showToast('error', err?.message || 'Payment processing failed');
     } finally {
@@ -610,15 +673,13 @@ export const Payments: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.setAttribute('href', url);
-      link.setAttribute(
-        'download',
-        `Payments_Report_${new Date().toISOString().split('T')[0]}_${Date.now()}.csv`
-      );
+      const filename = `Payments_Report_${new Date().toISOString().split('T')[0]}_${Date.now()}.csv`;
+      link.setAttribute('download', filename);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      showToast('success', 'All Over Payment Reports CSV exported successfully');
+      showToast('success', `📥 Payments Report CSV downloaded successfully! (${filename})`);
     } catch (err: any) {
       console.error('Failed to export CSV:', err);
       showToast('error', 'Failed to export CSV: ' + (err?.message || 'Error'));
@@ -643,305 +704,21 @@ export const Payments: React.FC = () => {
       const cardTotal = cardPayments.reduce((s, p) => s + (p.amount || 0), 0);
       const walletTotal = walletPayments.reduce((s, p) => s + (p.amount || 0), 0);
 
-      const htmlContent = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Payment Reports - ${settings?.restaurantName || 'AJALKAR CAFE & BISTRO'}</title>
-  <style>
-    @page {
-      size: A4 portrait;
-      margin: 12mm 10mm;
-    }
-    * {
-      box-sizing: border-box;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-    }
-    html, body {
-      width: 100% !important;
-      height: auto !important;
-      min-height: 0 !important;
-      max-height: none !important;
-      overflow: visible !important;
-      overflow-y: visible !important;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      color: #000000;
-      background: #FFFFFF;
-      margin: 0;
-      padding: 0;
-      font-size: 11px;
-      line-height: 1.4;
-    }
-    .header {
-      border-bottom: 2px solid #0F172A;
-      padding-bottom: 12px;
-      margin-bottom: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-    }
-    .restaurant-name {
-      font-size: 18px;
-      font-weight: 800;
-      color: #0F172A;
-      margin: 0 0 2px 0;
-      text-transform: uppercase;
-      letter-spacing: -0.01em;
-    }
-    .restaurant-sub {
-      color: #332218; font-weight: 600;
-      font-size: 10px;
-      margin: 1px 0;
-    }
-    .report-title {
-      font-size: 14px;
-      font-weight: 800;
-      color: #0F172A;
-      text-align: right;
-      margin: 0 0 2px 0;
-      text-transform: uppercase;
-    }
-    .report-meta {
-      font-size: 10px;
-      color: #332218; font-weight: 600;
-      text-align: right;
-    }
-    .kpi-row {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .kpi-card {
-      flex: 1;
-      padding: 8px 12px;
-      border-radius: 6px;
-      background: #F8FAFC;
-      border: 1.5px solid #334155;
-    }
-    .kpi-label {
-      font-size: 9px;
-      font-weight: 700;
-      color: #332218; font-weight: 600;
-      text-transform: uppercase;
-      margin-bottom: 2px;
-    }
-    .kpi-value {
-      font-size: 15px;
-      font-weight: 800;
-      color: #0F172A;
-    }
-    .section-title {
-      font-size: 11px;
-      font-weight: 700;
-      color: #0F172A;
-      text-transform: uppercase;
-      margin: 12px 0 6px 0;
-      letter-spacing: 0.04em;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 12px;
-      font-size: 10px;
-    }
-    th {
-      background: #E2E8F0; color: #000000; font-weight: 800;
-      color: #334155;
-      font-weight: 700;
-      text-align: left;
-      padding: 6px 8px;
-      border: 1.5px solid #334155;
-      font-size: 9.5px;
-      text-transform: uppercase;
-    }
-    td {
-      padding: 5px 8px;
-      border: 1.5px solid #334155;
-      color: #000000;
-    }
-    tr:nth-child(even) td {
-      background: #F8FAFC;
-    }
-    .status-badge {
-      display: inline-block;
-      padding: 1px 6px;
-      border-radius: 4px;
-      font-size: 8.5px;
-      font-weight: 700;
-    }
-    .status-SUCCESS {
-      background: #DCFCE7;
-      color: #15803D;
-    }
-    .status-FAILED {
-      background: #FEE2E2;
-      color: #B91C1C;
-    }
-    .status-CANCELLED {
-      background: #E2E8F0; color: #000000; font-weight: 800;
-      color: #332218; font-weight: 600;
-    }
-    .text-right {
-      text-align: right;
-    }
-    .text-center {
-      text-align: center;
-    }
-    .footer {
-      margin-top: 16px;
-      border-top: 1px dashed #CBD5E1;
-      padding-top: 8px;
-      display: flex;
-      justify-content: space-between;
-      font-size: 9px;
-      color: #94A3B8;
-    }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div>
-      <div class="restaurant-name">${settings?.restaurantName || 'AJALKAR CAFE & BISTRO'}</div>
-      <div class="restaurant-sub">${settings?.address || 'Cafe Premises'}</div>
-      ${settings?.phone ? `<div class="restaurant-sub">Phone: ${settings.phone}</div>` : ''}
-      ${(settings?.gst || settings?.gstNumber) ? `<div class="restaurant-sub"><strong>GSTIN:</strong> ${settings?.gst || settings?.gstNumber}</div>` : ''}
-    </div>
-    <div>
-      <div class="report-title">All Over Payments Report</div>
-      <div class="report-meta">Generated: ${new Date().toLocaleString('en-IN')}</div>
-      <div class="report-meta">Total Transactions: ${payments.length}</div>
-    </div>
-  </div>
+      const filename = exportPaymentsReportPdf({
+        payments,
+        settings,
+        totalCollected,
+        todaySuccessfulPayments,
+        pendingAmount,
+        pendingBillsCount: pendingBills.length,
+        cashPayments,
+        upiPayments,
+        cardPayments,
+        walletPayments,
+        dateFilterLabel: dateFilter,
+      });
 
-  <div class="kpi-row">
-    <div class="kpi-card">
-      <div class="kpi-label">Total Collections</div>
-      <div class="kpi-value">₹${totalCollected.toFixed(2)}</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">Successful Transactions</div>
-      <div class="kpi-value">${todaySuccessfulPayments.length} / ${payments.length}</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">Pending Dues Amount</div>
-      <div class="kpi-value">₹${pendingAmount.toFixed(2)}</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">Unsettled Bills</div>
-      <div class="kpi-value">${pendingBills.length} Bills</div>
-    </div>
-  </div>
-
-  <div class="section-title">Payment Tenders Summary</div>
-  <table>
-    <thead>
-      <tr>
-        <th>Payment Mode</th>
-        <th class="text-center">Transactions</th>
-        <th class="text-right">Total Amount (₹)</th>
-        <th class="text-right">Share %</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>Cash</strong></td>
-        <td class="text-center">${cashPayments.length}</td>
-        <td class="text-right">₹${cashTotal.toFixed(2)}</td>
-        <td class="text-right">${totalCollected > 0 ? ((cashTotal / totalCollected) * 100).toFixed(1) : '0'}%</td>
-      </tr>
-      <tr>
-        <td><strong>UPI / QR Code</strong></td>
-        <td class="text-center">${upiPayments.length}</td>
-        <td class="text-right">₹${upiTotal.toFixed(2)}</td>
-        <td class="text-right">${totalCollected > 0 ? ((upiTotal / totalCollected) * 100).toFixed(1) : '0'}%</td>
-      </tr>
-      <tr>
-        <td><strong>Credit / Debit Card</strong></td>
-        <td class="text-center">${cardPayments.length}</td>
-        <td class="text-right">₹${cardTotal.toFixed(2)}</td>
-        <td class="text-right">${totalCollected > 0 ? ((cardTotal / totalCollected) * 100).toFixed(1) : '0'}%</td>
-      </tr>
-      <tr>
-        <td><strong>Digital Wallet</strong></td>
-        <td class="text-center">${walletPayments.length}</td>
-        <td class="text-right">₹${walletTotal.toFixed(2)}</td>
-        <td class="text-right">${totalCollected > 0 ? ((walletTotal / totalCollected) * 100).toFixed(1) : '0'}%</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <div class="section-title">Transactions Ledger</div>
-  <table>
-    <thead>
-      <tr>
-        <th>Receipt / ID</th>
-        <th>Date & Time</th>
-        <th>Order #</th>
-        <th>Table / Customer</th>
-        <th>Mode</th>
-        <th class="text-right">Amount (₹)</th>
-        <th class="text-center">Status</th>
-        <th>Ref / Notes</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${payments
-        .map(
-          (p) => `
-        <tr>
-          <td><strong>${p.paymentId || p.id || '-'}</strong></td>
-          <td>${p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'}</td>
-          <td>#${p.orderNumber || '-'}</td>
-          <td>${p.tableNumber ? `Table ${p.tableNumber}` : p.customerName || 'Counter'}</td>
-          <td>${p.paymentMethod || '-'}</td>
-          <td class="text-right"><strong>₹${(p.amount || 0).toFixed(2)}</strong></td>
-          <td class="text-center"><span class="status-badge status-${p.status || 'CANCELLED'}">${p.status || '-'}</span></td>
-          <td>${p.transactionRef || p.notes || '-'}</td>
-        </tr>
-      `
-        )
-        .join('')}
-    </tbody>
-  </table>
-
-  <div class="footer">
-    <div>Generated by Ajalkar POS Cafe Billing System</div>
-    <div>Confidential • For Internal & Accounting Audit Only</div>
-  </div>
-</body>
-</html>
-      `;
-
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.top = '0';
-      iframe.style.left = '0';
-      iframe.style.width = '100vw';
-      iframe.style.height = '100vh';
-      iframe.style.border = 'none';
-      iframe.style.opacity = '0';
-      iframe.style.pointerEvents = 'none';
-      iframe.style.zIndex = '-9999';
-      document.body.appendChild(iframe);
-
-      const doc = iframe.contentWindow?.document;
-      if (doc) {
-        doc.open();
-        doc.write(htmlContent);
-        doc.close();
-        iframe.contentWindow?.focus();
-        setTimeout(() => {
-          iframe.contentWindow?.print();
-          setTimeout(() => {
-            if (document.body.contains(iframe)) {
-              document.body.removeChild(iframe);
-            }
-          }, 1500);
-        }, 300);
-      }
-      showToast('success', 'PDF report prepared for printing/saving');
+      showToast('success', `📥 Payments Report PDF downloaded successfully! (${filename})`);
     } catch (err: any) {
       console.error('Failed to export PDF:', err);
       showToast('error', 'Failed to generate PDF: ' + (err?.message || 'Error'));
@@ -1023,7 +800,7 @@ export const Payments: React.FC = () => {
   const pendingBills = useMemo(() => {
     return bills.filter((b) => {
       const isPending = b.status === 'BILL_REQUESTED' || (b.status as string) === 'PENDING';
-      if (!isPending) return false;
+      if (!isPending || (b.grandTotal || 0) <= 0) return false;
       if (dateFilter === 'TODAY' || dateFilter === 'ALL') return true;
       return isDateInFilter(b.createdAt);
     });
@@ -1189,14 +966,15 @@ export const Payments: React.FC = () => {
               type="button"
               onClick={handleRefresh}
               disabled={isRefreshing}
-              className="cafe-btn cafe-btn--outline"
+              className="cafe-btn cafe-btn--icon"
+              title={isRefreshing ? (dict.common.loading || 'Refreshing...') : dict.common.refresh}
+              aria-label="Refresh Payments"
             >
-              <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
-              <span>{isRefreshing ? (dict.common.loading || 'Refreshing...') : dict.common.refresh}</span>
+              <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
             </button>
 
             {/* Calendar / Date Filter Dropdown */}
-            <div style={{ position: 'relative' }} ref={dateDropdownRef}>
+            <div style={{ position: 'relative', zIndex: 60 }} ref={dateDropdownRef}>
               <button
                 type="button"
                 onClick={() => setShowDateDropdown((prev) => !prev)}
@@ -1233,7 +1011,7 @@ export const Payments: React.FC = () => {
                     position: 'absolute',
                     top: 'calc(100% + 4px)',
                     right: 0,
-                    zIndex: 100,
+                    zIndex: 1000,
                     background: '#FFFFFF',
                     borderRadius: '8px',
                     boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
@@ -1288,7 +1066,7 @@ export const Payments: React.FC = () => {
               )}
             </div>
 
-            <div style={{ position: 'relative' }} ref={exportDropdownRef}>
+            <div style={{ position: 'relative', zIndex: 60 }} ref={exportDropdownRef}>
               <button
                 type="button"
                 onClick={() => setShowExportMenu((prev) => !prev)}
@@ -1553,7 +1331,7 @@ export const Payments: React.FC = () => {
           {/* Right Side: Filter Dropdowns (Payment Methods & Discount) */}
           <div className="payments-filter-group">
             {/* 1. Payment Method Multi-Select Dropdown */}
-            <div ref={methodDropdownRef} style={{ position: 'relative' }}>
+            <div ref={methodDropdownRef} style={{ position: 'relative', zIndex: 40 }}>
               <button
                 type="button"
                 onClick={() => {
@@ -1616,7 +1394,7 @@ export const Payments: React.FC = () => {
             </div>
 
             {/* 2. Discount Multi-Select Dropdown */}
-            <div ref={discountDropdownRef} style={{ position: 'relative' }}>
+            <div ref={discountDropdownRef} style={{ position: 'relative', zIndex: 40 }}>
               <button
                 type="button"
                 onClick={() => {
@@ -1799,10 +1577,11 @@ export const Payments: React.FC = () => {
                   <button
                     onClick={() => viewReceiptForPayment(p)}
                     className="cafe-btn cafe-btn--outline cafe-btn--sm"
+                    style={{ width: '32px', height: '32px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                     title="Print / View Official Tax Invoice"
+                    aria-label="View Receipt"
                   >
-                    <Printer size={13} />
-                    <span>Receipt</span>
+                    <Printer size={14} />
                   </button>
                   <button
                     onClick={async () => {
@@ -1815,9 +1594,11 @@ export const Payments: React.FC = () => {
                       }
                     }}
                     className="cafe-btn cafe-btn--outline cafe-btn--sm"
+                    style={{ width: '32px', height: '32px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                     title="Share Receipt (PDF)"
+                    aria-label="Share Receipt"
                   >
-                    <Share2 size={13} />
+                    <Share2 size={14} />
                   </button>
                 </div>
               ),
@@ -1839,18 +1620,138 @@ export const Payments: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
             {/* Bill Summary Banner */}
             <div className="payments-summary-banner">
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <span style={{ fontWeight: 700, color: 'var(--apple-text-primary)' }}>
-                  Invoice {selectedBillToPay.billNumber}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', paddingBottom: '8px', borderBottom: '1px solid var(--apple-border, #EEDFCF)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 800, color: 'var(--apple-text-primary, #332218)', fontSize: '1.05rem' }}>
+                    Invoice {selectedBillToPay.billNumber}
+                  </span>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--apple-text-secondary, #64748B)' }}>
+                    Order #{selectedBillToPay.orderNumber}
+                  </span>
+                </div>
+                <span
+                  style={{
+                    backgroundColor: '#ECFDF5',
+                    color: '#065F46',
+                    padding: '3px 12px',
+                    borderRadius: '20px',
+                    fontSize: '0.74rem',
+                    fontWeight: 750,
+                    border: '1px solid #A7F3D0',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {selectedBillToPay.orderType || (selectedBillToPay.tableNumber ? 'DINE-IN' : 'TAKEAWAY')}
                 </span>
-                <span style={{ fontSize: '0.82rem', color: 'var(--apple-text-secondary)' }}>
-                  Order #{selectedBillToPay.orderNumber}
-                </span>
+              </div>
+
+              {/* Ordered Menu Items List */}
+              <div
+                style={{
+                  background: 'var(--apple-surface, #FFFFFF)',
+                  border: '1px solid var(--apple-border, #EEDFCF)',
+                  borderRadius: '8px',
+                  padding: '10px 12px',
+                  marginBottom: '12px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '8px',
+                    paddingBottom: '6px',
+                    borderBottom: '1px solid #F1ECE4',
+                    fontSize: '0.76rem',
+                    fontWeight: 700,
+                    color: 'var(--apple-text-secondary, #6B5E55)',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.5px',
+                  }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <UtensilsCrossed size={13} color="#C18553" />
+                    Ordered Items / Menu ({(selectedBillToPay.items || []).length})
+                  </span>
+                  <span>Amount</span>
+                </div>
+
+                <div
+                  style={{
+                    maxHeight: '145px',
+                    overflowY: 'auto',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                    paddingRight: '4px',
+                  }}
+                >
+                  {selectedBillToPay.items && selectedBillToPay.items.length > 0 ? (
+                    selectedBillToPay.items.map((item, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'flex-start',
+                          fontSize: '0.84rem',
+                          padding: '4px 0',
+                          borderBottom: idx !== (selectedBillToPay.items?.length || 1) - 1 ? '1px dashed #F5EFEB' : 'none',
+                        }}
+                      >
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                minWidth: '22px',
+                                height: '20px',
+                                padding: '0 5px',
+                                background: '#F5EBE1',
+                                color: '#332218',
+                                borderRadius: '4px',
+                                fontWeight: 750,
+                                fontSize: '0.75rem',
+                              }}
+                            >
+                              {item.quantity}×
+                            </span>
+                            <span style={{ fontWeight: 650, color: 'var(--apple-text-primary, #332218)' }}>
+                              {translateDbText(item.itemName, language)}
+                            </span>
+                          </div>
+                          {(item.variant || item.notes || item.specialInstructions) && (
+                            <span style={{ fontSize: '0.74rem', color: '#8C7A6B', paddingLeft: '28px' }}>
+                              {translateDbText(item.variant || item.notes || item.specialInstructions || '', language)}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <span style={{ fontWeight: 700, color: 'var(--apple-text-primary, #332218)' }}>
+                            ₹{item.totalPrice != null ? item.totalPrice.toFixed(2) : (item.quantity * (item.unitPrice || 0)).toFixed(2)}
+                          </span>
+                          {item.quantity > 1 && item.unitPrice != null && (
+                            <div style={{ fontSize: '0.7rem', color: '#9CA3AF' }}>
+                              @ ₹{item.unitPrice.toFixed(2)}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div style={{ textAlign: 'center', padding: '12px', fontSize: '0.8rem', color: '#94A3B8' }}>
+                      No items recorded for this bill
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '0.85rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--apple-text-secondary)' }}>
-                  <span>Subtotal ({selectedBillToPay.items.length} items):</span>
+                  <span>Subtotal ({(selectedBillToPay.items || []).length} items):</span>
                   <span>₹{selectedBillToPay.subtotal?.toFixed(2)}</span>
                 </div>
 
@@ -2325,26 +2226,38 @@ export const Payments: React.FC = () => {
 
               {/* Items List */}
               <div style={{ padding: '12px 0', borderBottom: '1px dashed #94A3B8' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '0.82rem', marginBottom: '8px' }}>
-                  <span>ITEM</span>
-                  <span>QTY × PRICE</span>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+                    alignItems: 'center',
+                    gap: '12px',
+                    fontWeight: 700,
+                    fontSize: '0.82rem',
+                    marginBottom: '8px',
+                  }}
+                >
+                  <span style={{ textAlign: 'left' }}>ITEM</span>
+                  <span style={{ textAlign: 'center' }}>QTY × PRICE</span>
                   <span style={{ textAlign: 'right' }}>TOTAL</span>
                 </div>
                 {activeReceiptBill.items?.map((item, idx) => (
                   <div
                     key={idx}
                     style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+                      alignItems: 'center',
+                      gap: '12px',
                       fontSize: '0.8rem',
                       marginBottom: '6px',
                     }}
                   >
-                    <span style={{ flex: 1.5 }}>{item.itemName}</span>
-                    <span style={{ flex: 1, textAlign: 'center', color: '#64748B' }}>
+                    <span style={{ textAlign: 'left', wordBreak: 'break-word' }}>{item.itemName}</span>
+                    <span style={{ textAlign: 'center', color: '#64748B', whiteSpace: 'nowrap' }}>
                       {item.quantity} × ₹{item.unitPrice}
                     </span>
-                    <span style={{ fontWeight: 600, textAlign: 'right', minWidth: '60px' }}>
+                    <span style={{ fontWeight: 600, textAlign: 'right', whiteSpace: 'nowrap' }}>
                       ₹{item.totalPrice?.toFixed(2)}
                     </span>
                   </div>

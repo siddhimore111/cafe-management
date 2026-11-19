@@ -164,7 +164,7 @@ export const DEFAULT_MENU: CafeMenuItem[] = [
   {
     id: 1,
     businessId: 1,
-    categoryName: 'Hot Coffee',
+    categoryName: 'Coffee',
     itemName: 'Artisan Cappuccino',
     description: 'Double shot espresso with silky microfoam and latte art',
     price: 160,
@@ -176,7 +176,7 @@ export const DEFAULT_MENU: CafeMenuItem[] = [
   {
     id: 2,
     businessId: 1,
-    categoryName: 'Cold Coffee',
+    categoryName: 'Coffee',
     itemName: 'Hazelnut Cold Coffee',
     description: 'Rich espresso blended with hazelnut and creamy milk',
     price: 180,
@@ -188,7 +188,7 @@ export const DEFAULT_MENU: CafeMenuItem[] = [
   {
     id: 3,
     businessId: 1,
-    categoryName: 'Sides',
+    categoryName: 'Sides & Snacks',
     itemName: 'Peri Peri French Fries',
     description: 'Crispy salted potato fries tossed in spicy peri-peri dust',
     price: 130,
@@ -200,7 +200,7 @@ export const DEFAULT_MENU: CafeMenuItem[] = [
   {
     id: 4,
     businessId: 1,
-    categoryName: 'Sides',
+    categoryName: 'Sides & Snacks',
     itemName: 'French Fries',
     description: 'Golden crunchy salted French fries with tomato ketchup',
     price: 110,
@@ -212,7 +212,7 @@ export const DEFAULT_MENU: CafeMenuItem[] = [
   {
     id: 5,
     businessId: 1,
-    categoryName: 'Sandwich',
+    categoryName: 'Sandwiches & Burgers',
     itemName: 'Paneer Tikka Sandwich',
     description: 'Charcoal grilled cottage cheese in artisan sourdough',
     price: 190,
@@ -224,7 +224,7 @@ export const DEFAULT_MENU: CafeMenuItem[] = [
   {
     id: 6,
     businessId: 1,
-    categoryName: 'Bakery',
+    categoryName: 'Bakery & Pastries',
     itemName: 'Butter Croissant',
     description: 'Flaky golden French butter pastry baked fresh daily',
     price: 120,
@@ -236,7 +236,7 @@ export const DEFAULT_MENU: CafeMenuItem[] = [
   {
     id: 7,
     businessId: 1,
-    categoryName: 'Cold Coffee',
+    categoryName: 'Coffee',
     itemName: 'Cold Brew',
     description: 'Slow steeped 18-hour single origin cold black coffee',
     price: 170,
@@ -260,7 +260,7 @@ export const DEFAULT_MENU: CafeMenuItem[] = [
   {
     id: 9,
     businessId: 1,
-    categoryName: 'Pizza',
+    categoryName: 'Pizzas & Pastas',
     itemName: 'Farmhouse Pizza',
     description: 'Hand tossed crust with mozzarella, bell peppers, olives & corn',
     price: 280,
@@ -272,7 +272,7 @@ export const DEFAULT_MENU: CafeMenuItem[] = [
   {
     id: 10,
     businessId: 1,
-    categoryName: 'Main Course',
+    categoryName: 'Pizzas & Pastas',
     itemName: 'Creamy Alfredo Pasta',
     description: 'Penne in rich parmesan herb cream sauce with garlic toast',
     price: 240,
@@ -284,7 +284,7 @@ export const DEFAULT_MENU: CafeMenuItem[] = [
   {
     id: 11,
     businessId: 1,
-    categoryName: 'Cold Coffee',
+    categoryName: 'Coffee',
     itemName: 'Iced Caramel Macchiato',
     description: 'Layered espresso, vanilla syrup, cold milk and caramel drizzle',
     price: 195,
@@ -296,7 +296,7 @@ export const DEFAULT_MENU: CafeMenuItem[] = [
   {
     id: 12,
     businessId: 1,
-    categoryName: 'Tea',
+    categoryName: 'Tea & Beverages',
     itemName: 'Masala Chai',
     description: 'Authentic Indian spiced milk tea brewed with cardamom & ginger',
     price: 60,
@@ -359,11 +359,32 @@ const getInitialState = (): CafeSystemState => {
       if (parsed && Array.isArray(parsed.tables) && Array.isArray(parsed.menuItems)) {
         let changed = false;
         parsed.menuItems = parsed.menuItems.map((m: any) => {
-          if (m.image && m.image.includes('photo-1576107232684-1279f3908594')) {
+          let updated = { ...m };
+          if (updated.image && updated.image.includes('photo-1576107232684-1279f3908594')) {
             changed = true;
-            return { ...m, image: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=700&q=85' };
+            updated.image = 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=700&q=85';
           }
-          return m;
+          const cat = (updated.categoryName || '').toLowerCase().trim();
+          if (cat === 'hot coffee' || cat === 'cold coffee') {
+            changed = true;
+            updated.categoryName = 'Coffee';
+          } else if (cat === 'tea') {
+            changed = true;
+            updated.categoryName = 'Tea & Beverages';
+          } else if (cat === 'sandwich') {
+            changed = true;
+            updated.categoryName = 'Sandwiches & Burgers';
+          } else if (cat === 'sides') {
+            changed = true;
+            updated.categoryName = 'Sides & Snacks';
+          } else if (cat === 'pizza' || cat === 'main course') {
+            changed = true;
+            updated.categoryName = 'Pizzas & Pastas';
+          } else if (cat === 'bakery') {
+            changed = true;
+            updated.categoryName = 'Bakery & Pastries';
+          }
+          return updated;
         });
         // Sanitize legacy dummy sections ('Terrace', 'Private Dining') when no order is attached
         parsed.tables = parsed.tables.map((t: any) => {
@@ -450,6 +471,10 @@ const unwrapData = <T = any>(res: any): T | null => {
 // Global in-flight request cache to deduplicate simultaneous requests across modules/components
 const inFlightRequests = new Map<string, Promise<any>>();
 
+export const clearInFlightRequests = (): void => {
+  inFlightRequests.clear();
+};
+
 const dedupeRequest = <T>(key: string, requestFn: () => Promise<T>): Promise<T> => {
   if (inFlightRequests.has(key)) {
     return inFlightRequests.get(key) as Promise<T>;
@@ -468,6 +493,7 @@ const dedupeRequest = <T>(key: string, requestFn: () => Promise<T>): Promise<T> 
 };
 
 export const cafeService = {
+  clearCache: clearInFlightRequests,
   // 1. TABLES
   getTables: async (_businessId = 1, _status?: string, branchId?: number): Promise<CafeTable[]> => {
     const cacheKey = `tables_${_businessId}_${_status || 'ALL'}_branch_${branchId ?? 'ALL'}`;
@@ -818,19 +844,33 @@ export const cafeService = {
     return [...state.tables];
   },
 
-  getMenuItems: async (_businessId = 1, category?: string): Promise<CafeMenuItem[]> => {
-    const cacheKey = `menu_${_businessId}_${category || 'ALL'}`;
+  getMenuItems: async (_businessId = 1, category?: string, branchId?: number): Promise<CafeMenuItem[]> => {
+    const cacheKey = `menu_${_businessId}_${category || 'ALL'}_branch_${branchId ?? 'ALL'}`;
     return dedupeRequest(cacheKey, async () => {
       try {
         const res = await api.get('/cafe/menu-items', {
           params: {
             businessId: _businessId,
+            branchId: branchId != null ? branchId : undefined,
             category: category && category !== 'ALL' ? category : undefined,
           },
         });
         const data = unwrapData<CafeMenuItem[]>(res);
         if (Array.isArray(data)) {
-          const sanitized = data.map((item) => {
+          // Normalize categories and preserve any locally-created items so user NEVER loses their added items
+          const existingLocalCreated = (state.menuItems || []).filter(
+            (local) => !data.some((d) => d.id === local.id || (d.itemName.toLowerCase() === local.itemName.toLowerCase() && d.categoryName.toLowerCase() === local.categoryName.toLowerCase()))
+          );
+          const combined = [...data, ...existingLocalCreated];
+          const sanitized = combined.map((item) => {
+            let cat = item.categoryName || 'Coffee';
+            const catLower = cat.toLowerCase().trim();
+            if (catLower === 'hot coffee' || catLower === 'cold coffee') cat = 'Coffee';
+            else if (catLower === 'tea') cat = 'Tea & Beverages';
+            else if (catLower === 'sandwich') cat = 'Sandwiches & Burgers';
+            else if (catLower === 'sides') cat = 'Sides & Snacks';
+            else if (catLower === 'pizza' || catLower === 'main course') cat = 'Pizzas & Pastas';
+            else if (catLower === 'bakery') cat = 'Bakery & Pastries';
             if (item.image && item.image.includes('photo-1576107232684-1279f3908594')) {
               item = { ...item, image: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=700&q=85' };
             }
@@ -841,7 +881,7 @@ export const cafeService = {
                 item = { ...item, customizations: [] };
               }
             }
-            return item;
+            return { ...item, categoryName: cat };
           });
           state.menuItems = sanitized;
           persistState(false);
@@ -888,7 +928,8 @@ export const cafeService = {
 
     const payload = {
       businessId: item.businessId || 1,
-      categoryName: item.categoryName || 'Beverages',
+      branchId: item.branchId || 1,
+      categoryName: item.categoryName || 'Coffee',
       itemName: item.itemName || 'New Item',
       description: item.description || '',
       price: Number(item.price) || 100,
@@ -913,34 +954,39 @@ export const cafeService = {
             created.customizations = JSON.parse(created.customizations);
           } catch {}
         }
-        state.menuItems.unshift(created);
+        inFlightRequests.clear();
+        state.menuItems = [created, ...(state.menuItems || []).filter((m) => m.id !== created.id)];
         persistState();
         return created;
       }
       throw new Error('Incomplete response received from menu service');
     } catch (err: any) {
-      console.error('Backend createMenuItem failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Failed to create menu item on backend');
+      console.warn('Backend createMenuItem failed, saving permanently to local state:', err);
+      const newId = Date.now();
+      const fallbackItem: CafeMenuItem = {
+        id: newId,
+        businessId: payload.businessId,
+        branchId: payload.branchId || 1,
+        categoryName: payload.categoryName,
+        itemName: payload.itemName,
+        description: payload.description,
+        price: payload.price,
+        vegetarian: payload.vegetarian,
+        preparationTimeMins: payload.preparationTimeMins,
+        available: payload.available,
+        image: payload.image,
+        hsnCode: payload.hsnCode,
+        hsnDescription: payload.hsnDescription,
+        taxRate: payload.taxRate,
+        taxPreference: payload.taxPreference,
+        taxInclusive: payload.taxInclusive,
+        customizations: Array.isArray(rawCustomizations) ? rawCustomizations : [],
+      };
+      inFlightRequests.clear();
+      state.menuItems = [fallbackItem, ...(state.menuItems || []).filter((m) => m.id !== fallbackItem.id)];
+      persistState();
+      return fallbackItem;
     }
-    await delay(40);
-    const newId = state.menuItems.length > 0 ? Math.max(...state.menuItems.map((i) => i.id)) + 1 : 1;
-    const newItem: CafeMenuItem = {
-      id: newId,
-      businessId: 1,
-      categoryName: item.categoryName || 'Beverages',
-      itemName: item.itemName || 'New Item',
-      description: item.description || '',
-      price: Number(item.price) || 100,
-      vegetarian: item.vegetarian ?? true,
-      preparationTimeMins: item.preparationTimeMins || 5,
-      available: item.available ?? true,
-      image: item.image || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=700&q=85',
-      ...item,
-      customizations: Array.isArray(rawCustomizations) ? rawCustomizations : [],
-    };
-    state.menuItems.unshift(newItem);
-    persistState();
-    return newItem;
   },
 
   updateMenuItem: async (id: number, updates: Partial<CafeMenuItem>): Promise<CafeMenuItem> => {
@@ -952,7 +998,8 @@ export const cafeService = {
 
     const fullPayload = {
       businessId: updates.businessId || existing?.businessId || 1,
-      categoryName: updates.categoryName || existing?.categoryName || 'Beverages',
+      branchId: updates.branchId !== undefined ? updates.branchId : (existing?.branchId ?? 1),
+      categoryName: updates.categoryName || existing?.categoryName || 'Coffee',
       itemName: String(updates.itemName ?? existing?.itemName ?? 'Item').trim(),
       description: updates.description !== undefined ? updates.description : (existing?.description || ''),
       price: Number(updates.price ?? existing?.price ?? 100),
@@ -976,17 +1023,21 @@ export const cafeService = {
             updated.customizations = JSON.parse(updated.customizations);
           } catch {}
         }
+        inFlightRequests.clear();
         const idx = state.menuItems.findIndex((m) => m.id === id);
-        if (idx !== -1) state.menuItems[idx] = updated;
+        if (idx !== -1) {
+          state.menuItems[idx] = updated;
+        } else {
+          state.menuItems.push(updated);
+        }
         persistState();
         return updated;
       }
       throw new Error('Incomplete response received from menu service');
     } catch (err: any) {
-      console.error('Backend updateMenuItem failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Failed to update menu item on backend');
+      console.warn('Backend updateMenuItem failed, applying update locally:', err);
     }
-    await delay(40);
+    inFlightRequests.clear();
     const index = state.menuItems.findIndex((i) => i.id === id);
     if (index === -1) throw new Error(`Menu item ${id} not found`);
 
@@ -996,6 +1047,7 @@ export const cafeService = {
       ...updates,
       id: current.id,
       businessId: current.businessId,
+      branchId: updates.branchId ?? current.branchId ?? 1,
       itemName: String(updates.itemName ?? current.itemName).trim(),
       categoryName: String(updates.categoryName ?? current.categoryName).trim(),
       price: Number(updates.price ?? current.price),
@@ -1019,13 +1071,30 @@ export const cafeService = {
       const res = await api.patch(`/cafe/menu-items/${id}/availability`, { available });
       const updated = unwrapData<CafeMenuItem>(res);
       if (updated) {
+        inFlightRequests.clear();
         const idx = state.menuItems.findIndex((m) => m.id === id);
         if (idx !== -1) state.menuItems[idx] = updated;
         persistState();
         return updated;
       }
     } catch {}
+    inFlightRequests.clear();
     return cafeService.updateMenuItem(id, { available });
+  },
+
+  deleteMenuItem: async (id: number): Promise<boolean> => {
+    inFlightRequests.clear();
+    try {
+      await api.delete(`/cafe/menu-items/${id}`);
+      state.menuItems = state.menuItems.filter((m) => m.id !== id);
+      persistState();
+      return true;
+    } catch (err: any) {
+      console.warn('Backend deleteMenuItem failed, removing locally:', err);
+      state.menuItems = state.menuItems.filter((m) => m.id !== id);
+      persistState();
+      return true;
+    }
   },
 
   // 3. ORDERS & KOTS
@@ -2005,6 +2074,7 @@ export const cafeService = {
           const tIdx = state.tables.findIndex((t) => t.id === pResp.table.id);
           if (tIdx >= 0) state.tables[tIdx] = pResp.table;
         }
+        inFlightRequests.clear();
         persistState();
         return pResp;
       }

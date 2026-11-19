@@ -144,27 +144,27 @@ export const BookingManagement: React.FC = () => {
     {
       header: 'Actions',
       render: (row: HotelBooking) => (
-        <div style={{ display: 'flex', gap: '6px' }}>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           {row.bookingStatus === 'CONFIRMED' && (
             <button
               onClick={() => handleUpdateStatus(row.id, 'CHECKED_IN')}
               style={{
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
-                gap: '4px',
-                padding: '6px 12px',
+                justifyContent: 'center',
+                width: '32px',
+                height: '32px',
+                padding: 0,
                 borderRadius: '6px',
                 border: 'none',
                 background: 'var(--primary, #3366CC)',
                 color: '#FFFFFF',
-                fontSize: '0.8rem',
-                fontWeight: 700,
                 cursor: 'pointer',
               }}
               title="Check In Guest"
+              aria-label="Check In Guest"
             >
-              <Check size={13} />
-              <span>Check In</span>
+              <Check size={15} />
             </button>
           )}
           {row.bookingStatus === 'CHECKED_IN' && (
@@ -175,42 +175,42 @@ export const BookingManagement: React.FC = () => {
                   setIsServiceModalOpen(true);
                 }}
                 style={{
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '4px',
-                  padding: '6px 10px',
+                  justifyContent: 'center',
+                  width: '32px',
+                  height: '32px',
+                  padding: 0,
                   borderRadius: '6px',
                   border: '1px solid #FED7AA',
                   background: '#FFF7ED',
                   color: 'var(--primary, #3366CC)',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
                   cursor: 'pointer',
                 }}
                 title="Add Room Service / Extras"
+                aria-label="Add Room Service / Extras"
               >
-                <Utensils size={13} />
-                <span>Service</span>
+                <Utensils size={15} />
               </button>
               <button
                 onClick={() => handleUpdateStatus(row.id, 'CHECKED_OUT')}
                 style={{
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '4px',
-                  padding: '6px 10px',
+                  justifyContent: 'center',
+                  width: '32px',
+                  height: '32px',
+                  padding: 0,
                   borderRadius: '6px',
                   border: '1px solid #FECACA',
                   background: '#FEF2F2',
                   color: '#DC2626',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
                   cursor: 'pointer',
                 }}
-                title="Check Out"
+                title="Check Out Guest"
+                aria-label="Check Out Guest"
               >
-                <LogOut size={13} />
-                <span>Check Out</span>
+                <LogOut size={15} />
               </button>
             </>
           )}

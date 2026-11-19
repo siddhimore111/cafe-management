@@ -3,6 +3,7 @@ import './CafeReports.css';
 import { CafeTable, CafeBadge } from './components';
 import { cafeService } from '../services/cafeService';
 import { useToast } from '../context/ToastContext';
+import { exportGstReportPdf } from '../utils/exportDownloadService';
 import {
   SalesGstReport,
   PurchaseGstReport,
@@ -90,11 +91,13 @@ interface CafeGstReportsSectionProps {
   businessId?: number;
   settings?: CafeSettingsConfig;
   onNavigateToSettings?: () => void;
+  readOnly?: boolean;
 }
 
 export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
   businessId = 1,
   settings,
+  readOnly = false,
 }) => {
   const { showToast } = useToast();
   const [activeReportTab, setActiveReportTab] = useState<GstReportTab>('sales');
@@ -203,36 +206,46 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
   const handlePrint = async (tab?: GstReportTab) => {
     const target = tab || activeReportTab;
     setPrintTargetTab(target);
+    let targetData: any = null;
 
-    // If target report data is not yet loaded, load it before printing
-    if (
-      (target === 'sales' && !salesReport) ||
-      (target === 'purchases' && !purchaseReport) ||
-      (target === 'hsn' && !hsnReport) ||
-      (target === 'gstr1' && !gstr1Report) ||
-      (target === 'gstr2b' && !gstr2bReport) ||
-      (target === 'gstr3b' && !gstr3bReport)
-    ) {
-      setLoading(true);
-      try {
-        const dateRange = getEffectiveDateRange(dateFilter);
-        const params = { businessId, dateFilter, ...dateRange };
-        if (target === 'sales') setSalesReport(await cafeService.getSalesGstReport(params));
-        else if (target === 'purchases') setPurchaseReport(await cafeService.getPurchaseGstReport(params));
-        else if (target === 'hsn') setHsnReport(await cafeService.getHsnSummaryReport(params));
-        else if (target === 'gstr1') setGstr1Report(await cafeService.getGstr1PreparationReport(params));
-        else if (target === 'gstr2b') setGstr2bReport(await cafeService.getGstr2bReconciliation(params));
-        else if (target === 'gstr3b') setGstr3bReport(await cafeService.getGstr3bSummary(params));
-      } catch (err: any) {
-        console.error('Error fetching data for printing:', err);
-      } finally {
-        setLoading(false);
+    setLoading(true);
+    try {
+      const dateRange = getEffectiveDateRange(dateFilter);
+      const params = { businessId, dateFilter, ...dateRange };
+      if (target === 'sales') {
+        targetData = salesReport || (await cafeService.getSalesGstReport(params));
+        setSalesReport(targetData);
+      } else if (target === 'purchases') {
+        targetData = purchaseReport || (await cafeService.getPurchaseGstReport(params));
+        setPurchaseReport(targetData);
+      } else if (target === 'hsn') {
+        targetData = hsnReport || (await cafeService.getHsnSummaryReport(params));
+        setHsnReport(targetData);
+      } else if (target === 'gstr1') {
+        targetData = gstr1Report || (await cafeService.getGstr1PreparationReport(params));
+        setGstr1Report(targetData);
+      } else if (target === 'gstr2b') {
+        targetData = gstr2bReport || (await cafeService.getGstr2bReconciliation(params));
+        setGstr2bReport(targetData);
+      } else if (target === 'gstr3b') {
+        targetData = gstr3bReport || (await cafeService.getGstr3bSummary(params));
+        setGstr3bReport(targetData);
       }
-    }
 
-    setTimeout(() => {
-      window.print();
-    }, 80);
+      const filename = exportGstReportPdf({
+        tab: target,
+        data: targetData,
+        settings,
+        periodLabel: getDateFilterLabel(dateFilter),
+      });
+
+      showToast('success', `📥 GST ${target.toUpperCase()} Report PDF downloaded successfully! (${filename})`);
+    } catch (err: any) {
+      console.error('Error generating GST PDF:', err);
+      showToast('error', `Failed to generate GST PDF: ${err?.message || 'Error'}`);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleExportCsv = async (tab?: GstReportTab) => {
@@ -331,11 +344,13 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `GST_${target}_Report_${dateFilter}.csv`);
+    const filename = `GST_${target.toUpperCase()}_Report_${dateFilter}.csv`;
+    link.setAttribute('download', filename);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    showToast('success', `📥 GST ${target.toUpperCase()} Report CSV downloaded successfully! (${filename})`);
   };
 
   const gstinDisplay = settings?.gstNumber || settings?.gst || '27ABCDE1234F1Z5';
@@ -347,6 +362,9 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
       {/* Header Banner */}
       <div
         style={{
+          position: 'relative',
+          zIndex: 50,
+          overflow: 'visible',
           background: 'var(--primary, #C18553)',
           borderRadius: '16px',
           padding: '20px 24px',
@@ -406,180 +424,184 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
         </div>
 
         {/* Global Action Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          {/* Custom Date Filter Dropdown */}
-          <div ref={dateDropdownRef} style={{ position: 'relative' }}>
+        {!readOnly && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            {/* Custom Date Filter Dropdown */}
+            <div ref={dateDropdownRef} style={{ position: 'relative', zIndex: 60 }}>
+              <button
+                type="button"
+                onClick={() => setIsDateDropdownOpen((prev) => !prev)}
+                aria-haspopup="listbox"
+                aria-expanded={isDateDropdownOpen}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  background: 'rgba(255, 255, 255, 0.16)',
+                  border: '1px solid rgba(255, 255, 255, 0.28)',
+                  color: '#FFFFFF',
+                  padding: '7px 12px',
+                  borderRadius: '8px',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  outline: 'none',
+                  transition: 'all 0.15s ease',
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.24)')}
+                onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.16)')}
+              >
+                <Calendar size={14} color="#FFFFFF" />
+                <span>{getDateFilterLabel(dateFilter)}</span>
+                <ChevronDown
+                  size={14}
+                  color="#FFFFFF"
+                  style={{
+                    transform: isDateDropdownOpen ? 'rotate(180deg)' : 'none',
+                    transition: 'transform 0.15s ease',
+                  }}
+                />
+              </button>
+
+              {isDateDropdownOpen && (
+                <div
+                  role="listbox"
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 6px)',
+                    right: 0,
+                    zIndex: 1000,
+                    minWidth: '180px',
+                    background: '#FFFFFF',
+                    borderRadius: '10px',
+                    border: '1px solid #E2E8F0',
+                    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
+                    padding: '6px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px',
+                  }}
+                >
+                  {DATE_OPTIONS.map((opt) => {
+                    const isSelected = dateFilter === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        onClick={() => {
+                          setDateFilter(opt.value);
+                          setIsDateDropdownOpen(false);
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '8px 12px',
+                          borderRadius: '6px',
+                          border: 'none',
+                          background: isSelected ? 'var(--primary, #C18553)' : 'transparent',
+                          color: isSelected ? '#FFFFFF' : '#1C1917',
+                          fontSize: '0.82rem',
+                          fontWeight: isSelected ? 700 : 500,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          width: '100%',
+                          transition: 'background 0.12s ease',
+                        }}
+                        onMouseEnter={(e) => {
+                          if (!isSelected) {
+                            e.currentTarget.style.background = '#F5EFE6';
+                            e.currentTarget.style.color = 'var(--primary, #C18553)';
+                          }
+                        }}
+                        onMouseLeave={(e) => {
+                          if (!isSelected) {
+                            e.currentTarget.style.background = 'transparent';
+                            e.currentTarget.style.color = '#1C1917';
+                          }
+                        }}
+                      >
+                        <span>{opt.label}</span>
+                        {isSelected && <Check size={14} color="#FFFFFF" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
-              onClick={() => setIsDateDropdownOpen((prev) => !prev)}
-              aria-haspopup="listbox"
-              aria-expanded={isDateDropdownOpen}
+              onClick={handleManualRefresh}
+              disabled={loading}
+              className="cafe-btn cafe-btn--icon"
               style={{
+                background: 'rgba(255, 255, 255, 0.15)',
+                color: '#FFFFFF',
+                border: '1px solid rgba(255, 255, 255, 0.25)',
+                width: '36px',
+                height: '36px',
+                padding: 0,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '8px',
-                background: 'rgba(255, 255, 255, 0.16)',
-                border: '1px solid rgba(255, 255, 255, 0.28)',
-                color: '#FFFFFF',
-                padding: '7px 12px',
+                justifyContent: 'center',
                 borderRadius: '8px',
-                fontSize: '0.82rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                outline: 'none',
-                transition: 'all 0.15s ease',
+                cursor: loading ? 'not-allowed' : 'pointer',
+                opacity: loading ? 0.6 : 1,
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.24)')}
-              onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(255, 255, 255, 0.16)')}
+              title={loading ? 'Refreshing...' : 'Refresh Report Data'}
+              aria-label="Refresh Report Data"
             >
-              <Calendar size={14} color="#FFFFFF" />
-              <span>{getDateFilterLabel(dateFilter)}</span>
-              <ChevronDown
-                size={14}
-                color="#FFFFFF"
-                style={{
-                  transform: isDateDropdownOpen ? 'rotate(180deg)' : 'none',
-                  transition: 'transform 0.15s ease',
-                }}
-              />
+              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             </button>
 
-            {isDateDropdownOpen && (
-              <div
-                role="listbox"
-                style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 6px)',
-                  right: 0,
-                  zIndex: 100,
-                  minWidth: '180px',
-                  background: '#FFFFFF',
-                  borderRadius: '10px',
-                  border: '1px solid #E2E8F0',
-                  boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
-                  padding: '6px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '2px',
-                }}
-              >
-                {DATE_OPTIONS.map((opt) => {
-                  const isSelected = dateFilter === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      onClick={() => {
-                        setDateFilter(opt.value);
-                        setIsDateDropdownOpen(false);
-                      }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '8px 12px',
-                        borderRadius: '6px',
-                        border: 'none',
-                        background: isSelected ? 'var(--primary, #C18553)' : 'transparent',
-                        color: isSelected ? '#FFFFFF' : '#1C1917',
-                        fontSize: '0.82rem',
-                        fontWeight: isSelected ? 700 : 500,
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                        width: '100%',
-                        transition: 'background 0.12s ease',
-                      }}
-                      onMouseEnter={(e) => {
-                        if (!isSelected) {
-                          e.currentTarget.style.background = '#F5EFE6';
-                          e.currentTarget.style.color = 'var(--primary, #C18553)';
-                        }
-                      }}
-                      onMouseLeave={(e) => {
-                        if (!isSelected) {
-                          e.currentTarget.style.background = 'transparent';
-                          e.currentTarget.style.color = '#1C1917';
-                        }
-                      }}
-                    >
-                      <span>{opt.label}</span>
-                      {isSelected && <Check size={14} color="#FFFFFF" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => handleExportCsv(activeReportTab)}
+              className="btn btn-sm"
+              style={{
+                background: 'rgba(255, 255, 255, 0.15)',
+                color: '#FFFFFF',
+                border: '1px solid rgba(255, 255, 255, 0.25)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '7px 12px',
+                borderRadius: '8px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Download size={13} />
+              <span>CSV Export</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handlePrint(activeReportTab)}
+              className="btn btn-sm"
+              style={{
+                background: '#FFFFFF',
+                color: 'var(--primary, #C18553)',
+                border: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '7px 14px',
+                borderRadius: '8px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+              }}
+              title="Download official GST PDF report"
+            >
+              <Download size={13} />
+              <span>PDF Export</span>
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={handleManualRefresh}
-            disabled={loading}
-            className="btn btn-sm"
-            style={{
-              background: 'rgba(255, 255, 255, 0.15)',
-              color: '#FFFFFF',
-              border: '1px solid rgba(255, 255, 255, 0.25)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '7px 12px',
-              borderRadius: '8px',
-              fontWeight: 700,
-              cursor: loading ? 'not-allowed' : 'pointer',
-              opacity: loading ? 0.6 : 1,
-            }}
-            title="Refresh Report Data"
-          >
-            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-            <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleExportCsv(activeReportTab)}
-            className="btn btn-sm"
-            style={{
-              background: 'rgba(255, 255, 255, 0.15)',
-              color: '#FFFFFF',
-              border: '1px solid rgba(255, 255, 255, 0.25)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '7px 12px',
-              borderRadius: '8px',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            <Download size={13} />
-            <span>CSV Export</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handlePrint(activeReportTab)}
-            className="btn btn-sm"
-            style={{
-              background: '#FFFFFF',
-              color: 'var(--primary, #C18553)',
-              border: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '7px 14px',
-              borderRadius: '8px',
-              fontWeight: 800,
-              cursor: 'pointer',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-            }}
-          >
-            <Printer size={13} />
-            <span>Print Report</span>
-          </button>
-        </div>
+        )}
       </div>
 
       {/* Report Sub-Tabs Navigation */}
@@ -726,52 +748,54 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800 }}>Outward Invoices Register</h4>
                 <span style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 600 }}>Showing {salesReport.invoices.length} transactions</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => handleExportCsv('sales')}
-                  className="btn btn-sm"
-                  style={{
-                    background: '#FAF9F7',
-                    color: 'var(--text-primary, #332218)',
-                    border: '1px solid #E8E5DF',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '5px 10px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                  title="Export Sales GST to CSV"
-                >
-                  <Download size={12} />
-                  <span>Export CSV</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handlePrint('sales')}
-                  className="btn btn-sm"
-                  style={{
-                    background: 'var(--primary, #C18553)',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '5px 12px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                  title="Print Sales GST Report"
-                >
-                  <Printer size={12} />
-                  <span>Print Report</span>
-                </button>
-              </div>
+              {!readOnly && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => handleExportCsv('sales')}
+                    className="btn btn-sm"
+                    style={{
+                      background: '#FAF9F7',
+                      color: 'var(--text-primary, #332218)',
+                      border: '1px solid #E8E5DF',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '5px 10px',
+                      borderRadius: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                    title="Export Sales GST to CSV"
+                  >
+                    <Download size={12} />
+                    <span>Export CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePrint('sales')}
+                    className="btn btn-sm"
+                    style={{
+                      background: 'var(--primary, #C18553)',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '5px 12px',
+                      borderRadius: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                    title="Download Sales GST PDF Report"
+                  >
+                    <Download size={12} />
+                    <span>PDF Export</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <CafeTable
@@ -947,52 +971,54 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800 }}>Inward Supplier Invoices &amp; ITC Register</h4>
                 <span style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 600 }}>Showing {purchaseReport.invoices.length} invoices</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => handleExportCsv('purchases')}
-                  className="btn btn-sm"
-                  style={{
-                    background: '#FAF9F7',
-                    color: 'var(--text-primary, #332218)',
-                    border: '1px solid #E8E5DF',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '5px 10px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                  title="Export Purchases GST to CSV"
-                >
-                  <Download size={12} />
-                  <span>Export CSV</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handlePrint('purchases')}
-                  className="btn btn-sm"
-                  style={{
-                    background: 'var(--primary, #C18553)',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '5px 12px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                  title="Print Purchases GST Report"
-                >
-                  <Printer size={12} />
-                  <span>Print Report</span>
-                </button>
-              </div>
+              {!readOnly && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => handleExportCsv('purchases')}
+                    className="btn btn-sm"
+                    style={{
+                      background: '#FAF9F7',
+                      color: 'var(--text-primary, #332218)',
+                      border: '1px solid #E8E5DF',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '5px 10px',
+                      borderRadius: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                    title="Export Purchases GST to CSV"
+                  >
+                    <Download size={12} />
+                    <span>Export CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePrint('purchases')}
+                    className="btn btn-sm"
+                    style={{
+                      background: 'var(--primary, #C18553)',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '5px 12px',
+                      borderRadius: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                    title="Download Purchases GST PDF Report"
+                  >
+                    <Download size={12} />
+                    <span>PDF Export</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <CafeTable
@@ -1169,52 +1195,54 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800 }}>Table 12: HSN/SAC Summary of Outward Supplies</h4>
                 <span style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 600 }}>Showing {hsnReport.rows.length} HSN categories</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => handleExportCsv('hsn')}
-                  className="btn btn-sm"
-                  style={{
-                    background: '#FAF9F7',
-                    color: 'var(--text-primary, #332218)',
-                    border: '1px solid #E8E5DF',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '5px 10px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                  title="Export HSN/SAC Summary to CSV"
-                >
-                  <Download size={12} />
-                  <span>Export CSV</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handlePrint('hsn')}
-                  className="btn btn-sm"
-                  style={{
-                    background: 'var(--primary, #C18553)',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '5px 12px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                  title="Print HSN/SAC Report"
-                >
-                  <Printer size={12} />
-                  <span>Print Report</span>
-                </button>
-              </div>
+              {!readOnly && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => handleExportCsv('hsn')}
+                    className="btn btn-sm"
+                    style={{
+                      background: '#FAF9F7',
+                      color: 'var(--text-primary, #332218)',
+                      border: '1px solid #E8E5DF',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '5px 10px',
+                      borderRadius: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                    title="Export HSN/SAC Summary to CSV"
+                  >
+                    <Download size={12} />
+                    <span>Export CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePrint('hsn')}
+                    className="btn btn-sm"
+                    style={{
+                      background: 'var(--primary, #C18553)',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '5px 12px',
+                      borderRadius: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                    title="Download HSN/SAC PDF Report"
+                  >
+                    <Download size={12} />
+                    <span>PDF Export</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <CafeTable
@@ -1340,52 +1368,54 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 <strong>GSTR-1 Preparation View:</strong> Prepared from real order records for return period <strong>{gstr1Report.returnPeriod}</strong>. Ready for offline GST tool JSON generation or return upload.
               </span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-              <button
-                type="button"
-                onClick={() => handleExportCsv('gstr1')}
-                className="btn btn-sm"
-                style={{
-                  background: '#FAF9F7',
-                  color: 'var(--text-primary, #332218)',
-                  border: '1px solid #E8E5DF',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  padding: '6px 12px',
-                  borderRadius: '6px',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-                title="Export GSTR-1 to CSV"
-              >
-                <Download size={13} />
-                <span>Export CSV</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePrint('gstr1')}
-                className="btn btn-sm"
-                style={{
-                  background: 'var(--primary, #C18553)',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  padding: '6px 14px',
-                  borderRadius: '6px',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-                title="Print GSTR-1 Report"
-              >
-                <Printer size={13} />
-                <span>Print Report</span>
-              </button>
-            </div>
+            {!readOnly && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                <button
+                  type="button"
+                  onClick={() => handleExportCsv('gstr1')}
+                  className="btn btn-sm"
+                  style={{
+                    background: '#FAF9F7',
+                    color: 'var(--text-primary, #332218)',
+                    border: '1px solid #E8E5DF',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '6px 12px',
+                    borderRadius: '6px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                  title="Export GSTR-1 to CSV"
+                >
+                  <Download size={13} />
+                  <span>Export CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePrint('gstr1')}
+                  className="btn btn-sm"
+                  style={{
+                    background: 'var(--primary, #C18553)',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '6px 14px',
+                    borderRadius: '6px',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                  title="Download GSTR-1 PDF Report"
+                >
+                  <Download size={13} />
+                  <span>PDF Export</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Section 4 & 7 Grid */}
@@ -1558,52 +1588,54 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800 }}>Invoice-by-Invoice ITC Audit</h4>
                 <span style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 600 }}>Showing {gstr2bReport.rows.length} reconciliation records</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => handleExportCsv('gstr2b')}
-                  className="btn btn-sm"
-                  style={{
-                    background: '#FAF9F7',
-                    color: 'var(--text-primary, #332218)',
-                    border: '1px solid #E8E5DF',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '5px 10px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                  title="Export GSTR-2B Reconciliation to CSV"
-                >
-                  <Download size={12} />
-                  <span>Export CSV</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handlePrint('gstr2b')}
-                  className="btn btn-sm"
-                  style={{
-                    background: 'var(--primary, #C18553)',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '5px 12px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                  title="Print GSTR-2B Report"
-                >
-                  <Printer size={12} />
-                  <span>Print Report</span>
-                </button>
-              </div>
+              {!readOnly && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => handleExportCsv('gstr2b')}
+                    className="btn btn-sm"
+                    style={{
+                      background: '#FAF9F7',
+                      color: 'var(--text-primary, #332218)',
+                      border: '1px solid #E8E5DF',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '5px 10px',
+                      borderRadius: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                    title="Export GSTR-2B Reconciliation to CSV"
+                  >
+                    <Download size={12} />
+                    <span>Export CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePrint('gstr2b')}
+                    className="btn btn-sm"
+                    style={{
+                      background: 'var(--primary, #C18553)',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '5px 12px',
+                      borderRadius: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                    title="Download GSTR-2B PDF Report"
+                  >
+                    <Download size={12} />
+                    <span>PDF Export</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <CafeTable
@@ -1742,52 +1774,54 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 <div style={{ fontSize: '0.72rem', color: '#15803D', fontWeight: 700 }}>SGST Payable</div>
                 <div style={{ fontSize: '1.1rem', fontWeight: 850, color: '#15803D' }}>₹{Number(gstr3bReport.netPayableSgst || 0).toFixed(2)}</div>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <button
-                  type="button"
-                  onClick={() => handleExportCsv('gstr3b')}
-                  className="btn btn-sm"
-                  style={{
-                    background: '#FAF9F7',
-                    color: 'var(--text-primary, #332218)',
-                    border: '1px solid #E8E5DF',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '5px 10px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                  title="Export GSTR-3B to CSV"
-                >
-                  <Download size={12} />
-                  <span>Export CSV</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handlePrint('gstr3b')}
-                  className="btn btn-sm"
-                  style={{
-                    background: 'var(--primary, #C18553)',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '5px 12px',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                  title="Print GSTR-3B Report"
-                >
-                  <Printer size={12} />
-                  <span>Print Report</span>
-                </button>
-              </div>
+              {!readOnly && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={() => handleExportCsv('gstr3b')}
+                    className="btn btn-sm"
+                    style={{
+                      background: '#FAF9F7',
+                      color: 'var(--text-primary, #332218)',
+                      border: '1px solid #E8E5DF',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '5px 10px',
+                      borderRadius: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                    title="Export GSTR-3B to CSV"
+                  >
+                    <Download size={12} />
+                    <span>Export CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePrint('gstr3b')}
+                    className="btn btn-sm"
+                    style={{
+                      background: 'var(--primary, #C18553)',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '5px 12px',
+                      borderRadius: '6px',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                    title="Download GSTR-3B PDF Report"
+                  >
+                    <Download size={12} />
+                    <span>PDF Export</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 

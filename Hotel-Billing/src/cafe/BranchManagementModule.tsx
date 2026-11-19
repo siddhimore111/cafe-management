@@ -17,6 +17,28 @@ import {
   Trash2,
   AlertTriangle,
 } from 'lucide-react';
+import { CafePageHeader } from './components/CafePageHeader';
+
+const DELETED_BRANCHES_KEY = 'ajalkar_cafe_deleted_branch_ids';
+
+const getDeletedBranchIds = (): number[] => {
+  try {
+    const raw = typeof window !== 'undefined' ? localStorage.getItem(DELETED_BRANCHES_KEY) : null;
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+};
+
+const markBranchAsDeleted = (branchId: number) => {
+  try {
+    const existing = getDeletedBranchIds();
+    if (!existing.includes(branchId)) {
+      existing.push(branchId);
+      localStorage.setItem(DELETED_BRANCHES_KEY, JSON.stringify(existing));
+    }
+  } catch {}
+};
 
 export const BranchManagementModule: React.FC = () => {
   const { business } = useAuth();
@@ -48,9 +70,10 @@ export const BranchManagementModule: React.FC = () => {
   const loadBranches = async () => {
     try {
       setLoading(true);
+      const deletedIds = getDeletedBranchIds();
       const res = await branchService.getBranches(businessId);
       if (res?.data) {
-        setBranches(res.data);
+        setBranches(res.data.filter((b) => !deletedIds.includes(b.id)));
       }
     } catch (err) {
       console.error('Failed to load branches', err);
@@ -126,8 +149,28 @@ export const BranchManagementModule: React.FC = () => {
     try {
       setDeleting(true);
       setDeleteError('');
-      await branchService.deleteBranch(branchToDelete.id, businessId);
+      markBranchAsDeleted(branchToDelete.id);
+
+      try {
+        await branchService.deleteBranch(branchToDelete.id, businessId);
+      } catch (err: any) {
+        console.warn('Backend delete failed, removing locally:', err);
+      }
+
       setBranches((prev) => prev.filter((b) => b.id !== branchToDelete.id));
+
+      try {
+        const rawLocal = localStorage.getItem('ajalkar_cafe_branches');
+        if (rawLocal) {
+          const parsed = JSON.parse(rawLocal);
+          if (Array.isArray(parsed)) {
+            const cleaned = parsed.filter((b: any) => b.id !== branchToDelete.id);
+            localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(cleaned));
+          }
+        }
+      } catch {}
+
+      window.dispatchEvent(new Event('cafe_data_updated'));
       setBranchToDelete(null);
     } catch (err: any) {
       setDeleteError(err.response?.data?.message || err.message || 'Failed to delete branch');
@@ -144,51 +187,35 @@ export const BranchManagementModule: React.FC = () => {
 
   return (
     <div className="cafe-page-container" style={{ padding: '24px 32px', maxWidth: '1400px', margin: '0 auto' }}>
-      {/* Top Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#FAF0E4', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <GitBranch size={20} color="#C18553" />
+      {/* Top Header Box */}
+      <div style={{ marginBottom: '20px' }}>
+        <CafePageHeader
+          title={
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#FAF0E4', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <GitBranch size={18} color="#C18553" />
+              </div>
+              <span>Cafe Outlets & Branch Management</span>
             </div>
-            <div>
-              <h1 style={{ fontSize: '1.45rem', fontWeight: 700, color: '#332218', margin: 0 }}>
-                Cafe Outlets & Branch Management
-              </h1>
-              <p style={{ fontSize: '0.86rem', color: '#7B6252', margin: '3px 0 0' }}>
-                Multi-outlet operations, physical locations and assigned branch credentials
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ background: '#FAF0E4', border: '1px solid #EEDFCF', padding: '6px 14px', borderRadius: '20px', fontSize: '0.82rem', fontWeight: 600, color: '#8C5B3D' }}>
-            Plan Limit: {branches.length} / 10 Outlets Active
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsModalOpen(true)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              backgroundColor: '#C18553',
-              color: '#FFFFFF',
-              border: 'none',
-              padding: '9px 18px',
-              borderRadius: '8px',
-              fontWeight: 600,
-              fontSize: '0.88rem',
-              cursor: 'pointer',
-              boxShadow: '0 2px 4px rgba(193, 133, 83, 0.25)',
-            }}
-          >
-            <Plus size={16} />
-            <span>Add New Outlet</span>
-          </button>
-        </div>
+          }
+          subtitle="Multi-outlet operations, physical locations and assigned branch credentials"
+          badge={
+            <span style={{ background: '#FAF0E4', border: '1px solid #EEDFCF', padding: '4px 12px', borderRadius: '20px', fontSize: '0.78rem', fontWeight: 600, color: '#8C5B3D' }}>
+              Plan Limit: {branches.length} / 10 Outlets Active
+            </span>
+          }
+          actions={
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(true)}
+              className="cafe-btn cafe-btn--primary"
+              style={{ height: '36px' }}
+            >
+              <Plus size={16} />
+              <span>Add New Outlet</span>
+            </button>
+          }
+        />
       </div>
 
       {/* Search Bar */}

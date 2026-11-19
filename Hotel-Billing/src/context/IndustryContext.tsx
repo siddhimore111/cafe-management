@@ -20,6 +20,14 @@ interface IndustryContextType {
 
 const DEFAULT_INDUSTRIES: Industry[] = [
   {
+    id: 3,
+    code: 'CAFE',
+    name: 'Cafe & Bistro',
+    description: 'Cafe, table-order & POS management',
+    icon: 'coffee',
+    active: true,
+  },
+  {
     id: 1,
     code: 'HOTEL',
     name: 'Hotel & Restaurant',
@@ -33,14 +41,6 @@ const DEFAULT_INDUSTRIES: Industry[] = [
     name: 'Mess',
     description: 'Mess and meal management',
     icon: 'utensils',
-    active: true,
-  },
-  {
-    id: 3,
-    code: 'CAFE',
-    name: 'Cafe',
-    description: 'Cafe and table-order management',
-    icon: 'coffee',
     active: true,
   },
 ];
@@ -122,7 +122,7 @@ export const IndustryProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setIndustryContext(ind, res.availableModules || []);
       return res.dashboardRoute || `/${upperCode.toLowerCase()}/dashboard`;
     } catch (err: any) {
-      const savedCode = (localStorage.getItem('ajalkar_industry') as IndustryCode) || 'HOTEL';
+      const savedCode = (localStorage.getItem('ajalkar_industry') as IndustryCode) || 'CAFE';
       const ind = industries.find((i) => i.code === savedCode) || DEFAULT_INDUSTRIES[0];
       setIndustryContext(ind, []);
       throw err;

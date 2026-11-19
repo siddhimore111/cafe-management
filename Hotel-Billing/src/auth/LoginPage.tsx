@@ -3,6 +3,7 @@ import { normalizeIdentifier, normalizeMobileForDisplay, validateIdentifier } fr
 import { useNavigate, Link, useSearchParams, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import {
   Lock,
   Mail,
@@ -137,6 +138,7 @@ export const LoginPage: React.FC = () => {
 
   const { login } = useAuth();
   const { showToast } = useToast();
+  const { language, t, tr } = useCafeLanguage();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -179,9 +181,10 @@ export const LoginPage: React.FC = () => {
       const res = await login(normalized.value, password, rememberMe);
       showToast('success', 'Logged in successfully!');
       const targetIndustry = (
+        (res?.business?.industryType && res.business.industryType !== 'HOTEL' ? res.business.industryType : null) ||
+        (urlInd ? selectedIndustry : null) ||
         res?.business?.industryType ||
-        selectedIndustry ||
-        localStorage.getItem('ajalkar_industry') ||
+        (selectedIndustry !== 'HOTEL' ? selectedIndustry : null) ||
         'CAFE'
       ).toUpperCase();
 
@@ -296,7 +299,7 @@ export const LoginPage: React.FC = () => {
         {/* Industry Workspace Switcher */}
         <div style={{ marginBottom: '22px' }}>
           <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>
-            Choose Workspace Industry:
+            {tr('Choose Workspace Industry:')}
           </div>
           <div
             style={{
@@ -336,7 +339,7 @@ export const LoginPage: React.FC = () => {
                   }}
                 >
                   <Icon size={15} color={isActive ? cfg.color : '#94A3B8'} />
-                  <span>{cfg.shortName}</span>
+                  <span>{tr(cfg.shortName)}</span>
                 </button>
               );
             })}
@@ -363,14 +366,14 @@ export const LoginPage: React.FC = () => {
             }}
           >
             <Sparkles size={12} color={activeCfg.color} />
-            <span>{activeCfg.tagline}</span>
+            <span>{tr(activeCfg.tagline)}</span>
           </div>
 
           <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary, #37352F)', letterSpacing: '-0.02em', lineHeight: 1.2 }}>
-            Login to {activeCfg.shortName} Workspace
+            {tr('Login to')} {tr(activeCfg.shortName)} {tr('Workspace')}
           </h2>
           <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary, #787774)', marginTop: '6px' }}>
-            {activeCfg.desc}
+            {tr(activeCfg.desc)}
           </p>
         </div>
 
@@ -379,7 +382,7 @@ export const LoginPage: React.FC = () => {
           {/* Email / Mobile Input */}
           <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label" style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary, #37352F)' }}>
-              <span>Username, Email Address, or Mobile Number</span>
+              <span>{t.auth.emailOrPhone || tr('Username, Email Address, or Mobile Number')}</span>
             </label>
             <div className="input-with-icon" style={{ position: 'relative' }}>
               <div className="input-icon" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary, #787774)', pointerEvents: 'none' }}>
@@ -434,7 +437,7 @@ export const LoginPage: React.FC = () => {
           <div className="form-group" style={{ marginBottom: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
               <label className="form-label" style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary, #37352F)', marginBottom: 0 }}>
-                <span>Password</span>
+                <span>{t.auth.password || tr('Password')}</span>
               </label>
               <button
                 type="button"
@@ -534,7 +537,7 @@ export const LoginPage: React.FC = () => {
                 onChange={(e) => setRememberMe(e.target.checked)}
                 style={{ accentColor: '#3366CC', width: '16px', height: '16px', borderRadius: '4px', cursor: 'pointer' }}
               />
-              <span>Remember login on this computer</span>
+              <span>{t.auth.rememberMe || tr('Remember login on this computer')}</span>
             </label>
           </div>
 
@@ -564,11 +567,11 @@ export const LoginPage: React.FC = () => {
             {loading ? (
               <>
                 <Loader2 size={18} className="animate-spin" />
-                <span>Authenticating Session...</span>
+                <span>{t.auth.loggingIn || tr('Authenticating Session...')}</span>
               </>
             ) : (
               <>
-                <span>Login to Dashboard</span>
+                <span>{t.auth.loginBtn || tr('Login to Dashboard')}</span>
                 <ArrowRight size={17} />
               </>
             )}
@@ -578,7 +581,7 @@ export const LoginPage: React.FC = () => {
         {/* Link to New Business Registration */}
         <div style={{ textAlign: 'center', marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #F1F5F9' }}>
           <span style={{ fontSize: '0.86rem', color: 'var(--text-secondary, #787774)' }}>
-            New to Ajalkar POS-Billing?{' '}
+            {tr('New to Ajalkar POS-Billing?')}{' '}
           </span>
           <Link
             to="/get-started?step=1"
@@ -589,14 +592,14 @@ export const LoginPage: React.FC = () => {
               textDecoration: 'none',
             }}
           >
-            Start Business Registration (4 Steps) →
+            {tr('Start Business Registration (4 Steps) →')}
           </Link>
         </div>
 
         {/* Back Link to Welcome */}
         <div style={{ textAlign: 'center', marginTop: '14px' }}>
           <Link to="/get-started?step=1" style={{ color: 'var(--text-secondary, #787774)', fontSize: '0.84rem', textDecoration: 'none', fontWeight: 600 }}>
-            â† Back to Business Selection
+            ← Back to Business Selection
           </Link>
         </div>
       </div>

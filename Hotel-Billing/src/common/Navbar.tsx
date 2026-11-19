@@ -7,6 +7,8 @@ import { CafeBranch } from '../types';
 import { useIndustry } from '../context/IndustryContext';
 import { cafeService } from '../services/cafeService';
 import { CafeTable, CafeMenuItem, CafeOrder, CafeBill } from '../types';
+import { useCafeLanguage } from '../cafe/useCafeLanguage';
+import { CafeLanguageSelector } from '../cafe/components/CafeLanguageSelector';
 import {
   LogOut,
   Search,
@@ -36,6 +38,7 @@ interface NotificationItem {
 export const Navbar: React.FC = () => {
   const { user, business, logout } = useAuth();
   const { activeIndustryCode } = useIndustry();
+  const { language, t, tr } = useCafeLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const isOwner = isOwnerUser(user);
@@ -49,6 +52,7 @@ export const Navbar: React.FC = () => {
   const { selectedBranchId, setSelectedBranchId } = useAuth();
   const [branches, setBranches] = useState<CafeBranch[]>([]);
   const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
+  const [branchNameFallback, setBranchNameFallback] = useState<string>('');
 
   // Real data for search & notifications
   const [tables, setTables] = useState<CafeTable[]>([]);
@@ -84,8 +88,57 @@ export const Navbar: React.FC = () => {
   const loadData = async () => {
     try {
       const bRes = await branchService.getBranches(business?.id || 1);
-      if (bRes?.data) setBranches(bRes.data);
-    } catch (e) { /* ignore */ }
+      if (bRes?.data && bRes.data.length > 0) {
+        let branchList = bRes.data;
+        const rawDel = typeof localStorage !== 'undefined' ? localStorage.getItem('ajalkar_cafe_deleted_branch_ids') : null;
+        if (rawDel) {
+          try {
+            const delIds = JSON.parse(rawDel);
+            if (Array.isArray(delIds)) {
+              branchList = branchList.filter((b: any) => !delIds.includes(b.id));
+            }
+          } catch {}
+        }
+        setBranches(branchList);
+        if (selectedBranchId && !branchList.some((b: any) => b.id === selectedBranchId)) {
+          const fallbackId = user?.branchId || 1;
+          setSelectedBranchId(fallbackId);
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('ajalkar_selected_branch_id', String(fallbackId));
+          }
+        }
+      } else {
+        const rawLocal = typeof localStorage !== 'undefined' ? localStorage.getItem('ajalkar_cafe_branches') : null;
+        if (rawLocal) {
+          try {
+            const parsed = JSON.parse(rawLocal);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setBranches(parsed);
+            }
+          } catch {}
+        }
+      }
+    } catch (e) {
+      const rawLocal = typeof localStorage !== 'undefined' ? localStorage.getItem('ajalkar_cafe_branches') : null;
+      if (rawLocal) {
+        try {
+          const parsed = JSON.parse(rawLocal);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setBranches(parsed);
+          }
+        } catch {}
+      }
+    }
+
+    const effBranchId = user?.branchId || selectedBranchId;
+    if (effBranchId) {
+      try {
+        const statusRes = await branchService.getBranchStatus(Number(effBranchId), business?.id || 1);
+        if (statusRes?.data?.branchName) {
+          setBranchNameFallback(statusRes.data.branchName);
+        }
+      } catch {}
+    }
     if (activeIndustryCode === 'CAFE') {
       try {
         const [t, m, o, b] = await Promise.all([
@@ -318,10 +371,10 @@ export const Navbar: React.FC = () => {
   const getNavbarTheme = () => {
     const placeholder =
       activeIndustryCode === 'MESS'
-        ? 'Search members, meals, invoices, pages...'
+        ? tr('Search members, meals, invoices, pages...')
         : activeIndustryCode === 'CAFE'
-        ? 'Search tables, menu items, orders, modules...'
-        : 'Search rooms, bookings, guests, invoices...';
+        ? tr('Search tables, menu items, orders, modules...')
+        : tr('Search rooms, bookings, guests, invoices...');
 
     return {
       bg: '#FFFFFF',
@@ -360,6 +413,33 @@ export const Navbar: React.FC = () => {
     logout();
     navigate(`/login?industry=${ind}`, { replace: true });
   };
+
+  // Resolve current active branch name
+  const effectiveBranchId = selectedBranchId || user?.branchId;
+  const activeBranch =
+    branches.find((b) => b.id === effectiveBranchId) ||
+    branches.find((b) => b.id === user?.branchId) ||
+    (typeof window !== 'undefined'
+      ? (() => {
+          try {
+            const raw = localStorage.getItem('ajalkar_cafe_branches');
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (Array.isArray(parsed)) {
+                return parsed.find((b: any) => b.id === effectiveBranchId || b.id === user?.branchId);
+              }
+            }
+          } catch {}
+          return null;
+        })()
+      : null);
+
+  const displayBranchName =
+    activeBranch?.branchName ||
+    user?.branchName ||
+    branchNameFallback ||
+    (typeof window !== 'undefined' ? localStorage.getItem('ajalkar_branch_name') : null) ||
+    (user?.branchId ? `Branch #${user.branchId}` : 'Main Branch');
 
   return (
     <header
@@ -613,7 +693,7 @@ export const Navbar: React.FC = () => {
               }}
             >
               <Building2 size={13} color="#D97706" />
-              <span>{branches.find((b) => b.id === selectedBranchId)?.branchName || 'Main Branch'}</span>
+              <span>{displayBranchName}</span>
               <ChevronDown size={12} color="#92400E" />
             </button>
           ) : (
@@ -633,7 +713,7 @@ export const Navbar: React.FC = () => {
               }}
             >
               <Building2 size={13} color="#64748B" />
-              <span>{branches.find((b) => b.id === selectedBranchId)?.branchName || (user?.branchId ? 'Branch Outlet #' + user.branchId : 'Outlet Terminal')}</span>
+              <span>{displayBranchName}</span>
             </div>
           )}
           {isOwner && isBranchDropdownOpen && (
@@ -706,6 +786,39 @@ export const Navbar: React.FC = () => {
           )}
         </div>
 
+        {/* Quick Switch to Cafe POS if on Hotel or other mode */}
+        {activeIndustryCode !== 'CAFE' && (
+          <button
+            type="button"
+            onClick={() => {
+              localStorage.setItem('ajalkar_industry', 'CAFE');
+              window.location.href = '/cafe/dashboard';
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '8px',
+              background: '#C18553',
+              color: '#FFFFFF',
+              border: 'none',
+              fontSize: '0.78rem',
+              fontWeight: 750,
+              cursor: 'pointer',
+              boxShadow: '0 1px 3px rgba(193, 133, 83, 0.35)',
+              whiteSpace: 'nowrap',
+            }}
+            title="Open Cafe POS & Operations"
+          >
+            <Coffee size={14} />
+            <span>Open Cafe Web</span>
+          </button>
+        )}
+
+        {/* Global Interface Language Selector */}
+        <CafeLanguageSelector variant="compact" />
+
         {/* Current Date Display */}
         <div
           style={{
@@ -721,7 +834,7 @@ export const Navbar: React.FC = () => {
             color: '#475569',
           }}
         >
-          <span>{new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          <span>{new Date().toLocaleDateString(language === 'Hindi' ? 'hi-IN' : language === 'Marathi' ? 'mr-IN' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
         </div>
 
         {/* Notifications Icon with count & panel */}
@@ -796,10 +909,10 @@ export const Navbar: React.FC = () => {
                 }}
               >
                 <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#1E293B' }}>
-                  Notifications ({notifications.length})
+                  {tr('Notifications')} ({notifications.length})
                 </div>
                 <span style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 600 }}>
-                  Live System Events
+                  {t.nav?.liveSystemEvents || tr('Live System Events')}
                 </span>
               </div>
 
@@ -807,7 +920,7 @@ export const Navbar: React.FC = () => {
                 {notifications.length === 0 ? (
                   <div style={{ padding: '28px 16px', textAlign: 'center', color: '#64748B', fontSize: '0.85rem' }}>
                     <div style={{ fontSize: '1.4rem', marginBottom: '6px' }}>✓</div>
-                    All caught up! No pending alerts.
+                    {t.nav?.noAlerts || tr('All caught up! No pending alerts.')}
                   </div>
                 ) : (
                   notifications.map((n) => (
@@ -1011,6 +1124,35 @@ export const Navbar: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setIsProfileOpen(false);
+                    localStorage.setItem('ajalkar_industry', 'CAFE');
+                    window.location.href = '/cafe/dashboard';
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '10px 18px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    background: 'none',
+                    border: 'none',
+                    textAlign: 'left',
+                    fontSize: '0.84rem',
+                    fontWeight: 700,
+                    color: '#C18553',
+                    cursor: 'pointer',
+                    transition: 'background-color 0.15s ease',
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#FFFBEB')}
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                >
+                  <Coffee size={16} />
+                  <span>{tr('Open Cafe POS & Web')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsProfileOpen(false);
                     navigate(isCafe ? '/cafe/settings' : '/settings');
                   }}
                   style={{
@@ -1032,7 +1174,7 @@ export const Navbar: React.FC = () => {
                   onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                 >
                   <Settings size={16} />
-                  <span>Module Settings & Config</span>
+                  <span>{t.nav?.settings || tr('Settings')}</span>
                 </button>
               </div>
 
@@ -1059,7 +1201,7 @@ export const Navbar: React.FC = () => {
                   onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
                 >
                   <LogOut size={16} />
-                  <span>Sign Out of Platform</span>
+                  <span>{t.nav?.signOut || tr('Sign Out')}</span>
                 </button>
               </div>
             </div>
@@ -1069,7 +1211,7 @@ export const Navbar: React.FC = () => {
         {/* Logout Action Button */}
         <button
           onClick={handleSignOut}
-          title="Sign Out"
+          title={t.nav?.signOut || tr('Sign Out')}
           style={{
             background: navTheme.chipBg,
             border: `1.5px solid ${navTheme.chipBorder}`,

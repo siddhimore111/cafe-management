@@ -10,6 +10,7 @@ import {
   Sliders,
   Globe,
   Shield,
+  Sparkles,
 } from 'lucide-react';
 
 export type SettingsTab =
@@ -22,7 +23,8 @@ export type SettingsTab =
   | 'pos'
   | 'orders'
   | 'language'
-  | 'account';
+  | 'account'
+  | 'plans';
 
 export interface IndianState {
   name: string;
@@ -77,16 +79,17 @@ export interface SettingsNavGroup {
   }>;
 }
 
-export const getCategorizedTabItems = (t: any): SettingsNavGroup[] => [
+export const getCategorizedTabItems = (t: any, tr?: (text: string) => string): SettingsNavGroup[] => [
   {
-    groupName: 'Store Profile & Identity',
+    groupName: tr ? tr('Store Profile & Identity') : 'Store Profile & Identity',
     items: [
       { id: 'business', label: t.tabBusiness || 'Business Profile', icon: React.createElement(Building2, { size: 15 }) },
+      { id: 'plans', label: t.tabPlans || (tr ? tr('Upgrade Plan & Subscription') : 'Upgrade Plan & Subscription'), icon: React.createElement(Sparkles, { size: 15 }), badge: 'PRO' },
       { id: 'language', label: t.tabLanguage || 'Language & Regional', icon: React.createElement(Globe, { size: 15 }) },
     ],
   },
   {
-    groupName: 'Billing & Compliance',
+    groupName: tr ? tr('Billing & Compliance') : 'Billing & Compliance',
     items: [
       { id: 'tax', label: t.tabTax || 'Tax & GST Schemes', icon: React.createElement(Percent, { size: 15 }) },
       { id: 'payments', label: t.tabPayments || 'Payment Gateways & Modes', icon: React.createElement(CreditCard, { size: 15 }) },
@@ -94,7 +97,7 @@ export const getCategorizedTabItems = (t: any): SettingsNavGroup[] => [
     ],
   },
   {
-    groupName: 'Operations & Hardware',
+    groupName: tr ? tr('Operations & Hardware') : 'Operations & Hardware',
     items: [
       { id: 'printer', label: t.tabPrinter || 'Hardware & Thermal Printer', icon: React.createElement(Printer, { size: 15 }) },
       { id: 'tables', label: t.tabTables || 'Tables & Floor Layout', icon: React.createElement(Grid, { size: 15 }) },

@@ -37,14 +37,29 @@ export const ModulePrototypeBanner: React.FC<ModulePrototypeBannerProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={() => setIsExpanded(!isExpanded)}
-          className="inline-flex items-center gap-1 self-start rounded-lg border border-[#E9E9E7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#37352F] hover:bg-[#F7F7F5] transition-colors"
-        >
-          <Layers className="h-3 w-3 text-[#3366CC]" />
-          <span>{isExpanded ? 'Hide Architecture Scope' : 'View Architecture Scope'}</span>
-          {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-        </button>
+        <div className="flex items-center gap-2 self-start flex-wrap">
+          <button
+            type="button"
+            onClick={() => {
+              localStorage.setItem('ajalkar_industry', 'CAFE');
+              window.location.href = '/cafe/dashboard';
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-white transition-all shadow-sm"
+            style={{ backgroundColor: '#C18553' }}
+          >
+            <span>☕ Go to Cafe POS & Web</span>
+            <span>→</span>
+          </button>
+
+          <button
+            onClick={() => setIsExpanded(!isExpanded)}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#E9E9E7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#37352F] hover:bg-[#F7F7F5] transition-colors"
+          >
+            <Layers className="h-3 w-3 text-[#3366CC]" />
+            <span>{isExpanded ? 'Hide Scope' : 'Scope'}</span>
+            {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          </button>
+        </div>
       </div>
 
       {isExpanded && (

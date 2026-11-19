@@ -119,9 +119,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const checkBranchActive = async () => {
       try {
         const res = await branchService.getBranchStatus(Number(effectiveBranchId));
-        if (res && res.data && res.data.status === 'INACTIVE') {
-          terminateBranchSession(res.data.branchName);
-          return;
+        if (res && res.data) {
+          if (res.data.status === 'INACTIVE') {
+            terminateBranchSession(res.data.branchName);
+            return;
+          }
+          if (res.data.branchName) {
+            localStorage.setItem('ajalkar_branch_name', res.data.branchName);
+            setUser((prev) => {
+              if (prev && !prev.branchName) {
+                const updated = { ...prev, branchName: res.data.branchName };
+                localStorage.setItem('ajalkar_user', JSON.stringify(updated));
+                return updated;
+              }
+              return prev;
+            });
+          }
         }
       } catch (err: any) {
         const backendMsg = err?.response?.data?.message || err?.message || '';
@@ -238,6 +251,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 active: true,
                 roles: ['BRANCH_ADMIN'],
                 branchId: matchedBranch.id,
+                branchName: matchedBranch.branchName,
               };
 
               const branchBusiness: Business = {
@@ -291,36 +305,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         throw e;
       }
 
-      if (lower === 'admin' || lower === 'mess_admin' || lower === 'cafe_admin' || lower === 'demo') {
+      if (lower === 'admin' || lower === 'mess_admin' || lower === 'cafe_admin' || lower === 'demo' || lower === 'hotel_admin') {
         console.warn('[DEV DEMO] Backend unreachable or dev-demo account invoked in development mode.');
         const currentInd: 'HOTEL' | 'MESS' | 'CAFE' =
-          lower === 'mess_admin' ? 'MESS' : lower === 'cafe_admin' ? 'CAFE' : 'HOTEL';
+          lower === 'mess_admin' ? 'MESS' : lower === 'hotel_admin' ? 'HOTEL' : 'CAFE';
 
         const demoUser: User = {
-          id: lower === 'mess_admin' ? 2 : lower === 'cafe_admin' ? 3 : 1,
-          businessId: lower === 'mess_admin' ? 2 : lower === 'cafe_admin' ? 3 : 1,
+          id: lower === 'mess_admin' ? 2 : lower === 'hotel_admin' ? 1 : 3,
+          businessId: lower === 'mess_admin' ? 2 : lower === 'hotel_admin' ? 1 : 1,
           businessName:
             currentInd === 'HOTEL'
               ? 'Ajalkar Grand Hotel & Restro'
               : currentInd === 'MESS'
               ? 'Annapurna Dining Mess & Tiffin'
-              : 'Brew & Roast Bistro Cafe',
+              : 'AJALKAR Cafe & Bistro',
           username: lower,
           email: `${lower}@ajalkar.com`,
           fullName:
-            currentInd === 'HOTEL' ? 'Hotel Administrator' : currentInd === 'MESS' ? 'Mess Manager' : 'Cafe Manager',
+            currentInd === 'HOTEL' ? 'Hotel Administrator' : currentInd === 'MESS' ? 'Mess Manager' : 'Cafe Administrator',
           phone: '+91 98230 00001',
           active: true,
           roles: ['ROLE_ADMIN', 'ROLE_OWNER'],
         };
         const demoBusiness: Business = {
-          id: lower === 'mess_admin' ? 2 : lower === 'cafe_admin' ? 3 : 1,
+          id: lower === 'mess_admin' ? 2 : lower === 'hotel_admin' ? 1 : 1,
           name:
             currentInd === 'HOTEL'
               ? 'Ajalkar Grand Hotel & Restro'
               : currentInd === 'MESS'
               ? 'Annapurna Dining Mess & Tiffin'
-              : 'Brew & Roast Bistro Cafe',
+              : 'AJALKAR Cafe & Bistro',
           code: `AJALKAR_${currentInd}`,
           industryType: currentInd,
           planId: `${currentInd.toLowerCase()}_pro`,

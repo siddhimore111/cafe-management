@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Check, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
+import { useCafeLanguage } from '../useCafeLanguage';
 import './CafeToast.css';
 
 export const EVENT_CAFE_TOAST = 'cafe:toast';
@@ -143,6 +144,7 @@ const ToastGlyph: React.FC<{ type: ToastType }> = ({ type }) => {
  */
 export const CafeToast: React.FC<CafeToastProps> = ({ toast: item, onDismiss, behind = false }) => {
   const [isExiting, setIsExiting] = useState(false);
+  const { tr } = useCafeLanguage();
   const cardRef = useRef<HTMLDivElement>(null);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const [dragOffset, setDragOffset] = useState(0);
@@ -214,7 +216,7 @@ export const CafeToast: React.FC<CafeToastProps> = ({ toast: item, onDismiss, be
         <ToastGlyph type={item.type} />
       </div>
 
-      <span className="cafe-toast-message">{item.message}</span>
+      <span className="cafe-toast-message">{tr(item.message)}</span>
 
       {item.count && item.count > 1 && (
         <span className="cafe-toast-count-pill">×{item.count}</span>
@@ -226,7 +228,7 @@ export const CafeToast: React.FC<CafeToastProps> = ({ toast: item, onDismiss, be
           className="cafe-toast-action-btn"
           onClick={handleAction}
         >
-          {item.action.label}
+          {tr(item.action.label)}
         </button>
       )}
 

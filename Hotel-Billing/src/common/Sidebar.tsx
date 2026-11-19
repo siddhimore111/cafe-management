@@ -41,7 +41,7 @@ export const Sidebar: React.FC = () => {
   const { activeIndustryCode, selectedIndustry } = useIndustry(); 
   const { user } = useAuth();
   const isOwner = isOwnerUser(user);
-  const { language: cafeLang } = useCafeLanguage();
+  const { language: cafeLang, t, tr } = useCafeLanguage();
   const [cafeLogo, setCafeLogo] = useState<string | null>(null);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const navigate = useNavigate();
@@ -186,13 +186,13 @@ export const Sidebar: React.FC = () => {
               >
                 {activeIndustryCode === 'HOTEL'
                   ? isOwner
-                    ? 'Hotel Admin / Owner'
-                    : 'Hotel Branch POS'
+                    ? tr('Hotel Admin / Owner')
+                    : tr('Hotel Branch POS')
                   : activeIndustryCode === 'MESS'
-                  ? 'Mess & Tiffin'
+                  ? tr('Mess & Tiffin')
                   : activeIndustryCode === 'CAFE'
-                  ? 'Boutique Café'
-                  : selectedIndustry?.name || 'Workspace'}
+                  ? tr('Boutique Café')
+                  : selectedIndustry?.name || tr('Workspace')}
               </span>
             </div>
           </div>
@@ -278,10 +278,10 @@ export const Sidebar: React.FC = () => {
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#FEF3C7', letterSpacing: '-0.01em' }}>
-                      Owner Admin Panel
+                      {t.nav?.ownerAdminPanel || tr('Owner Admin Panel')}
                     </div>
                     <div style={{ fontSize: '0.65rem', color: '#FBBF24', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Multi-Branch Central ➔
+                      {t.nav?.multiBranchCentral || tr('Multi-Branch Central ➔')}
                     </div>
                   </div>
                 </button>
@@ -291,53 +291,87 @@ export const Sidebar: React.FC = () => {
             {/* ================= HOTEL INDUSTRY NAVIGATION ================= */}
             {activeIndustryCode === 'HOTEL' && (
               <>
+                {/* Instant Quick Link back to Cafe Web */}
+                <div style={{ margin: '6px 10px 12px', padding: '10px', background: 'linear-gradient(135deg, rgba(193, 133, 83, 0.2) 0%, rgba(193, 133, 83, 0.08) 100%)', border: '1.5px solid #C18553', borderRadius: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+                    <Coffee size={15} color="#C18553" />
+                    <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#C18553' }}>CAFE POS & BILLING</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      localStorage.setItem('ajalkar_industry', 'CAFE');
+                      window.location.href = '/cafe/dashboard';
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '7px 10px',
+                      background: '#C18553',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      borderRadius: '7px',
+                      fontSize: '0.78rem',
+                      fontWeight: 750,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      boxShadow: '0 2px 4px rgba(193, 133, 83, 0.3)'
+                    }}
+                  >
+                    <span>☕ Open Cafe Web</span>
+                    <span>→</span>
+                  </button>
+                </div>
+
                 <div style={{ fontSize: '0.66rem', fontWeight: 700, color: '#94A3B8', letterSpacing: '0.06em', textTransform: 'uppercase', padding: '6px 14px 4px' }}>
-                  Branch Operations
+                  {t.nav?.branchOperations || tr('Branch Operations')}
                 </div>
                 {/* 1. Hotel Dashboard */}
                 <NavLink to="/hotel/dashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <LayoutDashboard size={18} /> 
-                  <span>Hotel Overview</span> 
+                  <span>{t.nav?.hotelOverview || tr('Hotel Overview')}</span> 
                 </NavLink> 
                 {/* 2. KOT Management */}
                 <NavLink to="/hotel/kot" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <Flame size={18} /> 
-                  <span>KOT</span> 
+                  <span>{t.nav?.kot || tr('KOT')}</span> 
                 </NavLink> 
                 {/* 3. Billing / Invoices */}
                 <NavLink to="/billing" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <FileText size={18} /> 
-                  <span>Billing / Invoices</span> 
+                  <span>{t.nav?.billingInvoices || tr('Billing / Invoices')}</span> 
                 </NavLink> 
                 {/* 4. Tables Management */}
                 <NavLink to="/hotel/Tables" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <BedDouble size={18} /> 
-                  <span>Tables</span> 
+                  <span>{t.nav?.hotelTables || tr('Tables')}</span> 
                 </NavLink> 
                 {/* 5. Payments */}
                 <NavLink to="/payments" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <CreditCard size={18} /> 
-                  <span>Payments</span> 
+                  <span>{t.nav?.payments || tr('Payments')}</span> 
                 </NavLink> 
                 {/* 6. Purchase Management */}
                 <NavLink to="/purchase/purchasedashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <ShoppingCart size={18} /> 
-                  <span>Purchase</span> 
+                  <span>{t.nav?.purchase || tr('Purchase')}</span> 
                 </NavLink>
                 {/* 8. Settings */}
                 <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <SettingsIcon size={18} /> 
-                  <span>Settings</span> 
+                  <span>{t.nav?.settings || tr('Settings')}</span> 
                 </NavLink> 
                 {/* 9. Hotel Reports */}
                 <NavLink to="/reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <BarChart3 size={18} /> 
-                  <span>Hotel Reports</span> 
+                  <span>{t.nav?.hotelReports || tr('Hotel Reports')}</span> 
                 </NavLink> 
                 {/* 10. GST Reports */}
                 <NavLink to="/hotel/gst-reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <ReceiptIndianRupee size={18} /> 
-                  <span>GST Reports</span> 
+                  <span>{t.nav?.gstReports || tr('GST Reports')}</span> 
                 </NavLink> 
               </>
             )} 
@@ -347,51 +381,51 @@ export const Sidebar: React.FC = () => {
               <> 
                 <NavLink to="/mess/dashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <LayoutDashboard size={18} /> 
-                  <span>Dashboard</span> 
+                  <span>{t.nav?.messDashboard || tr('Mess Dashboard')}</span> 
                 </NavLink> 
                 <NavLink to="/mess/plans" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <ScrollText size={18} /> 
-                  <span>Plans & Subscription</span> 
+                  <span>{t.nav?.plansSubscription || tr('Plans & Subscription')}</span> 
                 </NavLink> 
                 <NavLink to="/mess/tiffin" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <Truck size={18} /> 
-                  <span>Tiffin</span> 
+                  <span>{t.nav?.tiffin || tr('Tiffin')}</span> 
                 </NavLink> 
                 <NavLink to="/mess/attendance" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <Clock size={18} /> 
-                  <span>Attendance</span> 
+                  <span>{t.nav?.attendance || tr('Attendance')}</span> 
                 </NavLink> 
                 <NavLink to="/mess/menu" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <ClipboardList size={18} /> 
-                  <span>Weekly Menu</span> 
+                  <span>{t.nav?.weeklyMenu || tr('Weekly Menu')}</span> 
                 </NavLink> 
                 <NavLink to="/billing" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <FileText size={18} /> 
-                  <span>Billing</span> 
+                  <span>{t.nav?.billingInvoices || tr('Billing')}</span> 
                 </NavLink> 
                 <NavLink to="/payments" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <CreditCard size={18} /> 
-                  <span>Payments</span> 
+                  <span>{t.nav?.payments || tr('Payments')}</span> 
                 </NavLink> 
                 <NavLink to="/purchases" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <ShoppingCart size={18} /> 
-                  <span>Purchases</span> 
+                  <span>{t.nav?.purchase || tr('Purchases')}</span> 
                 </NavLink> 
                 <NavLink to="/inventory" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <Boxes size={18} /> 
-                  <span>Inventory</span> 
+                  <span>{t.nav?.inventory || tr('Inventory')}</span> 
                 </NavLink> 
                 <NavLink to="/suppliers" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <TruckIcon size={18} /> 
-                  <span>Suppliers</span> 
+                  <span>{t.nav?.suppliers || tr('Suppliers')}</span> 
                 </NavLink> 
                 <NavLink to="/reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <BarChart3 size={18} /> 
-                  <span>Reports</span> 
+                  <span>{t.nav?.reportsAnalytics || tr('Reports')}</span> 
                 </NavLink> 
                 <NavLink to="/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <SettingsIcon size={18} /> 
-                  <span>Settings</span> 
+                  <span>{t.nav?.settings || tr('Settings')}</span> 
                 </NavLink> 
               </> 
             )} 
@@ -401,35 +435,35 @@ export const Sidebar: React.FC = () => {
               <> 
                 <NavLink to="/cafe/dashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <LayoutDashboard size={18} /> 
-                  <span>{cafeLang === 'Hindi' ? 'डैशबोर्ड ओवरव्यू' : cafeLang === 'Marathi' ? 'डॅशबोर्ड ओव्हरव्ह्यू' : 'Cafe Overview'}</span> 
+                  <span>{t.nav?.cafeOverview || (cafeLang === 'Hindi' ? 'डैशबोर्ड ओवरव्यू' : cafeLang === 'Marathi' ? 'डॅशबोर्ड ओव्हरव्ह्यू' : 'Cafe Overview')}</span> 
                 </NavLink> 
                 <NavLink to="/cafe/tables" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <Grid size={18} /> 
-                  <span>{cafeLang === 'Hindi' ? 'फ्लोर टेबल लेआउट' : cafeLang === 'Marathi' ? 'फ्लोअर टेबल लेआउट' : 'Floor Table Layout'}</span> 
+                  <span>{t.nav?.floorLayout || (cafeLang === 'Hindi' ? 'फ्लोर टेबल लेआउट' : cafeLang === 'Marathi' ? 'फ्लोअर टेबल लेआउट' : 'Floor Table Layout')}</span> 
                 </NavLink> 
                 <NavLink to="/cafe/pos" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <ShoppingBag size={18} /> 
-                  <span>{cafeLang === 'Hindi' ? 'लाइव बिलिंग (POS)' : cafeLang === 'Marathi' ? 'लाईव्ह बिलिंग (POS)' : 'Live POS Billing'}</span> 
+                  <span>{t.nav?.livePos || (cafeLang === 'Hindi' ? 'लाइव बिलिंग (POS)' : cafeLang === 'Marathi' ? 'लाईव्ह बिलिंग (POS)' : 'Live POS Billing')}</span> 
                 </NavLink> 
                 <NavLink to="/cafe/menu" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <Coffee size={18} /> 
-                  <span>{cafeLang === 'Hindi' ? 'मेनू और मूल्य' : cafeLang === 'Marathi' ? 'मेनू व किंमती' : 'Menu & Pricing'}</span> 
+                  <span>{t.nav?.menuPricing || (cafeLang === 'Hindi' ? 'मेनू और मूल्य' : cafeLang === 'Marathi' ? 'मेनू व किंमती' : 'Menu & Pricing')}</span> 
                 </NavLink> 
                 <NavLink to="/cafe/kitchen" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <Flame size={18} /> 
-                  <span>{cafeLang === 'Hindi' ? 'रसोई / KOT' : cafeLang === 'Marathi' ? 'स्वयंपाकघर / KOT' : 'Kitchen / KOT'}</span> 
+                  <span>{t.nav?.kitchenKot || (cafeLang === 'Hindi' ? 'रसोई / KOT' : cafeLang === 'Marathi' ? 'स्वयंपाकघर / KOT' : 'Kitchen / KOT')}</span> 
                 </NavLink> 
                 <NavLink to="/cafe/payments" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <CreditCard size={18} /> 
-                  <span>{cafeLang === 'Hindi' ? 'भुगतान एवं रसीदें' : cafeLang === 'Marathi' ? 'पेमेंट आणि पावत्या' : 'Payments'}</span> 
+                  <span>{t.nav?.payments || (cafeLang === 'Hindi' ? 'भुगतान एवं रसीदें' : cafeLang === 'Marathi' ? 'पेमेंट आणि पावत्या' : 'Payments')}</span> 
                 </NavLink> 
                 <NavLink to="/cafe/reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <BarChart3 size={18} /> 
-                  <span>{cafeLang === 'Hindi' ? 'रिपोर्ट्स और जीएसटी' : cafeLang === 'Marathi' ? 'अहवाल व जीएसटी' : 'Reports & Analytics'}</span> 
+                  <span>{t.nav?.reportsAnalytics || (cafeLang === 'Hindi' ? 'रिपोर्ट्स और जीएसटी' : cafeLang === 'Marathi' ? 'अहवाल व जीएसटी' : 'Reports & Analytics')}</span> 
                 </NavLink> 
                 <NavLink to="/cafe/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <SettingsIcon size={18} /> 
-                  <span>{cafeLang === 'Hindi' ? 'सेटिंग्स' : cafeLang === 'Marathi' ? 'सेटिंग्ज' : 'Settings'}</span> 
+                  <span>{t.nav?.settings || (cafeLang === 'Hindi' ? 'सेटिंग्स' : cafeLang === 'Marathi' ? 'सेटिंग्ज' : 'Settings')}</span> 
                 </NavLink> 
               </> 
             )} 
@@ -475,7 +509,8 @@ export const Sidebar: React.FC = () => {
                 fontSize: '0.78rem', 
                 fontWeight: 600, 
               }} 
-            >Upgrade Plan
+            >
+              {tr('Upgrade Plan')}
             </button>
         </div> 
 
@@ -494,7 +529,7 @@ export const Sidebar: React.FC = () => {
               borderTop: '1px solid rgba(255, 255, 255, 0.08)',
             }}
           >
-            Good Food, Better Mood
+            {cafeLang === 'Hindi' ? 'अच्छा खाना, बेहतर मूड' : cafeLang === 'Marathi' ? 'उत्तम खाद्य, आनंदी मन' : 'Good Food, Better Mood'}
           </div>
         )}
       </div>

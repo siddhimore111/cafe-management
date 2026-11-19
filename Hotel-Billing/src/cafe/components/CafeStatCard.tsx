@@ -1,4 +1,5 @@
 import React from 'react';
+import { useCafeLanguage } from '../useCafeLanguage';
 
 export type CafeStatVariant = 'blue' | 'green' | 'amber' | 'red' | 'purple' | 'teal' | 'neutral';
 
@@ -88,6 +89,7 @@ export const CafeStatCard: React.FC<CafeStatCardProps> = ({
   className = '',
   style,
 }) => {
+  const { tr } = useCafeLanguage();
   const v = VARIANT_COLORS[variant] || VARIANT_COLORS.blue;
   const isClickable = interactive || Boolean(onClick);
 
@@ -152,7 +154,7 @@ export const CafeStatCard: React.FC<CafeStatCardProps> = ({
               letterSpacing: '0.03em',
             }}
           >
-            {label}
+            {tr(label)}
           </span>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -214,7 +216,7 @@ export const CafeStatCard: React.FC<CafeStatCardProps> = ({
               gap: '4px',
             }}
           >
-            {subtext}
+            {typeof subtext === 'string' ? tr(subtext) : subtext}
           </div>
         )}
       </div>

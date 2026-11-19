@@ -11,9 +11,14 @@ export const FOOD_GLOSSARY: Record<string, { hi: string; mr: string }> = {
   // --- Categories ---
   'all': { hi: 'सभी', mr: 'सर्व' },
   'all categories': { hi: 'सभी श्रेणियां', mr: 'सर्व वर्ग' },
-  'hot coffee': { hi: 'हॉट कॉफ़ी', mr: 'गरम कॉफी' },
-  'cold coffee': { hi: 'कोल्ड कॉफ़ी', mr: 'थंड कॉफी' },
   'coffee': { hi: 'कॉफ़ी', mr: 'कॉफी' },
+  'tea & beverages': { hi: 'चाय व पेय पदार्थ', mr: 'चहा आणि शीतपेये' },
+  'sandwiches & burgers': { hi: 'सैंडविच व बर्गर', mr: 'सँडविच आणि बर्गर' },
+  'sides & snacks': { hi: 'साइड्स व स्नैक्स', mr: 'साइड्स आणि स्नॅक्स' },
+  'pizzas & pastas': { hi: 'पिज़्ज़ा व पास्ता', mr: 'पिझ्झा आणि पास्ता' },
+  'bakery & pastries': { hi: 'बेकरी व पेस्ट्री', mr: 'बेकरी आणि पेस्ट्री' },
+  'hot coffee': { hi: 'कॉफ़ी', mr: 'कॉफी' },
+  'cold coffee': { hi: 'कॉफ़ी', mr: 'कॉफी' },
   'tea': { hi: 'चाय', mr: 'चहा' },
   'chai': { hi: 'चाय', mr: 'चहा' },
   'sides': { hi: 'साइड्स / नाश्ता', mr: 'साइड्स / स्नॅक्स' },
@@ -336,7 +341,7 @@ export const FOOD_GLOSSARY: Record<string, { hi: string; mr: string }> = {
 };
 
 // Common word substitutions for descriptions & sentence fragments
-const WORD_DICT: Record<string, { hi: string; mr: string }> = {
+export const WORD_DICT: Record<string, { hi: string; mr: string }> = {
   'fresh': { hi: 'ताज़ा', mr: 'ताजे' },
   'freshly': { hi: 'ताज़ा', mr: 'ताजे' },
   'baked': { hi: 'बेक किया हुआ', mr: 'बेक केलेले' },

@@ -88,44 +88,64 @@ export const DailyAttendance: React.FC = () => {
     {
       header: 'Actions',
       render: (row: MessCustomer) => (
-        <div style={{ display: 'flex', gap: '6px' }}>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           <button
             onClick={() => handleMark(row.id, 'PRESENT')}
             className="btn btn-sm"
             style={{
+              width: '32px',
+              height: '32px',
+              padding: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
               backgroundColor: '#F7FEE7',
               borderColor: '#E7E5E4',
               border: '1px solid #E7E5E4',
               color: 'var(--primary, #3366CC)',
-              fontWeight: 700,
             }}
             title="Mark Dine-In Present"
+            aria-label="Mark Dine-In Present"
           >
-            <Check size={13} strokeWidth={3} color="#3366CC" />
-            <span>Present</span>
+            <Check size={14} strokeWidth={3} color="#3366CC" />
           </button>
           <button
             onClick={() => handleMark(row.id, 'PACKED_TIFFIN')}
             className="btn btn-sm"
             style={{
+              width: '32px',
+              height: '32px',
+              padding: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
               backgroundColor: '#F7FEE7',
               borderColor: '#E7E5E4',
               border: '1px solid #E7E5E4',
               color: 'var(--primary, #3366CC)',
-              fontWeight: 700,
             }}
             title="Mark Tiffin Packed"
+            aria-label="Mark Tiffin Packed"
           >
-            <Truck size={13} color="#3366CC" />
-            <span>Tiffin</span>
+            <Truck size={14} color="#3366CC" />
           </button>
           <button
             onClick={() => handleMark(row.id, 'ABSENT')}
             className="btn btn-sm btn-outline"
-            style={{ borderColor: '#FECACA', color: '#DC2626' }}
+            style={{
+              width: '32px',
+              height: '32px',
+              padding: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderColor: '#FECACA',
+              color: '#DC2626',
+            }}
             title="Mark Absent"
+            aria-label="Mark Absent"
           >
-            <X size={13} />
+            <X size={14} />
           </button>
         </div>
       ),

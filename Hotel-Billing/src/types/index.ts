@@ -16,6 +16,7 @@ export interface User {
   active: boolean;
   roles: string[];
   branchId?: number;
+  branchName?: string;
 }
 
 export interface CafeBranch {
@@ -253,6 +254,7 @@ export interface CafeTable {
 export interface CafeMenuItem {
   id: number;
   businessId: number;
+  branchId?: number | null;
   categoryName: string;
   itemName: string;
   description: string;
@@ -388,7 +390,7 @@ export interface CafeBill {
   discountReason?: string;
   roundOff: number;
   grandTotal: number;
-  status: 'BILL_REQUESTED' | 'PAID' | 'CANCELLED';
+  status: 'BILL_REQUESTED' | 'PAID' | 'CANCELLED' | 'PENDING';
   createdAt: string;
   paidAt?: string;
   paymentId?: string;
@@ -414,6 +416,8 @@ export interface CafePayment {
   notes?: string;
   tenderedAmount?: number;
   changeAmount?: number;
+  branchId?: number | null;
+  branchName?: string;
 }
 
 export interface CafeReceiptItem {

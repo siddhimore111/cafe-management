@@ -83,7 +83,97 @@
   margin: 0 0 16px;
 }
 
-/* 4. Navigation Bar & Popup Menu (Dropdown) */
+/* 4. Primary Segmented Navigation Bar & Controls */
+.reports-segmented-tabs-wrapper {
+  margin-bottom: 14px;
+  width: 100%;
+}
+
+.reports-segmented-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #FFFFFF;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--apple-border, #EEDFCF);
+  box-shadow: 0 1px 3px rgba(51, 34, 24, 0.04);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.reports-segmented-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.reports-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--apple-text-secondary, #7B6252);
+  font-size: 0.86rem;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  text-decoration: none;
+  user-select: none;
+}
+
+.reports-tab-btn:hover {
+  background: #FAF7F2;
+  color: var(--apple-text-primary, #332218);
+}
+
+.reports-tab-btn.active {
+  background: var(--apple-text-primary, #332218);
+  color: #FFFFFF;
+  border-color: var(--apple-text-primary, #332218);
+  box-shadow: 0 2px 8px rgba(51, 34, 24, 0.22);
+}
+
+.reports-tab-btn.active .reports-tab-btn-icon {
+  color: #FBBF24;
+}
+
+.reports-tab-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.18s ease;
+}
+
+.reports-tab-btn:hover .reports-tab-btn-icon {
+  transform: translateY(-1px);
+}
+
+.reports-tab-btn-label {
+  letter-spacing: -0.01em;
+}
+
+.reports-tab-btn-badge {
+  font-size: 0.65rem;
+  font-weight: 750;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+  margin-left: 2px;
+}
+
+.reports-tab-btn.active .reports-tab-btn-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+/* 4b. Active Section Context Banner */
 .reports-nav-bar {
   display: flex;
   justify-content: space-between;
@@ -92,10 +182,44 @@
   padding: 12px 18px;
   background: var(--apple-surface, #FFFFFF);
   border-radius: var(--radius-xl, 10px);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
   flex-wrap: wrap;
   gap: 12px;
+}
+
+.reports-section-icon-tile {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #FAF0E4;
+  color: var(--primary, #C18553);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(193, 133, 83, 0.15);
+}
+
+.reports-dropdown-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: #FFFFFF;
+  border: 1px solid var(--apple-border, #EEDFCF);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(15, 15, 15, 0.04);
+  font-weight: 650;
+  cursor: pointer;
+  color: var(--apple-text-primary, #332218);
+  font-size: 0.84rem;
+  transition: all 0.15s ease;
+}
+
+.reports-dropdown-trigger-btn:hover {
+  background: #FAF7F2;
+  border-color: var(--primary, #C18553);
 }
 
 .reports-nav-popup-menu {
@@ -104,14 +228,14 @@
   right: 0;
   width: 290px;
   background: #FFFFFF;
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: 12px;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12), 0 4px 10px rgba(0, 0, 0, 0.04);
   padding: 8px;
   z-index: 1000;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   animation: popupFadeIn 0.16s ease-out forwards;
 }
 
@@ -130,6 +254,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  width: 100%;
 }
 
 .reports-nav-popup-group-title {
@@ -137,35 +262,36 @@
   font-weight: 750;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #94A3B8;
-  padding: 4px 8px 2px;
+  color: #7B6252;
+  padding: 6px 10px 2px;
 }
 
 .reports-nav-popup-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 10px;
+  padding: 8px 12px;
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: #334155;
-  font-size: 0.82rem;
+  color: var(--apple-text-primary, #332218);
+  font-size: 0.84rem;
   cursor: pointer;
   text-align: left;
   transition: all 0.12s ease;
   width: 100%;
+  box-sizing: border-box;
 }
 
 .reports-nav-popup-item:hover {
-  background: #F8FAFC;
-  color: #0F172A;
+  background: #FAF7F2;
+  color: var(--primary, #C18553);
 }
 
 .reports-nav-popup-item.active {
-  background: #EFF6FF;
-  color: #2563EB;
-  font-weight: 650;
+  background: #FAF0E4;
+  color: var(--primary, #C18553);
+  font-weight: 700;
 }
 
 .reports-nav-popup-icon {
@@ -178,11 +304,49 @@
 .reports-nav-pill-badge {
   font-size: 0.65rem;
   font-weight: 700;
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: 999px;
-  background: #EFF6FF;
-  color: #2563EB;
-  border: 1px solid #DBEAFE;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FDE68A;
+}
+
+/* 4c. Export Dropdown Menu (Aligned with Payments Hub) */
+.reports-export-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1000 !important;
+  background-color: #FFFFFF;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--apple-border, #EEDFCF);
+  box-shadow: 0 10px 30px rgba(51, 34, 24, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 220px;
+  animation: popupFadeIn 0.15s ease-out forwards;
+}
+
+.reports-export-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm, 6px);
+  border: none;
+  background: transparent;
+  color: var(--apple-text-primary, #332218);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease;
+  box-sizing: border-box;
+}
+
+.reports-export-dropdown-item:hover {
+  background: #FAF7F2;
 }
 
 
@@ -788,4 +952,71 @@
   border-color: #2563EB;
   color: #2563EB;
   font-weight: 700;
+}
+
+
+/* ==========================================================================
+   RESPONSIVE DESIGN ACROSS ALL DEVICES (Mobile, Tablet, Desktop, POS)
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .reports-overview-middle-grid,
+  .reports-overview-bottom-grid {
+    grid-template-columns: 1fr !important;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .reports-segmented-tabs-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    margin-bottom: 12px;
+    padding-bottom: 4px;
+  }
+  .reports-segmented-tabs-wrapper::-webkit-scrollbar {
+    display: none;
+  }
+  .reports-segmented-tabs {
+    min-width: max-content;
+    padding: 3px;
+  }
+  .reports-tab-btn {
+    padding: 7px 12px;
+    font-size: 0.8rem;
+  }
+  .reports-active-section-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+  .reports-expense-search-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .reports-expense-search-box {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .reports-expense-filter-select {
+    width: 100%;
+  }
+  .reports-expense-modal-content {
+    width: 95vw !important;
+    max-width: 95vw !important;
+    margin: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .reports-tab-btn {
+    padding: 6px 10px;
+    font-size: 0.75rem;
+  }
+  .reports-section-icon-tile {
+    width: 32px;
+    height: 32px;
+  }
 }

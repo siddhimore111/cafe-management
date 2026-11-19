@@ -46,13 +46,15 @@ import {
   User,
 } from 'lucide-react';
 import { cafeService } from '../services/cafeService';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeOrder, CafePayment, CafeMenuItem, CafeSettingsConfig } from '../types';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { useCafeLanguage } from './useCafeLanguage';
 import { CafeGstReportsSection } from './CafeGstReportsSection';
+import { exportCafeAuditReportPdf, downloadCsvFile } from '../utils/exportDownloadService';
 import { useTenant } from '../hooks/useTenant';
-import { CafeStatCard, CafeStatGrid, CafeSearchBar, CafeTable, CafeBadge } from './components';
+import { CafeStatCard, CafeStatGrid, CafeSearchBar, CafeTable, CafeBadge, CafePageHeader } from './components';
 import './CafeReports.css';
 
 export interface CafeExpense {
@@ -156,6 +158,7 @@ export interface CafeReportsProps {
   branchName?: string;
   initialDateFilter?: DateFilter;
   hideHeaderNavigation?: boolean;
+  readOnly?: boolean;
 }
 
 type MainTab = 'Overview' | 'Expenses' | 'Sales' | 'Payments' | 'Items' | 'GST Reports';
@@ -258,7 +261,9 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
   branchName,
   initialDateFilter,
   hideHeaderNavigation = false,
+  readOnly = false,
 }) => {
+  const isReadOnly = readOnly || hideHeaderNavigation;
   const { user, selectedBranchId } = useAuth();
   const branchId = useMemo(() => {
     if (branchIdProp !== undefined && branchIdProp !== null) return branchIdProp;
@@ -277,11 +282,19 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
   const [showNavDropdown, setShowNavDropdown] = useState<boolean>(false);
   const navDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Close nav dropdown when clicking outside
+  // Export Dropdown State (Aligned with Payments Hub UX)
+  const [showExportMenu, setShowExportMenu] = useState<boolean>(false);
+  const exportDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdowns when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (navDropdownRef.current && !navDropdownRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (navDropdownRef.current && !navDropdownRef.current.contains(target)) {
         setShowNavDropdown(false);
+      }
+      if (exportDropdownRef.current && !exportDropdownRef.current.contains(target)) {
+        setShowExportMenu(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -513,6 +526,18 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
       window.removeEventListener('cafe_data_updated', handleUpdate);
     };
   }, [branchId]);
+
+  // Centralized Real-Time Event Sync
+  useRealTimeSync(
+    ['BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'ORDER_CREATED', 'ORDER_UPDATED', 'EXPENSE_CREATED', 'EXPENSE_DELETED'],
+    (event) => {
+      const bParam = branchId && branchId !== 'ALL' ? Number(branchId) : undefined;
+      if (!bParam || !event.branchId || Number(event.branchId) === bParam) {
+        loadData();
+      }
+    },
+    [branchId]
+  );
 
   // Keyboard shortcut (Escape) & background scroll lock for Report Modal & Expense Modals
   useEffect(() => {
@@ -1152,29 +1177,49 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
             ])),
       ];
 
-      const csvContent = 'data:text/csv;charset=utf-8,' + rows.map((e) => e.map(val => `"${String(val).replace(/"/g, '""')}"`).join(',')).join('\n');
-      const encodedUri = encodeURI(csvContent);
-      const link = document.createElement('a');
-      link.setAttribute('href', encodedUri);
-      link.setAttribute('download', `Cafe_Report_${filterRange.label.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().split('T')[0]}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      showToast('success', 'Report CSV exported successfully');
+      const filename = `Cafe_Audit_Report_${filterRange.label.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().split('T')[0]}.csv`;
+      downloadCsvFile(filename, rows);
+      showToast('success', `📥 Cafe Audit Report CSV downloaded successfully! (${filename})`);
     } catch (err: any) {
       showToast('error', 'Failed to export CSV: ' + (err?.message || 'Error'));
     }
   };
 
-  // Dedicated Clean Print / PDF Export Handler
+  // Direct PDF Download Handler (Never opens print dialog, downloads .pdf directly!)
+  const handleDownloadPDF = () => {
+    try {
+      const filename = exportCafeAuditReportPdf({
+        settings,
+        periodLabel: filterRange.label,
+        totalRevenue,
+        totalOrdersCount,
+        completedOrdersCount,
+        averageOrderValue,
+        totalTaxCollected,
+        totalItemsSold,
+        totalPeriodExpenses,
+        netOperatingSurplus,
+        paymentBreakdown,
+        starItems: topSellingItems,
+        expenses: dateFilteredExpenses.map((exp) => ({
+          id: exp.id,
+          date: exp.date,
+          category: exp.category,
+          title: exp.name || exp.description || '',
+          mode: exp.paymentMethod || 'Cash',
+          amount: exp.amount || 0,
+        })),
+        orders: filteredOrders,
+      });
+      showToast('success', `📥 Cafe Audit Report PDF downloaded successfully! (${filename})`);
+    } catch (err: any) {
+      console.error('Failed to export PDF:', err);
+      showToast('error', 'Failed to generate PDF: ' + (err?.message || 'Error'));
+    }
+  };
+
   const handlePrintReport = () => {
-    const clearPrintState = () => {
-      document.body.classList.remove('printing-report');
-    };
-    document.body.classList.add('printing-report');
-    window.addEventListener('afterprint', clearPrintState, { once: true });
-    setTimeout(clearPrintState, 2000);
-    window.print();
+    handleDownloadPDF();
   };
 
   // Safe Navigation to Menu / POS
@@ -1266,75 +1311,126 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
       )}
 
       <div className="reports-screen-dashboard">
-        {/* Top Header Bar */}
-        <div style={styles.headerRow} className="no-print">
-        <div>
-          <div style={styles.headerTitleFlex}>
-            <h1 style={styles.mainTitle}>{dict.reports.title}</h1>
-            <span style={styles.liveIndicator} className="reports-live-indicator">
-              <span style={styles.liveDot} className="reports-live-dot" />
-              {dict.common.realTime}
-            </span>
+        {/* Top Header Box */}
+        {!hideHeaderNavigation && (
+          <div className="no-print" style={{ marginBottom: '16px' }}>
+            <CafePageHeader
+              title={dict.reports.title}
+              badge={
+                <span style={styles.liveIndicator} className="reports-live-indicator">
+                  <span style={styles.liveDot} className="reports-live-dot" />
+                  {dict.common.realTime}
+                </span>
+              }
+              subtitle={dict.reports.subtitle}
+              actions={
+                <div style={styles.headerActions}>
+                  <div style={styles.dateFilterWrapper}>
+                    <Calendar size={15} color="#6B7280" />
+                    <select
+                      value={dateFilter}
+                      onChange={(e) => setDateFilter(e.target.value as DateFilter)}
+                      style={styles.dateSelect}
+                    >
+                      <option value="Today">{dict.reports.filterToday}</option>
+                      <option value="Yesterday">{dict.reports.filterYesterday}</option>
+                      <option value="Last 7 Days">{dict.reports.filterLast7Days}</option>
+                      <option value="This Month">{dict.reports.filterThisMonth}</option>
+                      <option value="Custom">{dict.reports.filterCustom}</option>
+                    </select>
+                  </div>
+
+                  {dateFilter === 'Custom' && (
+                    <div style={styles.customDateBox}>
+                      <input
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        style={styles.dateInput}
+                      />
+                      <span style={{ color: '#9CA3AF' }}>to</span>
+                      <input
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        style={styles.dateInput}
+                      />
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleManualRefresh}
+                    disabled={isRefreshing || loading}
+                    className="cafe-btn cafe-btn--icon"
+                    title={isRefreshing ? 'Refreshing report data...' : `Refresh (Last at ${lastRefreshedAt.toLocaleTimeString()})`}
+                    aria-label="Refresh Reports"
+                  >
+                    <RefreshCw size={16} className={(isRefreshing || loading) ? 'animate-spin' : ''} />
+                  </button>
+
+                  <div style={{ position: 'relative', zIndex: 60 }} ref={exportDropdownRef}>
+                    <button
+                      type="button"
+                      onClick={() => setShowExportMenu((prev) => !prev)}
+                      className="cafe-btn cafe-btn--primary"
+                      style={{ height: '36px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                      title="Export Reports (CSV or PDF)"
+                    >
+                      <Download size={15} />
+                      <span>Export</span>
+                      <ChevronDown
+                        size={14}
+                        style={{
+                          transform: showExportMenu ? 'rotate(180deg)' : 'none',
+                          transition: 'transform 0.15s ease',
+                        }}
+                      />
+                    </button>
+
+                    {showExportMenu && (
+                      <div className="reports-export-dropdown-menu">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowExportMenu(false);
+                            handleDownloadCSV();
+                          }}
+                          className="reports-export-dropdown-item"
+                        >
+                          <FileSpreadsheet size={16} color="#16A34A" />
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>Export CSV</div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--apple-text-tertiary, #78716C)' }}>
+                              All Over Reports (.csv)
+                            </div>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowExportMenu(false);
+                            handleDownloadPDF();
+                          }}
+                          className="reports-export-dropdown-item"
+                        >
+                          <FileText size={16} color="#DC2626" />
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>Export PDF</div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--apple-text-tertiary, #78716C)' }}>
+                              All Over Reports (.pdf)
+                            </div>
+                          </div>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              }
+            />
           </div>
-          <p style={styles.subTitle}>
-            {dict.reports.subtitle}
-          </p>
-        </div>
-
-        {/* Date Filter & Actions */}
-        <div style={styles.headerActions}>
-          <div style={styles.dateFilterWrapper}>
-            <Calendar size={16} color="#6B7280" />
-            <select
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value as DateFilter)}
-              style={styles.dateSelect}
-            >
-              <option value="Today">{dict.reports.filterToday}</option>
-              <option value="Yesterday">{dict.reports.filterYesterday}</option>
-              <option value="Last 7 Days">{dict.reports.filterLast7Days}</option>
-              <option value="This Month">{dict.reports.filterThisMonth}</option>
-              <option value="Custom">{dict.reports.filterCustom}</option>
-            </select>
-          </div>
-
-          {dateFilter === 'Custom' && (
-            <div style={styles.customDateBox}>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                style={styles.dateInput}
-              />
-              <span style={{ color: '#9CA3AF' }}>to</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                style={styles.dateInput}
-              />
-            </div>
-          )}
-
-          <button
-            onClick={handleManualRefresh}
-            disabled={isRefreshing || loading}
-            style={{
-              ...styles.iconBtn,
-              opacity: (isRefreshing || loading) ? 0.6 : 1,
-              cursor: (isRefreshing || loading) ? 'not-allowed' : 'pointer',
-            }}
-            title={isRefreshing ? 'Refreshing report data...' : `Last refreshed at ${lastRefreshedAt.toLocaleTimeString()}`}
-          >
-            <RefreshCw size={16} className={(isRefreshing || loading) ? 'animate-spin' : ''} color="#4B5563" />
-          </button>
-
-          <button onClick={handleOpenReportModal} style={styles.exportBtn}>
-            <Download size={16} />
-            <span>{dict.reports.exportPdfBtn}</span>
-          </button>
-        </div>
-      </div>
+        )}
 
       {/* Top KPI Cards (Summary) */}
       <CafeStatGrid minWidth="200px" style={{ marginBottom: '20px' }}>
@@ -1380,101 +1476,130 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
         />
       </CafeStatGrid>
 
-      {/* Navigation Section Bar with Popup Menu (Transforms multiple tags into popup menu) */}
+      {/* 1. Primary Modern Segmented Navigation Tabs Bar */}
+      <div className="reports-segmented-tabs-wrapper no-print">
+        <div className="reports-segmented-tabs">
+          {reportTabs.flatMap((group) => group.items).map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setShowNavDropdown(false);
+                }}
+                className={`reports-tab-btn ${active ? 'active' : ''}`}
+                title={tab.desc}
+              >
+                <span className="reports-tab-btn-icon">{tab.icon}</span>
+                <span className="reports-tab-btn-label">{tab.label}</span>
+                {tab.badge && <span className="reports-tab-btn-badge">{tab.badge}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 2. Active Section Banner & Quick Actions */}
       <div className="reports-nav-bar no-print">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div
-            style={{
-              width: '38px',
-              height: '38px',
-              borderRadius: '10px',
-              background: '#EFF6FF',
-              color: '#2563EB',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div className="reports-section-icon-tile">
             {activeTabMeta.icon}
           </div>
           <div>
-            <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#1E293B' }}>
+            <div style={{ fontWeight: 800, fontSize: '1.02rem', color: 'var(--apple-text-primary, #332218)' }}>
               {activeTabMeta.label}
             </div>
-            <div style={{ fontSize: '0.76rem', color: '#64748B' }}>
+            <div style={{ fontSize: '0.8rem', color: 'var(--apple-text-secondary, #7B6252)' }}>
               {activeTabMeta.desc}
             </div>
           </div>
         </div>
 
-        {/* Navigation Popup Menu Trigger */}
-        <div style={{ position: 'relative' }} ref={navDropdownRef}>
-          <button
-            type="button"
-            onClick={() => setShowNavDropdown((prev) => !prev)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '8px 14px',
-              background: '#FFFFFF',
-              border: '1px solid var(--apple-border, #E9E9E7)',
-              borderRadius: '8px',
-              boxShadow: '0 1px 2px rgba(15, 15, 15, 0.04)',
-              fontWeight: 650,
-              cursor: 'pointer',
-              color: '#1E293B',
-              fontSize: '0.84rem',
-            }}
-            title="Switch Report View"
-          >
-            <Menu size={15} color="#475569" />
-            <span>{activeTabMeta.label}</span>
-            <ChevronDown
-              size={14}
+        {/* Section Right Controls */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {activeTab === 'Expenses' && !isReadOnly && (
+            <button
+              type="button"
+              onClick={handleOpenAddExpense}
+              className="reports-expense-btn-add"
               style={{
-                transform: showNavDropdown ? 'rotate(180deg)' : 'none',
-                transition: 'transform 0.15s ease',
-                color: '#94A3B8',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: 'var(--primary, #C18553)',
+                color: '#FFFFFF',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '8px 16px',
+                fontSize: '0.84rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                boxShadow: '0 2px 6px rgba(193, 133, 83, 0.25)',
+                transition: 'all 0.15s ease',
               }}
-            />
-          </button>
-
-          {/* Popup Dropdown Menu */}
-          {showNavDropdown && (
-            <div className="reports-nav-popup-menu">
-              {reportTabs.map((group, gIdx) => (
-                <div key={group.groupName} className="reports-nav-popup-group">
-                  <div className="reports-nav-popup-group-title">{group.groupName}</div>
-                  {group.items.map((tab) => {
-                    const active = activeTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveTab(tab.id);
-                          setShowNavDropdown(false);
-                        }}
-                        className={`reports-nav-popup-item ${active ? 'active' : ''}`}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-                          <span className="reports-nav-popup-icon">{tab.icon}</span>
-                          <span style={{ fontWeight: active ? 700 : 500 }}>{tab.label}</span>
-                        </div>
-                        {tab.badge && <span className="reports-nav-pill-badge">{tab.badge}</span>}
-                        {active && <Check size={14} color="#2563EB" strokeWidth={2.5} />}
-                      </button>
-                    );
-                  })}
-                  {gIdx < reportTabs.length - 1 && (
-                    <div style={{ height: '1px', background: '#F1F5F9', margin: '4px 6px' }} />
-                  )}
-                </div>
-              ))}
-            </div>
+            >
+              <Plus size={15} />
+              <span>Record Expense</span>
+            </button>
           )}
+
+          {/* Quick Dropdown switcher for alternate access */}
+          <div style={{ position: 'relative', zIndex: 60 }} ref={navDropdownRef}>
+            <button
+              type="button"
+              onClick={() => setShowNavDropdown((prev) => !prev)}
+              className="reports-dropdown-trigger-btn"
+              title="All Report Views"
+            >
+              <Menu size={15} color="#7B6252" />
+              <span>{activeTabMeta.label}</span>
+              <ChevronDown
+                size={14}
+                style={{
+                  transform: showNavDropdown ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.15s ease',
+                  color: '#7B6252',
+                }}
+              />
+            </button>
+
+            {/* Popup Dropdown Menu */}
+            {showNavDropdown && (
+              <div className="reports-nav-popup-menu">
+                {reportTabs.map((group, gIdx) => (
+                  <div key={group.groupName} className="reports-nav-popup-group">
+                    <div className="reports-nav-popup-group-title">{group.groupName}</div>
+                    {group.items.map((tab) => {
+                      const active = activeTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab(tab.id);
+                            setShowNavDropdown(false);
+                          }}
+                          className={`reports-nav-popup-item ${active ? 'active' : ''}`}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+                            <span className="reports-nav-popup-icon">{tab.icon}</span>
+                            <span style={{ fontWeight: active ? 700 : 500 }}>{tab.label}</span>
+                          </div>
+                          {tab.badge && <span className="reports-nav-pill-badge">{tab.badge}</span>}
+                          {active && <Check size={14} color="#C18553" strokeWidth={2.5} />}
+                        </button>
+                      );
+                    })}
+                    {gIdx < reportTabs.length - 1 && (
+                      <div style={{ height: '1px', background: '#F5ECE3', margin: '4px 6px' }} />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -1798,46 +1923,29 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
       {activeTab === 'Expenses' && (
         <div key="expenses-tab" style={styles.tabContentStack} className="reports-expenses-tab-content">
           {/* 1. Top 3 Metric Summary Cards */}
-          <div style={styles.kpiGrid} className="reports-kpi-grid">
-            <div style={styles.kpiCard} className="reports-kpi-card">
-              <div style={styles.kpiHeader}>
-                <span style={styles.kpiLabel}>{"Today's Expenses"}</span>
-                <div style={{ ...styles.kpiIconWrapper, backgroundColor: '#FEF2F2', color: '#DC2626', padding: '8px', borderRadius: '8px' }}>
-                  <Calendar size={17} />
-                </div>
-              </div>
-              <div style={{ ...styles.kpiValue, color: '#DC2626' }}>
-                {formatMoney(animatedTodayExpense)}
-              </div>
-              <div style={styles.kpiSub}>Recorded for today</div>
-            </div>
-
-            <div style={styles.kpiCard} className="reports-kpi-card">
-              <div style={styles.kpiHeader}>
-                <span style={styles.kpiLabel}>{"Monthly Expenses"}</span>
-                <div style={{ ...styles.kpiIconWrapper, backgroundColor: '#FFFBEB', color: '#D97706', padding: '8px', borderRadius: '8px' }}>
-                  <Receipt size={17} />
-                </div>
-              </div>
-              <div style={{ ...styles.kpiValue, color: '#D97706' }}>
-                {formatMoney(animatedMonthlyExpense)}
-              </div>
-              <div style={styles.kpiSub}>Current month total</div>
-            </div>
-
-            <div style={styles.kpiCard} className="reports-kpi-card">
-              <div style={styles.kpiHeader}>
-                <span style={styles.kpiLabel}>Net Operating Balance</span>
-                <div style={{ ...styles.kpiIconWrapper, backgroundColor: netOperatingSurplus >= 0 ? '#ECFDF5' : '#FEF2F2', color: netOperatingSurplus >= 0 ? '#059669' : '#DC2626', padding: '8px', borderRadius: '8px' }}>
-                  <TrendingUp size={17} />
-                </div>
-              </div>
-              <div style={{ ...styles.kpiValue, color: netOperatingSurplus >= 0 ? '#059669' : '#DC2626' }}>
-                {netOperatingSurplus < 0 ? '-' : ''}{formatMoney(animatedNetOperatingSurplus)}
-              </div>
-              <div style={styles.kpiSub}>Revenue minus period expenses</div>
-            </div>
-          </div>
+          <CafeStatGrid columns={3}>
+            <CafeStatCard
+              label="TODAY'S EXPENSES"
+              value={formatMoney(animatedTodayExpense)}
+              icon={<Calendar size={16} />}
+              variant="red"
+              subtext="Recorded for today"
+            />
+            <CafeStatCard
+              label="MONTHLY EXPENSES"
+              value={formatMoney(animatedMonthlyExpense)}
+              icon={<Receipt size={16} />}
+              variant="amber"
+              subtext="Current month total"
+            />
+            <CafeStatCard
+              label="NET OPERATING BALANCE"
+              value={`${netOperatingSurplus < 0 ? '-' : ''}${formatMoney(animatedNetOperatingSurplus)}`}
+              icon={<TrendingUp size={16} />}
+              variant={netOperatingSurplus >= 0 ? "green" : "red"}
+              subtext="Revenue minus period expenses"
+            />
+          </CafeStatGrid>
 
           {/* 2. Search Bar with Dual Filter Dropdowns & Add Expense Button */}
           <div className="reports-expense-search-row">
@@ -1900,15 +2008,17 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                 ))}
               </select>
 
-              {/* Add Expense Button */}
-              <button
-                type="button"
-                className="reports-expense-btn-add"
-                onClick={handleOpenAddExpense}
-              >
-                <Plus size={15} />
-                <span>Add Expense</span>
-              </button>
+              {/* Add Expense Button - Hidden in Read-Only / Scoped Report Mode */}
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  className="reports-expense-btn-add"
+                  onClick={handleOpenAddExpense}
+                >
+                  <Plus size={15} />
+                  <span>Add Expense</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -1931,15 +2041,17 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                 <div style={{ fontSize: '0.8rem', color: '#64748B', maxWidth: '360px' }}>
                   No expense records match your current filters and date range.
                 </div>
-                <button
-                  type="button"
-                  onClick={handleOpenAddExpense}
-                  className="reports-expense-btn-add"
-                  style={{ marginTop: '8px' }}
-                >
-                  <Plus size={14} />
-                  <span>Add New Expense</span>
-                </button>
+                {!isReadOnly && (
+                  <button
+                    type="button"
+                    onClick={handleOpenAddExpense}
+                    className="reports-expense-btn-add"
+                    style={{ marginTop: '8px' }}
+                  >
+                    <Plus size={14} />
+                    <span>Add New Expense</span>
+                  </button>
+                )}
               </div>
             ) : (
               <div className="reports-expense-table-container">
@@ -2025,22 +2137,26 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                             >
                               <Eye size={13} color="var(--primary, #3366CC)" />
                             </button>
-                            <button
-                              type="button"
-                              className="reports-expense-action-btn"
-                              onClick={() => handleOpenEditExpense(exp)}
-                              title="Edit expense"
-                            >
-                              <Edit2 size={13} color="#2563EB" />
-                            </button>
-                            <button
-                              type="button"
-                              className="reports-expense-action-btn delete"
-                              onClick={() => handleDeleteExpense(exp)}
-                              title="Delete expense"
-                            >
-                              <Trash2 size={13} color="#DC2626" />
-                            </button>
+                            {!isReadOnly && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="reports-expense-action-btn"
+                                  onClick={() => handleOpenEditExpense(exp)}
+                                  title="Edit expense"
+                                >
+                                  <Edit2 size={13} color="#2563EB" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="reports-expense-action-btn delete"
+                                  onClick={() => handleDeleteExpense(exp)}
+                                  title="Delete expense"
+                                >
+                                  <Trash2 size={13} color="#DC2626" />
+                                </button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -2103,32 +2219,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
               </div>
             </div>
           </div>
-
-          {/* 5. Bottom Quick Download Button (Matching ReportsScreen.tsx) */}
-          <button
-            type="button"
-            onClick={() => setIsReportModalOpen(true)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              padding: '12px 20px',
-              backgroundColor: 'var(--primary, #3366CC)',
-              color: '#FFFFFF',
-              border: 'none',
-              borderRadius: '10px',
-              fontSize: '0.9rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              boxShadow: '0 2px 8px rgba(51, 102, 204, 0.25)',
-              transition: 'all 0.15s ease',
-              marginTop: '4px',
-            }}
-          >
-            <Download size={17} />
-            <span>Download Date-Wise Expense & Sales Report</span>
-          </button>
         </div>
       )}
 
@@ -2599,7 +2689,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
       {/* TAB 5: GST REPORTS SUITE */}
       {activeTab === 'GST Reports' && (
         <div style={styles.tabContentStack}>
-          <CafeGstReportsSection businessId={businessId} settings={settings || undefined} />
+          <CafeGstReportsSection businessId={businessId} settings={settings || undefined} readOnly={isReadOnly} />
         </div>
       )}
 
@@ -2833,10 +2923,10 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                   boxShadow: '0 2px 8px rgba(224, 122, 95, 0.35)',
                   transition: 'all 0.15s ease',
                 }}
-                title="Print or Save official PDF document"
+                title="Download official PDF report"
               >
-                <Printer size={15} />
-                <span>Print / Save as PDF</span>
+                <Download size={15} />
+                <span>Download PDF</span>
               </button>
 
               <button
@@ -3582,7 +3672,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
               </button>
 
               <button
-                onClick={handlePrintReport}
+                onClick={handleDownloadPDF}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -3597,9 +3687,10 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                   cursor: 'pointer',
                   boxShadow: '0 2px 6px rgba(9, 51, 29, 0.25)',
                 }}
+                title="Download official PDF report"
               >
-                <Printer size={15} />
-                <span>Print / Save as PDF</span>
+                <Download size={15} />
+                <span>Download PDF</span>
               </button>
             </div>
           </div>
@@ -3913,22 +4004,26 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           </div>
 
           <div className="reports-expense-modal-footer">
-            <button
-              type="button"
-              onClick={() => handleOpenEditExpense(selectedExpense)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#2563EB', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
-            >
-              <Edit2 size={13} />
-              <span>Edit</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDeleteExpense(selectedExpense)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 14px', borderRadius: '8px', border: '1px solid #FCA5A5', background: '#FEF2F2', color: '#DC2626', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
-            >
-              <Trash2 size={13} />
-              <span>Delete</span>
-            </button>
+            {!isReadOnly && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleOpenEditExpense(selectedExpense)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#2563EB', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  <Edit2 size={13} />
+                  <span>Edit</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteExpense(selectedExpense)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 14px', borderRadius: '8px', border: '1px solid #FCA5A5', background: '#FEF2F2', color: '#DC2626', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  <Trash2 size={13} />
+                  <span>Delete</span>
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={() => setViewExpenseModalVisible(false)}

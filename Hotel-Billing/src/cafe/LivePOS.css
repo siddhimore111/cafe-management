@@ -604,6 +604,8 @@
 .livepos-table-select-wrapper {
   position: relative;
   width: 100%;
+  z-index: 60;
+  overflow: visible;
 }
 
 .livepos-table-select-trigger {
@@ -706,7 +708,7 @@
   top: calc(100% + 6px);
   left: 0;
   right: 0;
-  z-index: 100;
+  z-index: 1000 !important;
   background: #FFFFFF;
   border: 1px solid #EEDFCF;
   border-radius: 10px;

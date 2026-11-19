@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { onboardingService, OnboardingPayload } from '../services/onboardingService';
 import { sanitizeMobileInput, isValidMobile } from '../utils/phoneUtils';
+import { useCafeLanguage } from '../cafe/useCafeLanguage';
+import { CafeLanguageSelector } from '../cafe/components/CafeLanguageSelector';
 import {
   Building2,
   UtensilsCrossed,
@@ -487,6 +489,7 @@ export const GetStartedPage: React.FC = () => {
   const { setIndustryContext, selectedIndustry, isConfigured, setIndustryCode } = useIndustry();
   const { user, business, isAuthenticated, logout, setSession, login } = useAuth();
   const { showToast } = useToast();
+  const { tr } = useCafeLanguage();
   const navigate = useNavigate();
 
   // Wizard Step State
@@ -930,6 +933,7 @@ export const GetStartedPage: React.FC = () => {
 
           {/* Right Action Panel */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <CafeLanguageSelector />
             {isAuthenticated && user ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{ textAlign: 'right' }}>
@@ -965,7 +969,7 @@ export const GetStartedPage: React.FC = () => {
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <span style={{ fontSize: '0.88rem', color: '#475569', fontWeight: 500 }}>
-                  Already have an account?
+                  {tr('Already have an account?')}
                 </span>
                 <button
                   type="button"
@@ -988,7 +992,7 @@ export const GetStartedPage: React.FC = () => {
                   }}
                 >
                   <Lock size={15} />
-                  <span>Login</span>
+                  <span>{tr('Login')}</span>
                 </button>
               </div>
             )}
@@ -1027,10 +1031,10 @@ export const GetStartedPage: React.FC = () => {
               marginBottom: '6px',
             }}
           >
-            {currentStep === 1 && 'Choose Your Business'}
+            {currentStep === 1 && tr('Choose Your Business')}
             {currentStep === 2 && currentFormContext.title}
             {currentStep === 3 && `Select Your ${selectedBusinessOption?.name} Plan`}
-            {currentStep === 4 && 'Confirm & Launch Workspace'}
+            {currentStep === 4 && tr('Confirm & Launch Workspace')}
           </h1>
           <p style={{ fontSize: '0.96rem', color: '#475569', textAlign: 'center', maxWidth: '620px' }}>
             {currentStep === 1 && 'Select your industry type to launch your dedicated, isolated operational workspace'}
@@ -1099,7 +1103,7 @@ export const GetStartedPage: React.FC = () => {
                     color: isCurrent ? 'var(--primary, #3366CC)' : 'var(--text-secondary, #787774)',
                   }}
                 >
-                  {s.label}
+                  {tr(s.label)}
                 </span>
                 {idx < STEPS.length - 1 && (
                   <div

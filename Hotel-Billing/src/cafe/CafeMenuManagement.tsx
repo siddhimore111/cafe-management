@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { cafeService } from '../services/cafeService';
+import { useRealTimeSync } from '../services/realTimeSyncService';
+import { useAuth } from '../context/AuthContext';
 import { CafeMenuItem, CafeGstRate, CafeHsnCode } from '../types';
 import { Modal } from '../common/Modal';
 import { useToast } from '../context/ToastContext';
@@ -15,7 +17,7 @@ import {
   Layers,
   Check,
   X,
-  Eye,
+  Eye, EyeOff,
   Tag,
   AlertTriangle,
   UploadCloud,
@@ -46,15 +48,58 @@ import {
 } from './customizationConfig';
 import './CafeMenuManagement.css';
 
+export const STANDARD_CAFE_CATEGORIES: string[] = [
+  'Coffee',
+  'Tea & Beverages',
+  'Sandwiches & Burgers',
+  'Sides & Snacks',
+  'Pizzas & Pastas',
+  'Bakery & Pastries',
+  'Desserts',
+];
+
+export const normalizeCafeCategory = (categoryName?: string): string => {
+  if (!categoryName) return 'Coffee';
+  const trimmed = categoryName.trim();
+  const lower = trimmed.toLowerCase();
+  if (lower === 'hot coffee' || lower === 'cold coffee' || lower === 'coffee') {
+    return 'Coffee';
+  }
+  if (lower === 'tea' || lower === 'chai' || lower === 'beverage' || lower === 'beverages' || lower === 'tea & beverages') {
+    return 'Tea & Beverages';
+  }
+  if (lower === 'sandwich' || lower === 'sandwiches' || lower === 'burger' || lower === 'burgers' || lower === 'sandwiches & burgers') {
+    return 'Sandwiches & Burgers';
+  }
+  if (lower === 'sides' || lower === 'snacks' || lower === 'sides & snacks') {
+    return 'Sides & Snacks';
+  }
+  if (lower === 'pizza' || lower === 'pizzas' || lower === 'pasta' || lower === 'pastas' || lower === 'main course' || lower === 'pizzas & pastas') {
+    return 'Pizzas & Pastas';
+  }
+  if (lower === 'bakery' || lower === 'pastry' || lower === 'pastries' || lower === 'bakery & pastries') {
+    return 'Bakery & Pastries';
+  }
+  if (lower === 'dessert' || lower === 'desserts') {
+    return 'Desserts';
+  }
+  return trimmed;
+};
+
 const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
-  'Hot Coffee': 'https://images.unsplash.com/photo-1577968897966-3d4325b36b61?w=500&q=80',
-  'Cold Coffee': 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=500&q=80',
   'Coffee': 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80',
+  'Hot Coffee': 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80',
+  'Cold Coffee': 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=500&q=80',
+  'Tea & Beverages': 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=500&q=80',
   'Tea': 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=500&q=80',
+  'Sides & Snacks': 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&q=80',
   'Sides': 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&q=80',
+  'Sandwiches & Burgers': 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500&q=80',
   'Sandwich': 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500&q=80',
+  'Bakery & Pastries': 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500&q=80',
   'Bakery': 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500&q=80',
   'Desserts': 'https://images.unsplash.com/photo-1564355808539-22fda35bed7e?w=500&q=80',
+  'Pizzas & Pastas': 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&q=80',
   'Pizza': 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&q=80',
   'Main Course': 'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=500&q=80',
   'Beverage': 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&q=80',
@@ -62,7 +107,8 @@ const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
 
 const getItemImage = (item: { image?: string; categoryName: string }) => {
   if (item.image && item.image.trim()) return item.image;
-  return CATEGORY_FALLBACK_IMAGES[item.categoryName] || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80';
+  const normCat = normalizeCafeCategory(item.categoryName);
+  return CATEGORY_FALLBACK_IMAGES[normCat] || CATEGORY_FALLBACK_IMAGES[item.categoryName] || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80';
 };
 
 interface ItemFormData {
@@ -84,7 +130,7 @@ interface ItemFormData {
 
 const emptyItem: ItemFormData = {
   businessId: 1,
-  categoryName: 'Hot Coffee',
+  categoryName: 'Coffee',
   itemName: '',
   description: '',
   price: 180,
@@ -102,9 +148,18 @@ const emptyItem: ItemFormData = {
 export const CafeMenuManagement: React.FC = () => {
   const { language, t: dict } = useCafeLanguage();
   const businessId = useTenant();
+  const { user, selectedBranchId } = useAuth();
+  const effectiveBranchId = useMemo(() => {
+    if (selectedBranchId != null) return Number(selectedBranchId);
+    if (user?.branchId != null) return Number(user.branchId);
+    return undefined;
+  }, [user?.branchId, selectedBranchId]);
+
   const [menuItems, setMenuItems] = useState<CafeMenuItem[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState<CafeMenuItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [itemForm, setItemForm] = useState<ItemFormData>(emptyItem);
   const [backendConnected, setBackendConnected] = useState<boolean>(true);
@@ -251,11 +306,15 @@ export const CafeMenuManagement: React.FC = () => {
   const loadMenu = async (): Promise<boolean> => {
     try {
       const [items, rates, hsns] = await Promise.all([
-        cafeService.getMenuItems(businessId),
+        cafeService.getMenuItems(businessId, undefined, effectiveBranchId),
         cafeService.getTaxRates().catch(() => []),
         cafeService.getHsnCodes().catch(() => []),
       ]);
-      setMenuItems(Array.isArray(items) ? items : []);
+      const normalizedItems = (Array.isArray(items) ? items : []).map((item) => ({
+        ...item,
+        categoryName: normalizeCafeCategory(item.categoryName),
+      }));
+      setMenuItems(normalizedItems);
       if (Array.isArray(rates) && rates.length > 0) setAvailableGstRates(rates);
       if (Array.isArray(hsns) && hsns.length > 0) setAvailableHsnCodes(hsns);
       setBackendConnected(true);
@@ -273,6 +332,18 @@ export const CafeMenuManagement: React.FC = () => {
       setIsRefreshing(false);
     }
   };
+
+  // Real-time synchronization when Admin updates menu items
+  useRealTimeSync(
+    ['MENU_UPDATED'],
+    (event) => {
+      if (!event.branchId || !effectiveBranchId || Number(event.branchId) === Number(effectiveBranchId)) {
+        loadMenu();
+        showToast('info', 'Central menu catalog updated in real-time');
+      }
+    },
+    [effectiveBranchId, businessId]
+  );
 
   const isRefreshingRef = useRef<boolean>(false);
 
@@ -301,14 +372,14 @@ export const CafeMenuManagement: React.FC = () => {
     return () => window.removeEventListener('cafe_data_updated', refresh);
   }, []);
 
-  const categories = useMemo(
-    () => Array.from(new Set(menuItems.map((i) => i.categoryName))).filter(Boolean).sort(),
-    [menuItems]
-  );
+  const categories = useMemo(() => {
+    const list = Array.from(new Set(menuItems.map((i) => normalizeCafeCategory(i.categoryName)))).filter(Boolean);
+    return Array.from(new Set([...STANDARD_CAFE_CATEGORIES, ...list]));
+  }, [menuItems]);
 
   const openCreate = () => {
     setEditingId(null);
-    const defCat = categories[0] || 'Hot Coffee';
+    const defCat = 'Coffee';
     setItemForm({ ...emptyItem, categoryName: defCat });
     const defaultPresets = getDefaultPresetsForCategory(defCat);
     setCustomizationGroups(defaultPresets);
@@ -321,9 +392,10 @@ export const CafeMenuManagement: React.FC = () => {
 
   const openEdit = (item: CafeMenuItem) => {
     setEditingId(item.id);
+    const normCat = normalizeCafeCategory(item.categoryName);
     setItemForm({
       businessId: item.businessId,
-      categoryName: item.categoryName,
+      categoryName: normCat,
       itemName: item.itemName,
       description: item.description || '',
       price: item.price,
@@ -343,7 +415,7 @@ export const CafeMenuManagement: React.FC = () => {
       setCustomizationGroups(JSON.parse(JSON.stringify(existing)));
       setHasCustomizations(true);
     } else {
-      const defaultPresets = getDefaultPresetsForCategory(item.categoryName);
+      const defaultPresets = getDefaultPresetsForCategory(normCat);
       setCustomizationGroups(defaultPresets);
       setHasCustomizations(false);
     }
@@ -501,11 +573,13 @@ export const CafeMenuManagement: React.FC = () => {
           .filter((g) => g.name.length > 0 && g.options.length > 0)
       : [];
 
+    const finalCategory = normalizeCafeCategory(itemForm.categoryName);
     const payload = {
       ...itemForm,
       businessId,
+      branchId: effectiveBranchId || (user?.branchId ? Number(user.branchId) : 1),
       itemName: itemForm.itemName.trim(),
-      categoryName: itemForm.categoryName.trim(),
+      categoryName: finalCategory,
       price: Number(itemForm.price),
       preparationTimeMins: Number(itemForm.preparationTimeMins) || 0,
       customizations: cleanedGroups,
@@ -541,6 +615,22 @@ export const CafeMenuManagement: React.FC = () => {
       await loadMenu();
     } catch (err: any) {
       showToast('error', err?.message || 'Failed to update availability');
+    }
+  };
+
+  const handleDeleteMenuItem = async () => {
+    if (!itemToDelete) return;
+    try {
+      setIsDeleting(true);
+      await cafeService.deleteMenuItem(itemToDelete.id);
+      showToast('success', `Item "${itemToDelete.itemName}" deleted successfully`);
+      setItemToDelete(null);
+      await loadMenu();
+      window.dispatchEvent(new Event('cafe_data_updated'));
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to delete menu item');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -755,44 +845,69 @@ export const CafeMenuManagement: React.FC = () => {
     {
       header: 'ACTIONS',
       render: (row: CafeMenuItem) => (
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           <button
+            type="button"
             onClick={() => openEdit(row)}
             className="btn btn-sm btn-outline"
             aria-label={`Edit ${row.itemName}`}
+            title="Edit Menu Item"
             style={{
+              width: '32px',
+              height: '32px',
+              padding: 0,
+              borderRadius: '6px',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '5px',
-              fontSize: '0.78rem',
-              fontWeight: 500,
-              borderRadius: '6px',
-              height: '32px',
-              padding: '0 10px',
+              justifyContent: 'center',
               backgroundColor: '#FFFFFF',
               borderColor: 'var(--border-default, #EEDFCF)',
               color: 'var(--text-primary, #332218)',
             }}
           >
-            <Edit3 size={13} />
-            <span>Edit</span>
+            <Edit3 size={14} />
           </button>
           <button
+            type="button"
             onClick={() => handleToggleAvailability(row.id, row.available)}
             className="btn btn-sm btn-outline"
             aria-label={`Mark ${row.itemName} as ${row.available ? 'Out of Stock' : 'In Stock'}`}
+            title={row.available ? 'Mark Out of Stock' : 'Mark Available in Stock'}
             style={{
-              fontSize: '0.78rem',
-              fontWeight: 500,
-              borderRadius: '6px',
+              width: '32px',
               height: '32px',
-              padding: '0 10px',
+              padding: 0,
+              borderRadius: '6px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
               color: row.available ? '#DC2626' : '#16A34A',
               borderColor: row.available ? '#FECACA' : '#BBF7D0',
               backgroundColor: row.available ? '#FEF2F2' : '#F0FDF4',
             }}
           >
-            {row.available ? 'Mark Out' : 'Mark In'}
+            {row.available ? <EyeOff size={14} /> : <Eye size={14} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setItemToDelete(row)}
+            className="btn btn-sm btn-outline"
+            aria-label={`Delete ${row.itemName}`}
+            title="Delete Menu Item"
+            style={{
+              width: '32px',
+              height: '32px',
+              padding: 0,
+              borderRadius: '6px',
+              color: '#DC2626',
+              borderColor: '#FECACA',
+              backgroundColor: '#FEF2F2',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Trash2 size={14} />
           </button>
         </div>
       ),
@@ -823,12 +938,11 @@ export const CafeMenuManagement: React.FC = () => {
               type="button"
               onClick={handleRefresh}
               disabled={isRefreshing}
-              className="cafe-btn cafe-btn--outline"
+              className="cafe-btn cafe-btn--icon"
+              title={isRefreshing ? (dict.menu?.refreshing || 'Refreshing...') : (dict.menu?.refresh || 'Refresh')}
               aria-label="Refresh menu items"
-              style={{ height: '36px' }}
             >
-              <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
-              <span>{isRefreshing ? (dict.menu?.refreshing || 'Refreshing...') : (dict.menu?.refresh || 'Refresh')}</span>
+              <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
             </button>
             <button
               onClick={openCreate}
@@ -2214,6 +2328,80 @@ export const CafeMenuManagement: React.FC = () => {
             </div>
           </div>
         </form>
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        isOpen={Boolean(itemToDelete)}
+        onClose={() => !isDeleting && setItemToDelete(null)}
+        title="Delete Menu Item"
+        maxWidth="460px"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div
+              style={{
+                width: '42px',
+                height: '42px',
+                borderRadius: '50%',
+                backgroundColor: '#FEE2E2',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#DC2626',
+                flexShrink: 0,
+              }}
+            >
+              <Trash2 size={20} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.98rem', color: '#1E293B' }}>
+                Delete "{itemToDelete?.itemName}"?
+              </div>
+              <div style={{ fontSize: '0.82rem', color: '#64748B', marginTop: '2px' }}>
+                Are you sure you want to permanently remove this dish from the menu catalog? This action cannot be undone.
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: '10px',
+              paddingTop: '12px',
+              borderTop: '1px solid #E2E8F0',
+            }}
+          >
+            <button
+              type="button"
+              disabled={isDeleting}
+              onClick={() => setItemToDelete(null)}
+              className="btn btn-secondary"
+              style={{ fontSize: '0.84rem' }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isDeleting}
+              onClick={handleDeleteMenuItem}
+              className="btn btn-danger"
+              style={{
+                fontSize: '0.84rem',
+                fontWeight: 700,
+                backgroundColor: '#DC2626',
+                color: '#FFFFFF',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              {isDeleting ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={14} />}
+              <span>{isDeleting ? 'Deleting...' : 'Delete Item'}</span>
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

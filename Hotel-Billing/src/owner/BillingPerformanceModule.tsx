@@ -9,11 +9,13 @@ import {
   ArrowUpRight,
   TrendingUp,
 } from 'lucide-react';
+import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import './ownerStyles.css';
 
 export const BillingPerformanceModule: React.FC = () => {
   const { business } = useAuth();
   const businessId = business?.id || 1;
+  const { tr } = useCafeLanguage();
 
   const [metrics, setMetrics] = useState<PerformanceMetrics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,8 +46,8 @@ export const BillingPerformanceModule: React.FC = () => {
             <BarChart3 size={22} />
           </div>
           <div>
-            <h1>Billing & Operational Performance</h1>
-            <p>Read-only consolidated analytics tracking table turnarounds, ticket sizes, and fulfillment rates</p>
+            <h1>{tr('Billing & Operational Performance')}</h1>
+            <p>{tr('Read-only consolidated analytics tracking table turnarounds, ticket sizes, and fulfillment rates')}</p>
           </div>
         </div>
       </div>
@@ -54,51 +56,51 @@ export const BillingPerformanceModule: React.FC = () => {
       <div className="owner-stat-grid">
         <div className="owner-stat-card">
           <div className="owner-stat-header">
-            <span className="owner-stat-label">Total Bills Generated</span>
+            <span className="owner-stat-label">{tr('Total Bills Generated')}</span>
             <Receipt size={18} color="#2563EB" />
           </div>
           <div className="owner-stat-value">{metrics?.totalBills ?? 0}</div>
           <div className="owner-stat-footer">
             <span className="trend-badge trend-positive">Consolidated</span>
-            <span>across all active outlets</span>
+            <span>{tr('across all active outlets')}</span>
           </div>
         </div>
 
         <div className="owner-stat-card">
           <div className="owner-stat-header">
-            <span className="owner-stat-label">Completed Orders</span>
+            <span className="owner-stat-label">{tr('Completed Orders')}</span>
             <CheckCircle2 size={18} color="#059669" />
           </div>
           <div className="owner-stat-value">{metrics?.completedOrders ?? 0}</div>
           <div className="owner-stat-footer">
             <span className="trend-badge trend-positive">Fulfilled</span>
-            <span>settled & closed tables</span>
+            <span>{tr('settled & closed tables')}</span>
           </div>
         </div>
 
         <div className="owner-stat-card">
           <div className="owner-stat-header">
-            <span className="owner-stat-label">Average Bill Value</span>
+            <span className="owner-stat-label">{tr('Average Bill Value')}</span>
             <TrendingUp size={18} color="#7C3AED" />
           </div>
           <div className="owner-stat-value">
             ₹{(metrics?.avgBillValue ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </div>
           <div className="owner-stat-footer">
-            <span className="trend-badge trend-neutral">AOV Target</span>
-            <span>average revenue per bill</span>
+            <span className="trend-badge trend-neutral">{tr('AOV Target')}</span>
+            <span>{tr('average revenue per bill')}</span>
           </div>
         </div>
 
         <div className="owner-stat-card">
           <div className="owner-stat-header">
-            <span className="owner-stat-label">Live Active Tables</span>
+            <span className="owner-stat-label">{tr('Live Active Tables')}</span>
             <Layers size={18} color="#EA580C" />
           </div>
           <div className="owner-stat-value">{metrics?.activeTables ?? 0}</div>
           <div className="owner-stat-footer">
-            <span className="trend-badge trend-neutral">Currently Occupied</span>
-            <span>real-time dining guests</span>
+            <span className="trend-badge trend-neutral">{tr('Currently Occupied')}</span>
+            <span>{tr('real-time dining guests')}</span>
           </div>
         </div>
       </div>
@@ -106,31 +108,31 @@ export const BillingPerformanceModule: React.FC = () => {
       {/* Outlet Details */}
       <div className="owner-panel">
         <div className="owner-panel-header">
-          <h3 className="owner-panel-title">Branch Operational Efficiency</h3>
+          <h3 className="owner-panel-title">{tr('Branch Operational Efficiency')}</h3>
         </div>
 
         <div className="owner-table-wrapper">
           <table className="owner-table">
             <thead>
               <tr>
-                <th>Branch Name</th>
-                <th>Billed Orders Count</th>
-                <th>Revenue Generated</th>
-                <th>Average Ticket Size</th>
-                <th>Fulfillment Efficiency</th>
+                <th>{tr('Branch Outlet')}</th>
+                <th>{tr('Billed Orders Count')}</th>
+                <th>{tr('Revenue Generated')}</th>
+                <th>{tr('Average Ticket Size')}</th>
+                <th>{tr('Fulfillment Efficiency')}</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
                   <td colSpan={5} style={{ textAlign: 'center', padding: '36px', color: '#64748B' }}>
-                    Gathering operational insights...
+                    {tr('Gathering operational insights...')}
                   </td>
                 </tr>
               ) : !metrics?.branchPerformance || metrics.branchPerformance.length === 0 ? (
                 <tr>
                   <td colSpan={5} style={{ textAlign: 'center', padding: '36px', color: '#64748B' }}>
-                    No operational billing data found.
+                    {tr('No operational billing data found.')}
                   </td>
                 </tr>
               ) : (
@@ -146,7 +148,7 @@ export const BillingPerformanceModule: React.FC = () => {
                     </td>
                     <td>
                       <span className="status-pill active">
-                        Optimal
+                        {tr('Optimal')}
                       </span>
                     </td>
                   </tr>

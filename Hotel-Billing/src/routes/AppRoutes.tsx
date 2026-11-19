@@ -55,24 +55,33 @@ import { PurchaseDashboard } from '../purchase/PurchaseDashboard';
 // Dynamic Root Redirector
 const DynamicRootRedirect: React.FC = () => {
   const token = localStorage.getItem('ajalkar_token');
-  const savedIndustry = (localStorage.getItem('ajalkar_industry') || '').toUpperCase();
+  const savedIndustry = (localStorage.getItem('ajalkar_industry') || 'CAFE').toUpperCase();
   const rawUser = localStorage.getItem('ajalkar_user');
-  let user = null;
+  let user: any = null;
   try {
     user = rawUser ? JSON.parse(rawUser) : null;
   } catch {}
 
+  const isOwnerOrAdmin =
+    user?.username?.toLowerCase() === 'admin' ||
+    user?.username?.toLowerCase() === 'owner' ||
+    user?.roles?.some((r: string) => ['ROLE_OWNER', 'OWNER', 'ROLE_SUPER_ADMIN', 'ADMIN', 'ROLE_ADMIN', 'CAFE_ADMIN'].includes(r));
+
   if (token) {
+    if (isOwnerOrAdmin && savedIndustry !== 'CAFE' && savedIndustry !== 'MESS') {
+      return <Navigate to="/cafe/dashboard" replace />;
+    }
     if (['HOTEL', 'MESS', 'CAFE'].includes(savedIndustry)) {
       return <Navigate to={`/${savedIndustry.toLowerCase()}/dashboard`} replace />;
     }
+    return <Navigate to="/cafe/dashboard" replace />;
   }
 
   if (['HOTEL', 'MESS', 'CAFE'].includes(savedIndustry)) {
     return <Navigate to={`/login?industry=${savedIndustry.toLowerCase()}`} replace />;
   }
 
-  return <Navigate to="/choose-industry" replace />;
+  return <Navigate to="/login?industry=cafe" replace />;
 };
 
 export const AppRoutes: React.FC = () => {
@@ -110,7 +119,6 @@ export const AppRoutes: React.FC = () => {
         <Route path="/owner/dashboard" element={<OwnerDashboard />} />
         <Route path="/owner/overview" element={<OwnerDashboard />} />
         <Route path="/owner/branches" element={<BranchManagementModule />} />
-        <Route path="/owner/sales" element={<Navigate to="/owner/reports" replace />} />
         <Route path="/owner/profit-analysis" element={<Navigate to="/owner/reports" replace />} />
         <Route path="/owner/reports" element={<OwnerReportsModule />} />
         <Route path="/owner/billing-performance" element={<Navigate to="/owner/reports" replace />} />
@@ -398,6 +406,10 @@ export const AppRoutes: React.FC = () => {
         />
 
         {/* Fallbacks */}
+        <Route path="/admin" element={<Navigate to="/owner/dashboard" replace />} />
+        <Route path="/admin/dashboard" element={<Navigate to="/owner/dashboard" replace />} />
+        <Route path="/admin/cafe" element={<Navigate to="/cafe/dashboard" replace />} />
+        <Route path="/admin-panel" element={<Navigate to="/owner/dashboard" replace />} />
         <Route path="/hotel" element={<Navigate to="/hotel/dashboard" replace />} />
         <Route path="/mess" element={<Navigate to="/mess/dashboard" replace />} />
         <Route path="/cafe" element={<Navigate to="/cafe/dashboard" replace />} />

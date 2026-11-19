@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useCafeLanguage } from '../cafe/useCafeLanguage';
 
 interface ModalProps {
   isOpen: boolean;
@@ -23,6 +24,7 @@ export const Modal: React.FC<ModalProps> = ({
   className = '',
   overlayClassName = '',
 }) => {
+  const { tr } = useCafeLanguage();
   useEffect(() => {
     if (!isOpen) return;
 
@@ -51,7 +53,7 @@ export const Modal: React.FC<ModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header" style={{ borderBottom: '1px solid var(--border-default, #EEDFCF)' }}>
-          <h3 style={{ fontSize: '1.15rem', color: 'var(--text-primary, #332218)', fontWeight: 600, margin: 0 }}>{title}</h3>
+          <h3 style={{ fontSize: '1.15rem', color: 'var(--text-primary, #332218)', fontWeight: 600, margin: 0 }}>{tr(title)}</h3>
           <button
             type="button"
             onClick={onClose}
@@ -77,7 +79,7 @@ export const Modal: React.FC<ModalProps> = ({
               e.currentTarget.style.backgroundColor = '#FFFFFF';
               e.currentTarget.style.color = 'var(--text-secondary, #787774)';
             }}
-            title="Close"
+            title={tr('Close')}
           >
             <X size={16} />
           </button>

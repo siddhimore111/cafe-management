@@ -6,6 +6,7 @@ import { DataTable } from '../common/DataTable';
 import { StatusBadge } from '../common/StatusBadge';
 import { Modal } from '../common/Modal';
 import { useToast } from '../context/ToastContext';
+import { exportGenericTablePdf, downloadCsvFile } from '../utils/exportDownloadService';
 import { FileText, Plus, Printer, Search, Download } from 'lucide-react';
 
 export const BillingModule: React.FC = () => {
@@ -83,6 +84,56 @@ export const BillingModule: React.FC = () => {
     }
   };
 
+  const handleExportAllInvoicesCSV = () => {
+    try {
+      const headers = ['Invoice #', 'Date', 'Customer Name', 'Industry', 'Subtotal (INR)', 'Tax (INR)', 'Grand Total (INR)', 'Payment Status', 'Payment Mode'];
+      const rows = invoices.map((inv) => [
+        inv.invoiceNumber,
+        new Date(inv.createdAt || inv.dueDate || Date.now()).toLocaleDateString('en-IN'),
+        inv.customerName || 'Walk-in Guest',
+        inv.industryCode,
+        inv.subtotal,
+        inv.taxAmount,
+        inv.grandTotal,
+        inv.status,
+        inv.paymentMode || 'CASH',
+      ]);
+      const filename = `Invoices_Ledger_${filterIndustry}_${new Date().toISOString().split('T')[0]}_${Date.now()}.csv`;
+      downloadCsvFile(filename, [headers, ...rows]);
+      showToast('success', `📥 Invoices Ledger CSV downloaded successfully! (${filename})`);
+    } catch (err: any) {
+      console.error('Failed to export invoices CSV:', err);
+      showToast('error', 'Failed to download invoices CSV: ' + (err?.message || 'Error'));
+    }
+  };
+
+  const handleDownloadInvoicePDF = (inv: Invoice) => {
+    try {
+      const headers = ['#', 'Item Description', 'Qty', 'Unit Price (INR)', 'Tax %', 'Total (INR)'];
+      const rows = (inv.items || []).map((item, idx) => [
+        idx + 1,
+        item.description,
+        item.quantity,
+        `Rs. ${item.unitPrice?.toFixed(2)}`,
+        `${item.taxRate}%`,
+        `Rs. ${item.totalPrice?.toFixed(2)}`,
+      ]);
+
+      const filename = `Tax_Invoice_${inv.invoiceNumber}_${Date.now()}.pdf`;
+      exportGenericTablePdf({
+        title: `TAX INVOICE - ${inv.invoiceNumber}`,
+        subtitle: `Customer: ${inv.customerName || 'Walk-in'} | Date: ${new Date(inv.createdAt || inv.dueDate || Date.now()).toLocaleDateString('en-IN')} | Mode: ${inv.paymentMode || 'CASH'} | Grand Total: Rs. ${inv.grandTotal?.toFixed(2)}`,
+        headers,
+        rows,
+        filename,
+      });
+      showToast('success', `📥 Invoice PDF downloaded successfully! (${filename})`);
+    } catch (err: any) {
+      console.error('Failed to export invoice PDF:', err);
+      showToast('error', 'Failed to download invoice PDF: ' + (err?.message || 'Error'));
+    }
+  };
+
   const columns = [
     {
       header: 'Invoice #',
@@ -127,16 +178,29 @@ export const BillingModule: React.FC = () => {
     {
       header: 'Action',
       render: (row: Invoice) => (
-        <button
-          onClick={() => {
-            setSelectedInvoice(row);
-            setIsPrintModalOpen(true);
-          }}
-          className="btn btn-sm btn-outline"
-        >
-          <Printer size={13} />
-          <span>View / Print</span>
-        </button>
+        <div style={{ display: 'flex', gap: '6px' }}>
+          <button
+            onClick={() => {
+              setSelectedInvoice(row);
+              setIsPrintModalOpen(true);
+            }}
+            className="btn btn-sm btn-outline"
+            style={{ width: '32px', height: '32px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+            title="View & Download Invoice"
+            aria-label="View / Print Invoice"
+          >
+            <Printer size={14} />
+          </button>
+          <button
+            onClick={() => handleDownloadInvoicePDF(row)}
+            className="btn btn-sm btn-outline"
+            style={{ width: '32px', height: '32px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+            title="Direct Download PDF"
+            aria-label="Download PDF"
+          >
+            <Download size={14} color="#C18553" />
+          </button>
+        </div>
       ),
     },
   ];
@@ -150,10 +214,16 @@ export const BillingModule: React.FC = () => {
             Unified multi-industry tax invoices, receipts, and payment settlements
           </p>
         </div>
-        <button onClick={() => setIsModalOpen(true)} className="btn btn-primary">
-          <Plus size={16} />
-          <span>Generate New Invoice</span>
-        </button>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button onClick={handleExportAllInvoicesCSV} className="btn btn-secondary" title="Export Invoices as CSV / Excel">
+            <Download size={16} />
+            <span>Export CSV</span>
+          </button>
+          <button onClick={() => setIsModalOpen(true)} className="btn btn-primary">
+            <Plus size={16} />
+            <span>Generate New Invoice</span>
+          </button>
+        </div>
       </div>
 
       {/* Industry Filter Tabs */}
@@ -336,12 +406,26 @@ export const BillingModule: React.FC = () => {
               </div>
             </div>
 
-            <div className="modal-footer" style={{ margin: '0 -24px -24px -24px', padding: '16px 24px' }}>
-              <button onClick={() => window.print()} className="btn btn-secondary">
-                <Printer size={16} />
-                <span>Print Invoice</span>
+            <div className="modal-footer" style={{ margin: '0 -24px -24px -24px', padding: '16px 24px', display: 'flex', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={() => selectedInvoice && handleDownloadInvoicePDF(selectedInvoice)}
+                className="btn btn-primary"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Download size={16} />
+                <span>Download PDF</span>
               </button>
-              <button onClick={() => setIsPrintModalOpen(false)} className="btn btn-primary">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="btn btn-secondary"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Printer size={16} />
+                <span>Browser Print</span>
+              </button>
+              <button type="button" onClick={() => setIsPrintModalOpen(false)} className="btn btn-outline">
                 Close
               </button>
             </div>

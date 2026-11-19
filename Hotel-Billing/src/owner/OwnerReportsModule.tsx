@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { branchService } from '../services/branchService';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeBranch } from '../types';
 import { CafeReports } from '../cafe/CafeReports';
 import { ownerReportService, OwnerReportsResponse } from '../services/ownerReportService';
@@ -14,7 +15,6 @@ import {
   Download,
   Receipt,
   Layers,
-  DollarSign,
   Menu,
   TrendingUp,
   ReceiptIndianRupee,
@@ -22,10 +22,13 @@ import {
   ShoppingBag,
   Coffee,
   Check,
-  RotateCw,
-  ArrowLeft,
+  RefreshCw,
   ChevronDown,
+  Eye,
 } from 'lucide-react';
+import { useCafeLanguage } from '../cafe/useCafeLanguage';
+import { useToast } from '../context/ToastContext';
+import { exportOwnerReportPdf } from '../utils/exportDownloadService';
 import './ownerStyles.css';
 
 type ScopeType = 'ALL' | string;
@@ -44,51 +47,14 @@ interface BranchStat {
   status: 'ACTIVE' | 'INACTIVE';
 }
 
-const DEFAULT_BRANCHES: CafeBranch[] = [
-  {
-    id: 1,
-    businessId: 1,
-    branchName: 'Main Branch (HQ)',
-    branchCode: 'HQ-01',
-    city: 'Pune',
-    state: 'Maharashtra',
-    address: 'Primary Location, FC Road',
-    phone: '9876543210',
-    managerName: 'General Manager',
-    status: 'ACTIVE',
-  },
-  {
-    id: 2,
-    businessId: 1,
-    branchName: 'Test Branch Baner',
-    branchCode: 'CAFE-BNR-99',
-    city: 'Pune',
-    state: 'Maharashtra',
-    address: 'Baner High St',
-    phone: '9076543210',
-    managerName: 'Omkar Test',
-    status: 'ACTIVE',
-  },
-  {
-    id: 3,
-    businessId: 1,
-    branchName: 'NEW-WARJE',
-    branchCode: 'CAFE-WA-22',
-    city: 'Pune',
-    state: 'Maharashtra',
-    address: 'karve nagar',
-    phone: '8999937723',
-    managerName: 'shrushti waikar',
-    status: 'ACTIVE',
-  },
-];
-
 export const OwnerReportsModule: React.FC = () => {
   const { business } = useAuth();
   const businessId = business?.id || 1;
+  const { tr, tDb } = useCafeLanguage();
+  const { showToast } = useToast();
 
-  // Filters State
-  const [branches, setBranches] = useState<CafeBranch[]>(DEFAULT_BRANCHES);
+  // Filters State - 100% loaded dynamically from centralized database
+  const [branches, setBranches] = useState<CafeBranch[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<ScopeType>('ALL');
   const [timeframe, setTimeframe] = useState<TimeframeType>('today');
   const [customStartDate, setCustomStartDate] = useState<string>(
@@ -134,6 +100,27 @@ export const OwnerReportsModule: React.FC = () => {
     fetchOwnerReports();
   }, [fetchOwnerReports]);
 
+  // Real-time synchronization when bills, payments, orders, or expenses occur across any sub-branch
+  useRealTimeSync(
+    [
+      'BILL_CREATED',
+      'BILL_UPDATED',
+      'PAYMENT_RECORDED',
+      'ORDER_CREATED',
+      'ORDER_UPDATED',
+      'KOT_CREATED',
+      'KOT_UPDATED',
+      'TABLE_UPDATED',
+      'EXPENSE_CREATED',
+      'EXPENSE_DELETED',
+      'BRANCH_UPDATED',
+    ],
+    () => {
+      fetchOwnerReports();
+    },
+    [fetchOwnerReports]
+  );
+
 
 
   const handleDeleteExpense = async (rawId?: number) => {
@@ -160,7 +147,7 @@ export const OwnerReportsModule: React.FC = () => {
   }, []);
 
   // Accent theme color
-  const [accentColor, setAccentColor] = useState<string>('#D97706');
+  const [accentColor, setAccentColor] = useState<string>('#C18553');
 
   // Export Feedback States
   const [isExportingAll, setIsExportingAll] = useState(false);
@@ -446,18 +433,43 @@ export const OwnerReportsModule: React.FC = () => {
       csv += `EXECUTIVE FINANCIAL SUMMARY\n`;
       csv += `Gross Turnover (INR),${reportData.totalGrossSales}\n`;
       csv += `Discounts Given (INR),${reportData.totalDiscounts}\n`;
-      csv += `Taxable Sales (INR),${reportData.taxableTurnover}\n`;
+      csv += `Taxable Sales Turnover (INR),${reportData.taxableTurnover}\n`;
       csv += `CGST @ 2.5% (INR),${reportData.cgst}\n`;
       csv += `SGST @ 2.5% (INR),${reportData.sgst}\n`;
       csv += `Total GST (INR),${reportData.totalTax}\n`;
-      csv += `Net Billed (INR),${reportData.netRevenue}\n`;
+      csv += `Net Billed Revenue (INR),${reportData.netRevenue}\n`;
       csv += `Total Bills / Orders,${reportData.totalOrders}\n`;
       csv += `Average Ticket Size (AOV),${reportData.avgOrderValue}\n\n`;
+
+      csv += `OPERATING EXPENSES & FINANCIAL SURPLUS\n`;
+      csv += `Gross Sales Revenue (INR),${reportData.totalGrossSales}\n`;
+      csv += `Total Operating Expenses (INR),${reportData.totalOperatingExpenses}\n`;
+      csv += `Net Operating Surplus (INR),${reportData.netOperatingSurplus}\n`;
+      csv += `Operating Expense Ratio,${reportData.totalGrossSales > 0 ? ((reportData.totalOperatingExpenses / reportData.totalGrossSales) * 100).toFixed(1) : 0}%\n\n`;
+
+      csv += `GST & TAX LIABILITY REGISTER (SAC 996331 - RESTAURANT & CAFE SERVICES)\n`;
+      csv += `Taxable Turnover (INR),${reportData.taxableTurnover}\n`;
+      csv += `Central Tax (CGST) Rate & Amount,2.5%,${reportData.cgst}\n`;
+      csv += `State Tax (SGST) Rate & Amount,2.5%,${reportData.sgst}\n`;
+      csv += `Total GST Rate & Liability,5.0%,${reportData.totalTax}\n`;
+      csv += `Net Tax Payable (INR),${reportData.totalTax}\n\n`;
 
       csv += `BRANCH-WISE COMPARATIVE PERFORMANCE\n`;
       csv += `Branch Name,Outlet Code,Location,Orders Count,Gross Turnover (INR),Average Spend (AOV),Revenue Share (%),Status\n`;
       reportData.branchComparison.forEach((b) => {
         csv += `"${b.name}","${b.code}","${b.city}",${b.orders},${b.sales},${b.aov},${b.share}%,${b.status}\n`;
+      });
+
+      csv += `\nBRANCH-WISE EXPENSES BREAKDOWN\n`;
+      csv += `Branch Name,Location,Total Operating Expenses (INR),Expense Vouchers Count\n`;
+      branchExpenseBreakdown.forEach((b) => {
+        csv += `"${b.branchName}","${b.city}",${b.total},${b.count}\n`;
+      });
+
+      csv += `\nORDER CHANNELS DISTRIBUTION\n`;
+      csv += `Channel,Orders Count,Turnover (INR),Percentage Share (%)\n`;
+      reportData.channels.forEach((ch) => {
+        csv += `"${ch.channel}",${ch.orders},${ch.amount},${ch.share}%\n`;
       });
 
       csv += `\nPAYMENT TENDER DISTRIBUTION (ALL BRANCHES)\n`;
@@ -472,6 +484,16 @@ export const OwnerReportsModule: React.FC = () => {
         csv += `"${item.name}","${item.category}",${item.units},${item.price},${item.revenue}\n`;
       });
 
+      csv += `\nITEMIZED OPERATING EXPENSES VOUCHERS\n`;
+      csv += `Voucher ID,Date,Branch/Outlet,Category,Description,Vendor / Payee,Payment Mode,Amount (INR)\n`;
+      if (reportData.expensesList.length === 0) {
+        csv += `None,N/A,All Outlets,General,"No expenses logged for this period",N/A,N/A,0\n`;
+      } else {
+        reportData.expensesList.forEach((e: any) => {
+          csv += `"${e.id}","${e.date}","${e.branch}","${e.cat}","${(e.title || '').replace(/"/g, '""')}","${(e.vendor || '').replace(/"/g, '""')}","${e.mode}",${e.amt}\n`;
+        });
+      }
+
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -484,6 +506,7 @@ export const OwnerReportsModule: React.FC = () => {
 
       setIsExportingAll(false);
       setExportAllSuccess(true);
+      showToast('success', `📥 Consolidated Multi-Branch Report CSV downloaded successfully! (${filename})`);
       setTimeout(() => setExportAllSuccess(false), 2500);
     }, 400);
   };
@@ -492,139 +515,24 @@ export const OwnerReportsModule: React.FC = () => {
   // DOWNLOAD ACTION 1: ALL BRANCHES CONSOLIDATED PDF
   // =========================================================================
   const handleExportAllBranchesPDF = () => {
-    const printWin = window.open('', '_blank', 'width=950,height=800');
-    if (!printWin) {
-      window.print();
-      return;
+    try {
+      const filename = exportOwnerReportPdf({
+        scopeLabel: `All Branches (${branches.length} Outlets Consolidated)`,
+        periodLabel: getPeriodLabel(),
+        reportData,
+        branchName: 'All_Branches',
+      });
+      setIsExportingAll(false);
+      setExportAllSuccess(true);
+      showToast('success', `📥 Consolidated Multi-Branch Report CSV downloaded successfully! (${filename})`);
+      setTimeout(() => setExportAllSuccess(false), 2500);
+      showToast('success', `📥 Consolidated Multi-Branch Report PDF downloaded successfully! (${filename})`);
+    } catch (err: any) {
+      console.error('Failed to export PDF:', err);
+      showToast('error', `Failed to generate PDF: ${err?.message || 'Error'}`);
     }
-
-    const html = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>All Branches Consolidated Report - AJALKAR Cafe</title>
-        <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0F172A; padding: 28px; line-height: 1.4; }
-          .header { border-bottom: 2px solid #D97706; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
-          .header h1 { margin: 0; font-size: 22px; color: #1E293B; }
-          .header p { margin: 3px 0 0 0; font-size: 13px; color: #64748B; }
-          .badge { background: #FEF3C7; color: #92400E; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
-          .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
-          .kpi-card { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px; }
-          .kpi-card .label { font-size: 11px; text-transform: uppercase; color: #64748B; font-weight: 700; }
-          .kpi-card .value { font-size: 20px; font-weight: 800; color: #0F172A; margin-top: 4px; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 12.5px; }
-          th { background: #F1F5F9; color: #334155; font-weight: 700; text-align: left; padding: 8px 10px; border-bottom: 1.5px solid #CBD5E1; }
-          td { padding: 8px 10px; border-bottom: 1px solid #E2E8F0; }
-          .text-right { text-align: right; }
-          .footer { font-size: 11px; color: #94A3B8; text-align: center; margin-top: 30px; border-top: 1px solid #E2E8F0; padding-top: 10px; }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div>
-            <h1>AJALKAR SPECIALTY CAFE &amp; ROASTERY</h1>
-            <p>Unified Multi-Branch Performance &amp; Executive Audit Report</p>
-          </div>
-          <div style="text-align: right;">
-            <div class="badge">All Branches Consolidated</div>
-            <p style="font-size: 11px; margin-top: 4px;">Period: ${getPeriodLabel()}</p>
-          </div>
-        </div>
-
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div class="label">Total Gross Sales</div>
-            <div class="value">${formatINR(reportData.totalGrossSales)}</div>
-          </div>
-          <div class="kpi-card">
-            <div class="label">Total Bills Billed</div>
-            <div class="value">${reportData.totalOrders.toLocaleString('en-IN')}</div>
-          </div>
-          <div class="kpi-card">
-            <div class="label">Average Ticket (AOV)</div>
-            <div class="value">${formatINR(reportData.avgOrderValue)}</div>
-          </div>
-          <div class="kpi-card">
-            <div class="label">GST Collected (5%)</div>
-            <div class="value">${formatINR(reportData.totalTax)}</div>
-          </div>
-        </div>
-
-        <h3 style="font-size: 14px; margin-bottom: 8px; color: #1E293B;">Branch-wise Performance Breakdown</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Branch Identifier</th>
-              <th>City</th>
-              <th class="text-right">Orders</th>
-              <th class="text-right">Gross Sales (₹)</th>
-              <th class="text-right">AOV (₹)</th>
-              <th class="text-right">Share (%)</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${reportData.branchComparison
-              .map(
-                (b) => `
-              <tr>
-                <td><strong>${b.name}</strong> (${b.code})</td>
-                <td>${b.city}</td>
-                <td class="text-right">${b.orders}</td>
-                <td class="text-right">${formatINR(b.sales)}</td>
-                <td class="text-right">${formatINR(b.aov)}</td>
-                <td class="text-right"><strong>${b.share}%</strong></td>
-                <td><span style="color: ${b.status === 'ACTIVE' ? '#059669' : '#64748B'}; font-weight: 700;">${b.status}</span></td>
-              </tr>
-            `
-              )
-              .join('')}
-          </tbody>
-        </table>
-
-        <h3 style="font-size: 14px; margin-bottom: 8px; color: #1E293B;">Consolidated Payment Tender Breakdown</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Payment Method</th>
-              <th class="text-right">Transactions</th>
-              <th class="text-right">Volume (₹)</th>
-              <th class="text-right">Share (%)</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${reportData.payments
-              .map(
-                (p) => `
-              <tr>
-                <td><strong>${p.mode}</strong></td>
-                <td class="text-right">${p.count}</td>
-                <td class="text-right">${formatINR(p.amount)}</td>
-                <td class="text-right">${p.share}%</td>
-              </tr>
-            `
-              )
-              .join('')}
-          </tbody>
-        </table>
-
-        <div class="footer">
-          Generated automatically by AJALKAR Multi-Branch Central Command on ${new Date().toLocaleString('en-IN')}.
-        </div>
-        <script>
-          window.onload = function() {
-            setTimeout(function() { window.print(); }, 250);
-          }
-        </script>
-      </body>
-      </html>
-    `;
-
-    printWin.document.open();
-    printWin.document.write(html);
-    printWin.document.close();
   };
+
 
   // =========================================================================
   // DOWNLOAD ACTION 2: SPECIFIC BRANCH EXCEL (.CSV)
@@ -633,7 +541,13 @@ export const OwnerReportsModule: React.FC = () => {
     const branchObj =
       branches.find((b) => String(b.id) === String(targetBranchId)) ||
       branches[0] ||
-      DEFAULT_BRANCHES[0];
+      ({ id: 1, branchName: 'Branch', branchCode: 'BR-01' } as CafeBranch);
+
+    const branchExpenses = reportData.expensesList.filter((e: any) =>
+      e.branchId ? String(e.branchId) === String(targetBranchId) : (e.branch || '').toLowerCase() === branchObj.branchName.toLowerCase()
+    );
+    const branchTotalExpenses = branchExpenses.reduce((sum: number, e: any) => sum + (e.amt || 0), 0);
+    const branchNetSurplus = Math.max(0, reportData.totalGrossSales - branchTotalExpenses);
 
     setIsExportingBranch(true);
     setTimeout(() => {
@@ -653,15 +567,34 @@ export const OwnerReportsModule: React.FC = () => {
       csv += `OUTLET FINANCIAL SUMMARY\n`;
       csv += `Gross Turnover (INR),${reportData.totalGrossSales}\n`;
       csv += `Discounts Given (INR),${reportData.totalDiscounts}\n`;
-      csv += `Taxable Sales (INR),${reportData.taxableTurnover}\n`;
-      csv += `CGST 2.5% (INR),${reportData.cgst}\n`;
-      csv += `SGST 2.5% (INR),${reportData.sgst}\n`;
+      csv += `Taxable Sales Turnover (INR),${reportData.taxableTurnover}\n`;
+      csv += `CGST @ 2.5% (INR),${reportData.cgst}\n`;
+      csv += `SGST @ 2.5% (INR),${reportData.sgst}\n`;
       csv += `Total Tax (INR),${reportData.totalTax}\n`;
       csv += `Net Turnover Billed (INR),${reportData.netRevenue}\n`;
       csv += `Completed Orders,${reportData.totalOrders}\n`;
       csv += `Average Order Value (AOV),${reportData.avgOrderValue}\n\n`;
 
-      csv += `PAYMENT TENDER AT THIS OUTLET\n`;
+      csv += `OUTLET OPERATING EXPENSES & FINANCIAL SURPLUS\n`;
+      csv += `Gross Sales Revenue (INR),${reportData.totalGrossSales}\n`;
+      csv += `Total Operating Expenses (INR),${branchTotalExpenses}\n`;
+      csv += `Net Operating Surplus (INR),${branchNetSurplus}\n`;
+      csv += `Operating Expense Ratio,${reportData.totalGrossSales > 0 ? ((branchTotalExpenses / reportData.totalGrossSales) * 100).toFixed(1) : 0}%\n\n`;
+
+      csv += `GST & TAX LIABILITY REGISTER (SAC 996331 - RESTAURANT & CAFE SERVICES)\n`;
+      csv += `Taxable Turnover (INR),${reportData.taxableTurnover}\n`;
+      csv += `Central Tax (CGST) Rate & Amount,2.5%,${reportData.cgst}\n`;
+      csv += `State Tax (SGST) Rate & Amount,2.5%,${reportData.sgst}\n`;
+      csv += `Total GST Rate & Liability,5.0%,${reportData.totalTax}\n`;
+      csv += `Net Tax Payable (INR),${reportData.totalTax}\n\n`;
+
+      csv += `ORDER CHANNELS DISTRIBUTION (THIS OUTLET)\n`;
+      csv += `Channel,Orders Count,Turnover (INR),Percentage Share (%)\n`;
+      reportData.channels.forEach((ch) => {
+        csv += `"${ch.channel}",${ch.orders},${ch.amount},${ch.share}%\n`;
+      });
+
+      csv += `\nPAYMENT TENDER AT THIS OUTLET\n`;
       csv += `Payment Method,Total Amount (INR),Transaction Count,Percentage Share (%)\n`;
       reportData.payments.forEach((p) => {
         csv += `"${p.mode}",${p.amount},${p.count},${p.share}%\n`;
@@ -672,6 +605,16 @@ export const OwnerReportsModule: React.FC = () => {
       reportData.starItems.forEach((item) => {
         csv += `"${item.name}","${item.category}",${item.units},${item.price},${item.revenue}\n`;
       });
+
+      csv += `\nITEMIZED OPERATING EXPENSES VOUCHERS (THIS OUTLET)\n`;
+      csv += `Voucher ID,Date,Category,Description,Vendor / Payee,Payment Mode,Amount (INR)\n`;
+      if (branchExpenses.length === 0) {
+        csv += `None,N/A,General,"No expenses logged for this outlet",N/A,N/A,0\n`;
+      } else {
+        branchExpenses.forEach((e: any) => {
+          csv += `"${e.id}","${e.date}","${e.cat}","${(e.title || '').replace(/"/g, '""')}","${(e.vendor || '').replace(/"/g, '""')}","${e.mode}",${e.amt}\n`;
+        });
+      }
 
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -685,6 +628,7 @@ export const OwnerReportsModule: React.FC = () => {
 
       setIsExportingBranch(false);
       setExportBranchSuccess(true);
+      showToast('success', `📥 Branch Report CSV downloaded successfully! (${filename})`);
       setTimeout(() => setExportBranchSuccess(false), 2500);
     }, 400);
   };
@@ -693,468 +637,330 @@ export const OwnerReportsModule: React.FC = () => {
   // DOWNLOAD ACTION 2: SPECIFIC BRANCH PDF
   // =========================================================================
   const handleExportBranchPDF = (targetBranchId: string | number) => {
-    const branchObj =
-      branches.find((b) => String(b.id) === String(targetBranchId)) ||
-      branches[0] ||
-      DEFAULT_BRANCHES[0];
+    try {
+      const branchObj =
+        branches.find((b) => String(b.id) === String(targetBranchId)) ||
+        branches[0] ||
+        ({ id: 1, branchName: 'Branch', branchCode: 'BR-01' } as CafeBranch);
 
-    const printWin = window.open('', '_blank', 'width=950,height=800');
-    if (!printWin) {
-      window.print();
-      return;
+      const branchExpenses = reportData.expensesList.filter((e: any) =>
+        e.branchId ? String(e.branchId) === String(targetBranchId) : (e.branch || '').toLowerCase() === branchObj.branchName.toLowerCase()
+      );
+
+      const filename = exportOwnerReportPdf({
+        scopeLabel: `${branchObj.branchName} (${branchObj.branchCode || 'BR-01'})`,
+        periodLabel: getPeriodLabel(),
+        reportData: {
+          ...reportData,
+          expensesList: branchExpenses,
+        },
+        branchName: branchObj.branchName,
+      });
+
+      setIsExportingBranch(false);
+      setExportBranchSuccess(true);
+      showToast('success', `📥 Branch Report CSV downloaded successfully! (${filename})`);
+      setTimeout(() => setExportBranchSuccess(false), 2500);
+      showToast('success', `📥 Branch Report PDF downloaded successfully! (${filename})`);
+    } catch (err: any) {
+      console.error('Failed to export branch PDF:', err);
+      showToast('error', `Failed to generate PDF: ${err?.message || 'Error'}`);
     }
-
-    const html = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Branch Report - ${branchObj.branchName}</title>
-        <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0F172A; padding: 28px; line-height: 1.4; }
-          .header { border-bottom: 2px solid #D97706; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
-          .header h1 { margin: 0; font-size: 22px; color: #1E293B; }
-          .header p { margin: 3px 0 0 0; font-size: 13px; color: #64748B; }
-          .badge { background: #FEF3C7; color: #92400E; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; }
-          .meta-box { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px; margin-bottom: 20px; font-size: 12.5px; }
-          .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
-          .kpi-card { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px; }
-          .kpi-card .label { font-size: 11px; text-transform: uppercase; color: #64748B; font-weight: 700; }
-          .kpi-card .value { font-size: 20px; font-weight: 800; color: #0F172A; margin-top: 4px; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 12.5px; }
-          th { background: #F1F5F9; color: #334155; font-weight: 700; text-align: left; padding: 8px 10px; border-bottom: 1.5px solid #CBD5E1; }
-          td { padding: 8px 10px; border-bottom: 1px solid #E2E8F0; }
-          .text-right { text-align: right; }
-          .footer { font-size: 11px; color: #94A3B8; text-align: center; margin-top: 30px; border-top: 1px solid #E2E8F0; padding-top: 10px; }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div>
-            <h1>AJALKAR SPECIALTY CAFE</h1>
-            <p>Outlet Audit &amp; Performance Report</p>
-          </div>
-          <div style="text-align: right;">
-            <div class="badge">${branchObj.branchName}</div>
-            <p style="font-size: 11px; margin-top: 4px;">Period: ${getPeriodLabel()}</p>
-          </div>
-        </div>
-
-        <div class="meta-box">
-          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
-            <div><strong>Outlet Code:</strong> ${branchObj.branchCode || 'N/A'}</div>
-            <div><strong>Location:</strong> ${branchObj.city || 'Pune'}, ${branchObj.state || 'Maharashtra'}</div>
-            <div><strong>Address:</strong> ${branchObj.address || 'Location'}</div>
-            <div><strong>Manager:</strong> ${branchObj.managerName || 'General Manager'}</div>
-            <div><strong>Contact:</strong> ${branchObj.phone || 'N/A'}</div>
-            <div><strong>Status:</strong> <span style="color: #059669; font-weight: 700;">${branchObj.status || 'ACTIVE'}</span></div>
-          </div>
-        </div>
-
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <div class="label">Gross Sales Turnover</div>
-            <div class="value">${formatINR(reportData.totalGrossSales)}</div>
-          </div>
-          <div class="kpi-card">
-            <div class="label">Completed Orders</div>
-            <div class="value">${reportData.totalOrders.toLocaleString('en-IN')}</div>
-          </div>
-          <div class="kpi-card">
-            <div class="label">Average Ticket (AOV)</div>
-            <div class="value">${formatINR(reportData.avgOrderValue)}</div>
-          </div>
-          <div class="kpi-card">
-            <div class="label">Total GST (5%)</div>
-            <div class="value">${formatINR(reportData.totalTax)}</div>
-          </div>
-        </div>
-
-        <h3 style="font-size: 14px; margin-bottom: 8px; color: #1E293B;">Payment Modes Breakdown</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Payment Method</th>
-              <th class="text-right">Transactions</th>
-              <th class="text-right">Volume (₹)</th>
-              <th class="text-right">Share (%)</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${reportData.payments
-              .map(
-                (p) => `
-              <tr>
-                <td><strong>${p.mode}</strong></td>
-                <td class="text-right">${p.count}</td>
-                <td class="text-right">${formatINR(p.amount)}</td>
-                <td class="text-right">${p.share}%</td>
-              </tr>
-            `
-              )
-              .join('')}
-          </tbody>
-        </table>
-
-        <h3 style="font-size: 14px; margin-bottom: 8px; color: #1E293B;">Best Selling Menu Items</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Item Name</th>
-              <th>Category</th>
-              <th class="text-right">Units Sold</th>
-              <th class="text-right">Price (₹)</th>
-              <th class="text-right">Revenue (₹)</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${reportData.starItems
-              .map(
-                (item) => `
-              <tr>
-                <td><strong>${item.name}</strong></td>
-                <td>${item.category}</td>
-                <td class="text-right">${item.units}</td>
-                <td class="text-right">${formatINR(item.price)}</td>
-                <td class="text-right">${formatINR(item.revenue)}</td>
-              </tr>
-            `
-              )
-              .join('')}
-          </tbody>
-        </table>
-
-        <div class="footer">
-          Generated for Outlet: ${branchObj.branchName} by Central Admin on ${new Date().toLocaleString('en-IN')}.
-        </div>
-        <script>
-          window.onload = function() {
-            setTimeout(function() { window.print(); }, 250);
-          }
-        </script>
-      </body>
-      </html>
-    `;
-
-    printWin.document.open();
-    printWin.document.write(html);
-    printWin.document.close();
   };
 
   return (
     <div className="owner-container">
-      {/* 1. Page Header with Title and 2 Dedicated Download Clusters */}
-      <div className="owner-header" style={{ alignItems: 'flex-start' }}>
-        <div className="owner-title-group">
+      {/* 1. Page Header with Title, Branch & Period Filters, and Download Button */}
+      <div
+        className="owner-header"
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'nowrap',
+          gap: '16px',
+        }}
+      >
+        <div className="owner-title-group" style={{ flex: '1 1 auto', minWidth: 0 }}>
           <div
             className="owner-icon-badge"
             style={{
               backgroundColor: `${accentColor}18`,
               borderColor: `${accentColor}40`,
               color: accentColor,
+              flexShrink: 0,
             }}
           >
             <BarChart3 size={22} />
           </div>
-          <div>
-            <h1>Multi-Branch Reports &amp; Analytics</h1>
-            <p>
-              Unified financial velocity, payment reconciliation, and comparative sales across your cafe chain
+          <div style={{ minWidth: 0 }}>
+            <h1 style={{ fontSize: '1.45rem', whiteSpace: 'nowrap' }}>{tr('Multi-Branch Reports & Analytics')}</h1>
+            <p style={{ fontSize: '0.82rem', color: '#64748B', margin: '3px 0 0', lineHeight: 1.35 }}>
+              {tr('Unified financial velocity, payment reconciliation, and comparative sales across your cafe chain')}
             </p>
           </div>
         </div>
 
-        {/* Single Top Download Button with Dropdown (PDF and Excel) */}
-        <div style={{ position: 'relative' }} ref={downloadMenuRef}>
-          <button
-            type="button"
-            onClick={() => setShowDownloadMenu((prev) => !prev)}
-            className="btn-download-action btn-excel"
-            style={{
-              padding: '9px 18px',
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              gap: '8px',
-              borderRadius: '8px',
-              background: accentColor,
-              color: '#FFFFFF',
-              border: 'none',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
-            }}
-          >
-            <Download size={15} />
-            <span>{selectedBranch === 'ALL' ? 'Download Report' : `Download ${currentBranchName}`}</span>
-            <ChevronDown
-              size={14}
-              style={{
-                transform: showDownloadMenu ? 'rotate(180deg)' : 'none',
-                transition: 'transform 0.15s ease',
-              }}
-            />
-          </button>
-
-          {showDownloadMenu && (
-            <div
-              style={{
-                position: 'absolute',
-                top: 'calc(100% + 8px)',
-                right: 0,
-                background: '#FFFFFF',
-                borderRadius: '10px',
-                boxShadow: '0 12px 30px rgba(0,0,0,0.15), 0 4px 10px rgba(0,0,0,0.06)',
-                border: '1px solid #E2E8F0',
-                minWidth: '240px',
-                padding: '6px',
-                zIndex: 100,
-              }}
-            >
-              <div
-                style={{
-                  fontSize: '0.72rem',
-                  fontWeight: 800,
-                  color: '#94A3B8',
-                  padding: '6px 12px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.5px',
-                }}
-              >
-                {selectedBranch === 'ALL' ? 'Consolidated Chain Export' : `${currentBranchName} Export`}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowDownloadMenu(false);
-                  if (selectedBranch === 'ALL') handleExportAllBranchesPDF();
-                  else handleExportBranchPDF(selectedBranch);
-                }}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  padding: '10px 12px',
-                  borderRadius: '6px',
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  color: '#0F172A',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = '#F8FAFC')}
-                onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-              >
-                <div
-                  style={{
-                    width: '30px',
-                    height: '30px',
-                    borderRadius: '6px',
-                    background: '#FEF2F2',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#DC2626',
-                  }}
-                >
-                  <FileText size={16} />
-                </div>
-                <div>
-                  <div style={{ fontWeight: 700 }}>Export as PDF Document</div>
-                  <div style={{ fontSize: '0.72rem', color: '#64748B' }}>Printable formal audit layout (.pdf)</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowDownloadMenu(false);
-                  if (selectedBranch === 'ALL') handleExportAllBranchesExcel();
-                  else handleExportBranchExcel(selectedBranch);
-                }}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  padding: '10px 12px',
-                  borderRadius: '6px',
-                  background: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  color: '#0F172A',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = '#F8FAFC')}
-                onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-              >
-                <div
-                  style={{
-                    width: '30px',
-                    height: '30px',
-                    borderRadius: '6px',
-                    background: '#ECFDF5',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#059669',
-                  }}
-                >
-                  <FileSpreadsheet size={16} />
-                </div>
-                <div>
-                  <div style={{ fontWeight: 700 }}>Export as Excel Spreadsheet</div>
-                  <div style={{ fontSize: '0.72rem', color: '#64748B' }}>Full raw tabular ledger (.csv)</div>
-                </div>
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-            {/* 2. DUAL-FILTER TOOLBAR: BRANCH DROPDOWN & TIME PERIOD DROPDOWN */}
-      <div className="owner-panel" style={{ padding: '16px 20px', marginBottom: '22px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
-          
-          {/* Left: Branch Scope Selector, Time Period Dropdown & Section Dropdown */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-            
-            {/* Filter 1: Branch Dropdown */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Building2 size={16} style={{ color: accentColor }} />
-              <span style={{ fontSize: '0.80rem', fontWeight: 700, color: '#334155', textTransform: 'uppercase' }}>
-                Branch:
-              </span>
-              <select
-                value={selectedBranch}
-                onChange={(e) => setSelectedBranch(e.target.value)}
-                className="owner-filter-select"
-                style={{ minWidth: '220px' }}
-              >
-                <option value="ALL">All Branches (Consolidated)</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.branchName} ({b.city || 'Pune'})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Filter 2: Time Period Dropdown */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Calendar size={16} style={{ color: accentColor }} />
-              <span style={{ fontSize: '0.80rem', fontWeight: 700, color: '#334155', textTransform: 'uppercase' }}>
-                Period:
-              </span>
-              <select
-                value={timeframe}
-                onChange={(e) => setTimeframe(e.target.value as TimeframeType)}
-                className="owner-filter-select"
-                style={{ minWidth: '150px' }}
-              >
-                <option value="today">Today</option>
-                <option value="yesterday">Yesterday</option>
-                <option value="week">This Week (Last 7 Days)</option>
-                <option value="month">This Month</option>
-                <option value="custom">Custom Range</option>
-              </select>
-
-              {timeframe === 'custom' && (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid #CBD5E1',
-                    padding: '4px 8px',
-                    borderRadius: '8px',
-                  }}
-                >
-                  <input
-                    type="date"
-                    value={customStartDate}
-                    onChange={(e) => setCustomStartDate(e.target.value)}
-                    style={{
-                      border: '1px solid #E2E8F0',
-                      borderRadius: '6px',
-                      padding: '4px 6px',
-                      fontSize: '0.80rem',
-                      color: '#0F172A',
-                      outline: 'none',
-                    }}
-                  />
-                  <span style={{ color: '#94A3B8', fontSize: '0.78rem' }}>to</span>
-                  <input
-                    type="date"
-                    value={customEndDate}
-                    onChange={(e) => setCustomEndDate(e.target.value)}
-                    style={{
-                      border: '1px solid #E2E8F0',
-                      borderRadius: '6px',
-                      padding: '4px 6px',
-                      fontSize: '0.80rem',
-                      color: '#0F172A',
-                      outline: 'none',
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-
-          </div>
-
-          {/* Right: Scope Status Breadcrumb */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            {selectedBranch !== 'ALL' && (
-              <button
-                onClick={() => setSelectedBranch('ALL')}
-                className="btn-owner-secondary"
-                style={{ fontSize: '0.78rem', padding: '5px 10px' }}
-              >
-                <ArrowLeft size={13} />
-                <span>All Branches View</span>
-              </button>
-            )}
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#059669', fontSize: '0.80rem', fontWeight: 700 }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10B981', display: 'inline-block' }} />
-              <span>Audited &amp; Reconciled</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Current Scope Banner */}
+        {/* Top Right Controls: Branch Scope Selector, Period Dropdown & Download Button */}
         <div
+          className="owner-header-actions"
           style={{
-            marginTop: '12px',
-            paddingTop: '10px',
-            borderTop: '1px solid #F1F5F9',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: '0.80rem',
-            color: '#64748B',
+            gap: '10px',
+            flexShrink: 0,
+            flexWrap: 'nowrap',
           }}
         >
-          <div>
-            Scope:{' '}
-            <strong style={{ color: '#0F172A' }}>
-              {selectedBranch === 'ALL'
-                ? `All Outlets Combined (${branches.length} Branches)`
-                : `Outlet: ${currentBranchName} (${currentBranch?.branchCode || ''})`}
-            </strong>
-            {' · '}
-            <span>{getPeriodLabel()}</span>
+          {/* Branch Filter Dropdown */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Building2 size={16} style={{ color: accentColor }} />
+            <select
+              value={selectedBranch}
+              onChange={(e) => setSelectedBranch(e.target.value)}
+              className="owner-filter-select"
+              style={{ minWidth: '160px', padding: '6px 10px', fontSize: '0.82rem' }}
+            >
+              <option value="ALL">{tr('All Branches (Consolidated View)')}</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.branchName} ({b.city || 'Pune'})
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div style={{ fontSize: '0.78rem', color: '#64748B' }}>
-            Currency: <strong>INR (₹)</strong>
+          {/* Time Period Filter Dropdown */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Calendar size={16} style={{ color: accentColor }} />
+            <select
+              value={timeframe}
+              onChange={(e) => setTimeframe(e.target.value as TimeframeType)}
+              className="owner-filter-select"
+              style={{ minWidth: '115px', padding: '6px 10px', fontSize: '0.82rem' }}
+            >
+              <option value="today">{tr('Today')}</option>
+              <option value="yesterday">{tr('Yesterday')}</option>
+              <option value="week">{tr('This Week')}</option>
+              <option value="month">{tr('This Month')}</option>
+              <option value="custom">{tr('Custom Range')}</option>
+            </select>
+
+            {timeframe === 'custom' && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #CBD5E1',
+                  padding: '4px 8px',
+                  borderRadius: '8px',
+                }}
+              >
+                <input
+                  type="date"
+                  value={customStartDate}
+                  onChange={(e) => setCustomStartDate(e.target.value)}
+                  style={{
+                    border: '1px solid #E2E8F0',
+                    borderRadius: '6px',
+                    padding: '4px 6px',
+                    fontSize: '0.80rem',
+                    color: '#0F172A',
+                    outline: 'none',
+                  }}
+                />
+                <span style={{ color: '#94A3B8', fontSize: '0.78rem' }}>to</span>
+                <input
+                  type="date"
+                  value={customEndDate}
+                  onChange={(e) => setCustomEndDate(e.target.value)}
+                  style={{
+                    border: '1px solid #E2E8F0',
+                    borderRadius: '6px',
+                    padding: '4px 6px',
+                    fontSize: '0.80rem',
+                    color: '#0F172A',
+                    outline: 'none',
+                  }}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Refresh Reports Icon Button */}
+          <button
+            type="button"
+            onClick={() => fetchOwnerReports()}
+            disabled={isLoadingApi}
+            title={isLoadingApi ? 'Refreshing reports...' : 'Refresh reports'}
+            aria-label="Refresh Reports"
+            className="btn-owner-secondary"
+            style={{
+              width: '38px',
+              height: '38px',
+              padding: 0,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '9px',
+            }}
+          >
+            <RefreshCw size={16} className={isLoadingApi ? 'animate-spin' : ''} />
+          </button>
+
+          {/* Single Top Download Button with Dropdown (PDF and Excel) */}
+          <div style={{ position: 'relative' }} ref={downloadMenuRef}>
+            <button
+              type="button"
+              onClick={() => setShowDownloadMenu((prev) => !prev)}
+              className="btn-download-action btn-excel"
+              style={{
+                padding: '9px 16px',
+                fontSize: '0.84rem',
+                fontWeight: 700,
+                gap: '8px',
+                borderRadius: '8px',
+                background: accentColor,
+                color: '#FFFFFF',
+                border: 'none',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+              }}
+            >
+              <Download size={15} />
+              <span>{selectedBranch === 'ALL' ? 'Download Report' : `Download ${currentBranchName}`}</span>
+              <ChevronDown
+                size={14}
+                style={{
+                  transform: showDownloadMenu ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.15s ease',
+                }}
+              />
+            </button>
+
+            {showDownloadMenu && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 8px)',
+                  right: 0,
+                  background: '#FFFFFF',
+                  borderRadius: '10px',
+                  boxShadow: '0 12px 30px rgba(0,0,0,0.15), 0 4px 10px rgba(0,0,0,0.06)',
+                  border: '1px solid #E2E8F0',
+                  minWidth: '240px',
+                  padding: '6px',
+                  zIndex: 100,
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 800,
+                    color: '#94A3B8',
+                    padding: '6px 12px',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.5px',
+                  }}
+                >
+                  {selectedBranch === 'ALL' ? 'Consolidated Chain Export' : `${currentBranchName} Export`}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDownloadMenu(false);
+                    if (selectedBranch === 'ALL') handleExportAllBranchesPDF();
+                    else handleExportBranchPDF(selectedBranch);
+                  }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    padding: '10px 12px',
+                    borderRadius: '6px',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: '#0F172A',
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = '#F8FAFC')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                >
+                  <div
+                    style={{
+                      width: '30px',
+                      height: '30px',
+                      borderRadius: '6px',
+                      background: '#FEF2F2',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#DC2626',
+                    }}
+                  >
+                    <FileText size={16} />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700 }}>{tr('Export as PDF Document')}</div>
+                    <div style={{ fontSize: '0.72rem', color: '#64748B' }}>{tr('Printable formal audit layout (.pdf)')}</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDownloadMenu(false);
+                    if (selectedBranch === 'ALL') handleExportAllBranchesExcel();
+                    else handleExportBranchExcel(selectedBranch);
+                  }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    padding: '10px 12px',
+                    borderRadius: '6px',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: '#0F172A',
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = '#F8FAFC')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                >
+                  <div
+                    style={{
+                      width: '30px',
+                      height: '30px',
+                      borderRadius: '6px',
+                      background: '#ECFDF5',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#059669',
+                    }}
+                  >
+                    <FileSpreadsheet size={16} />
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700 }}>{tr('Export as Excel Spreadsheet')}</div>
+                    <div style={{ fontSize: '0.72rem', color: '#64748B' }}>{tr('Full raw tabular ledger (.csv)')}</div>
+                  </div>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -1166,75 +972,14 @@ export const OwnerReportsModule: React.FC = () => {
       {/* ========================================================================= */}
       {selectedBranch === 'ALL' ? (
         <>
-          {/* 3. 5 KPI CARDS IN 1 FULL-WIDTH ROW (Matching CafeReports Exactly - No Empty Space) */}
-          <div className="owner-kpi-5-grid">
-            {/* Card 1: Total Net Revenue */}
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '16px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748B', letterSpacing: '0.4px', textTransform: 'uppercase' }}>Total Net Revenue</span>
-                <span style={{ backgroundColor: '#ECFDF5', color: '#059669', padding: '2px 6px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 800 }}>↗</span>
-              </div>
-              <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0F172A', letterSpacing: '-0.5px' }}>{formatINR(reportData.totalGrossSales)}</div>
-              <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '4px' }}>From completed bills &amp; orders</div>
-            </div>
-
-            {/* Card 2: Total Orders / Bills */}
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '16px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748B', letterSpacing: '0.4px', textTransform: 'uppercase' }}>Total Orders / Bills</span>
-                <div style={{ width: '24px', height: '24px', borderRadius: '6px', backgroundColor: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <ShoppingBag size={14} color="#D97706" />
-                </div>
-              </div>
-              <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0F172A', letterSpacing: '-0.5px' }}>{reportData.totalOrders.toLocaleString('en-IN')}</div>
-              <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '4px' }}>Settled across all channels</div>
-            </div>
-
-            {/* Card 3: Average Order Value */}
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '16px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748B', letterSpacing: '0.4px', textTransform: 'uppercase' }}>Average Order Value (AOV)</span>
-                <div style={{ width: '24px', height: '24px', borderRadius: '6px', backgroundColor: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <ReceiptIndianRupee size={14} color="#B45309" />
-                </div>
-              </div>
-              <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0F172A', letterSpacing: '-0.5px' }}>{formatINR(reportData.avgOrderValue)}</div>
-              <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '4px' }}>Revenue per completed order</div>
-            </div>
-
-            {/* Card 4: Total Items Dispensed */}
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '16px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748B', letterSpacing: '0.4px', textTransform: 'uppercase' }}>Total Items Dispensed</span>
-                <div style={{ width: '24px', height: '24px', borderRadius: '6px', backgroundColor: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Coffee size={14} color="#92400E" />
-                </div>
-              </div>
-              <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0F172A', letterSpacing: '-0.5px' }}>{(reportData.totalItemsDispensed || reportData.totalOrders).toLocaleString('en-IN')}</div>
-              <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '4px' }}>Portions dispensed from kitchen</div>
-            </div>
-
-            {/* Card 5: GST / Tax Collected */}
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '16px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748B', letterSpacing: '0.4px', textTransform: 'uppercase' }}>GST / Tax Collected</span>
-                <div style={{ width: '24px', height: '24px', borderRadius: '6px', backgroundColor: '#FEE2E2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Receipt size={14} color="#DC2626" />
-                </div>
-              </div>
-              <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0F172A', letterSpacing: '-0.5px' }}>{formatINR(reportData.totalTax)}</div>
-              <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '4px' }}>From completed paid orders</div>
-            </div>
-          </div>
-
-          {/* 4. SEGMENTED TAB BAR (Matches CafeReports sections) */}
-          <div className="owner-tab-bar" style={{ flexWrap: 'wrap', gap: '8px' }}>
+          {/* 1. SEGMENTED TAB BAR AT TOP */}
+          <div className="owner-tab-bar" style={{ flexWrap: 'nowrap', gap: '4px', marginBottom: '20px' }}>
             <button
               className={`owner-tab-item ${activeTab === 'overview' ? 'active' : ''}`}
               onClick={() => setActiveTab('overview')}
             >
               <BarChart3 size={15} />
-              <span>Overview</span>
+              <span>{tr('Overview')}</span>
             </button>
 
             <button
@@ -1242,7 +987,7 @@ export const OwnerReportsModule: React.FC = () => {
               onClick={() => setActiveTab('expenses')}
             >
               <Receipt size={15} />
-              <span>Expenses</span>
+              <span>{tr('Expenses')}</span>
             </button>
 
             <button
@@ -1250,7 +995,7 @@ export const OwnerReportsModule: React.FC = () => {
               onClick={() => setActiveTab('sales')}
             >
               <TrendingUp size={15} />
-              <span>Order Channels &amp; Sales</span>
+              <span>{tr('Order Channels & Sales')}</span>
             </button>
 
             <button
@@ -1258,7 +1003,7 @@ export const OwnerReportsModule: React.FC = () => {
               onClick={() => setActiveTab('payments')}
             >
               <CreditCard size={15} />
-              <span>Payment Modes</span>
+              <span>{tr('Payment Modes')}</span>
             </button>
 
             <button
@@ -1266,7 +1011,7 @@ export const OwnerReportsModule: React.FC = () => {
               onClick={() => setActiveTab('items')}
             >
               <Coffee size={15} />
-              <span>Star Menu Items</span>
+              <span>{tr('Star Menu Items')}</span>
             </button>
 
             <button
@@ -1274,7 +1019,7 @@ export const OwnerReportsModule: React.FC = () => {
               onClick={() => setActiveTab('branches')}
             >
               <Building2 size={15} />
-              <span>Branch Comparison</span>
+              <span>{tr('Branch Comparison')}</span>
             </button>
 
             <button
@@ -1290,44 +1035,64 @@ export const OwnerReportsModule: React.FC = () => {
           {activeTab === 'overview' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               
-              {/* Financial Health & Net Operating Surplus Row */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
-                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '16px 20px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#64748B', letterSpacing: '0.4px', textTransform: 'uppercase' }}>Gross Turnover</span>
-                    <div style={{ fontSize: '1.40rem', fontWeight: 800, color: '#0F172A', marginTop: '4px' }}>{formatINR(reportData.totalGrossSales)}</div>
-                    <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '2px' }}>{reportData.totalOrders.toLocaleString('en-IN')} total orders billed</div>
+              {/* TOP KPI CARDS IN 1 FULL-WIDTH ROW INSIDE OVERVIEW */}
+              <div className="owner-kpi-5-grid" style={{ marginBottom: 0 }}>
+                {/* Card 1: Total Net Revenue */}
+                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '18px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <span style={{ fontSize: '0.80rem', fontWeight: 800, color: '#475569', letterSpacing: '0.4px', textTransform: 'uppercase' }}>{tr('Total Net Revenue')}</span>
+                    <span style={{ backgroundColor: '#ECFDF5', color: '#059669', padding: '2px 8px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 800 }}>↗</span>
                   </div>
-                  <div style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: '#EFF6FF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <TrendingUp size={20} color="#2563EB" />
-                  </div>
+                  <div style={{ fontSize: '1.55rem', fontWeight: 850, color: '#0F172A', letterSpacing: '-0.5px' }}>{formatINR(reportData.totalGrossSales)}</div>
+                  <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '4px' }}>From completed bills &amp; orders</div>
                 </div>
 
-                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '16px 20px', border: '1px solid #FEE2E2', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#DC2626', letterSpacing: '0.4px', textTransform: 'uppercase' }}>Operating Expenses</span>
-                    <div style={{ fontSize: '1.40rem', fontWeight: 800, color: '#DC2626', marginTop: '4px' }}>{formatINR(reportData.totalOperatingExpenses)}</div>
-                    <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '2px' }}>Salaries, rent, utilities &amp; supplies</div>
-                  </div>
-                  <div style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: '#FEF2F2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Receipt size={20} color="#DC2626" />
-                  </div>
-                </div>
-
-                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '16px 20px', border: '1px solid #D1FAE5', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#059669', letterSpacing: '0.4px', textTransform: 'uppercase' }}>Net Operating Surplus</span>
-                      <span style={{ backgroundColor: '#ECFDF5', color: '#059669', padding: '1px 6px', borderRadius: '6px', fontSize: '0.68rem', fontWeight: 800 }}>
-                        {Math.round((reportData.netOperatingSurplus / (reportData.totalGrossSales || 1)) * 100)}% Margin
-                      </span>
+                {/* Card 2: Total Orders / Bills */}
+                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '18px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <span style={{ fontSize: '0.80rem', fontWeight: 800, color: '#475569', letterSpacing: '0.4px', textTransform: 'uppercase' }}>{tr('Total Orders / Bills')}</span>
+                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', backgroundColor: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <ShoppingBag size={15} color="#D97706" />
                     </div>
-                    <div style={{ fontSize: '1.40rem', fontWeight: 800, color: '#059669', marginTop: '4px' }}>{formatINR(reportData.netOperatingSurplus)}</div>
-                    <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '2px' }}>Gross Revenue &minus; Total Expenses</div>
                   </div>
-                  <div style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: '#ECFDF5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <DollarSign size={20} color="#059669" />
+                  <div style={{ fontSize: '1.55rem', fontWeight: 850, color: '#0F172A', letterSpacing: '-0.5px' }}>{reportData.totalOrders.toLocaleString('en-IN')}</div>
+                  <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '4px' }}>Settled across all channels</div>
+                </div>
+
+                {/* Card 3: Average Order Value */}
+                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '18px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <span style={{ fontSize: '0.80rem', fontWeight: 800, color: '#475569', letterSpacing: '0.4px', textTransform: 'uppercase' }}>{tr('Average Ticket Size')}</span>
+                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', backgroundColor: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <ReceiptIndianRupee size={15} color="#B45309" />
+                    </div>
                   </div>
+                  <div style={{ fontSize: '1.55rem', fontWeight: 850, color: '#0F172A', letterSpacing: '-0.5px' }}>{formatINR(reportData.avgOrderValue)}</div>
+                  <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '4px' }}>Revenue per completed order</div>
+                </div>
+
+                {/* Card 4: Total Items Dispensed */}
+                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '18px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <span style={{ fontSize: '0.80rem', fontWeight: 800, color: '#475569', letterSpacing: '0.4px', textTransform: 'uppercase' }}>{tr('Total Items Dispensed')}</span>
+                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', backgroundColor: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Coffee size={15} color="#92400E" />
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '1.55rem', fontWeight: 850, color: '#0F172A', letterSpacing: '-0.5px' }}>{(reportData.totalItemsDispensed || reportData.totalOrders).toLocaleString('en-IN')}</div>
+                  <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '4px' }}>Portions dispensed from kitchen</div>
+                </div>
+
+                {/* Card 5: GST / Tax Collected */}
+                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '18px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <span style={{ fontSize: '0.80rem', fontWeight: 800, color: '#475569', letterSpacing: '0.4px', textTransform: 'uppercase' }}>{tr('GST / Tax Collected')}</span>
+                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', backgroundColor: '#FEE2E2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Receipt size={15} color="#DC2626" />
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '1.55rem', fontWeight: 850, color: '#0F172A', letterSpacing: '-0.5px' }}>{formatINR(reportData.totalTax)}</div>
+                  <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '4px' }}>From completed paid orders</div>
                 </div>
               </div>
 
@@ -1655,18 +1420,18 @@ export const OwnerReportsModule: React.FC = () => {
                   backgroundColor: '#F8FAFC',
                   border: '1px solid #E2E8F0',
                   borderRadius: '10px',
-                  padding: '14px 16px',
+                  padding: '16px 20px',
                   margin: '16px 20px',
                 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                    <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                       Branch-wise Operating Expense Breakdown ({branches.length} Outlets)
                     </span>
-                    <span style={{ fontSize: '0.74rem', color: '#64748B' }}>
-                      Chain Total: <strong style={{ color: '#DC2626' }}>{formatINR(reportData.totalOperatingExpenses)}</strong>
+                    <span style={{ fontSize: '0.84rem', color: '#64748B' }}>
+                      Chain Total: <strong style={{ color: '#DC2626', fontSize: '0.96rem' }}>{formatINR(reportData.totalOperatingExpenses)}</strong>
                     </span>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
                     {branchExpenseBreakdown.map((b) => (
                       <div
                         key={b.branchId}
@@ -1674,17 +1439,17 @@ export const OwnerReportsModule: React.FC = () => {
                           backgroundColor: '#FFFFFF',
                           border: '1px solid #E2E8F0',
                           borderRadius: '8px',
-                          padding: '10px 14px',
+                          padding: '12px 16px',
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center'
                         }}
                       >
                         <div>
-                          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#1E293B' }}>{b.branchName}</div>
-                          <div style={{ fontSize: '0.70rem', color: '#64748B' }}>{b.city} &bull; {b.count} voucher{b.count === 1 ? '' : 's'}</div>
+                          <div style={{ fontSize: '0.94rem', fontWeight: 750, color: '#0F172A' }}>{b.branchName}</div>
+                          <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '2px' }}>{b.city} &bull; {b.count} voucher{b.count === 1 ? '' : 's'}</div>
                         </div>
-                        <div style={{ fontSize: '0.92rem', fontWeight: 800, color: b.total > 0 ? '#DC2626' : '#64748B' }}>
+                        <div style={{ fontSize: '1.05rem', fontWeight: 800, color: b.total > 0 ? '#DC2626' : '#64748B' }}>
                           {formatINR(b.total)}
                         </div>
                       </div>
@@ -1697,14 +1462,14 @@ export const OwnerReportsModule: React.FC = () => {
                 <table className="owner-table" style={{ width: '100%' }}>
                   <thead>
                     <tr>
-                      <th>Voucher ID</th>
-                      <th>Outlet Branch</th>
-                      <th>Date</th>
-                      <th>Category</th>
-                      <th>Expense Description</th>
-                      <th>Vendor / Payee</th>
-                      <th>Mode</th>
-                      <th style={{ textAlign: 'right' }}>Amount (₹)</th>
+                      <th style={{ fontSize: '0.86rem' }}>Voucher ID</th>
+                      <th style={{ fontSize: '0.86rem' }}>Outlet Branch</th>
+                      <th style={{ fontSize: '0.86rem' }}>Date</th>
+                      <th style={{ fontSize: '0.86rem' }}>Category</th>
+                      <th style={{ fontSize: '0.86rem' }}>Expense Description</th>
+                      <th style={{ fontSize: '0.86rem' }}>Vendor / Payee</th>
+                      <th style={{ fontSize: '0.86rem' }}>Mode</th>
+                      <th style={{ textAlign: 'right', fontSize: '0.86rem' }}>Amount (₹)</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1713,12 +1478,12 @@ export const OwnerReportsModule: React.FC = () => {
                         <td colSpan={8} style={{ textAlign: 'center', padding: '36px 20px', color: '#64748B' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                             <Receipt size={32} style={{ color: '#94A3B8' }} />
-                            <span style={{ fontWeight: 600, fontSize: '0.90rem', color: '#334155' }}>
+                            <span style={{ fontWeight: 650, fontSize: '0.96rem', color: '#334155' }}>
                               {selectedBranch === 'ALL'
                                 ? 'No operating expense vouchers recorded across any branch for this timeframe.'
                                 : `No operating expense vouchers recorded for ${currentBranchName} for this timeframe.`}
                             </span>
-                            <span style={{ fontSize: '0.76rem', color: '#94A3B8' }}>
+                            <span style={{ fontSize: '0.82rem', color: '#94A3B8' }}>
                               Operational expense vouchers recorded from branch billing/POS terminals will automatically appear here.
                             </span>
                           </div>
@@ -1727,27 +1492,27 @@ export const OwnerReportsModule: React.FC = () => {
                     ) : (
                       reportData.expensesList.map((exp, idx) => (
                         <tr key={exp.id} style={{ background: idx % 2 === 0 ? '#FFFFFF' : '#FAFBFD' }}>
-                          <td style={{ fontWeight: 700, color: '#334155' }}>{exp.id}</td>
+                          <td style={{ fontWeight: 700, color: '#334155', fontSize: '0.94rem' }}>{exp.id}</td>
                           <td style={{ fontWeight: 600, color: '#0F172A' }}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#F1F5F9', padding: '2px 8px', borderRadius: '6px', fontSize: '0.76rem' }}>
-                              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#6366F1' }} />
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', backgroundColor: '#F1F5F9', padding: '3px 10px', borderRadius: '6px', fontSize: '0.84rem' }}>
+                              <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#6366F1' }} />
                               {exp.branch}
                             </span>
                           </td>
-                          <td style={{ color: '#64748B' }}>{exp.date}</td>
+                          <td style={{ color: '#475569', fontSize: '0.92rem' }}>{exp.date}</td>
                           <td>
-                            <span style={{ padding: '3px 8px', borderRadius: '6px', fontSize: '0.74rem', fontWeight: 700, background: '#F1F5F9', color: '#475569' }}>
+                            <span style={{ padding: '4px 10px', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 700, background: '#F1F5F9', color: '#334155' }}>
                               {exp.cat}
                             </span>
                           </td>
-                          <td style={{ fontWeight: 600, color: '#0F172A' }}>{exp.title}</td>
-                          <td style={{ color: '#64748B' }}>{exp.vendor}</td>
+                          <td style={{ fontWeight: 650, color: '#0F172A', fontSize: '0.96rem' }}>{exp.title}</td>
+                          <td style={{ color: '#475569', fontSize: '0.92rem' }}>{exp.vendor}</td>
                           <td>
-                            <span style={{ padding: '3px 8px', borderRadius: '6px', fontSize: '0.74rem', fontWeight: 600, background: exp.mode === 'UPI' ? '#EFF6FF' : exp.mode === 'Cash' ? '#ECFDF5' : '#F5F3FF', color: exp.mode === 'UPI' ? '#2563EB' : exp.mode === 'Cash' ? '#059669' : '#7C3AED' }}>
+                            <span style={{ padding: '4px 10px', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 700, background: exp.mode === 'UPI' ? '#EFF6FF' : exp.mode === 'Cash' ? '#ECFDF5' : '#F5F3FF', color: exp.mode === 'UPI' ? '#2563EB' : exp.mode === 'Cash' ? '#059669' : '#7C3AED' }}>
                               {exp.mode}
                             </span>
                           </td>
-                          <td style={{ textAlign: 'right', fontWeight: 700, color: '#DC2626' }}>
+                          <td style={{ textAlign: 'right', fontWeight: 800, color: '#DC2626', fontSize: '1.05rem' }}>
                             {formatINR(exp.amt)}
                           </td>
                         </tr>
@@ -1792,18 +1557,18 @@ export const OwnerReportsModule: React.FC = () => {
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: ch.color }} />
-                          <strong style={{ fontSize: '0.92rem', color: '#0F172A' }}>{ch.channel}</strong>
+                          <strong style={{ fontSize: '0.98rem', color: '#0F172A' }}>{ch.channel}</strong>
                         </div>
-                        <span style={{ fontSize: '0.86rem', fontWeight: 800, color: ch.color }}>{ch.share}%</span>
+                        <span style={{ fontSize: '0.92rem', fontWeight: 800, color: ch.color }}>{ch.share}%</span>
                       </div>
 
                       <div style={{ width: '100%', height: '8px', borderRadius: '4px', backgroundColor: '#E2E8F0', overflow: 'hidden', margin: '10px 0 8px 0' }}>
                         <div style={{ width: `${ch.share}%`, height: '100%', backgroundColor: ch.color, borderRadius: '4px' }} />
                       </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.80rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.86rem' }}>
                         <span style={{ color: '#64748B' }}>{ch.orders.toLocaleString('en-IN')} settled bills</span>
-                        <strong style={{ color: '#0F172A', fontSize: '0.98rem' }}>{formatINR(ch.amount)}</strong>
+                        <strong style={{ color: '#0F172A', fontSize: '1.05rem' }}>{formatINR(ch.amount)}</strong>
                       </div>
                     </div>
                   ))}
@@ -1817,44 +1582,44 @@ export const OwnerReportsModule: React.FC = () => {
                 <div className="owner-panel" style={{ margin: 0, padding: '22px' }}>
                   <div className="owner-panel-header" style={{ padding: 0, border: 'none', marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
-                      <h3 className="owner-panel-title" style={{ fontSize: '1rem', fontWeight: 800 }}>Consolidated Revenue Register</h3>
-                      <p style={{ fontSize: '0.76rem', color: '#64748B', margin: '2px 0 0 0' }}>Sales turnover, discounts &amp; tax reconciliation</p>
+                      <h3 className="owner-panel-title" style={{ fontSize: '1.10rem', fontWeight: 800 }}>Consolidated Revenue Register</h3>
+                      <p style={{ fontSize: '0.82rem', color: '#64748B', margin: '2px 0 0 0' }}>Sales turnover, discounts &amp; tax reconciliation</p>
                     </div>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#64748B' }}>INR (₹)</span>
+                    <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#64748B' }}>INR (₹)</span>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: '8px', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }}>
-                      <span style={{ fontWeight: 600, color: '#334155', fontSize: '0.86rem' }}>Gross Sales Turnover</span>
-                      <strong style={{ fontSize: '1.02rem', color: '#0F172A' }}>{formatINR(reportData.totalGrossSales)}</strong>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', borderRadius: '8px', backgroundColor: '#FFFFFF', border: '1px solid #E2E8F0' }}>
+                      <span style={{ fontWeight: 650, color: '#334155', fontSize: '0.94rem' }}>Gross Sales Turnover</span>
+                      <strong style={{ fontSize: '1.10rem', color: '#0F172A' }}>{formatINR(reportData.totalGrossSales)}</strong>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px' }}>
-                      <span style={{ color: '#64748B', fontSize: '0.84rem' }}>Less: Promo Discounts &amp; Coupons</span>
-                      <strong style={{ color: '#DC2626', fontSize: '0.90rem' }}>&minus; {formatINR(reportData.totalDiscounts)}</strong>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px' }}>
+                      <span style={{ color: '#64748B', fontSize: '0.90rem' }}>Less: Promo Discounts &amp; Coupons</span>
+                      <strong style={{ color: '#DC2626', fontSize: '0.98rem' }}>&minus; {formatINR(reportData.totalDiscounts)}</strong>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: '8px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0' }}>
-                      <span style={{ fontWeight: 700, color: '#0F172A', fontSize: '0.88rem' }}>Net Taxable Turnover</span>
-                      <strong style={{ fontSize: '1.05rem', color: '#0F172A' }}>{formatINR(reportData.taxableTurnover)}</strong>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', borderRadius: '8px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+                      <span style={{ fontWeight: 750, color: '#0F172A', fontSize: '0.95rem' }}>Net Taxable Turnover</span>
+                      <strong style={{ fontSize: '1.12rem', color: '#0F172A' }}>{formatINR(reportData.taxableTurnover)}</strong>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 12px' }}>
-                      <span style={{ color: '#475569', fontSize: '0.82rem' }}>Central GST (CGST @ 2.5%)</span>
-                      <strong style={{ color: '#2563EB', fontSize: '0.86rem' }}>+ {formatINR(reportData.cgst)}</strong>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 14px' }}>
+                      <span style={{ color: '#475569', fontSize: '0.88rem' }}>Central GST (CGST @ 2.5%)</span>
+                      <strong style={{ color: '#2563EB', fontSize: '0.94rem' }}>+ {formatINR(reportData.cgst)}</strong>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 12px' }}>
-                      <span style={{ color: '#475569', fontSize: '0.82rem' }}>State GST (SGST @ 2.5%)</span>
-                      <strong style={{ color: '#7C3AED', fontSize: '0.86rem' }}>+ {formatINR(reportData.sgst)}</strong>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 14px' }}>
+                      <span style={{ color: '#475569', fontSize: '0.88rem' }}>State GST (SGST @ 2.5%)</span>
+                      <strong style={{ color: '#7C3AED', fontSize: '0.94rem' }}>+ {formatINR(reportData.sgst)}</strong>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', borderRadius: '8px', backgroundColor: '#EFF6FF', border: '1.5px solid #BFDBFE', marginTop: '4px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', borderRadius: '8px', backgroundColor: '#EFF6FF', border: '1.5px solid #BFDBFE', marginTop: '4px' }}>
                       <div>
-                        <div style={{ fontWeight: 800, color: '#1E3A8A', fontSize: '0.92rem' }}>Net Total Billed to Customers</div>
-                        <div style={{ fontSize: '0.70rem', color: '#3B82F6' }}>Gross revenue inclusive of 5% GST</div>
+                        <div style={{ fontWeight: 800, color: '#1E3A8A', fontSize: '1rem' }}>Net Total Billed to Customers</div>
+                        <div style={{ fontSize: '0.78rem', color: '#3B82F6', marginTop: '2px' }}>Gross revenue inclusive of 5% GST</div>
                       </div>
-                      <strong style={{ fontSize: '1.20rem', color: '#1E3A8A', fontWeight: 900 }}>{formatINR(reportData.netRevenue)}</strong>
+                      <strong style={{ fontSize: '1.25rem', color: '#1E3A8A', fontWeight: 900 }}>{formatINR(reportData.netRevenue)}</strong>
                     </div>
                   </div>
                 </div>
@@ -1862,29 +1627,29 @@ export const OwnerReportsModule: React.FC = () => {
                 {/* Panel B: Sales Velocity & Average Ticket Size */}
                 <div className="owner-panel" style={{ padding: '22px', margin: 0 }}>
                   <div className="owner-panel-header" style={{ padding: 0, border: 'none', marginBottom: '16px' }}>
-                    <h3 className="owner-panel-title" style={{ fontSize: '1rem', fontWeight: 800 }}>Sales Velocity &amp; Average Ticket Size</h3>
-                    <p style={{ fontSize: '0.76rem', color: '#64748B', margin: '2px 0 0 0' }}>Order frequency and counter billing volume</p>
+                    <h3 className="owner-panel-title" style={{ fontSize: '1.10rem', fontWeight: 800 }}>Sales Velocity &amp; Average Ticket Size</h3>
+                    <p style={{ fontSize: '0.82rem', color: '#64748B', margin: '2px 0 0 0' }}>Order frequency and counter billing volume</p>
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '20px' }}>
-                    <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-                      <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>Bills Billed</div>
-                      <div style={{ fontSize: '1.55rem', fontWeight: 800, color: '#0F172A', marginTop: '6px' }}>
+                    <div style={{ background: '#F8FAFC', padding: '18px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
+                      <div style={{ fontSize: '0.80rem', color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>Bills Billed</div>
+                      <div style={{ fontSize: '1.65rem', fontWeight: 850, color: '#0F172A', marginTop: '6px' }}>
                         {reportData.totalOrders.toLocaleString('en-IN')}
                       </div>
-                      <div style={{ fontSize: '0.70rem', color: '#059669', marginTop: '4px', fontWeight: 600 }}>Settled across outlets</div>
+                      <div style={{ fontSize: '0.78rem', color: '#059669', marginTop: '4px', fontWeight: 650 }}>Settled across outlets</div>
                     </div>
 
-                    <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-                      <div style={{ fontSize: '0.74rem', color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>Avg Spend / Bill</div>
-                      <div style={{ fontSize: '1.55rem', fontWeight: 800, color: '#D97706', marginTop: '6px' }}>
+                    <div style={{ background: '#F8FAFC', padding: '18px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
+                      <div style={{ fontSize: '0.80rem', color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>Avg Spend / Bill</div>
+                      <div style={{ fontSize: '1.65rem', fontWeight: 850, color: '#D97706', marginTop: '6px' }}>
                         {formatINR(reportData.avgOrderValue)}
                       </div>
-                      <div style={{ fontSize: '0.70rem', color: '#64748B', marginTop: '4px' }}>Average Order Value (AOV)</div>
+                      <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '4px' }}>Average Order Value (AOV)</div>
                     </div>
                   </div>
 
-                  <div style={{ background: '#FAFBFD', padding: '14px', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.80rem', color: '#475569', lineHeight: '1.55' }}>
+                  <div style={{ background: '#FAFBFD', padding: '16px', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.86rem', color: '#475569', lineHeight: '1.6' }}>
                     <strong style={{ color: '#0F172A' }}>Channel Insight:</strong> Dine-In generates the largest ticket volume ({reportData.channels[0]?.share}%), followed by Takeaway counter pickups ({reportData.channels[1]?.share}%). To see detailed kitchen KOT tickets for an individual branch, switch the <strong>Branch</strong> dropdown at the top.
                   </div>
                 </div>
@@ -1895,33 +1660,33 @@ export const OwnerReportsModule: React.FC = () => {
           {/* TAB 2: PAYMENT MODES */}
           {activeTab === 'payments' && (
             <div className="owner-panel" style={{ margin: 0 }}>
-              <div className="owner-panel-header">
-                <h3 className="owner-panel-title">Consolidated Payment Tender &amp; Reconciliation</h3>
-                <span style={{ fontSize: '0.78rem', color: '#64748B' }}>100% Reconciled</span>
+              <div className="owner-panel-header" style={{ padding: '18px 24px' }}>
+                <h3 className="owner-panel-title" style={{ fontSize: '1.15rem', fontWeight: 800 }}>Consolidated Payment Tender &amp; Reconciliation</h3>
+                <span style={{ fontSize: '0.86rem', color: '#64748B', fontWeight: 600 }}>100% Reconciled</span>
               </div>
 
               <div className="owner-table-wrapper">
                 <table className="owner-table">
                   <thead>
                     <tr>
-                      <th>Payment Channel</th>
-                      <th style={{ textAlign: 'right' }}>Total Volume (₹)</th>
-                      <th style={{ textAlign: 'right' }}>Transaction Count</th>
-                      <th style={{ textAlign: 'right' }}>Share of Revenue</th>
+                      <th style={{ fontSize: '0.86rem' }}>Payment Channel</th>
+                      <th style={{ textAlign: 'right', fontSize: '0.86rem' }}>Total Volume (₹)</th>
+                      <th style={{ textAlign: 'right', fontSize: '0.86rem' }}>Transaction Count</th>
+                      <th style={{ textAlign: 'right', fontSize: '0.86rem' }}>Share of Revenue</th>
                     </tr>
                   </thead>
                   <tbody>
                     {reportData.payments.map((p, idx) => (
                       <tr key={idx}>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: p.color }} />
-                            <strong>{p.mode}</strong>
+                        <td style={{ fontSize: '0.96rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <span style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: p.color, flexShrink: 0 }} />
+                            <strong style={{ fontSize: '0.98rem' }}>{p.mode}</strong>
                           </div>
                         </td>
-                        <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatINR(p.amount)}</td>
-                        <td style={{ textAlign: 'right' }}>{p.count.toLocaleString('en-IN')}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 700, color: p.color }}>{p.share}%</td>
+                        <td style={{ textAlign: 'right', fontWeight: 750, fontSize: '1.02rem', color: '#0F172A' }}>{formatINR(p.amount)}</td>
+                        <td style={{ textAlign: 'right', fontSize: '0.96rem', fontWeight: 600 }}>{p.count.toLocaleString('en-IN')}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 750, color: p.color, fontSize: '1.02rem' }}>{p.share}%</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1933,36 +1698,36 @@ export const OwnerReportsModule: React.FC = () => {
           {/* TAB 3: STAR MENU ITEMS */}
           {activeTab === 'items' && (
             <div className="owner-panel" style={{ margin: 0 }}>
-              <div className="owner-panel-header">
-                <h3 className="owner-panel-title">Top-Selling Star Items Across Chain</h3>
-                <span style={{ fontSize: '0.78rem', color: '#64748B' }}>Ranked by Revenue</span>
+              <div className="owner-panel-header" style={{ padding: '18px 24px' }}>
+                <h3 className="owner-panel-title" style={{ fontSize: '1.15rem', fontWeight: 800 }}>Top-Selling Star Items Across Chain</h3>
+                <span style={{ fontSize: '0.86rem', color: '#64748B', fontWeight: 600 }}>Ranked by Revenue</span>
               </div>
 
               <div className="owner-table-wrapper">
                 <table className="owner-table">
                   <thead>
                     <tr>
-                      <th>Rank</th>
-                      <th>Menu Item Name</th>
-                      <th>Category</th>
-                      <th style={{ textAlign: 'right' }}>Units Sold</th>
-                      <th style={{ textAlign: 'right' }}>Unit Price</th>
-                      <th style={{ textAlign: 'right' }}>Total Turnover (₹)</th>
+                      <th style={{ fontSize: '0.86rem' }}>Rank</th>
+                      <th style={{ fontSize: '0.86rem' }}>Menu Item Name</th>
+                      <th style={{ fontSize: '0.86rem' }}>Category</th>
+                      <th style={{ textAlign: 'right', fontSize: '0.86rem' }}>Units Sold</th>
+                      <th style={{ textAlign: 'right', fontSize: '0.86rem' }}>Unit Price</th>
+                      <th style={{ textAlign: 'right', fontSize: '0.86rem' }}>Total Turnover (₹)</th>
                     </tr>
                   </thead>
                   <tbody>
                     {reportData.starItems.map((it, idx) => (
                       <tr key={idx}>
-                        <td style={{ fontWeight: 700, color: '#94A3B8' }}>#{idx + 1}</td>
-                        <td style={{ fontWeight: 700, color: '#0F172A' }}>{it.name}</td>
+                        <td style={{ fontWeight: 800, color: '#94A3B8', fontSize: '0.94rem' }}>#{idx + 1}</td>
+                        <td style={{ fontWeight: 750, color: '#0F172A', fontSize: '0.98rem' }}>{it.name}</td>
                         <td>
-                          <span style={{ background: '#F1F5F9', padding: '3px 8px', borderRadius: '6px', fontSize: '0.74rem', fontWeight: 600 }}>
+                          <span style={{ background: '#F1F5F9', padding: '4px 10px', borderRadius: '6px', fontSize: '0.84rem', fontWeight: 650, color: '#334155' }}>
                             {it.category}
                           </span>
                         </td>
-                        <td style={{ textAlign: 'right', fontWeight: 600 }}>{it.units} units</td>
-                        <td style={{ textAlign: 'right' }}>{formatINR(it.price)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 800, color: '#0F172A' }}>
+                        <td style={{ textAlign: 'right', fontWeight: 650, fontSize: '0.96rem' }}>{it.units} units</td>
+                        <td style={{ textAlign: 'right', fontSize: '0.96rem', color: '#475569' }}>{formatINR(it.price)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 800, color: '#0F172A', fontSize: '1.05rem' }}>
                           {formatINR(it.revenue)}
                         </td>
                       </tr>
@@ -1976,45 +1741,75 @@ export const OwnerReportsModule: React.FC = () => {
           {/* TAB 4: BRANCH COMPARISON */}
           {activeTab === 'branches' && (
             <div className="owner-panel" style={{ margin: 0 }}>
-              <div className="owner-panel-header">
-                <h3 className="owner-panel-title">Cross-Branch Comparative Velocity</h3>
-                <span style={{ fontSize: '0.78rem', color: '#64748B' }}>Active Cafe Outlets ({branches.length})</span>
+              <div className="owner-panel-header" style={{ padding: '18px 24px' }}>
+                <h3 className="owner-panel-title" style={{ fontSize: '1.15rem', fontWeight: 800 }}>Cross-Branch Comparative Velocity</h3>
+                <span style={{ fontSize: '0.86rem', color: '#64748B', fontWeight: 600 }}>Active Cafe Outlets ({branches.length})</span>
               </div>
 
               <div className="owner-table-wrapper">
                 <table className="owner-table">
                   <thead>
                     <tr>
-                      <th>Rank</th>
-                      <th>Branch Identifier</th>
-                      <th>Location</th>
-                      <th style={{ textAlign: 'right' }}>Completed Bills</th>
-                      <th style={{ textAlign: 'right' }}>Gross Sales (₹)</th>
-                      <th style={{ textAlign: 'right' }}>Average Spend (AOV)</th>
-                      <th style={{ textAlign: 'right' }}>Chain Share (%)</th>
-                      <th style={{ textAlign: 'center' }}>Action</th>
+                      <th style={{ fontSize: '0.86rem' }}>Rank</th>
+                      <th style={{ fontSize: '0.86rem' }}>Branch Identifier</th>
+                      <th style={{ fontSize: '0.86rem' }}>Location</th>
+                      <th style={{ textAlign: 'right', fontSize: '0.86rem' }}>Completed Bills</th>
+                      <th style={{ textAlign: 'right', fontSize: '0.86rem' }}>Gross Sales (₹)</th>
+                      <th style={{ textAlign: 'right', fontSize: '0.86rem' }}>Average Spend (AOV)</th>
+                      <th style={{ textAlign: 'right', fontSize: '0.86rem' }}>Chain Share (%)</th>
+                      <th style={{ textAlign: 'center', fontSize: '0.86rem' }}>Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {reportData.branchComparison.map((b, idx) => (
                       <tr key={b.id}>
-                        <td style={{ fontWeight: 700, color: '#94A3B8' }}>#{idx + 1}</td>
+                        <td style={{ fontWeight: 800, color: '#94A3B8', fontSize: '0.94rem' }}>#{idx + 1}</td>
                         <td>
-                          <div style={{ fontWeight: 700, color: '#0F172A' }}>{b.name}</div>
-                          <div style={{ fontSize: '0.74rem', color: '#64748B' }}>{b.code}</div>
+                          <div style={{ fontWeight: 750, color: '#0F172A', fontSize: '1rem' }}>{b.name}</div>
+                          <div style={{ fontSize: '0.82rem', color: '#64748B', marginTop: '2px' }}>{b.code}</div>
                         </td>
-                        <td>{b.city}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 600 }}>{b.orders}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 800, color: '#0F172A' }}>{formatINR(b.sales)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatINR(b.aov)}</td>
-                        <td style={{ textAlign: 'right', fontWeight: 800, color: '#D97706' }}>{b.share}%</td>
+                        <td style={{ fontSize: '0.95rem', color: '#334155' }}>{b.city}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 650, fontSize: '0.96rem' }}>{b.orders}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 800, color: '#0F172A', fontSize: '1.05rem' }}>{formatINR(b.sales)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 650, fontSize: '0.96rem' }}>{formatINR(b.aov)}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 800, color: '#D97706', fontSize: '1.05rem' }}>{b.share}%</td>
                         <td style={{ textAlign: 'center' }}>
                           <button
+                            type="button"
                             onClick={() => setSelectedBranch(String(b.id))}
-                            className="btn-owner-secondary"
-                            style={{ fontSize: '0.74rem', padding: '4px 8px' }}
+                            className="btn-owner-icon"
+                            title={`View Detailed Report - ${b.name}`}
+                            aria-label={`View Detailed Report - ${b.name}`}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              width: '36px',
+                              height: '36px',
+                              borderRadius: '8px',
+                              border: '1px solid #CBD5E1',
+                              backgroundColor: '#FFFFFF',
+                              color: '#475569',
+                              cursor: 'pointer',
+                              transition: 'all 0.15s ease',
+                              boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.backgroundColor = '#FDF8F4';
+                              e.currentTarget.style.borderColor = '#B86F43';
+                              e.currentTarget.style.color = '#B86F43';
+                              e.currentTarget.style.transform = 'translateY(-1px)';
+                              e.currentTarget.style.boxShadow = '0 2px 6px rgba(184, 111, 67, 0.15)';
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.backgroundColor = '#FFFFFF';
+                              e.currentTarget.style.borderColor = '#CBD5E1';
+                              e.currentTarget.style.color = '#475569';
+                              e.currentTarget.style.transform = 'translateY(0)';
+                              e.currentTarget.style.boxShadow = '0 1px 2px rgba(0,0,0,0.03)';
+                            }}
                           >
-                            Detailed Report →
+                            <Eye size={18} />
                           </button>
                         </td>
                       </tr>
@@ -2028,43 +1823,43 @@ export const OwnerReportsModule: React.FC = () => {
           {/* TAB 5: GST REGISTER */}
           {activeTab === 'gst' && (
             <div className="owner-panel" style={{ margin: 0 }}>
-              <div className="owner-panel-header">
-                <h3 className="owner-panel-title">Consolidated GST &amp; Tax Liability Register</h3>
-                <span style={{ fontSize: '0.78rem', color: '#64748B' }}>SAC: 996331 (Restaurant Services)</span>
+              <div className="owner-panel-header" style={{ padding: '18px 24px' }}>
+                <h3 className="owner-panel-title" style={{ fontSize: '1.15rem', fontWeight: 800 }}>Consolidated GST &amp; Tax Liability Register</h3>
+                <span style={{ fontSize: '0.86rem', color: '#64748B', fontWeight: 600 }}>SAC: 996331 (Restaurant Services)</span>
               </div>
 
               <div className="owner-table-wrapper">
                 <table className="owner-table">
                   <thead>
                     <tr>
-                      <th>Tax Component</th>
-                      <th>Applicable Rate</th>
-                      <th style={{ textAlign: 'right' }}>Taxable Base Turnover</th>
-                      <th style={{ textAlign: 'right' }}>Tax Liability (INR)</th>
+                      <th style={{ fontSize: '0.86rem' }}>Tax Component</th>
+                      <th style={{ fontSize: '0.86rem' }}>Applicable Rate</th>
+                      <th style={{ textAlign: 'right', fontSize: '0.86rem' }}>Taxable Base Turnover</th>
+                      <th style={{ textAlign: 'right', fontSize: '0.86rem' }}>Tax Liability (INR)</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td style={{ fontWeight: 700 }}>Central GST (CGST)</td>
-                      <td>2.50%</td>
-                      <td style={{ textAlign: 'right' }}>{formatINR(reportData.taxableTurnover)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: '#2563EB' }}>
+                      <td style={{ fontWeight: 750, fontSize: '0.98rem' }}>Central GST (CGST)</td>
+                      <td style={{ fontSize: '0.95rem' }}>2.50%</td>
+                      <td style={{ textAlign: 'right', fontSize: '0.98rem' }}>{formatINR(reportData.taxableTurnover)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 750, color: '#2563EB', fontSize: '1.05rem' }}>
                         {formatINR(reportData.cgst)}
                       </td>
                     </tr>
                     <tr>
-                      <td style={{ fontWeight: 700 }}>State GST (SGST)</td>
-                      <td>2.50%</td>
-                      <td style={{ textAlign: 'right' }}>{formatINR(reportData.taxableTurnover)}</td>
-                      <td style={{ textAlign: 'right', fontWeight: 700, color: '#7C3AED' }}>
+                      <td style={{ fontWeight: 750, fontSize: '0.98rem' }}>State GST (SGST)</td>
+                      <td style={{ fontSize: '0.95rem' }}>2.50%</td>
+                      <td style={{ textAlign: 'right', fontSize: '0.98rem' }}>{formatINR(reportData.taxableTurnover)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 750, color: '#7C3AED', fontSize: '1.05rem' }}>
                         {formatINR(reportData.sgst)}
                       </td>
                     </tr>
                     <tr style={{ background: '#F8FAFC', fontWeight: 800 }}>
-                      <td style={{ color: '#0F172A' }}>Total Tax Liability (CGST + SGST)</td>
-                      <td>5.00% Combined</td>
-                      <td style={{ textAlign: 'right' }}>{formatINR(reportData.taxableTurnover)}</td>
-                      <td style={{ textAlign: 'right', color: '#059669', fontSize: '1.05rem' }}>
+                      <td style={{ color: '#0F172A', fontSize: '1rem' }}>Total Tax Liability (CGST + SGST)</td>
+                      <td style={{ fontSize: '0.95rem' }}>5.00% Combined</td>
+                      <td style={{ textAlign: 'right', fontSize: '1.02rem' }}>{formatINR(reportData.taxableTurnover)}</td>
+                      <td style={{ textAlign: 'right', color: '#059669', fontSize: '1.15rem', fontWeight: 850 }}>
                         {formatINR(reportData.totalTax)}
                       </td>
                     </tr>
@@ -2079,40 +1874,6 @@ export const OwnerReportsModule: React.FC = () => {
         /* INDIVIDUAL BRANCH DETAILED REPORT: EXACT MATCH TO CafeReports.tsx        */
         /* ========================================================================= */
         <div style={{ marginTop: '10px' }}>
-          {/* Subheader Banner for Selected Branch */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              background: 'linear-gradient(135deg, rgba(217, 119, 6, 0.08) 0%, rgba(24, 24, 27, 0.03) 100%)',
-              border: '1.5px solid rgba(217, 119, 6, 0.25)',
-              borderRadius: '12px',
-              padding: '12px 18px',
-              marginBottom: '16px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <Building2 size={20} style={{ color: accentColor }} />
-              <div>
-                <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A' }}>
-                  Branch Performance &amp; Sales Audit: {currentBranchName}
-                </div>
-                <div style={{ fontSize: '0.80rem', color: '#64748B' }}>
-                  Live scoped analytics, sales orders, payments, star items and GST register for this outlet
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={() => setSelectedBranch('ALL')}
-              className="btn-owner-secondary"
-              style={{ fontSize: '0.80rem', padding: '6px 14px' }}
-            >
-              ← Back to All Branches Overview
-            </button>
-          </div>
-
           {/* Embedded Full CafeReports Component Scoped to This Branch */}
           <CafeReports
             branchId={Number(selectedBranch)}
@@ -2129,6 +1890,7 @@ export const OwnerReportsModule: React.FC = () => {
                 : 'Custom'
             }
             hideHeaderNavigation={true}
+            readOnly={true}
           />
         </div>
       )}

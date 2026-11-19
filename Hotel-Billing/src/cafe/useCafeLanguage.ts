@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { cafeAppI18n, CafeLanguage, CafeAppDictionary } from './cafeAppI18n';
+import { cafeAppI18n, CafeLanguage, CafeAppDictionary, tr } from './cafeAppI18n';
+import { translateDbText } from './dbTranslate';
 import { GOOGLE_TRANSLATE_EVENT } from '../services/googleTranslateService';
 
 export const CAFE_LANGUAGE_KEY = 'ajalkar_cafe_language';
@@ -70,10 +71,21 @@ export function useCafeLanguage() {
 
   const t: CafeAppDictionary = cafeAppI18n[language] || cafeAppI18n.English;
 
+  const translate = useCallback((text: string | null | undefined, overrideLang?: CafeLanguage): string => {
+    return tr(text, overrideLang || language);
+  }, [language]);
+
+  const tDb = useCallback((text: string | null | undefined, overrideLang?: CafeLanguage): string => {
+    return translateDbText(text, overrideLang || language);
+  }, [language]);
+
   return {
     language,
     setLanguage: changeLanguage,
     changeLanguage,
     t,
+    tr: translate,
+    tText: translate,
+    tDb,
   };
 }

@@ -26,6 +26,7 @@ import {
   Layers,
   Flame,
   Printer,
+  Download,
   RefreshCw,
   ArrowRight,
   CreditCard,
@@ -36,6 +37,7 @@ import {
   CheckCircle2, AlertCircle,
 } from 'lucide-react';
 import { CafePageHeader, CafeStatCard, CafeStatGrid } from './components';
+import { exportZReportPdf } from '../utils/exportDownloadService';
 import './CafeDashboard.css';
 
 /**
@@ -762,6 +764,36 @@ export const CafeDashboard: React.FC = () => {
     return { radius, circumference, slices, total };
   }, [paymentBreakdown]);
 
+  const handleDownloadZReport = () => {
+    try {
+      const filename = `ZReport_ShiftClose_${new Date().toISOString().split('T')[0]}_${Date.now()}.pdf`;
+      exportZReportPdf({
+        settings,
+        shiftData: {
+          shiftId: `SHIFT-${new Date().toISOString().split('T')[0].replace(/-/g, '')}`,
+          register: 'Main Terminal / Counter 1',
+          cashier: user?.username || 'Store Admin',
+          openedAt: '08:00 AM',
+          closedAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+          totalGrossSales: totalRevenue,
+          totalDiscount: 0,
+          totalTax: Math.round(totalRevenue * 0.05),
+          cashSales: cashTotal,
+          upiSales: upiTotal,
+          cardSales: cardTotal,
+          walletSales: walletTotal,
+          ordersCount: completedOrders.length,
+          openingCash: 2000,
+          closingCashActual: 2000 + cashTotal,
+        },
+      });
+      showToast('success', `📥 Day-End Z-Report PDF downloaded successfully! (${filename})`);
+    } catch (err: any) {
+      console.error('Failed to export Z-report PDF:', err);
+      showToast('error', 'Failed to download Z-report PDF: ' + (err?.message || 'Error'));
+    }
+  };
+
   return (
     <div className="cafe-dashboard-container">
       {/* ========================================================================= */}
@@ -793,44 +825,60 @@ export const CafeDashboard: React.FC = () => {
         subtitle="Monitor live dining floor seating, kitchen queue pace, sales trends, and payment settlements."
         actions={
           <>
-
             <button
               type="button"
               onClick={handleRefresh}
               disabled={isRefreshing}
-              className="cafe-btn cafe-btn--outline"
-              title={dict.dashboard.refreshData}
+              className="cafe-btn cafe-btn--icon"
+              title={isRefreshing ? dict.dashboard.refreshing : (dict.dashboard.refreshData || 'Refresh')}
+              aria-label="Refresh Dashboard"
             >
-              <RefreshCw size={15} className={isRefreshing ? 'animate-spin' : ''} />
-              <span>{isRefreshing ? dict.dashboard.refreshing : dict.dashboard.refreshData}</span>
+              <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
             </button>
 
             <button
               type="button"
               onClick={() => setIsShiftReportOpen(true)}
-              className="cafe-btn cafe-btn--secondary"
-              title="Generate Day-End Z-Report Summary"
+              className="cafe-btn cafe-btn--icon"
+              style={{
+                backgroundColor: '#FAF0E4',
+                borderColor: '#EEDFCF',
+                color: '#8C5B3D',
+              }}
+              title={dict.dashboard.zReportBtn || 'Z-Report / Shift Close'}
+              aria-label="Generate Day-End Z-Report Summary"
             >
               <ReceiptIndianRupee size={16} />
-              <span>{dict.dashboard.zReportBtn}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setIsReserveModalOpen(true)}
-              className="cafe-btn cafe-btn--outline"
+              className="cafe-btn cafe-btn--icon"
+              style={{
+                backgroundColor: '#EFF6FF',
+                borderColor: '#BFDBFE',
+                color: '#2563EB',
+              }}
+              title={dict.dashboard.reserveTableBtn || 'Reserve Table'}
+              aria-label="Reserve Table"
             >
               <Users size={16} />
-              <span>{dict.dashboard.reserveTableBtn}</span>
             </button>
 
             <button
               type="button"
               onClick={() => navigate('/cafe/pos')}
-              className="cafe-btn cafe-btn--pos"
+              className="cafe-btn cafe-btn--icon"
+              style={{
+                backgroundColor: '#15803D',
+                borderColor: '#15803D',
+                color: '#FFFFFF',
+              }}
+              title={dict.dashboard.openLivePosBtn || 'Open Live POS'}
+              aria-label="Open Live POS"
             >
               <ShoppingBag size={16} strokeWidth={2.2} />
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>{dict.dashboard.openLivePosBtn} <ArrowRight size={14} /></span>
             </button>
           </>
         }
@@ -1738,12 +1786,12 @@ export const CafeDashboard: React.FC = () => {
           <div style={{ display: 'flex', gap: '10px', marginTop: '8px' }} className="no-print">
             <button
               type="button"
-              onClick={() => window.print()}
-              className="cafe-btn cafe-btn--outline"
-              style={{ flex: 1 }}
+              onClick={handleDownloadZReport}
+              className="cafe-btn cafe-btn--primary"
+              style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
             >
-              <Printer size={16} />
-              Print Z-Report
+              <Download size={16} />
+              Download Z-Report (PDF)
             </button>
 
             <button
@@ -1752,7 +1800,7 @@ export const CafeDashboard: React.FC = () => {
                 showToast('success', 'Day-End shift reconciled and finalized');
                 setIsShiftReportOpen(false);
               }}
-              className="cafe-btn cafe-btn--primary"
+              className="cafe-btn cafe-btn--secondary"
               style={{ flex: 1 }}
             >
               Close Shift

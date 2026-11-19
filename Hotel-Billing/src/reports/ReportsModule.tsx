@@ -11,6 +11,7 @@ import {
 import { MetricCard } from '../common/MetricCard';
 import { Pagination } from '../common/Pagination';
 import { useToast } from '../context/ToastContext';
+import { exportGenericTablePdf, downloadCsvFile } from '../utils/exportDownloadService';
 import {
   TrendingUp,
   Building2,
@@ -18,6 +19,7 @@ import {
   Coffee,
   Users,
   Printer,
+  Download,
   FileSpreadsheet,
   ReceiptIndianRupee,
   PieChart,
@@ -93,9 +95,99 @@ export const ReportsModule: React.FC = () => {
 
   const headerInfo = getHeaderInfo();
 
+  const handleDownloadPDF = () => {
+    try {
+      let headers: string[] = [];
+      let rows: (string | number)[][] = [];
+
+      if (effectiveIndustry === 'HOTEL') {
+        headers = ['Room Category', 'Inventory', 'Occupied', 'Occupancy %', 'Avg Rate (INR)', 'Revenue Generated (INR)'];
+        const list = hotel?.roomTypeBreakdown || [
+          { roomType: 'Executive Suite', totalRooms: 6, occupiedRooms: 5, occupancyRate: 83.3, basePrice: 4500, revenueGenerated: 112500 },
+          { roomType: 'Deluxe King AC', totalRooms: 10, occupiedRooms: 8, occupancyRate: 80.0, basePrice: 2800, revenueGenerated: 112000 },
+          { roomType: 'Standard Double', totalRooms: 8, occupiedRooms: 5, occupancyRate: 62.5, basePrice: 1800, revenueGenerated: 60500 },
+        ];
+        rows = list.map((r) => [r.roomType, `${r.totalRooms} rooms`, `${r.occupiedRooms} occupied`, `${r.occupancyRate}%`, `Rs. ${r.basePrice.toLocaleString()}`, `Rs. ${r.revenueGenerated.toLocaleString()}`]);
+      } else if (effectiveIndustry === 'CAFE') {
+        headers = ['Item Name', 'Category', 'Units Sold', 'Unit Price (INR)', 'Total Revenue (INR)', 'Gross Margin %'];
+        const list = cafe?.topSellingItems || [
+          { itemName: 'Hazelnut Cold Coffee', category: 'Beverages', unitsSold: 182, unitPrice: 180, totalRevenue: 32760, marginPercentage: 68.5 },
+          { itemName: 'Paneer Tikka Grilled Sandwich', category: 'Snacks', unitsSold: 145, unitPrice: 160, totalRevenue: 23200, marginPercentage: 62.0 },
+          { itemName: 'Artisan Cappuccino', category: 'Hot Coffee', unitsSold: 120, unitPrice: 140, totalRevenue: 16800, marginPercentage: 74.0 },
+          { itemName: 'Butter Croissant', category: 'Bakery', unitsSold: 95, unitPrice: 120, totalRevenue: 11400, marginPercentage: 55.0 },
+          { itemName: 'Peri Peri French Fries', category: 'Sides', unitsSold: 88, unitPrice: 110, totalRevenue: 9680, marginPercentage: 70.0 },
+        ];
+        rows = list.map((item) => [item.itemName, item.category, item.unitsSold, `Rs. ${item.unitPrice.toLocaleString()}`, `Rs. ${item.totalRevenue.toLocaleString()}`, `${item.marginPercentage}%`]);
+      } else {
+        headers = ['Plan Name', 'Type', 'Subscribers', 'Price / Month (INR)', 'Total Revenue (INR)', 'Revenue Share %'];
+        const list = mess?.planRevenueBreakdown || [
+          { planName: 'Monthly Executive (Lunch + Dinner)', planType: 'MONTHLY', subscriberCount: 24, monthlyPrice: 3600, totalRevenue: 86400, percentageOfTotal: 60.8 },
+          { planName: 'Student Economy (Lunch Only)', planType: 'MONTHLY', subscriberCount: 16, monthlyPrice: 2200, totalRevenue: 35200, percentageOfTotal: 24.8 },
+          { planName: 'Daily Tiffin Doorstep Plan', planType: 'TIFFIN_ONLY', subscriberCount: 8, monthlyPrice: 2550, totalRevenue: 20400, percentageOfTotal: 14.4 },
+        ];
+        rows = list.map((item) => [item.planName, item.planType, `${item.subscriberCount} members`, `Rs. ${item.monthlyPrice.toLocaleString()}`, `Rs. ${item.totalRevenue.toLocaleString()}`, `${item.percentageOfTotal}%`]);
+      }
+
+      const filename = `${effectiveIndustry}_Performance_Report_${new Date().toISOString().split('T')[0]}_${Date.now()}.pdf`;
+      exportGenericTablePdf({
+        title: headerInfo.title.toUpperCase(),
+        subtitle: `${headerInfo.subtitle} | Date: ${new Date().toLocaleDateString('en-IN')}`,
+        headers,
+        rows,
+        filename,
+      });
+      showToast('success', `📥 ${headerInfo.title} PDF downloaded successfully! (${filename})`);
+    } catch (err: any) {
+      console.error('Failed to export report PDF:', err);
+      showToast('error', 'Failed to download report PDF: ' + (err?.message || 'Error'));
+    }
+  };
+
+  const handleDownloadCSV = () => {
+    try {
+      let headers: string[] = [];
+      let rows: (string | number)[][] = [];
+
+      if (effectiveIndustry === 'HOTEL') {
+        headers = ['Room Category', 'Total Inventory', 'Occupied Rooms', 'Occupancy Rate (%)', 'Base Price (INR)', 'Revenue Generated (INR)'];
+        const list = hotel?.roomTypeBreakdown || [
+          { roomType: 'Executive Suite', totalRooms: 6, occupiedRooms: 5, occupancyRate: 83.3, basePrice: 4500, revenueGenerated: 112500 },
+          { roomType: 'Deluxe King AC', totalRooms: 10, occupiedRooms: 8, occupancyRate: 80.0, basePrice: 2800, revenueGenerated: 112000 },
+          { roomType: 'Standard Double', totalRooms: 8, occupiedRooms: 5, occupancyRate: 62.5, basePrice: 1800, revenueGenerated: 60500 },
+        ];
+        rows = list.map((r) => [r.roomType, r.totalRooms, r.occupiedRooms, r.occupancyRate, r.basePrice, r.revenueGenerated]);
+      } else if (effectiveIndustry === 'CAFE') {
+        headers = ['Item Name', 'Category', 'Units Sold', 'Unit Price (INR)', 'Total Revenue (INR)', 'Gross Margin (%)'];
+        const list = cafe?.topSellingItems || [
+          { itemName: 'Hazelnut Cold Coffee', category: 'Beverages', unitsSold: 182, unitPrice: 180, totalRevenue: 32760, marginPercentage: 68.5 },
+          { itemName: 'Paneer Tikka Grilled Sandwich', category: 'Snacks', unitsSold: 145, unitPrice: 160, totalRevenue: 23200, marginPercentage: 62.0 },
+          { itemName: 'Artisan Cappuccino', category: 'Hot Coffee', unitsSold: 120, unitPrice: 140, totalRevenue: 16800, marginPercentage: 74.0 },
+          { itemName: 'Butter Croissant', category: 'Bakery', unitsSold: 95, unitPrice: 120, totalRevenue: 11400, marginPercentage: 55.0 },
+          { itemName: 'Peri Peri French Fries', category: 'Sides', unitsSold: 88, unitPrice: 110, totalRevenue: 9680, marginPercentage: 70.0 },
+        ];
+        rows = list.map((item) => [item.itemName, item.category, item.unitsSold, item.unitPrice, item.totalRevenue, item.marginPercentage]);
+      } else {
+        headers = ['Plan Name', 'Plan Type', 'Subscriber Count', 'Monthly Price (INR)', 'Total Revenue (INR)', 'Percentage (%)'];
+        const list = mess?.planRevenueBreakdown || [
+          { planName: 'Monthly Executive (Lunch + Dinner)', planType: 'MONTHLY', subscriberCount: 24, monthlyPrice: 3600, totalRevenue: 86400, percentageOfTotal: 60.8 },
+          { planName: 'Student Economy (Lunch Only)', planType: 'MONTHLY', subscriberCount: 16, monthlyPrice: 2200, totalRevenue: 35200, percentageOfTotal: 24.8 },
+          { planName: 'Daily Tiffin Doorstep Plan', planType: 'TIFFIN_ONLY', subscriberCount: 8, monthlyPrice: 2550, totalRevenue: 20400, percentageOfTotal: 14.4 },
+        ];
+        rows = list.map((item) => [item.planName, item.planType, item.subscriberCount, item.monthlyPrice, item.totalRevenue, item.percentageOfTotal]);
+      }
+
+      const filename = `${effectiveIndustry}_Performance_Report_${new Date().toISOString().split('T')[0]}_${Date.now()}.csv`;
+      downloadCsvFile(filename, [headers, ...rows]);
+      showToast('success', `📥 ${headerInfo.title} CSV downloaded successfully! (${filename})`);
+    } catch (err: any) {
+      console.error('Failed to export report CSV:', err);
+      showToast('error', 'Failed to download report CSV: ' + (err?.message || 'Error'));
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
-      {/* Header with Industry Badge & Print Button */}
+      {/* Header with Industry Badge & Action Buttons */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <div
@@ -124,23 +216,45 @@ export const ReportsModule: React.FC = () => {
 
         <div style={{ display: 'flex', gap: '12px' }}>
           <button
-            onClick={() => window.print()}
+            onClick={handleDownloadCSV}
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
               padding: '10px 18px',
               borderRadius: '10px',
-              border: '1px solid #E7E5E4',
-              backgroundColor: '#FFFFFF',
-              color: '#1C1917',
+              border: '1px solid #BBF7D0',
+              backgroundColor: '#F0FDF4',
+              color: '#15803D',
               fontWeight: 600,
               fontSize: '0.88rem',
               cursor: 'pointer',
             }}
+            title="Download CSV / Excel Report"
           >
-            <Printer size={16} />
-            <span>Print Report</span>
+            <FileSpreadsheet size={16} color="#16A34A" />
+            <span>Download Excel</span>
+          </button>
+
+          <button
+            onClick={handleDownloadPDF}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '10px 18px',
+              borderRadius: '10px',
+              border: '1px solid #C18553',
+              backgroundColor: '#C18553',
+              color: '#FFFFFF',
+              fontWeight: 600,
+              fontSize: '0.88rem',
+              cursor: 'pointer',
+            }}
+            title="Download PDF Report"
+          >
+            <Download size={16} />
+            <span>Download PDF</span>
           </button>
         </div>
       </div>

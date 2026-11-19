@@ -36,6 +36,9 @@
   border-radius: var(--radius-xl, 12px);
   border: 1px solid var(--apple-border, #EEDFCF);
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
+  position: relative;
+  z-index: 50;
+  overflow: visible !important;
 }
 
 .payments-header-title-row {
@@ -78,6 +81,9 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  position: relative;
+  z-index: 60;
+  overflow: visible !important;
 }
 
 /* ==========================================================================
@@ -391,6 +397,9 @@
   gap: 12px;
   margin-bottom: 18px;
   width: 100%;
+  position: relative;
+  z-index: 30;
+  overflow: visible;
 }
 
 .payments-search-box {
@@ -455,6 +464,9 @@
   gap: 10px;
   flex-wrap: wrap;
   margin-left: auto;
+  position: relative;
+  z-index: 35;
+  overflow: visible;
 }
 
 .payments-filter-btn {
@@ -500,7 +512,7 @@
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  z-index: 100;
+  z-index: 1000 !important;
   background-color: #FFFFFF;
   border-radius: var(--radius-md, 8px);
   border: 1px solid var(--apple-border, #EEDFCF);

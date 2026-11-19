@@ -18,7 +18,7 @@ interface PricingPlan {
 export const PricingPlansModule: React.FC = () => {
   const { activeIndustryCode, selectedIndustry } = useIndustry();
   const { showToast } = useToast();
-  const { language, t: dict } = useCafeLanguage();
+  const { language, t: dict, tr } = useCafeLanguage();
   const [activeTab, setActiveTab] = useState<'MONTHLY' | 'ANNUAL'>('MONTHLY');
   const [activePlanId, setActivePlanId] = useState<string>('pro');
 
@@ -349,7 +349,7 @@ export const PricingPlansModule: React.FC = () => {
 
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <h3 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary, #37352F)' }}>{plan.name}</h3>
+                  <h3 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary, #37352F)' }}>{tr(plan.name)}</h3>
                   <div
                     style={{
                       width: '24px',
@@ -368,7 +368,7 @@ export const PricingPlansModule: React.FC = () => {
                 </div>
 
                 <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary, #787774)', marginBottom: '18px', minHeight: '40px' }}>
-                  {plan.description}
+                  {tr(plan.description)}
                 </p>
 
                 <div
@@ -403,7 +403,7 @@ export const PricingPlansModule: React.FC = () => {
                       >
                         <Check size={11} strokeWidth={3} />
                       </div>
-                      <span>{feat}</span>
+                      <span>{tr(feat)}</span>
                     </div>
                   ))}
                 </div>
@@ -414,7 +414,7 @@ export const PricingPlansModule: React.FC = () => {
                 className={`btn ${isSelected ? 'btn-primary' : 'btn-outline'}`}
                 style={{ width: '100%', justifyContent: 'center' }}
               >
-                <span>{plan.ctaText}</span>
+                <span>{tr(plan.ctaText)}</span>
                 <ArrowRight size={15} />
               </button>
             </div>

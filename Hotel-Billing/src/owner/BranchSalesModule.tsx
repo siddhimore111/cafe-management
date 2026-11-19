@@ -12,11 +12,13 @@ import {
   Building2,
   ReceiptIndianRupee,
 } from 'lucide-react';
+import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import './ownerStyles.css';
 
 export const BranchSalesModule: React.FC = () => {
   const { business } = useAuth();
   const businessId = business?.id || 1;
+  const { tr } = useCafeLanguage();
 
   const [sales, setSales] = useState<BranchSalesSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,8 +54,8 @@ export const BranchSalesModule: React.FC = () => {
             <TrendingUp size={22} />
           </div>
           <div>
-            <h1>Branch Sales & Performance Analytics</h1>
-            <p>Comparative invoice revenues, order volumes, and average ticket sizes across outlets</p>
+            <h1>{tr('Branch Sales & Performance Analytics')}</h1>
+            <p>{tr('Comparative invoice revenues, order volumes, and average ticket sizes across outlets')}</p>
           </div>
         </div>
 
@@ -89,7 +91,7 @@ export const BranchSalesModule: React.FC = () => {
       <div className="owner-stat-grid">
         <div className="owner-stat-card">
           <div className="owner-stat-header">
-            <span className="owner-stat-label">Total Chain Revenue</span>
+            <span className="owner-stat-label">{tr('Total Chain Revenue')}</span>
             <ReceiptIndianRupee size={18} color="#059669" />
           </div>
           <div className="owner-stat-value">
@@ -103,19 +105,19 @@ export const BranchSalesModule: React.FC = () => {
 
         <div className="owner-stat-card">
           <div className="owner-stat-header">
-            <span className="owner-stat-label">Total Invoiced Orders</span>
+            <span className="owner-stat-label">{tr('Total Invoiced Orders')}</span>
             <ShoppingBag size={18} color="#2563EB" />
           </div>
           <div className="owner-stat-value">{totalOrders}</div>
           <div className="owner-stat-footer">
-            <span className="trend-badge trend-neutral">Billed count</span>
-            <span>excl. cancelled orders</span>
+            <span className="trend-badge trend-neutral">{tr('Billed count')}</span>
+            <span>{tr('excl. cancelled orders')}</span>
           </div>
         </div>
 
         <div className="owner-stat-card">
           <div className="owner-stat-header">
-            <span className="owner-stat-label">Average Ticket Size</span>
+            <span className="owner-stat-label">{tr('Average Ticket Size')}</span>
             <Award size={18} color="#7C3AED" />
           </div>
           <div className="owner-stat-value">
@@ -123,7 +125,7 @@ export const BranchSalesModule: React.FC = () => {
           </div>
           <div className="owner-stat-footer">
             <span className="trend-badge trend-neutral">Avg / Billed Order</span>
-            <span>network benchmark</span>
+            <span>{tr('network benchmark')}</span>
           </div>
         </div>
       </div>
@@ -131,33 +133,33 @@ export const BranchSalesModule: React.FC = () => {
       {/* Comparison Grid */}
       <div className="owner-panel">
         <div className="owner-panel-header">
-          <h3 className="owner-panel-title">Outlet Sales Breakdown</h3>
+          <h3 className="owner-panel-title">{tr('Outlet Sales Breakdown')}</h3>
         </div>
 
         <div className="owner-table-wrapper">
           <table className="owner-table">
             <thead>
               <tr>
-                <th>Branch Details</th>
-                <th>City</th>
-                <th>Status</th>
-                <th>Billed Orders</th>
-                <th>Gross Revenue</th>
-                <th>Average Bill Value</th>
-                <th>Revenue Share</th>
+                <th>{tr('Branch Details')}</th>
+                <th>{tr('City')}</th>
+                <th>{tr('Status')}</th>
+                <th>{tr('Billed Orders')}</th>
+                <th>{tr('Gross Revenue')}</th>
+                <th>{tr('Average Bill Value')}</th>
+                <th>{tr('Revenue Share')}</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
                   <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: '#64748B' }}>
-                    Calculating branch sales metrics...
+                    {tr('Calculating branch sales metrics...')}
                   </td>
                 </tr>
               ) : sales.length === 0 ? (
                 <tr>
                   <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: '#64748B' }}>
-                    No branch sales recorded for the selected period.
+                    {tr('No branch sales recorded for the selected period.')}
                   </td>
                 </tr>
               ) : (

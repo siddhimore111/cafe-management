@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useCafeLanguage } from '../cafe/useCafeLanguage';
 
 interface PaginationProps {
   currentPage: number;
@@ -16,6 +17,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   onPageChange,
   alwaysShow = true,
 }) => {
+  const { tr } = useCafeLanguage();
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   if (!alwaysShow && totalPages <= 1) return null;
   if (totalItems === 0) return null;
@@ -57,9 +59,9 @@ export const Pagination: React.FC<PaginationProps> = ({
       }}
     >
       <div style={{ fontSize: '0.82rem', color: '#64748B', fontWeight: 500 }}>
-        Showing <strong style={{ color: '#1E293B' }}>{startItem}</strong> to{' '}
-        <strong style={{ color: '#1E293B' }}>{endItem}</strong> of{' '}
-        <strong style={{ color: '#1E293B' }}>{totalItems}</strong> entries
+        {tr('Showing')} <strong style={{ color: '#1E293B' }}>{startItem}</strong> {tr('to')}{' '}
+        <strong style={{ color: '#1E293B' }}>{endItem}</strong> {tr('of')}{' '}
+        <strong style={{ color: '#1E293B' }}>{totalItems}</strong> {tr('entries')}
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -81,7 +83,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             transition: 'all 0.15s ease',
             boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
           }}
-          title="Previous Page"
+          title={tr('Previous Page')}
         >
           <ChevronLeft size={16} />
         </button>
@@ -134,7 +136,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             transition: 'all 0.15s ease',
             boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
           }}
-          title="Next Page"
+          title={tr('Next Page')}
         >
           <ChevronRight size={16} />
         </button>

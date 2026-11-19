@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Inbox } from 'lucide-react';
 import { Pagination } from './Pagination';
+import { useCafeLanguage } from '../cafe/useCafeLanguage';
 
 interface Column<T> {
   header: string;
@@ -30,6 +31,7 @@ export function DataTable<T extends { id?: number | string }>({
   pageSize = 15,
   pagination = true,
 }: DataTableProps<T>) {
+  const { tr } = useCafeLanguage();
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -63,7 +65,7 @@ export function DataTable<T extends { id?: number | string }>({
               <input
                 type="text"
                 className="input"
-                placeholder={searchPlaceholder}
+                placeholder={tr(searchPlaceholder)}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 style={{ paddingLeft: '36px', height: '38px', fontSize: '0.85rem' }}
@@ -73,7 +75,7 @@ export function DataTable<T extends { id?: number | string }>({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary, #787774)', fontWeight: 500 }}>
-              Showing {filteredData.length === 0 ? 0 : (validPage - 1) * pageSize + 1}–{Math.min(validPage * pageSize, filteredData.length)} of {data.length} records
+              {tr('Showing')} {filteredData.length === 0 ? 0 : (validPage - 1) * pageSize + 1}–{Math.min(validPage * pageSize, filteredData.length)} {tr('of')} {data.length} {tr('records')}
             </span>
             {actionButton && <div>{actionButton}</div>}
           </div>
@@ -97,7 +99,7 @@ export function DataTable<T extends { id?: number | string }>({
                     letterSpacing: '0.04em',
                   }}
                 >
-                  {col.header}
+                  {tr(col.header)}
                 </th>
               ))}
             </tr>
@@ -108,7 +110,7 @@ export function DataTable<T extends { id?: number | string }>({
                 <td colSpan={columns.length} style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--text-secondary, #787774)' }}>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
                     <Inbox size={32} strokeWidth={1.5} color="#A8A29E" />
-                    <span style={{ fontSize: '0.92rem', fontWeight: 600, color: '#57534E' }}>{emptyMessage}</span>
+                    <span style={{ fontSize: '0.92rem', fontWeight: 600, color: '#57534E' }}>{tr(emptyMessage)}</span>
                   </div>
                 </td>
               </tr>

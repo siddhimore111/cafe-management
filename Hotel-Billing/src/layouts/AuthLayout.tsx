@@ -2,6 +2,7 @@ import React from 'react';
 import { Outlet, Navigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useIndustry } from '../context/IndustryContext';
+import { CafeLanguageSelector } from '../cafe/components/CafeLanguageSelector';
 
 export const AuthLayout: React.FC = () => {
   const { isAuthenticated, business } = useAuth();
@@ -27,8 +28,13 @@ export const AuthLayout: React.FC = () => {
         padding: '40px 20px',
         color: 'var(--text-primary, #37352F)',
         fontFamily: 'var(--font-sans)',
+        position: 'relative',
       }}
     >
+      {/* Top Language Selector */}
+      <div style={{ position: 'absolute', top: 20, right: 24, zIndex: 50 }}>
+        <CafeLanguageSelector variant="compact" />
+      </div>
       {/* Centered Brand Header */}
       <div style={{ marginBottom: '24px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         <Link to="/get-started" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '18px' }}>

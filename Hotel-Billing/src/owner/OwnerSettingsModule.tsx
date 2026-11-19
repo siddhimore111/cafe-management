@@ -15,19 +15,17 @@ import {
   Sparkles,
   Trash2,
   RotateCcw,
-  Eye,
   Store,
   ShieldCheck,
-  ArrowRight,
   Sun,
   Moon,
-  Monitor,
 } from 'lucide-react';
+import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import './ownerStyles.css';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type ThemeMode = 'light' | 'dark';
 
-interface ThemePalette {
+interface BrandTheme {
   id: string;
   name: string;
   accentColor: string;
@@ -35,48 +33,17 @@ interface ThemePalette {
   description: string;
 }
 
-const PRESET_PALETTES: ThemePalette[] = [
-  {
-    id: 'amber_coffee',
-    name: 'Specialty Coffee Amber',
-    accentColor: '#C18553',
-    bgDark: '#2D1B11',
-    description: 'Warm roasted coffee & artisanal barista aesthetic',
-  },
-  {
-    id: 'copper_terracotta',
-    name: 'Warm Copper / Terracotta',
-    accentColor: '#D97706',
-    bgDark: '#1E1B18',
-    description: 'Rich bistro tones with high-contrast amber gold',
-  },
-  {
-    id: 'obsidian_dark',
-    name: 'Executive Obsidian Dark',
-    accentColor: '#475569',
-    bgDark: '#09090B',
-    description: 'Ultra-modern minimalist slate & monochrome palette',
-  },
-  {
-    id: 'royal_blue',
-    name: 'Classic Hospitality Blue',
-    accentColor: '#2563EB',
-    bgDark: '#0F172A',
-    description: 'Corporate multi-branch executive presentation',
-  },
-  {
-    id: 'emerald_green',
-    name: 'Forest Emerald Organic',
-    accentColor: '#059669',
-    bgDark: '#062016',
-    description: 'Fresh organic cafe, bakery & botanical lounge',
-  },
-];
-
-const QUICK_SWATCHES = ['#D97706', '#C18553', '#2563EB', '#059669', '#7C3AED', '#E11D48'];
+const BRAND_THEME: BrandTheme = {
+  id: 'amber_coffee',
+  name: 'Specialty Coffee Amber',
+  accentColor: '#C18553',
+  bgDark: '#2D1B11',
+  description: 'Warm roasted coffee & artisanal barista aesthetic',
+};
 
 export const OwnerSettingsModule: React.FC = () => {
   const { business, user } = useAuth();
+  const { tr } = useCafeLanguage();
 
   // Profile Details State
   const [profile, setProfile] = useState({
@@ -89,33 +56,22 @@ export const OwnerSettingsModule: React.FC = () => {
     logo: '',
   });
 
-  // Color Theme & Mode State
-  const [selectedThemeId, setSelectedThemeId] = useState<string>('copper_terracotta');
-  const [customAccent, setCustomAccent] = useState<string>('#D97706');
-  const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+  // Fixed Brand Theme & Mode State
+  const selectedThemeId = BRAND_THEME.id;
+  const customAccent = BRAND_THEME.accentColor;
+  const [themeMode, setThemeMode] = useState<ThemeMode>('light');
   const [saved, setSaved] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
 
   // Initial reference to detect unsaved changes or reset
   const [initialState, setInitialState] = useState<{
     profile: typeof profile;
-    themeId: string;
-    accent: string;
     themeMode: ThemeMode;
   } | null>(null);
 
   // Helper to resolve and apply theme mode attribute
   const applyThemeMode = (mode: ThemeMode) => {
-    let resolved: 'light' | 'dark' = 'light';
-    if (mode === 'system') {
-      resolved =
-        typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-          ? 'dark'
-          : 'light';
-    } else {
-      resolved = mode;
-    }
-    document.documentElement.setAttribute('data-theme', resolved);
+    document.documentElement.setAttribute('data-theme', mode);
   };
 
   // Load existing settings on mount
@@ -144,29 +100,21 @@ export const OwnerSettingsModule: React.FC = () => {
       }
       setProfile(loadedProfile);
 
-      let loadedThemeId = 'copper_terracotta';
-      let loadedAccent = '#D97706';
-      let loadedThemeMode: ThemeMode = 'system';
+      let loadedThemeMode: ThemeMode = 'light';
 
       const rawTheme = localStorage.getItem('ajalkar_owner_theme');
       if (rawTheme) {
         const parsedTheme = JSON.parse(rawTheme);
-        if (parsedTheme.themeId) loadedThemeId = parsedTheme.themeId;
-        if (parsedTheme.accentColor) loadedAccent = parsedTheme.accentColor;
-        if (parsedTheme.themeMode) loadedThemeMode = parsedTheme.themeMode;
+        if (parsedTheme.themeMode === 'dark') loadedThemeMode = 'dark';
       }
 
-      setSelectedThemeId(loadedThemeId);
-      setCustomAccent(loadedAccent);
       setThemeMode(loadedThemeMode);
 
-      document.documentElement.style.setProperty('--owner-theme-accent', loadedAccent);
+      document.documentElement.style.setProperty('--owner-theme-accent', BRAND_THEME.accentColor);
       applyThemeMode(loadedThemeMode);
 
       setInitialState({
         profile: loadedProfile,
-        themeId: loadedThemeId,
-        accent: loadedAccent,
         themeMode: loadedThemeMode,
       });
     } catch (e) {
@@ -192,7 +140,7 @@ export const OwnerSettingsModule: React.FC = () => {
     }
   };
 
-  // Instant Live Theme Mode (Light / Dark / System) Selection
+  // Instant Live Theme Mode (Light / Dark) Selection
   const handleSelectThemeMode = (mode: ThemeMode) => {
     setThemeMode(mode);
     applyThemeMode(mode);
@@ -200,35 +148,13 @@ export const OwnerSettingsModule: React.FC = () => {
     setIsDirty(true);
   };
 
-  // Instant Live Palette Selection with Immediate Sync
-  const handleSelectPalette = (palette: ThemePalette) => {
-    setSelectedThemeId(palette.id);
-    setCustomAccent(palette.accentColor);
-    document.documentElement.style.setProperty('--owner-theme-accent', palette.accentColor);
-    window.dispatchEvent(new Event('owner_theme_updated'));
-    setIsDirty(true);
-  };
-
-  // Custom Accent Change with Validation
-  const handleCustomAccentChange = (val: string) => {
-    setCustomAccent(val);
-    setSelectedThemeId('custom');
-    if (/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(val)) {
-      document.documentElement.style.setProperty('--owner-theme-accent', val);
-      window.dispatchEvent(new Event('owner_theme_updated'));
-    }
-    setIsDirty(true);
-  };
-
   // Reset to saved state
   const handleReset = () => {
     if (initialState) {
       setProfile(initialState.profile);
-      setSelectedThemeId(initialState.themeId);
-      setCustomAccent(initialState.accent);
       setThemeMode(initialState.themeMode);
       applyThemeMode(initialState.themeMode);
-      document.documentElement.style.setProperty('--owner-theme-accent', initialState.accent);
+      document.documentElement.style.setProperty('--owner-theme-accent', BRAND_THEME.accentColor);
       window.dispatchEvent(new Event('owner_theme_updated'));
       setIsDirty(false);
     }
@@ -242,21 +168,19 @@ export const OwnerSettingsModule: React.FC = () => {
       localStorage.setItem(
         'ajalkar_owner_theme',
         JSON.stringify({
-          themeId: selectedThemeId,
-          accentColor: customAccent,
+          themeId: BRAND_THEME.id,
+          accentColor: BRAND_THEME.accentColor,
           themeMode: themeMode,
         })
       );
 
-      document.documentElement.style.setProperty('--owner-theme-accent', customAccent);
+      document.documentElement.style.setProperty('--owner-theme-accent', BRAND_THEME.accentColor);
       applyThemeMode(themeMode);
       window.dispatchEvent(new Event('owner_profile_updated'));
       window.dispatchEvent(new Event('owner_theme_updated'));
 
       setInitialState({
         profile: { ...profile },
-        themeId: selectedThemeId,
-        accent: customAccent,
         themeMode: themeMode,
       });
       setIsDirty(false);
@@ -267,13 +191,6 @@ export const OwnerSettingsModule: React.FC = () => {
       alert('Failed to save settings locally');
     }
   };
-
-  // Effective Dark status for preview widget
-  const isDarkEffective =
-    themeMode === 'dark' ||
-    (themeMode === 'system' &&
-      typeof window !== 'undefined' &&
-      (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false));
 
   return (
     <div className="owner-container">
@@ -291,7 +208,7 @@ export const OwnerSettingsModule: React.FC = () => {
             <Palette size={22} />
           </div>
           <div>
-            <h1>Admin Settings &amp; Theme</h1>
+            <h1>{tr('Appearance & Theme')}</h1>
             <p>Customize central cafe branding, appearance mode (Dark/Light/System), and color palette</p>
           </div>
         </div>
@@ -305,7 +222,7 @@ export const OwnerSettingsModule: React.FC = () => {
               title="Discard unsaved changes"
             >
               <RotateCcw size={15} />
-              <span>Reset</span>
+              <span>{tr('Reset')}</span>
             </button>
           )}
 
@@ -319,7 +236,7 @@ export const OwnerSettingsModule: React.FC = () => {
             }}
           >
             <Save size={16} />
-            <span>Save Changes</span>
+            <span>{tr('Save Changes')}</span>
           </button>
         </div>
       </div>
@@ -344,7 +261,7 @@ export const OwnerSettingsModule: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <CheckCircle2 size={20} />
             <span>
-              <strong>Settings Saved Successfully!</strong> Brand details, appearance mode, and color theme updated across all screens.
+              <strong>{tr('Settings Saved Successfully!')}</strong> {tr('Brand details, appearance mode, and color theme updated across all screens.')}
             </span>
           </div>
           <span style={{ fontSize: '0.78rem', background: '#D1FAE5', padding: '3px 8px', borderRadius: '6px', fontWeight: 600 }}>
@@ -369,8 +286,8 @@ export const OwnerSettingsModule: React.FC = () => {
                 <Building2 size={20} />
               </div>
               <div>
-                <h3 className="settings-card-title">Cafe Profile Details</h3>
-                <p className="settings-card-subtitle">Official brand identity, location, and owner contacts</p>
+                <h3 className="settings-card-title">{tr('Cafe Profile Details')}</h3>
+                <p className="settings-card-subtitle">{tr('Official brand identity, location, and owner contacts')}</p>
               </div>
             </div>
             <span
@@ -635,7 +552,7 @@ export const OwnerSettingsModule: React.FC = () => {
           </div>
 
           <div className="settings-card-body">
-            {/* 1. APPEARANCE MODE (LIGHT / DARK / SYSTEM DEFAULT) */}
+            {/* 1. APPEARANCE MODE (LIGHT / DARK) */}
             <div style={{ marginBottom: '22px' }}>
               <label
                 className="settings-label"
@@ -643,11 +560,7 @@ export const OwnerSettingsModule: React.FC = () => {
               >
                 <span>Display Appearance Mode</span>
                 <span style={{ fontSize: '0.72rem', color: customAccent, fontWeight: 700 }}>
-                  {themeMode === 'system'
-                    ? `System (${isDarkEffective ? 'Dark' : 'Light'})`
-                    : themeMode === 'dark'
-                    ? 'Dark Mode'
-                    : 'Light Mode'}
+                  {themeMode === 'dark' ? 'Dark Mode' : 'Light Mode'}
                 </span>
               </label>
 
@@ -703,382 +616,77 @@ export const OwnerSettingsModule: React.FC = () => {
                   <div className="theme-mode-name">Dark</div>
                   <div className="theme-mode-caption">Obsidian night</div>
                 </div>
-
-                {/* System Default Option */}
-                <div
-                  className={`theme-mode-card ${themeMode === 'system' ? 'active' : ''}`}
-                  onClick={() => handleSelectThemeMode('system')}
-                  style={{
-                    borderColor: themeMode === 'system' ? customAccent : undefined,
-                  }}
-                >
-                  {themeMode === 'system' && (
-                    <div className="theme-mode-check-badge" style={{ backgroundColor: customAccent }}>
-                      <Check size={11} strokeWidth={3} />
-                    </div>
-                  )}
-                  <div
-                    className="theme-mode-icon-box"
-                    style={{
-                      background: themeMode === 'system' ? `${customAccent}15` : 'var(--owner-bg-subtle)',
-                      color: themeMode === 'system' ? customAccent : 'var(--owner-text-secondary)',
-                    }}
-                  >
-                    <Monitor size={18} />
-                  </div>
-                  <div className="theme-mode-name">System</div>
-                  <div className="theme-mode-caption">Sync with OS</div>
-                </div>
               </div>
             </div>
 
-            {/* 2. PRESET PALETTES */}
-            <label
-              className="settings-label"
-              style={{ marginBottom: '10px', fontSize: '0.84rem' }}
-            >
-              <span>Color Accent Palette</span>
-              <span style={{ fontSize: '0.72rem', color: 'var(--owner-text-secondary)', fontWeight: 500 }}>
-                5 Curated Themes
-              </span>
-            </label>
+            {/* 2. ACTIVE BRAND PALETTE (LOCKED TO SPECIALTY COFFEE AMBER) */}
+            <div style={{ marginBottom: '22px' }}>
+              <label
+                className="settings-label"
+                style={{ marginBottom: '10px', fontSize: '0.84rem' }}
+              >
+                <span>Active Brand Theme</span>
+                <span style={{ fontSize: '0.72rem', color: customAccent, fontWeight: 700 }}>
+                  Official Palette
+                </span>
+              </label>
 
-            <div className="theme-palette-grid">
-              {PRESET_PALETTES.map((pal) => {
-                const isSelected = selectedThemeId === pal.id;
-                return (
-                  <div
-                    key={pal.id}
-                    onClick={() => handleSelectPalette(pal)}
-                    className={`theme-preset-card ${isSelected ? 'active' : ''}`}
-                    style={{
-                      borderColor: isSelected ? pal.accentColor : undefined,
-                      boxShadow: isSelected ? `0 2px 10px ${pal.accentColor}25` : undefined,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <div
-                        className="theme-swatch-chip"
-                        style={{
-                          backgroundColor: pal.accentColor,
-                          boxShadow: `0 2px 6px ${pal.accentColor}55`,
-                        }}
-                      >
-                        {isSelected && <Check size={15} strokeWidth={3} />}
-                      </div>
-                      <div>
-                        <div
-                          style={{
-                            fontSize: '0.88rem',
-                            fontWeight: isSelected ? 700 : 600,
-                            color: 'var(--owner-text-primary)',
-                          }}
-                        >
-                          {pal.name}
-                        </div>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--owner-text-secondary)' }}>
-                          {pal.description}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <div
-                        style={{
-                          width: '18px',
-                          height: '18px',
-                          borderRadius: '5px',
-                          backgroundColor: pal.bgDark,
-                          border: '1px solid rgba(0,0,0,0.1)',
-                        }}
-                        title={`Dark Base: ${pal.bgDark}`}
-                      />
-                      <div
-                        style={{
-                          width: '18px',
-                          height: '18px',
-                          borderRadius: '5px',
-                          backgroundColor: pal.accentColor,
-                          border: '1px solid rgba(0,0,0,0.1)',
-                        }}
-                        title={`Accent: ${pal.accentColor}`}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* 3. CUSTOM BRAND ACCENT HEX PICKER */}
-            <div className="theme-custom-picker-bar">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                <div>
-                  <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--owner-text-primary)' }}>
-                    Custom Accent Hex Code
-                  </div>
-                  <div style={{ fontSize: '0.74rem', color: 'var(--owner-text-secondary)' }}>
-                    Type hex code or click color picker wheel
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <input
-                    type="color"
-                    value={customAccent}
-                    onChange={(e) => handleCustomAccentChange(e.target.value)}
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '8px',
-                      border: '1px solid var(--owner-border-strong)',
-                      cursor: 'pointer',
-                      background: 'transparent',
-                      padding: '2px',
-                    }}
-                    aria-label="Pick custom theme color"
-                  />
-                  <input
-                    type="text"
-                    value={customAccent.toUpperCase()}
-                    onChange={(e) => handleCustomAccentChange(e.target.value)}
-                    maxLength={7}
-                    style={{
-                      width: '84px',
-                      padding: '6px 8px',
-                      borderRadius: '6px',
-                      border: '1px solid var(--owner-border-strong)',
-                      fontFamily: 'monospace',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      color: 'var(--owner-text-primary)',
-                      background: 'var(--owner-bg-surface)',
-                      textAlign: 'center',
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Quick Swatch Bar */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '8px', borderTop: '1px solid var(--owner-border-subtle)' }}>
-                <span style={{ fontSize: '0.72rem', color: 'var(--owner-text-secondary)', fontWeight: 600 }}>Quick:</span>
-                {QUICK_SWATCHES.map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    onClick={() => handleCustomAccentChange(hex)}
-                    style={{
-                      width: '22px',
-                      height: '22px',
-                      borderRadius: '50%',
-                      backgroundColor: hex,
-                      border: customAccent.toLowerCase() === hex.toLowerCase() ? '2px solid var(--owner-text-primary)' : '1px solid rgba(0,0,0,0.15)',
-                      cursor: 'pointer',
-                      transition: 'transform 0.1s ease',
-                      padding: 0,
-                    }}
-                    title={`Select ${hex}`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* 4. LIVE INTERFACE MOCKUP (DYNMICALLY REFLECTS LIGHT/DARK/SYSTEM) */}
-            <div
-              className="theme-preview-device"
-              style={{
-                backgroundColor: isDarkEffective ? '#09090B' : '#F1F5F9',
-                borderColor: isDarkEffective ? '#27272A' : '#CBD5E1',
-                color: isDarkEffective ? '#F8FAFC' : '#0F172A',
-                boxShadow: isDarkEffective ? '0 8px 24px rgba(0, 0, 0, 0.4)' : '0 4px 16px rgba(15, 23, 42, 0.08)',
-              }}
-            >
               <div
-                className="theme-preview-topbar"
+                className="theme-preset-card active"
                 style={{
-                  borderBottomColor: isDarkEffective ? '#27272A' : '#E2E8F0',
+                  borderColor: customAccent,
+                  boxShadow: `0 2px 10px ${customAccent}25`,
+                  cursor: 'default',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <div
+                    className="theme-swatch-chip"
                     style={{
-                      width: '10px',
-                      height: '10px',
-                      borderRadius: '50%',
-                      backgroundColor: '#EF4444',
-                    }}
-                  />
-                  <div
-                    style={{
-                      width: '10px',
-                      height: '10px',
-                      borderRadius: '50%',
-                      backgroundColor: '#F59E0B',
-                    }}
-                  />
-                  <div
-                    style={{
-                      width: '10px',
-                      height: '10px',
-                      borderRadius: '50%',
-                      backgroundColor: '#10B981',
-                    }}
-                  />
-                  <span
-                    style={{
-                      fontSize: '0.72rem',
-                      color: isDarkEffective ? '#A1A1AA' : '#64748B',
-                      marginLeft: '6px',
-                      fontWeight: 600,
+                      backgroundColor: customAccent,
+                      boxShadow: `0 2px 6px ${customAccent}55`,
                     }}
                   >
-                    Live Preview ({isDarkEffective ? 'Dark Mode' : 'Light Mode'})
-                  </span>
-                </div>
-
-                <div
-                  style={{
-                    fontSize: '0.70rem',
-                    fontWeight: 700,
-                    color: customAccent,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                  }}
-                >
-                  <Eye size={12} />
-                  <span>Real-time</span>
-                </div>
-              </div>
-
-              {/* Mini Topbar Mock */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  background: isDarkEffective ? '#18181B' : '#FFFFFF',
-                  padding: '10px 14px',
-                  borderRadius: '8px',
-                  marginBottom: '12px',
-                  border: isDarkEffective ? '1px solid #27272A' : '1px solid #E2E8F0',
-                  boxShadow: isDarkEffective ? 'none' : '0 1px 3px rgba(15, 23, 42, 0.04)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <div
-                    style={{
-                      width: '28px',
-                      height: '28px',
-                      borderRadius: '6px',
-                      background: customAccent,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#FFFFFF',
-                      fontSize: '0.74rem',
-                      fontWeight: 800,
-                    }}
-                  >
-                    {profile.logo ? (
-                      <img
-                        src={profile.logo}
-                        alt="Preview"
-                        style={{ width: '100%', height: '100%', borderRadius: '6px', objectFit: 'cover' }}
-                      />
-                    ) : (
-                      'AJ'
-                    )}
+                    <Check size={15} strokeWidth={3} />
                   </div>
                   <div>
                     <div
                       style={{
-                        fontSize: '0.80rem',
+                        fontSize: '0.88rem',
                         fontWeight: 700,
-                        color: isDarkEffective ? '#F4F4F5' : '#0F172A',
+                        color: 'var(--owner-text-primary)',
                       }}
                     >
-                      {profile.brandName || 'AJALKAR Cafe'}
+                      {BRAND_THEME.name}
                     </div>
-                    <div
-                      style={{
-                        fontSize: '0.66rem',
-                        color: isDarkEffective ? '#71717A' : '#64748B',
-                      }}
-                    >
-                      Central Admin Portal
+                    <div style={{ fontSize: '0.74rem', color: 'var(--owner-text-secondary)' }}>
+                      {BRAND_THEME.description}
                     </div>
                   </div>
                 </div>
 
-                <span
-                  style={{
-                    padding: '3px 8px',
-                    borderRadius: '6px',
-                    fontSize: '0.68rem',
-                    fontWeight: 750,
-                    color: '#FFFFFF',
-                    backgroundColor: customAccent,
-                  }}
-                >
-                  Owner
-                </span>
-              </div>
-
-              {/* Mini Sample Action & Stat Tile */}
-              <div
-                className="theme-preview-card-mock"
-                style={{
-                  background: isDarkEffective ? '#18181B' : '#FFFFFF',
-                  border: isDarkEffective ? '1px solid #27272A' : '1px solid #E2E8F0',
-                  boxShadow: isDarkEffective ? 'none' : '0 1px 3px rgba(15, 23, 42, 0.04)',
-                }}
-              >
-                <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <div
                     style={{
-                      fontSize: '0.70rem',
-                      color: isDarkEffective ? '#A1A1AA' : '#64748B',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.04em',
+                      width: '18px',
+                      height: '18px',
+                      borderRadius: '5px',
+                      backgroundColor: BRAND_THEME.bgDark,
+                      border: '1px solid rgba(0,0,0,0.1)',
                     }}
-                  >
-                    Today's System Revenue
-                  </div>
+                    title={`Dark Base: ${BRAND_THEME.bgDark}`}
+                  />
                   <div
                     style={{
-                      fontSize: '1.15rem',
-                      fontWeight: 800,
-                      color: isDarkEffective ? '#FFFFFF' : '#0F172A',
-                      marginTop: '2px',
+                      width: '18px',
+                      height: '18px',
+                      borderRadius: '5px',
+                      backgroundColor: BRAND_THEME.accentColor,
+                      border: '1px solid rgba(0,0,0,0.1)',
                     }}
-                  >
-                    ₹48,250
-                  </div>
-                  <div style={{ fontSize: '0.68rem', color: customAccent, fontWeight: 650, marginTop: '2px' }}>
-                    +14.8% vs last week
-                  </div>
+                    title={`Accent: ${BRAND_THEME.accentColor}`}
+                  />
                 </div>
-
-                <button
-                  type="button"
-                  style={{
-                    padding: '7px 12px',
-                    borderRadius: '7px',
-                    background: `linear-gradient(135deg, ${customAccent} 0%, #18181B 100%)`,
-                    color: '#FFFFFF',
-                    border: 'none',
-                    fontSize: '0.74rem',
-                    fontWeight: 650,
-                    cursor: 'default',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    boxShadow: `0 2px 8px ${customAccent}40`,
-                  }}
-                >
-                  <span>Sample CTA</span>
-                  <ArrowRight size={12} />
-                </button>
               </div>
             </div>
           </div>

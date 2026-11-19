@@ -353,25 +353,38 @@
 /* Icon-only Button */
 .btn-icon,
 .cafe-btn--icon {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
   padding: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
-  border: 1px solid var(--border-default);
-  color: var(--text-secondary);
+  background: #FFFFFF;
+  border: 1px solid var(--border-default, #EEDFCF);
+  color: var(--apple-text-primary, #332218);
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: all 0.14s ease;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
-.btn-icon:hover,
-.cafe-btn--icon:hover {
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  border-color: var(--apple-border-hover);
+.btn-icon:hover:not(:disabled),
+.cafe-btn--icon:hover:not(:disabled) {
+  background-color: var(--bg-secondary, #FAF0E4);
+  color: var(--cafe-primary, #C18553);
+  border-color: var(--cafe-primary, #C18553);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.btn-icon:disabled,
+.cafe-btn--icon:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 /* ==========================================================================
@@ -914,6 +927,9 @@
 .reports-header-panel,
 .payments-header-panel,
 .kitchen-header-panel {
+  position: relative;
+  z-index: 50;
+  overflow: visible !important;
   animation: cafeFadeSlideUp 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 

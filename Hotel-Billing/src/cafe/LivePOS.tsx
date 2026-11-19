@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { cafeService } from '../services/cafeService';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeMenuItem, CafeOrder, CafeTable, CafeKOT, CafeSettingsConfig, CafeBill, CafePayment } from '../types';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
@@ -46,6 +47,7 @@ import { translateDbText } from './dbTranslate';
 import { printBillHardware, printKotHardware } from '../services/hardwarePrintService';
 import { bluetoothPrinterService } from '../services/bluetoothPrinterService';
 import { printBillViaBluetooth, printKotViaBluetooth } from '../services/bluetoothPrintSlipService';
+import { CafePageHeader } from './components/CafePageHeader';
 import './LivePOS.css';
 
 interface CartItem {
@@ -132,22 +134,42 @@ const FoodTypeIndicator: React.FC<{ isVeg?: boolean }> = ({ isVeg }) => {
 };
 
 const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
-  'Hot Coffee': 'https://images.unsplash.com/photo-1577968897966-3d4325b36b61?w=500&q=80',
-  'Cold Coffee': 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=500&q=80',
   'Coffee': 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80',
+  'Tea & Beverages': 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=500&q=80',
+  'Sandwiches & Burgers': 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500&q=80',
+  'Sides & Snacks': 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&q=80',
+  'Pizzas & Pastas': 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&q=80',
+  'Bakery & Pastries': 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500&q=80',
+  'Desserts': 'https://images.unsplash.com/photo-1564355808539-22fda35bed7e?w=500&q=80',
+  'Hot Coffee': 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80',
+  'Cold Coffee': 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=500&q=80',
   'Tea': 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=500&q=80',
   'Sides': 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&q=80',
   'Sandwich': 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500&q=80',
   'Bakery': 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500&q=80',
-  'Desserts': 'https://images.unsplash.com/photo-1564355808539-22fda35bed7e?w=500&q=80',
   'Pizza': 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&q=80',
   'Main Course': 'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=500&q=80',
   'Beverage': 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&q=80',
 };
 
+const normalizeCategory = (categoryName?: string): string => {
+  if (!categoryName) return 'Coffee';
+  const trimmed = categoryName.trim();
+  const lower = trimmed.toLowerCase();
+  if (lower === 'hot coffee' || lower === 'cold coffee' || lower === 'coffee') return 'Coffee';
+  if (lower === 'tea' || lower === 'chai' || lower === 'beverage' || lower === 'beverages' || lower === 'tea & beverages') return 'Tea & Beverages';
+  if (lower === 'sandwich' || lower === 'sandwiches' || lower === 'burger' || lower === 'burgers' || lower === 'sandwiches & burgers') return 'Sandwiches & Burgers';
+  if (lower === 'sides' || lower === 'snacks' || lower === 'sides & snacks') return 'Sides & Snacks';
+  if (lower === 'pizza' || lower === 'pizzas' || lower === 'pasta' || lower === 'pastas' || lower === 'main course' || lower === 'pizzas & pastas') return 'Pizzas & Pastas';
+  if (lower === 'bakery' || lower === 'pastry' || lower === 'pastries' || lower === 'bakery & pastries') return 'Bakery & Pastries';
+  if (lower === 'dessert' || lower === 'desserts') return 'Desserts';
+  return trimmed;
+};
+
 const getItemImage = (item: { image?: string; categoryName: string }) => {
   if (item.image && item.image.trim()) return item.image;
-  return CATEGORY_FALLBACK_IMAGES[item.categoryName] || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80';
+  const normCat = normalizeCategory(item.categoryName);
+  return CATEGORY_FALLBACK_IMAGES[normCat] || CATEGORY_FALLBACK_IMAGES[item.categoryName] || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80';
 };
 
 export const LivePOS: React.FC = () => {
@@ -266,7 +288,7 @@ export const LivePOS: React.FC = () => {
   const load = async (): Promise<boolean> => {
     try {
       let [m, t, o, s] = await Promise.all([
-        cafeService.getMenuItems(businessId),
+        cafeService.getMenuItems(businessId, undefined, effectiveBranchId),
         cafeService.getTables(businessId, undefined, effectiveBranchId),
         cafeService.getOrders(businessId, undefined, effectiveBranchId),
         cafeService.getSettings(),
@@ -315,7 +337,7 @@ export const LivePOS: React.FC = () => {
       setBackendError(err?.message || 'Failed to connect to backend server');
       try {
         const [cachedMenu, cachedTables, cachedOrders, cachedSettings] = await Promise.all([
-          cafeService.getMenuItems(businessId).catch(() => []),
+          cafeService.getMenuItems(businessId, undefined, effectiveBranchId).catch(() => []),
           cafeService.getTables(businessId).catch(() => []),
           cafeService.getOrders(businessId).catch(() => []),
           cafeService.getSettings().catch(() => null),
@@ -328,6 +350,32 @@ export const LivePOS: React.FC = () => {
       return false;
     }
   };
+
+  // Centralized Real-Time Automatic Two-Way Synchronization
+  useRealTimeSync(
+    [
+      'MENU_UPDATED',
+      'BRANCH_STATUS_CHANGED',
+      'BRANCH_UPDATED',
+      'BILL_CREATED',
+      'BILL_UPDATED',
+      'PAYMENT_RECORDED',
+      'ORDER_CREATED',
+      'ORDER_UPDATED',
+    ],
+    (event) => {
+      // If event applies to this branch or is global (branchId null/undefined)
+      if (!event.branchId || Number(event.branchId) === Number(effectiveBranchId)) {
+        load();
+        if (event.eventType === 'MENU_UPDATED') {
+          showToast('info', 'Menu items updated in real-time from Central Admin');
+        } else if (event.eventType === 'BRANCH_STATUS_CHANGED') {
+          showToast('warning', `Branch status updated: ${event.message || 'Status modified by Admin'}`);
+        }
+      }
+    },
+    [effectiveBranchId, businessId]
+  );
 
   const handleRefresh = async () => {
     if (isRefreshing || isRefreshingRef.current) return;
@@ -367,7 +415,7 @@ export const LivePOS: React.FC = () => {
 
   // Categories list
   const categories = useMemo(() => {
-    return ['ALL', ...Array.from(new Set(menu.map((i) => i.categoryName))).sort()];
+    return ['ALL', ...Array.from(new Set(menu.map((i) => normalizeCategory(i.categoryName)))).sort()];
   }, [menu]);
 
   // Quick-picks top popular bar
@@ -378,7 +426,8 @@ export const LivePOS: React.FC = () => {
   // Filtered menu items respecting search query, category, and availability preferences
   const filtered = useMemo(() => {
     return menu.filter((i) => {
-      const matchesCategory = category === 'ALL' || i.categoryName === category;
+      const itemCat = normalizeCategory(i.categoryName);
+      const matchesCategory = category === 'ALL' || itemCat === category || i.categoryName === category;
       const matchesQuery = i.itemName.toLowerCase().includes(query.toLowerCase());
       const matchesStock = settings?.hideOutOfStockInPos ? i.available : true;
       return matchesCategory && matchesQuery && matchesStock;
@@ -1986,56 +2035,23 @@ const handleDirectHardwarePrint = async () => {
         boxSizing: 'border-box',
       }}
     >
-      {/* Header - Matching Settings container structure */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '14px',
-          borderBottom: '1px solid var(--border-subtle)',
-          paddingBottom: '16px',
-          width: '100%',
-        }}
-      >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-main)', margin: 0, letterSpacing: '-0.02em' }}>
-              {dict.pos.liveCafePos || dict.pos.posTerminal || 'Live Cafe POS'}
-            </h1>
-           
-          </div>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.84rem', marginTop: '4px', margin: 0, fontWeight: 400 }}>
-            {dict.pos.livePosSubtitle || dict.pos.subtitle || 'One running order can receive multiple KOTs and one shared bill.'}
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-
+      {/* 1. Page Header Box */}
+      <CafePageHeader
+        title={dict.pos.liveCafePos || dict.pos.posTerminal || 'Live Cafe POS'}
+        subtitle={dict.pos.livePosSubtitle || dict.pos.subtitle || 'One running order can receive multiple KOTs and one shared bill.'}
+        actions={
           <button
             type="button"
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="btn btn-outline btn-sm"
-            style={{
-              height: '36px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              borderRadius: '999px',
-              padding: '0 14px',
-              fontWeight: 600,
-              fontSize: '0.82rem',
-            }}
-            title="Reload live menu, tables and orders from backend"
+            className="cafe-btn cafe-btn--icon"
+            title={isRefreshing ? (dict.common?.loading || 'Refreshing...') : (dict.common?.refresh || 'Refresh')}
             aria-label="Refresh live menu, tables and orders"
           >
-            <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
-            <span>{isRefreshing ? (dict.common?.loading || 'Refreshing...') : (dict.common?.refresh || 'Refresh')}</span>
+            <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Mobile Tab Switcher */}
       {isMobile && (
@@ -3800,26 +3816,38 @@ const handleDirectHardwarePrint = async () => {
 
               {/* Items Table */}
               <div style={{ padding: '12px 0', borderBottom: '1px dashed #94A3B8' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '0.82rem', marginBottom: '8px' }}>
-                  <span>ITEM</span>
-                  <span>QTY × PRICE</span>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+                    alignItems: 'center',
+                    gap: '12px',
+                    fontWeight: 700,
+                    fontSize: '0.82rem',
+                    marginBottom: '8px',
+                  }}
+                >
+                  <span style={{ textAlign: 'left' }}>ITEM</span>
+                  <span style={{ textAlign: 'center' }}>QTY × PRICE</span>
                   <span style={{ textAlign: 'right' }}>TOTAL</span>
                 </div>
                 {settledBill.items?.map((item, idx) => (
                   <div
                     key={idx}
                     style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+                      alignItems: 'center',
+                      gap: '12px',
                       fontSize: '0.8rem',
                       marginBottom: '6px',
                     }}
                   >
-                    <span style={{ flex: 1.5 }}>{item.itemName}</span>
-                    <span style={{ flex: 1, textAlign: 'center', color: '#64748B' }}>
+                    <span style={{ textAlign: 'left', wordBreak: 'break-word' }}>{item.itemName}</span>
+                    <span style={{ textAlign: 'center', color: '#64748B', whiteSpace: 'nowrap' }}>
                       {item.quantity} × ₹{item.unitPrice}
                     </span>
-                    <span style={{ fontWeight: 600, textAlign: 'right', minWidth: '60px' }}>
+                    <span style={{ fontWeight: 600, textAlign: 'right', whiteSpace: 'nowrap' }}>
                       ₹{item.totalPrice?.toFixed(2)}
                     </span>
                   </div>

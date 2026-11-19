@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { cafeService, DEFAULT_CAFE_SETTINGS } from '../services/cafeService';
 import { CafeSettingsConfig, CafeTable } from '../types';
 import { cafeSettingsI18n, CafeLanguage, localizedCafeDefaults } from './cafeSettingsI18n';
-import { setStoredCafeLanguage } from './useCafeLanguage';
+import { useCafeLanguage, setStoredCafeLanguage } from './useCafeLanguage';
 import { useToast } from '../context/ToastContext';
 import { useTenant } from '../hooks/useTenant';
 import { useAuth } from '../context/AuthContext';
@@ -23,8 +23,9 @@ import { SecurityTab } from './settings/SecurityTab';
 import { PasswordModal } from './settings/PasswordModal';
 import { ResetModal } from './settings/ResetModal';
 import { PrinterTestModal } from './settings/PrinterTestModal';
+import { PricingPlansModule } from '../plans/PricingPlansModule';
 
-import { Save, RotateCcw, RefreshCw, Check, AlertCircle, ChevronDown, Menu } from 'lucide-react';
+import { Save, RotateCcw, RefreshCw, Check, AlertCircle, ChevronDown, Menu, Sparkles } from 'lucide-react';
 
 export const CafeSettings: React.FC = () => {
   const businessId = useTenant();
@@ -47,19 +48,11 @@ export const CafeSettings: React.FC = () => {
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isPrinterTestModalOpen, setIsPrinterTestModalOpen] = useState(false);
 
-  // Active Language State (English, Hindi, Marathi)
-  const [currentLang, setCurrentLang] = useState<CafeLanguage>(() => {
-    try {
-      const saved = localStorage.getItem('ajalkar_cafe_language');
-      if (saved === 'Hindi' || saved === 'Marathi' || saved === 'English') {
-        return saved as CafeLanguage;
-      }
-    } catch {}
-    return (DEFAULT_CAFE_SETTINGS.language as CafeLanguage) || 'English';
-  });
+  // Active Language State (English, Hindi, Marathi) synced with central bus
+  const { language: currentLang, changeLanguage, tr } = useCafeLanguage();
 
   const t = cafeSettingsI18n[currentLang] || cafeSettingsI18n.English;
-  const categorizedTabs = useMemo(() => getCategorizedTabItems(t), [t]);
+  const categorizedTabs = useMemo(() => getCategorizedTabItems(t, tr), [t, tr]);
 
   // Click outside to close nav popup menu
   useEffect(() => {
@@ -149,8 +142,7 @@ export const CafeSettings: React.FC = () => {
 
   // Language Switch Handler
   const handleLanguageSelect = (lang: CafeLanguage) => {
-    setCurrentLang(lang);
-    setStoredCafeLanguage(lang);
+    changeLanguage(lang);
     const locDefaults = localizedCafeDefaults[lang];
 
     const updatedForm = {
@@ -360,13 +352,15 @@ export const CafeSettings: React.FC = () => {
               </span>
             )}
           </div>
-         
+          <p style={{ fontSize: '0.84rem', color: '#7B6252', margin: '4px 0 0 0', lineHeight: 1.4 }}>
+            {t.pageSubtitle || 'Configure store profile, taxation, hardware printers, and operational workflows.'}
+          </p>
         </div>
 
         {/* Global Save / Discard Actions & Navigation Popup Trigger */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           {/* Navigation Popup Menu Button */}
-          <div style={{ position: 'relative' }} ref={navDropdownRef}>
+          <div style={{ position: 'relative', zIndex: 60 }} ref={navDropdownRef}>
             <button
               type="button"
               onClick={() => setShowNavDropdown((prev) => !prev)}
@@ -432,6 +426,29 @@ export const CafeSettings: React.FC = () => {
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('plans')}
+            className="btn btn-sm"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              backgroundColor: activeTab === 'plans' ? '#C18553' : '#FFF7ED',
+              color: activeTab === 'plans' ? '#FFFFFF' : '#9A3412',
+              border: '1px solid #FED7AA',
+              fontWeight: 700,
+              padding: '8px 14px',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
+            }}
+            title="Upgrade Plan & Subscription"
+          >
+            <Sparkles size={14} color={activeTab === 'plans' ? '#FFFFFF' : '#EA580C'} />
+            <span>{tr ? tr('Upgrade Plan') : 'Upgrade Plan'}</span>
+          </button>
 
           {isDirty && (
             <button
@@ -537,6 +554,12 @@ export const CafeSettings: React.FC = () => {
               t={t}
               showToast={showToast}
             />
+          )}
+
+          {activeTab === 'plans' && (
+            <div style={{ padding: '4px' }}>
+              <PricingPlansModule />
+            </div>
           )}
 
           {activeTab === 'language' && (

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { branchService } from '../services/branchService';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeBranch, CreateBranchRequest } from '../types';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -17,6 +18,7 @@ import {
   Search,
   AlertTriangle,
   RotateCcw,
+  RefreshCw,
   KeyRound,
   Eye,
   EyeOff,
@@ -27,7 +29,10 @@ import {
   Edit3,
   ExternalLink,
   Trash2,
+  Power,
+  PowerOff,
 } from 'lucide-react';
+import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import './ownerStyles.css';
 
 export interface PasswordRuleState {
@@ -214,25 +219,52 @@ const DUMMY_BRANCH_NAMES = [
   'Hinjewadi IT Express Counter',
 ];
 
+const DELETED_BRANCHES_KEY = 'ajalkar_cafe_deleted_branch_ids';
+
+const getDeletedBranchIds = (): number[] => {
+  try {
+    const raw = typeof window !== 'undefined' ? localStorage.getItem(DELETED_BRANCHES_KEY) : null;
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+};
+
+const markBranchAsDeleted = (branchId: number) => {
+  try {
+    const existing = getDeletedBranchIds();
+    if (!existing.includes(branchId)) {
+      existing.push(branchId);
+      localStorage.setItem(DELETED_BRANCHES_KEY, JSON.stringify(existing));
+    }
+  } catch {}
+};
+
 export const BranchManagementModule: React.FC = () => {
   const { business, setSelectedBranchId } = useAuth();
   const businessId = business?.id || 1;
+  const { tr, tDb } = useCafeLanguage();
   const navigate = useNavigate();
 
   const handleOpenBranch = (branch: CafeBranch) => {
     if (branch.status === 'INACTIVE') return;
     localStorage.setItem('ajalkar_selected_branch_id', String(branch.id));
     setSelectedBranchId(branch.id);
+    window.dispatchEvent(new CustomEvent('cafe_branch_changed', { detail: { branchId: branch.id } }));
+    window.dispatchEvent(new Event('cafe_data_updated'));
     navigate('/cafe/dashboard');
   };
 
   const [branches, setBranches] = useState<CafeBranch[]>(() => {
+    const deletedIds = getDeletedBranchIds();
     const raw = typeof window !== 'undefined' ? localStorage.getItem('ajalkar_cafe_branches') : null;
     if (raw) {
       try {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const clean = parsed.filter((b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName));
+          const clean = parsed.filter(
+            (b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName) && !deletedIds.includes(b.id)
+          );
           if (clean.length > 0) return clean;
         }
       } catch {}
@@ -241,7 +273,7 @@ export const BranchManagementModule: React.FC = () => {
   });
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [accentColor, setAccentColor] = useState<string>('#D97706');
+  const [accentColor, setAccentColor] = useState<string>('#C18553');
 
   // Modal State for New Branch
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -342,13 +374,16 @@ export const BranchManagementModule: React.FC = () => {
   const loadBranches = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
+      const deletedIds = getDeletedBranchIds();
       const raw = localStorage.getItem('ajalkar_cafe_branches');
       let localBranches: CafeBranch[] = [];
       if (raw) {
         try {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
-            localBranches = parsed.filter((b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName));
+            localBranches = parsed.filter(
+              (b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName) && !deletedIds.includes(b.id)
+            );
           }
         } catch {}
       }
@@ -357,75 +392,42 @@ export const BranchManagementModule: React.FC = () => {
       try {
         const res = await branchService.getBranches(businessId);
         if (res?.data && Array.isArray(res.data)) {
-          apiBranches = res.data;
+          apiBranches = res.data.filter((b: CafeBranch) => !deletedIds.includes(b.id));
         }
       } catch (err: any) {
         console.warn('Backend branch list API unavailable, utilizing local storage:', err);
       }
 
       if (apiBranches.length > 0) {
-        // 1. Enrich API branches with passwords or cached metadata from local
-        const merged: CafeBranch[] = apiBranches.map((apiB) => {
-          const matched = localBranches.find(
-            (lb) => lb.id === apiB.id || (lb.branchCode && lb.branchCode === apiB.branchCode) || (lb.branchName?.trim().toLowerCase() === apiB.branchName?.trim().toLowerCase())
-          );
-          return {
-            ...apiB,
-            adminUsername: apiB.adminUsername || matched?.adminUsername || undefined,
-            adminPassword: apiB.adminPassword || matched?.adminPassword || undefined,
-          };
-        });
-
-        // 2. Identify user-created branches in local storage not present in the backend
-        const missingFromApi = localBranches.filter((lb) => {
-          return !merged.some(
-            (m) => m.id === lb.id || (lb.branchCode && m.branchCode === lb.branchCode) || (m.branchName?.trim().toLowerCase() === lb.branchName?.trim().toLowerCase())
-          );
-        });
-
-        // 3. Keep local-only branches and attempt auto-syncing them to the backend
-        for (const localOnly of missingFromApi) {
-          try {
-            const syncPayload: CreateBranchRequest = {
-              branchName: localOnly.branchName,
-              branchCode: localOnly.branchCode,
-              address: localOnly.address || '',
-              city: localOnly.city || 'Pune',
-              state: localOnly.state || 'Maharashtra',
-              phone: localOnly.phone || '',
-              managerName: localOnly.managerName || '',
-              adminUsername: localOnly.adminUsername,
-              adminPassword: localOnly.adminPassword,
+        // Enrich API branches with credentials from local cache if available
+        const merged: CafeBranch[] = apiBranches
+          .filter((apiB) => !deletedIds.includes(apiB.id))
+          .map((apiB) => {
+            const matched = localBranches.find(
+              (lb) => lb.id === apiB.id || (lb.branchCode && lb.branchCode === apiB.branchCode) || (lb.branchName?.trim().toLowerCase() === apiB.branchName?.trim().toLowerCase())
+            );
+            return {
+              ...apiB,
+              adminUsername: apiB.adminUsername || matched?.adminUsername || undefined,
+              adminPassword: apiB.adminPassword || matched?.adminPassword || undefined,
             };
-            const syncRes = await branchService.createBranch(businessId, syncPayload);
-            if (syncRes?.data) {
-              merged.push({
-                ...syncRes.data,
-                adminUsername: syncRes.data.adminUsername || localOnly.adminUsername,
-                adminPassword: syncRes.data.adminPassword || localOnly.adminPassword,
-              });
-              continue;
-            }
-          } catch (syncErr) {
-            console.warn('Auto-sync of local branch to backend failed, keeping locally:', syncErr);
-          }
-          merged.push(localOnly);
-        }
+          });
 
         setBranches(merged);
         localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(merged));
       } else {
-        const fallback = localBranches.length > 0 ? localBranches : DEFAULT_CAFE_BRANCHES;
+        const fallback = localBranches.length > 0 ? localBranches.filter((b) => !deletedIds.includes(b.id)) : DEFAULT_CAFE_BRANCHES;
         setBranches(fallback);
         localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(fallback));
       }
     } catch (err: any) {
       console.warn('Error in loadBranches:', err);
+      const deletedIds = getDeletedBranchIds();
       const raw = localStorage.getItem('ajalkar_cafe_branches');
       if (raw) {
         try {
           const parsed = JSON.parse(raw);
-          const clean = Array.isArray(parsed) ? parsed.filter((b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName)) : [];
+          const clean = Array.isArray(parsed) ? parsed.filter((b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName) && !deletedIds.includes(b.id)) : [];
           setBranches(clean.length > 0 ? clean : DEFAULT_CAFE_BRANCHES);
         } catch {
           setBranches(DEFAULT_CAFE_BRANCHES);
@@ -449,6 +451,13 @@ export const BranchManagementModule: React.FC = () => {
       } catch {}
     }
   }, [businessId]);
+
+  useRealTimeSync(
+    ['BRANCH_UPDATED', 'BRANCH_STATUS_CHANGED', 'TABLE_UPDATED', 'BILL_CREATED', 'PAYMENT_RECORDED'],
+    () => {
+      loadBranches(true);
+    }
+  );
 
   // Handle escape key to dismiss open modals
   useEffect(() => {
@@ -537,11 +546,27 @@ export const BranchManagementModule: React.FC = () => {
       setDeleting(true);
       setDeleteErrorMsg('');
 
+      // 1. Immediately mark in tombstones so no auto-sync or refresh can ever revive it
+      markBranchAsDeleted(branchToDelete.id);
+
+      // 2. Call backend delete API
       try {
         await branchService.deleteBranch(branchToDelete.id, businessId);
       } catch (err: any) {
         console.warn('Backend branch delete failed or unavailable, deleting locally:', err);
       }
+
+      // 3. Immediately clean up local storage ajalkar_cafe_branches
+      try {
+        const rawLocal = localStorage.getItem('ajalkar_cafe_branches');
+        if (rawLocal) {
+          const parsed = JSON.parse(rawLocal);
+          if (Array.isArray(parsed)) {
+            const cleaned = parsed.filter((b: any) => b.id !== branchToDelete.id);
+            localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(cleaned));
+          }
+        }
+      } catch {}
 
       setBranches((prev) => {
         const updated = prev.filter((b) => b.id !== branchToDelete.id);
@@ -791,19 +816,19 @@ export const BranchManagementModule: React.FC = () => {
             onClick={() => loadBranches(false)}
             className="btn-owner-secondary"
             title="Refresh branches list"
+            aria-label="Refresh branches list"
             disabled={loading}
             style={{
-              padding: '9px 14px',
-              display: 'flex',
+              width: '38px',
+              height: '38px',
+              padding: 0,
+              display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
+              justifyContent: 'center',
               borderRadius: '9px',
-              fontSize: '0.84rem',
-              fontWeight: 600,
             }}
           >
-            <RotateCcw size={15} />
-            <span>Refresh</span>
+            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
           </button>
           <button
             onClick={() => {
@@ -833,7 +858,7 @@ export const BranchManagementModule: React.FC = () => {
           }}
         >
           <Plus size={16} />
-          <span>Add New Branch</span>
+          <span>{tr('Add New Branch')}</span>
         </button>
         </div>
       </div>
@@ -871,7 +896,7 @@ export const BranchManagementModule: React.FC = () => {
           <Search size={18} color="#94A3B8" />
           <input
             type="text"
-            placeholder="Search branches by outlet name, code, city, or manager..."
+            placeholder={tr('Search records...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
@@ -914,19 +939,19 @@ export const BranchManagementModule: React.FC = () => {
       <div className="owner-panel">
         <div className="owner-panel-header">
           <h3 className="owner-panel-title">Active Cafe Outlets ({filteredBranches.length})</h3>
-          <span style={{ fontSize: '0.78rem', color: '#64748B' }}>Real-time Status</span>
+          <span style={{ fontSize: '0.78rem', color: '#64748B' }}>{tr('Real-Time Synchronized')}</span>
         </div>
 
         <div className="owner-table-wrapper">
           <table className="owner-table" style={{ width: '100%', minWidth: '700px' }}>
             <thead>
               <tr>
-                <th style={{ width: '25%' }}>Branch Identifier</th>
-                <th style={{ width: '20%' }}>Location / Address</th>
-                <th style={{ width: '13%' }}>Contact</th>
-                <th style={{ width: '22%' }}>Manager & Login ID</th>
-                <th style={{ width: '8%' }}>Status</th>
-                <th style={{ width: '12%', textAlign: 'right' }}>Actions</th>
+                <th style={{ width: '25%' }}>{tr('Branch Outlet')}</th>
+                <th style={{ width: '20%' }}>{tr('Code & Location')}</th>
+                <th style={{ width: '13%' }}>{tr('Phone')}</th>
+                <th style={{ width: '20%' }}>{tr('Branch Manager')}</th>
+                <th style={{ width: '8%' }}>{tr('Status')}</th>
+                <th style={{ minWidth: '190px', textAlign: 'right', paddingRight: '16px' }}>{tr('Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -953,7 +978,7 @@ export const BranchManagementModule: React.FC = () => {
                         style={{ marginTop: '8px', fontSize: '0.78rem', padding: '5px 12px' }}
                       >
                         <RotateCcw size={12} />
-                        <span>Reset Search</span>
+                        <span>{tr('Reset')}</span>
                       </button>
                     </div>
                   </td>
@@ -1059,92 +1084,182 @@ export const BranchManagementModule: React.FC = () => {
                         {b.status || 'ACTIVE'}
                       </span>
                     </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <td style={{ textAlign: 'right', paddingRight: '16px' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px' }}>
+                        {/* 1. Open Branch POS / Overview */}
                         <button
+                          type="button"
                           onClick={() => handleOpenBranch(b)}
-                          className="btn-owner-primary"
                           style={{
-                            fontSize: '0.74rem',
-                            padding: '4px 9px',
+                            width: '32px',
+                            height: '32px',
+                            borderRadius: '8px',
                             background: accentColor,
                             color: '#FFFFFF',
-                            borderColor: accentColor,
+                            border: `1px solid ${accentColor}`,
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: '4px',
-                            fontWeight: 700,
+                            justifyContent: 'center',
                             cursor: b.status === 'INACTIVE' ? 'not-allowed' : 'pointer',
-                            opacity: b.status === 'INACTIVE' ? 0.5 : 1,
+                            opacity: b.status === 'INACTIVE' ? 0.45 : 1,
+                            transition: 'all 0.15s ease',
+                            boxShadow: b.status === 'INACTIVE' ? 'none' : '0 1px 3px rgba(0,0,0,0.12)',
                           }}
                           disabled={b.status === 'INACTIVE'}
-                          title={`Open ${b.branchName} Cafe Dashboard`}
+                          title={b.status === 'INACTIVE' ? 'Outlet is deactivated' : `Open ${b.branchName} Cafe Dashboard`}
+                          aria-label="Open Outlet"
+                          onMouseEnter={(e) => {
+                            if (b.status !== 'INACTIVE') {
+                              e.currentTarget.style.transform = 'translateY(-1px)';
+                              e.currentTarget.style.boxShadow = '0 3px 6px rgba(0,0,0,0.18)';
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            if (b.status !== 'INACTIVE') {
+                              e.currentTarget.style.transform = 'none';
+                              e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.12)';
+                            }
+                          }}
                         >
-                          <ExternalLink size={12} />
-                          <span>Open</span>
+                          <ExternalLink size={15} />
                         </button>
+
+                        {/* 2. Inspect Credentials & Auth */}
                         <button
+                          type="button"
                           onClick={() => setViewCredentialsBranch(b)}
-                          className="btn-owner-secondary"
                           style={{
-                            fontSize: '0.74rem',
-                            padding: '4px 8px',
-                            color: accentColor,
-                            borderColor: `${accentColor}40`,
+                            width: '32px',
+                            height: '32px',
+                            borderRadius: '8px',
+                            background: '#FFFBEB',
+                            border: '1px solid #FDE68A',
+                            color: '#D97706',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            transition: 'all 0.15s ease',
                           }}
-                          title="Inspect login credentials"
+                          title="View login credentials & authority"
+                          aria-label="View Credentials"
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-1px)';
+                            e.currentTarget.style.background = '#FEF3C7';
+                            e.currentTarget.style.borderColor = '#FCD34D';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'none';
+                            e.currentTarget.style.background = '#FFFBEB';
+                            e.currentTarget.style.borderColor = '#FDE68A';
+                          }}
                         >
-                          <ShieldCheck size={13} />
-                          <span>Auth</span>
+                          <ShieldCheck size={15} />
                         </button>
+
+                        {/* 3. Edit Outlet Details */}
                         <button
+                          type="button"
                           onClick={() => handleOpenEdit(b)}
-                          className="btn-owner-secondary"
                           style={{
-                            fontSize: '0.74rem',
-                            padding: '4px 8px',
-                            color: 'var(--owner-text-primary, #0F172A)',
-                            borderColor: 'var(--owner-border-strong, #CBD5E1)',
+                            width: '32px',
+                            height: '32px',
+                            borderRadius: '8px',
+                            background: '#EFF6FF',
+                            border: '1px solid #BFDBFE',
+                            color: '#2563EB',
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: '4px',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            transition: 'all 0.15s ease',
                           }}
-                          title="Edit branch details & credentials"
+                          title="Edit outlet details & credentials"
+                          aria-label="Edit Outlet"
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-1px)';
+                            e.currentTarget.style.background = '#DBEAFE';
+                            e.currentTarget.style.borderColor = '#93C5FD';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'none';
+                            e.currentTarget.style.background = '#EFF6FF';
+                            e.currentTarget.style.borderColor = '#BFDBFE';
+                          }}
                         >
-                          <Edit3 size={13} />
-                          <span>Edit</span>
+                          <Edit3 size={15} />
                         </button>
+
+                        {/* 4. Deactivate / Activate */}
                         <button
+                          type="button"
                           onClick={() => handleActionClick(b)}
-                          className="btn-owner-secondary"
                           style={{
-                            fontSize: '0.74rem',
-                            padding: '4px 10px',
+                            width: '32px',
+                            height: '32px',
+                            borderRadius: '8px',
+                            background: b.status === 'ACTIVE' ? '#FEF2F2' : '#ECFDF5',
+                            border: b.status === 'ACTIVE' ? '1px solid #FECACA' : '1px solid #A7F3D0',
                             color: b.status === 'ACTIVE' ? '#DC2626' : '#059669',
-                            borderColor: b.status === 'ACTIVE' ? '#FECACA' : '#A7F3D0',
-                          }}
-                        >
-                          {b.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                        </button>
-                        <button
-                          onClick={() => handleDeleteClick(b)}
-                          className="btn-owner-secondary"
-                          style={{
-                            fontSize: '0.74rem',
-                            padding: '4px 8px',
-                            color: (b.id === 1 || b.branchCode === 'HQ-01') ? '#94A3B8' : '#DC2626',
-                            borderColor: (b.id === 1 || b.branchCode === 'HQ-01') ? '#E2E8F0' : '#FECACA',
-                            background: (b.id === 1 || b.branchCode === 'HQ-01') ? '#F8FAFC' : '#FEF2F2',
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: '4px',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                            transition: 'all 0.15s ease',
+                          }}
+                          title={b.status === 'ACTIVE' ? 'Deactivate outlet' : 'Activate outlet'}
+                          aria-label={b.status === 'ACTIVE' ? 'Deactivate outlet' : 'Activate outlet'}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.transform = 'translateY(-1px)';
+                            e.currentTarget.style.background = b.status === 'ACTIVE' ? '#FEE2E2' : '#D1FAE5';
+                            e.currentTarget.style.borderColor = b.status === 'ACTIVE' ? '#FCA5A5' : '#6EE7B7';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.transform = 'none';
+                            e.currentTarget.style.background = b.status === 'ACTIVE' ? '#FEF2F2' : '#ECFDF5';
+                            e.currentTarget.style.borderColor = b.status === 'ACTIVE' ? '#FECACA' : '#A7F3D0';
+                          }}
+                        >
+                          {b.status === 'ACTIVE' ? <PowerOff size={15} /> : <Power size={15} />}
+                        </button>
+
+                        {/* 5. Delete Outlet */}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteClick(b)}
+                          style={{
+                            width: '32px',
+                            height: '32px',
+                            borderRadius: '8px',
+                            background: (b.id === 1 || b.branchCode === 'HQ-01') ? '#F8FAFC' : '#FEF2F2',
+                            border: (b.id === 1 || b.branchCode === 'HQ-01') ? '1px solid #E2E8F0' : '1px solid #FECACA',
+                            color: (b.id === 1 || b.branchCode === 'HQ-01') ? '#CBD5E1' : '#DC2626',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
                             cursor: (b.id === 1 || b.branchCode === 'HQ-01') ? 'not-allowed' : 'pointer',
+                            transition: 'all 0.15s ease',
+                            opacity: (b.id === 1 || b.branchCode === 'HQ-01') ? 0.6 : 1,
                           }}
                           disabled={b.id === 1 || b.branchCode === 'HQ-01'}
                           title={(b.id === 1 || b.branchCode === 'HQ-01') ? 'Primary HQ branch cannot be deleted' : 'Delete branch outlet'}
+                          aria-label="Delete Outlet"
+                          onMouseEnter={(e) => {
+                            if (b.id !== 1 && b.branchCode !== 'HQ-01') {
+                              e.currentTarget.style.transform = 'translateY(-1px)';
+                              e.currentTarget.style.background = '#FEE2E2';
+                              e.currentTarget.style.borderColor = '#FCA5A5';
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            if (b.id !== 1 && b.branchCode !== 'HQ-01') {
+                              e.currentTarget.style.transform = 'none';
+                              e.currentTarget.style.background = '#FEF2F2';
+                              e.currentTarget.style.borderColor = '#FECACA';
+                            }
+                          }}
                         >
-                          <Trash2 size={13} />
-                          <span>Delete</span>
+                          <Trash2 size={15} />
                         </button>
                       </div>
                     </td>

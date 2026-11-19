@@ -1,4 +1,5 @@
 import React from 'react';
+import { useCafeLanguage } from '../useCafeLanguage';
 
 export interface CafePageHeaderProps {
   title: React.ReactNode;
@@ -19,10 +20,14 @@ export const CafePageHeader: React.FC<CafePageHeaderProps> = ({
   className = '',
   style,
 }) => {
+  const { tr } = useCafeLanguage();
   return (
     <div
       className={`cafe-page-header ${className}`}
       style={{
+        position: 'relative',
+        zIndex: 50,
+        overflow: 'visible',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -50,7 +55,7 @@ export const CafePageHeader: React.FC<CafePageHeaderProps> = ({
               margin: '0 0 4px 0',
             }}
           >
-            {eyebrow}
+            {tr(eyebrow)}
           </p>
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -64,7 +69,7 @@ export const CafePageHeader: React.FC<CafePageHeaderProps> = ({
               lineHeight: 1.25,
             }}
           >
-            {title}
+            {typeof title === 'string' ? tr(title) : title}
           </h1>
           {badge && <div style={{ display: 'inline-flex', alignItems: 'center' }}>{badge}</div>}
         </div>
@@ -77,7 +82,7 @@ export const CafePageHeader: React.FC<CafePageHeaderProps> = ({
               lineHeight: 1.4,
             }}
           >
-            {subtitle}
+            {typeof subtitle === 'string' ? tr(subtitle) : subtitle}
           </p>
         )}
       </div>
@@ -85,6 +90,9 @@ export const CafePageHeader: React.FC<CafePageHeaderProps> = ({
       {actions && (
         <div
           style={{
+            position: 'relative',
+            zIndex: 60,
+            overflow: 'visible',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',

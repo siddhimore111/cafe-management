@@ -1,4 +1,5 @@
 import React from 'react';
+import { useCafeLanguage } from '../useCafeLanguage';
 import { AlertTriangle, AlertCircle, Info, CheckCircle2, RefreshCw, X } from 'lucide-react';
 
 export type CafeAlertVariant = 'error' | 'warning' | 'info' | 'success';
@@ -64,6 +65,7 @@ export const CafeAlertBanner: React.FC<CafeAlertBannerProps> = ({
   className = '',
   style,
 }) => {
+  const { tr } = useCafeLanguage();
   const cfg = VARIANT_CONFIG[variant] || VARIANT_CONFIG.error;
   const IconComponent = cfg.defaultIcon;
 
@@ -94,8 +96,8 @@ export const CafeAlertBanner: React.FC<CafeAlertBannerProps> = ({
           {icon || <IconComponent size={18} />}
         </div>
         <div style={{ minWidth: 0 }}>
-          {title && <strong style={{ marginRight: '6px' }}>{title}:</strong>}
-          <span>{message}</span>
+          {title && <strong style={{ marginRight: '6px' }}>{tr(title)}:</strong>}
+          <span>{typeof message === 'string' ? tr(message) : message}</span>
         </div>
       </div>
 

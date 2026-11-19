@@ -29,10 +29,11 @@ import {
 } from 'lucide-react';
 import { useCafeLanguage } from './useCafeLanguage';
 import { translateDbText } from './dbTranslate';
-import { CafeAlertBanner, CafeFilterTabs, CafeSearchBar, CafeEmptyState, CafeBadge } from './components';
+import { CafeAlertBanner, CafeFilterTabs, CafeSearchBar, CafeEmptyState, CafeBadge, CafePageHeader } from './components';
 import { printKotHardware } from '../services/hardwarePrintService';
 import { bluetoothPrinterService } from '../services/bluetoothPrinterService';
 import { printKotViaBluetooth } from '../services/bluetoothPrintSlipService';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import './KitchenKOT.css';
 
 interface KitchenManagementProps {
@@ -211,6 +212,13 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
       clearInterval(interval);
     };
   }, [soundOn]);
+
+  useRealTimeSync(
+    ['KOT_CREATED', 'KOT_UPDATED', 'ORDER_CREATED', 'ORDER_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'TABLE_UPDATED'],
+    () => {
+      loadData();
+    }
+  );
 
   // Elapsed minutes helper
   const getElapsedMins = (createdAt: string) => {
@@ -478,57 +486,24 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
         </div>
       )}
 
-      {/* 1. Header Bar */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '16px',
-        }}
-      >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#332218' }}>
-              {dict.kitchen.title}
-            </h1>
-         
-          </div>
-          <p style={{ color: '#64748B', fontSize: '0.875rem', margin: '4px 0 0 0' }}>
-            {dict.kitchen.subtitle}
-          </p>
-        </div>
-
-        {/* Action Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-
+      {/* 1. Header Box */}
+      <CafePageHeader
+        title={dict.kitchen.title}
+        subtitle={dict.kitchen.subtitle}
+        actions={
           <button
             type="button"
             onClick={handleRefresh}
             disabled={loading || isRefreshing}
-            className="btn btn-secondary btn-sm"
+            className="cafe-btn cafe-btn--icon"
             aria-busy={isRefreshing}
             aria-label="Refresh kitchen orders"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontWeight: 700,
-              minHeight: '36px',
-              padding: '0 16px',
-              borderRadius: '8px',
-              border: '1px solid #EEDFCF',
-              background: '#FFFFFF',
-              color: '#332218',
-            }}
+            title={isRefreshing ? dict.common.loading : dict.common.refresh}
           >
-            <RefreshCw size={15} className={isRefreshing ? 'animate-spin' : ''} />
-            <span>{isRefreshing ? dict.common.loading : dict.common.refresh}</span>
+            <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* New KOT Persistent Banner */}
       {showNewKotBanner && (

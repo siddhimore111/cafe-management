@@ -10,11 +10,13 @@ import {
   AlertCircle,
   ShieldAlert,
 } from 'lucide-react';
+import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import './ownerStyles.css';
 
 export const ProfitAnalysisModule: React.FC = () => {
   const { business } = useAuth();
   const businessId = business?.id || 1;
+  const { tr } = useCafeLanguage();
 
   const [data, setData] = useState<ProfitAnalysisResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,8 +47,8 @@ export const ProfitAnalysisModule: React.FC = () => {
             <PieChart size={22} />
           </div>
           <div>
-            <h1>Profit & Loss Analysis</h1>
-            <p>Defensible gross profit estimation comparing billed revenues against recorded material purchases</p>
+            <h1>{tr('Profit & Loss Analysis')}</h1>
+            <p>{tr('Defensible gross profit estimation comparing billed revenues against recorded material purchases')}</p>
           </div>
         </div>
       </div>
@@ -63,49 +65,49 @@ export const ProfitAnalysisModule: React.FC = () => {
       <div className="owner-stat-grid">
         <div className="owner-stat-card">
           <div className="owner-stat-header">
-            <span className="owner-stat-label">Invoiced Revenue</span>
+            <span className="owner-stat-label">{tr('Invoiced Revenue')}</span>
             <ReceiptIndianRupee size={18} color="#059669" />
           </div>
           <div className="owner-stat-value">
             ₹{(data?.totalRevenue ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </div>
           <div className="owner-stat-footer">
-            <span className="trend-badge trend-positive">Turnover</span>
-            <span>settled customer orders</span>
+            <span className="trend-badge trend-positive">{tr('Turnover')}</span>
+            <span>{tr('settled & closed tables')}</span>
           </div>
         </div>
 
         <div className="owner-stat-card">
           <div className="owner-stat-header">
-            <span className="owner-stat-label">Recorded Purchases</span>
+            <span className="owner-stat-label">{tr('Recorded Purchases')}</span>
             <ShoppingCart size={18} color="#EA580C" />
           </div>
           <div className="owner-stat-value">
             ₹{(data?.totalPurchases ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </div>
           <div className="owner-stat-footer">
-            <span className="trend-badge trend-neutral">COGS Baseline</span>
-            <span>supplier invoices</span>
+            <span className="trend-badge trend-neutral">{tr('COGS Baseline')}</span>
+            <span>{tr('supplier invoices')}</span>
           </div>
         </div>
 
         <div className="owner-stat-card">
           <div className="owner-stat-header">
-            <span className="owner-stat-label">Estimated Gross Profit</span>
+            <span className="owner-stat-label">{tr('Estimated Gross Profit')}</span>
             <TrendingUp size={18} color="#2563EB" />
           </div>
           <div className="owner-stat-value" style={{ color: (data?.estimatedGrossProfit ?? 0) >= 0 ? '#059669' : '#DC2626' }}>
             ₹{(data?.estimatedGrossProfit ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
           </div>
           <div className="owner-stat-footer">
-            <span className="trend-badge trend-positive">Operating Margin</span>
-            <span>revenue minus purchases</span>
+            <span className="trend-badge trend-positive">{tr('Operating Margin')}</span>
+            <span>{tr('revenue minus purchases')}</span>
           </div>
         </div>
 
         <div className="owner-stat-card">
           <div className="owner-stat-header">
-            <span className="owner-stat-label">Gross Margin %</span>
+            <span className="owner-stat-label">{tr('Gross Margin %')}</span>
             <Percent size={18} color="#7C3AED" />
           </div>
           <div className="owner-stat-value">
@@ -113,7 +115,7 @@ export const ProfitAnalysisModule: React.FC = () => {
           </div>
           <div className="owner-stat-footer">
             <span className="trend-badge trend-neutral">Target &gt; 40%</span>
-            <span>healthy hospitality margin</span>
+            <span>{tr('healthy hospitality margin')}</span>
           </div>
         </div>
       </div>
@@ -121,31 +123,31 @@ export const ProfitAnalysisModule: React.FC = () => {
       {/* Outlet Breakdown Table */}
       <div className="owner-panel">
         <div className="owner-panel-header">
-          <h3 className="owner-panel-title">Branch-by-Branch Margin Breakdown</h3>
+          <h3 className="owner-panel-title">{tr('Branch-by-Branch Margin Breakdown')}</h3>
         </div>
 
         <div className="owner-table-wrapper">
           <table className="owner-table">
             <thead>
               <tr>
-                <th>Branch Name</th>
-                <th>Invoiced Sales</th>
-                <th>Purchases / Supplies</th>
-                <th>Gross Margin</th>
-                <th>Profit Margin %</th>
+                <th>{tr('Branch Outlet')}</th>
+                <th>{tr('Invoiced Sales')}</th>
+                <th>{tr('Purchases / Supplies')}</th>
+                <th>{tr('Gross Margin')}</th>
+                <th>{tr('Profit Margin %')}</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
                   <td colSpan={5} style={{ textAlign: 'center', padding: '36px', color: '#64748B' }}>
-                    Computing defensible profit calculations...
+                    {tr('Computing defensible profit calculations...')}
                   </td>
                 </tr>
               ) : !data?.branchBreakdown || data.branchBreakdown.length === 0 ? (
                 <tr>
                   <td colSpan={5} style={{ textAlign: 'center', padding: '36px', color: '#64748B' }}>
-                    No branch data recorded yet.
+                    {tr('No records found')}
                   </td>
                 </tr>
               ) : (

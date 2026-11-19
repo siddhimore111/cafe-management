@@ -9,7 +9,7 @@ interface IndustryGuardProps {
 }
 
 export const IndustryGuard: React.FC<IndustryGuardProps> = ({ requiredIndustry, children }) => {
-  const { isAuthenticated, business } = useAuth();
+  const { isAuthenticated, business, user } = useAuth();
   const { activeIndustryCode, setIndustryCode } = useIndustry();
   const location = useLocation();
 
@@ -26,13 +26,27 @@ export const IndustryGuard: React.FC<IndustryGuardProps> = ({ requiredIndustry, 
     );
   }
 
+  const isOwnerOrAdmin =
+    user?.username?.toLowerCase() === 'admin' ||
+    user?.username?.toLowerCase() === 'owner' ||
+    user?.roles?.some((r: string) => ['ROLE_OWNER', 'OWNER', 'ROLE_SUPER_ADMIN', 'ADMIN', 'ROLE_ADMIN', 'CAFE_ADMIN'].includes(r));
+
+  // If user is Admin/Owner accessing any module (especially CAFE), permit immediately and sync active industry
+  if (isOwnerOrAdmin && requiredIndustry) {
+    if (activeIndustryCode !== requiredIndustry) {
+      setIndustryCode(requiredIndustry);
+      localStorage.setItem('ajalkar_industry', requiredIndustry);
+    }
+    return <>{children}</>;
+  }
+
   // 2. Resolve authorized subscribed industry from user's business profile
   const authorizedIndustry = (business?.industryType?.toUpperCase() ||
     activeIndustryCode ||
     localStorage.getItem('ajalkar_industry') ||
-    'HOTEL') as 'HOTEL' | 'MESS' | 'CAFE';
+    'CAFE') as 'HOTEL' | 'MESS' | 'CAFE';
 
-  // 3. Strict single-industry restriction: if requested route does not match authorized industry, block and redirect
+  // 3. Strict single-industry restriction for non-admin staff
   if (requiredIndustry !== authorizedIndustry) {
     const authorizedPath = `/${authorizedIndustry.toLowerCase()}/dashboard`;
     return <Navigate to={authorizedPath} replace />;
@@ -57,7 +71,7 @@ export const SharedModuleGuard: React.FC<{ children: React.ReactNode }> = ({ chi
     const ind = (
       activeIndustryCode ||
       localStorage.getItem('ajalkar_industry') ||
-      (location.pathname.startsWith('/cafe') ? 'CAFE' : location.pathname.startsWith('/mess') ? 'MESS' : 'HOTEL')
+      (location.pathname.startsWith('/cafe') ? 'CAFE' : location.pathname.startsWith('/mess') ? 'MESS' : 'CAFE')
     ).toLowerCase();
 
     return (
@@ -73,7 +87,7 @@ export const SharedModuleGuard: React.FC<{ children: React.ReactNode }> = ({ chi
   const authorizedIndustry = (business?.industryType?.toUpperCase() ||
     activeIndustryCode ||
     localStorage.getItem('ajalkar_industry') ||
-    'HOTEL') as 'HOTEL' | 'MESS' | 'CAFE';
+    'CAFE') as 'HOTEL' | 'MESS' | 'CAFE';
 
   if (activeIndustryCode !== authorizedIndustry) {
     setIndustryCode(authorizedIndustry);
