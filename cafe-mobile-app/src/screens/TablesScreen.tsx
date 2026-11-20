@@ -430,6 +430,7 @@ export const TablesScreen: React.FC = () => {
           data={filteredTables}
           keyExtractor={(item) => String(item.id)}
           numColumns={2}
+          columnWrapperStyle={styles.gridRow}
           contentContainerStyle={styles.gridContent}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
@@ -438,70 +439,68 @@ export const TablesScreen: React.FC = () => {
             const isAvail = item.status === 'AVAILABLE';
             const isOccupied = item.status === 'OCCUPIED' || item.status === 'BILLING';
             const meta = TABLE_STATUS_COLOR[item.status] || TABLE_STATUS_COLOR.AVAILABLE;
-            const statusDotColor = isAvail
-              ? '#22C55E'
-              : item.status === 'OCCUPIED'
-              ? '#E07A28'
-              : item.status === 'BILLING'
-              ? '#C18553'
-              : item.status === 'RESERVED'
-              ? '#8B5CF6'
-              : item.status === 'CLEANING'
-              ? '#0D9488'
-              : '#94A3B8';
+            const cardBorderColor = isOccupied ? (meta.border || '#F4D6B8') : '#EFE7E0';
 
             return (
-              <GsapAnimatedItem index={index} style={{ flex: 1 }}>
+              <GsapAnimatedItem index={index} style={styles.gridItemWrapper}>
                 <GsapPressable
-                  style={styles.tableCardContainer}
+                  style={[
+                    styles.tableCardContainer,
+                    { borderColor: cardBorderColor },
+                    isOccupied && styles.tableCardOccupied,
+                  ]}
                   onPress={() => handleTableTap(item)}
                   activeOpacity={0.85}
+                  scaleDown={0.97}
                 >
                   <View style={styles.cardTopRow}>
                     <Text style={styles.tableNumText}>{item.tableNumber}</Text>
                     <GsapPulse active={isOccupied}>
-                      <View style={[styles.badgePill, { backgroundColor: meta.bg }]}>
+                      <View style={[styles.badgePill, { backgroundColor: meta.bg, borderColor: meta.border || meta.bg }]}>
+                        <View style={[styles.badgeDot, { backgroundColor: meta.text }]} />
                         <Text style={[styles.badgePillText, { color: meta.text }]}>{tr(item.status)}</Text>
                       </View>
                     </GsapPulse>
                   </View>
 
-                  <View style={styles.cardMidRow}>
+                  <View style={styles.cardMidSection}>
                     <View style={styles.metaRow}>
-                      <Feather name="users" size={13} color={COLORS.textSecondary} />
+                      <Feather name="users" size={12} color={COLORS.textSecondary} style={styles.metaIcon} />
                       <Text style={styles.metaText}>{item.seatingCapacity} {tr('Seats')}</Text>
                     </View>
                     <View style={styles.metaRow}>
-                      <Feather name="map-pin" size={13} color={COLORS.textSecondary} />
-                      <Text style={styles.metaText}>{tDb(item.section || 'Main Hall')}</Text>
+                      <Feather name="map-pin" size={12} color={COLORS.textSecondary} style={styles.metaIcon} />
+                      <Text style={styles.metaText} numberOfLines={1}>{tDb(item.section || 'Main Hall')}</Text>
                     </View>
                   </View>
 
                   {isOccupied && item.currentOrderNumber ? (
-                    <View style={styles.orderPill}>
-                      <Feather name="shopping-bag" size={11} color={COLORS.secondary} />
-                      <Text style={styles.orderPillText} numberOfLines={1}>
+                    <View style={styles.occupiedPill}>
+                      <Feather name="shopping-bag" size={11} color="#B45309" />
+                      <Text style={styles.occupiedPillText} numberOfLines={1}>
                         {item.currentOrderNumber}
                       </Text>
                     </View>
                   ) : item.status === 'RESERVED' ? (
-                    <View style={[styles.orderPill, { backgroundColor: COLORS.infoBg }]}>
-                      <Feather name="clock" size={11} color={COLORS.info} />
-                      <Text style={[styles.orderPillText, { color: COLORS.info }]} numberOfLines={1}>
+                    <View style={styles.reservedPill}>
+                      <Feather name="clock" size={11} color="#4338CA" />
+                      <Text style={styles.reservedPillText} numberOfLines={1}>
                         {item.time ? `@ ${item.time}` : tr('Reserved')}
                       </Text>
                     </View>
                   ) : (
                     <TouchableOpacity
-                      style={styles.tapActionRow}
-                      activeOpacity={0.7}
+                      style={styles.orderNowBtn}
+                      activeOpacity={0.75}
                       onPress={(e) => {
                         e.stopPropagation();
                         navigation.navigate('POS', { selectedTable: item, tableId: item.id, timestamp: Date.now() });
                       }}
                     >
-                      <Text style={styles.tapActionText}>{tr('Order Now')}</Text>
-                      <Feather name="arrow-right" size={12} color={COLORS.primary} />
+                      <Text style={styles.orderNowText}>{tr('Order Now')}</Text>
+                      <View style={styles.orderNowArrowCircle}>
+                        <Feather name="arrow-right" size={10} color="#FFFFFF" />
+                      </View>
                     </TouchableOpacity>
                   )}
                 </GsapPressable>
@@ -1290,145 +1289,144 @@ const styles = StyleSheet.create({
     color: COLORS.textOnPrimary,
   },
   gridContent: {
-    paddingHorizontal: 8,
-    paddingTop: 8,
-    paddingBottom: 110,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 130, // generous bottom offset for floating bottom navigation bar
+  },
+  gridRow: {
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  gridItemWrapper: {
+    width: '48.5%',
+    maxWidth: '48.5%',
   },
   tableCardContainer: {
-    flex: 1,
-    margin: 5,
-    borderRadius: 22,
+    width: '100%',
+    borderRadius: 18,
     backgroundColor: '#FFFFFF',
-    shadowColor: '#5C381E',
+    borderWidth: 1.5,
+    borderColor: '#EFE7E0',
+    paddingVertical: 14,
+    paddingHorizontal: 13,
+    minHeight: 124,
+    justifyContent: 'space-between',
+    shadowColor: '#4A2B15',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.06,
     shadowRadius: 6,
     elevation: 2,
   },
-  tableCardGradient: {
-    flex: 1,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: '#EED9C7',
-    paddingVertical: 13,
-    paddingHorizontal: 15,
-    overflow: 'hidden',
-    position: 'relative',
-    minHeight: 104,
-    justifyContent: 'center',
-  },
-  cornerSheen: {
-    position: 'absolute',
-    top: -28,
-    right: -24,
-    width: 115,
-    height: 115,
-    borderRadius: 58,
-    backgroundColor: 'rgba(255, 255, 255, 0.45)',
-  },
-  statusDot: {
-    position: 'absolute',
-    top: 10,
-    right: 12,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
-  cardMainRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  cardLeftCol: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingRight: 6,
-  },
-  tableNumText: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#332218',
-    letterSpacing: -0.4,
-    marginBottom: 5,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 3,
-  },
-  metaIcon: {
-    marginRight: 6,
-  },
-  metaText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#332218',
-    letterSpacing: -0.1,
-  },
-  arrowCircleBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#332218', // Our signature dark color
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#332218',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.22,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  tableCard: {
-    flex: 1,
-    margin: 5,
-    borderRadius: 22,
-    padding: SPACING.md,
-    minHeight: 104,
-    justifyContent: 'center',
+  tableCardOccupied: {
+    backgroundColor: '#FFFCF9',
   },
   cardTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 8,
+  },
+  tableNumText: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#28170E',
+    letterSpacing: -0.4,
   },
   badgePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
     borderRadius: RADIUS.pill,
+    borderWidth: 1,
+  },
+  badgeDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    marginRight: 4,
   },
   badgePillText: {
-    fontSize: 9,
+    fontSize: 9.5,
     fontWeight: '800',
     textTransform: 'uppercase',
+    letterSpacing: 0.3,
   },
-  cardMidRow: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-    marginVertical: 4,
-  },
-  orderPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: COLORS.subtle,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: RADIUS.sm,
-  },
-  orderPillText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: COLORS.secondary,
-  },
-  tapActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  cardMidSection: {
+    marginBottom: 8,
     gap: 4,
   },
-  tapActionText: {
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  metaIcon: {
+    marginRight: 5,
+  },
+  metaText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#6E5545',
+    letterSpacing: -0.1,
+    flexShrink: 1,
+  },
+  orderNowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FBF5F0',
+    paddingVertical: 6,
+    paddingHorizontal: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#EEDFD2',
+  },
+  orderNowText: {
     fontSize: 11,
     color: COLORS.primary,
     fontWeight: '700',
+  },
+  orderNowArrowCircle: {
+    width: 17,
+    height: 17,
+    borderRadius: 8.5,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  occupiedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FEF3C7',
+    paddingVertical: 6,
+    paddingHorizontal: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  occupiedPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#92400E',
+    flexShrink: 1,
+  },
+  reservedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#EEF2FF',
+    paddingVertical: 6,
+    paddingHorizontal: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E0E7FF',
+  },
+  reservedPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#3730A3',
+    flexShrink: 1,
   },
   modalOverlay: {
     flex: 1,
