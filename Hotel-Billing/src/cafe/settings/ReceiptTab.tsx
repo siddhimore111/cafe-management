@@ -16,8 +16,12 @@ export const ReceiptTab: React.FC<ReceiptTabProps> = ({
   t,
   onOpenTestModal,
 }) => {
-  const [paperSize, setPaperSize] = useState<'80mm' | '58mm'>('80mm');
+  const paperSize = (form.paperWidth as '80mm' | '58mm') || '80mm';
   const [orderMode, setOrderMode] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN');
+
+  const handlePaperSizeChange = (size: '80mm' | '58mm') => {
+    onChange({ paperWidth: size });
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
@@ -166,12 +170,6 @@ export const ReceiptTab: React.FC<ReceiptTabProps> = ({
                 desc: 'Show individual CGST & SGST percentage and tax amounts',
                 val: form.showTaxBreakdown ?? true,
               },
-              {
-                key: 'hsnSummaryOnInvoice',
-                label: 'HSN / SAC Code Summary',
-                desc: 'Include HSN category tax summary on formal B2B invoices',
-                val: form.hsnSummaryOnInvoice ?? true,
-              },
             ].map((item) => (
               <label
                 key={item.key}
@@ -207,7 +205,7 @@ export const ReceiptTab: React.FC<ReceiptTabProps> = ({
             form={form}
             paperSize={paperSize}
             orderMode={orderMode}
-            onPaperSizeChange={setPaperSize}
+            onPaperSizeChange={handlePaperSizeChange}
             onOrderModeChange={setOrderMode}
             t={t}
           />

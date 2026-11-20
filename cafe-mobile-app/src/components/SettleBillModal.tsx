@@ -539,10 +539,17 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
           <View style={styles.header}>
             <View>
               <Text style={styles.headerTitle}>
+<<<<<<< HEAD
                 {tr('Settle Bill')} · {bill.tableNumber ? `${tr('Table')} ${bill.tableNumber}` : tr(bill.orderType || 'Order')}
               </Text>
               <Text style={styles.headerSubtitle}>
                 {tr('Invoice')} {bill.billNumber} • {tr('Order')} #{bill.orderNumber}
+=======
+                Settle Bill · {bill.tableNumber ? `Table ${bill.tableNumber}` : bill.orderType || 'Order'}
+              </Text>
+              <Text style={styles.headerSubtitle}>
+                Invoice {bill.billNumber} • Order #{bill.orderNumber}
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -596,7 +603,11 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                         >
                           <View style={{ flex: 1, paddingRight: 8 }}>
                             <Text style={styles.billItemName} numberOfLines={1}>
+<<<<<<< HEAD
                               <Text style={styles.billItemQty}>{qty}×</Text> {tDb(name)}
+=======
+                              <Text style={styles.billItemQty}>{qty}×</Text> {name}
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                               {variant}
                             </Text>
                             {item.specialInstructions || item.notes ? (
@@ -623,7 +634,11 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
               {computed.discountAmount > 0 ? (
                 <View style={[styles.summaryRow, { marginTop: 4 }]}>
                   <Text style={styles.discountLabel}>
+<<<<<<< HEAD
                     {tr('Discount')} {discountType === 'PERCENT' ? `(${discountValue}%)` : `(${tr('Flat')})`}
+=======
+                    Discount {discountType === 'PERCENT' ? `(${discountValue}%)` : '(Flat)'}
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                     {discountReason ? ` · ${discountReason}` : ''}:
                   </Text>
                   <Text style={styles.discountVal}>- ₹{computed.discountAmount.toFixed(2)}</Text>
@@ -632,21 +647,33 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
               {computed.discountAmount > 0 ? (
                 <View style={[styles.summaryRow, { marginTop: 2 }]}>
+<<<<<<< HEAD
                   <Text style={styles.taxableLabel}>{tr('Net Taxable Base')}:</Text>
+=======
+                  <Text style={styles.taxableLabel}>Net Taxable Base:</Text>
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                   <Text style={styles.taxableVal}>₹{computed.taxable.toFixed(2)}</Text>
                 </View>
               ) : null}
 
               {computed.gstRate > 0 ? (
                 <View style={[styles.summaryRow, { marginTop: 4 }]}>
+<<<<<<< HEAD
                   <Text style={styles.summarySubLabel}>{tr('GST')} ({computed.gstRate}%):</Text>
+=======
+                  <Text style={styles.summarySubLabel}>GST ({computed.gstRate}%):</Text>
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                   <Text style={styles.summarySubVal}>₹{computed.gstAmount.toFixed(2)}</Text>
                 </View>
               ) : null}
 
               {computed.serviceChargeAmount > 0 ? (
                 <View style={[styles.summaryRow, { marginTop: 4 }]}>
+<<<<<<< HEAD
                   <Text style={styles.summarySubLabel}>{tr('Service Charge')} ({computed.serviceChargeRate}%):</Text>
+=======
+                  <Text style={styles.summarySubLabel}>Service Charge ({computed.serviceChargeRate}%):</Text>
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                   <Text style={styles.summarySubVal}>₹{computed.serviceChargeAmount.toFixed(2)}</Text>
                 </View>
               ) : null}
@@ -663,7 +690,11 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
               <View style={styles.dashedLine} />
 
               <View style={styles.grandTotalRow}>
+<<<<<<< HEAD
                 <Text style={styles.grandTotalLabel}>{tr('Grand Total Due')}:</Text>
+=======
+                <Text style={styles.grandTotalLabel}>Grand Total Due:</Text>
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                 <Text style={styles.grandTotalVal}>₹{computed.grandTotal.toFixed(2)}</Text>
               </View>
             </View>
@@ -677,7 +708,11 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                 </View>
                 {computed.discountAmount > 0 ? (
                   <View style={styles.savedBadge}>
+<<<<<<< HEAD
                     <Text style={styles.savedBadgeText}>- ₹{computed.discountAmount.toFixed(2)} {tr('Saved')}</Text>
+=======
+                    <Text style={styles.savedBadgeText}>- ₹{computed.discountAmount.toFixed(2)} Saved</Text>
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                   </View>
                 ) : null}
               </View>
@@ -697,7 +732,11 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                     style={[styles.modeBtn, discountType === 'FLAT' && styles.modeBtnActive]}
                     onPress={() => setDiscountType('FLAT')}
                   >
+<<<<<<< HEAD
                     <Text style={[styles.modeBtnText, discountType === 'FLAT' && styles.modeBtnTextActive]}>₹ {tr('Flat')}</Text>
+=======
+                    <Text style={[styles.modeBtnText, discountType === 'FLAT' && styles.modeBtnTextActive]}>₹ Flat</Text>
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                   </TouchableOpacity>
                 </View>
 
@@ -788,7 +827,11 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
             {/* Contextual Input Based on Method */}
             {isCash ? (
               <View style={styles.cashContextBox}>
+<<<<<<< HEAD
                 <Text style={styles.cashBoxLabel}>{tr('Cash Received')} (₹)</Text>
+=======
+                <Text style={styles.cashBoxLabel}>Cash Received (₹)</Text>
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                 <TextInput
                   style={styles.cashInput}
                   keyboardType="numeric"
@@ -821,7 +864,11 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
                 {/* Change Return */}
                 <View style={styles.changeReturnRow}>
+<<<<<<< HEAD
                   <Text style={styles.changeReturnLabel}>{tr('Change to Return')}:</Text>
+=======
+                  <Text style={styles.changeReturnLabel}>Change to Return:</Text>
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                   <Text style={styles.changeReturnVal}>₹{Math.round(changeReturn)}</Text>
                 </View>
               </View>
@@ -906,7 +953,11 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                 <>
                   <Feather name="check-circle" size={16} color="#FFFFFF" />
                   <Text style={styles.confirmBtnText}>
+<<<<<<< HEAD
                     {tr('Confirm & Settle')} (₹{computed.grandTotal})
+=======
+                    Confirm & Settle (₹{computed.grandTotal})
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                   </Text>
                 </>
               )}

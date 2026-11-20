@@ -15,12 +15,11 @@ export const OrdersKitchenTab: React.FC<OrdersKitchenTabProps> = ({
   t,
   showToast,
 }) => {
-  const handleToggleOrderType = (key: 'dineInEnabled' | 'takeawayEnabled' | 'deliveryEnabled') => {
+  const handleToggleOrderType = (key: 'dineInEnabled' | 'takeawayEnabled') => {
     const nextVal = !(form[key] !== false);
     const enabledTypes = [
       key === 'dineInEnabled' ? nextVal : form.dineInEnabled !== false,
       key === 'takeawayEnabled' ? nextVal : form.takeawayEnabled !== false,
-      key === 'deliveryEnabled' ? nextVal : form.deliveryEnabled !== false,
     ].filter(Boolean);
 
     if (enabledTypes.length === 0) {
@@ -58,12 +57,11 @@ export const OrdersKitchenTab: React.FC<OrdersKitchenTabProps> = ({
             <label className="form-label">{t.defaultOrderTypeLabel || 'Default Order Type on POS Launch'}</label>
             <select
               className="select"
-              value={form.defaultOrderType || 'DINE_IN'}
+              value={form.defaultOrderType === 'TAKEAWAY' ? 'TAKEAWAY' : 'DINE_IN'}
               onChange={(e) => onChange({ defaultOrderType: e.target.value as any })}
             >
               <option value="DINE_IN">Dine-In (Table Seating)</option>
               <option value="TAKEAWAY">Takeaway (Parcel / Counter Pickup)</option>
-              <option value="DELIVERY">Delivery</option>
             </select>
           </div>
 
@@ -108,12 +106,6 @@ export const OrdersKitchenTab: React.FC<OrdersKitchenTabProps> = ({
             label: 'Enable Takeaway / Parcel Orders',
             desc: 'Fast counter pickup orders without table allocation',
             val: form.takeawayEnabled !== false,
-          },
-          {
-            key: 'deliveryEnabled' as const,
-            label: 'Enable Direct Delivery Orders',
-            desc: 'Capture customer delivery address and phone for dispatched orders',
-            val: form.deliveryEnabled !== false,
           },
         ].map((item) => (
           <label

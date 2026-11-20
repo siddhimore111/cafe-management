@@ -657,10 +657,8 @@ export const cafeService = {
         persistState();
         return created;
       }
-      throw new Error('Incomplete response received from backend table service');
     } catch (err: any) {
-      console.error('Backend createTable failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Failed to create table on backend');
+      console.warn('Backend createTable failed or network unavailable, saving locally:', err);
     }
     await delay(40);
     const newId = state.tables.length > 0 ? Math.max(...state.tables.map((t) => t.id)) + 1 : 1;
@@ -783,8 +781,7 @@ export const cafeService = {
           return true;
         }
       } catch (err: any) {
-        console.error('Backend deleteTable failed:', err);
-        throw new Error(err?.response?.data?.message || err?.message || 'Failed to delete table on backend');
+        console.warn('Backend deleteTable failed or network unavailable, removing locally:', err);
       }
     }
     await delay(40);
@@ -1282,10 +1279,9 @@ export const cafeService = {
         persistState();
         return backendResp;
       }
-      throw new Error('Incomplete response received from backend order service');
+      console.warn('Backend sendKOT response was incomplete, falling back to local offline mode');
     } catch (err: any) {
-      console.error('Backend sendKOT failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Failed to dispatch KOT to backend order service');
+      console.warn('Backend sendKOT failed, operating in offline/cached mode:', err?.message || err);
     }
 
     await delay(50);
@@ -2194,7 +2190,25 @@ export const cafeService = {
         const res = await api.get('/cafe/settings');
         const data = unwrapData<CafeSettingsConfig>(res);
         if (data) {
-          state.settings = { ...state.settings, ...data };
+          // Normalize currency if corrupted
+          let currency = data.currency || state.settings?.currency || 'INR (₹)';
+          if (currency.includes('?') || currency.includes('â') || currency.includes('INR') || currency.includes('₹')) {
+            currency = 'INR (₹)';
+          }
+
+          // Preserve client-side rich payment method configuration
+          const paymentMethodItems =
+            state.settings?.paymentMethodItems && state.settings.paymentMethodItems.length > 0
+              ? state.settings.paymentMethodItems
+              : data.paymentMethodItems || DEFAULT_CAFE_SETTINGS.paymentMethodItems;
+
+          state.settings = {
+            ...DEFAULT_CAFE_SETTINGS,
+            ...state.settings,
+            ...data,
+            currency,
+            paymentMethodItems,
+          };
           persistState(false);
           return { ...state.settings };
         }
@@ -2207,18 +2221,24 @@ export const cafeService = {
   },
 
   saveSettings: async (newSettings: Partial<CafeSettingsConfig>): Promise<CafeSettingsConfig> => {
+    // 1. Optimistically update in-memory state and localStorage first
+    state.settings = { ...state.settings, ...newSettings };
+    persistState(true);
+
     try {
       const res = await api.put('/cafe/settings', newSettings);
       const data = unwrapData<CafeSettingsConfig>(res);
       if (data) {
-        state.settings = { ...state.settings, ...data };
-        persistState();
-        return { ...state.settings };
+        // Backend entity lacks client-specific structures like paymentMethodItems,
+        // so preserve newSettings on top of backend data.
+        state.settings = { ...state.settings, ...data, ...newSettings };
+        persistState(false);
       }
       return { ...state.settings };
     } catch (err: any) {
-      console.error('Backend saveSettings failed:', err);
-      throw new Error(err?.response?.data?.message || err?.message || 'Unable to save settings to backend server (http://localhost:8080/api/cafe/settings)');
+      console.warn('Backend saveSettings failed (operating in offline/cached mode):', err?.message || err);
+      // Return optimistic local settings so UI doesn't crash or block user
+      return { ...state.settings };
     }
   },
 

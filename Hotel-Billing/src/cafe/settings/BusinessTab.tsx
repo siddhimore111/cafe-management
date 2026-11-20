@@ -330,7 +330,13 @@ export const BusinessTab: React.FC<BusinessTabProps> = ({
           <label className="form-label">{t.currencyLabel || 'Currency Unit'}</label>
           <select
             className="select"
-            value={form.currency || 'INR (₹)'}
+            value={(() => {
+              const c = form.currency || '';
+              if (c.includes('USD') || c.includes('$')) return 'USD ($)';
+              if (c.includes('EUR') || c.includes('€')) return 'EUR (€)';
+              if (c.includes('AED') || c.includes('د.إ')) return 'AED (د.إ)';
+              return 'INR (₹)';
+            })()}
             onChange={(e) => onChange({ currency: e.target.value })}
           >
             <option value="INR (₹)">Indian Rupee (₹)</option>

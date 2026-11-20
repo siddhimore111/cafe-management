@@ -11,12 +11,19 @@ import {
   Modal,
   Alert,
   Platform,
+  Image,
 } from 'react-native';
+import { getMenuItemImage } from '../utils/menuImageHelper';
 import { useAuth } from '../context/AuthContext';
+<<<<<<< HEAD
 import { menuService, tableService, orderService, kotService, billService, settingsService, addSettingsChangeListener } from '../services/cafeApi';
 import { useRealTimeSync } from '../services/realTimeSyncService';
+=======
+import { menuService, tableService, orderService, kotService, billService, settingsService, addSettingsChangeListener, clearCafeApiCache } from '../services/cafeApi';
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
 import { CafeMenuItem, CafeTable, CafeOrder, CafeBill, CafeSettingsConfig } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
+import { CafeRefreshButton } from '../components/CafeRefreshButton';
 import { ItemCustomizationModal } from '../components/ItemCustomizationModal';
 import { getItemCustomizations, SelectedCustomization } from '../config/customizationConfig';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING, TABLE_STATUS_COLOR } from '../theme/cafeTheme';
@@ -67,7 +74,7 @@ export const POSScreen: React.FC = () => {
   const [selectedTable, setSelectedTable] = useState<CafeTable | null>(
     () => route.params?.selectedTable || (tableService.getInstantTables(businessId).length > 0 ? tableService.getInstantTables(businessId)[0] : null)
   );
-  const [orderType, setOrderType] = useState<'DINE_IN' | 'TAKEAWAY' | 'DELIVERY'>('DINE_IN');
+  const [orderType, setOrderType] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN');
 
   // Cart State
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -139,9 +146,18 @@ export const POSScreen: React.FC = () => {
     [loadInitial]
   );
 
-  const onRefresh = () => {
+  const onRefresh = async () => {
     setRefreshing(true);
-    loadInitial();
+    toast.info('Refreshing POS catalog & tables...');
+    try {
+      clearCafeApiCache(businessId);
+      await loadInitial();
+      toast.success('POS catalog & tables refreshed');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to refresh POS data');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   // Sync incoming table from route navigation (e.g. from TablesScreen "Take Order")
@@ -498,9 +514,15 @@ export const POSScreen: React.FC = () => {
       // If billData is null, build fallback
       if (!billData) {
         const subtotal = totalCartAmount;
-        const gstRate = settings?.taxRate ?? 5;
-        const gstAmount = Number(((subtotal * gstRate) / 100).toFixed(2));
-        const grandTotal = Number((subtotal + gstAmount).toFixed(2));
+        const gstRate = Number(settings?.gstRate ?? settings?.taxRate ?? 5);
+        const isTaxInclusive = Boolean((settings as any)?.taxInclusivePricing ?? settings?.taxInclusive);
+        const taxableAmount = isTaxInclusive && gstRate > 0
+          ? Number((subtotal / (1 + gstRate / 100)).toFixed(2))
+          : subtotal;
+        const gstAmount = isTaxInclusive && gstRate > 0
+          ? Number((subtotal - taxableAmount).toFixed(2))
+          : Number(((subtotal * gstRate) / 100).toFixed(2));
+        const grandTotal = isTaxInclusive ? subtotal : Number((subtotal + gstAmount).toFixed(2));
         billData = {
           id: String(order.id),
           businessId,
@@ -510,7 +532,7 @@ export const POSScreen: React.FC = () => {
           tableNumber: order.tableNumber || undefined,
           orderType: order.orderType,
           subtotal,
-          taxableAmount: subtotal,
+          taxableAmount,
           gstRate,
           gstAmount,
           serviceChargeRate: 0,
@@ -651,7 +673,15 @@ export const POSScreen: React.FC = () => {
             } catch (e) {}
             if (!billToSettle) {
               const subtotal = Number(ord.totalAmount || ord.subtotal || 0);
-              const gst = Number(((subtotal * (settings?.taxRate ?? 5)) / 100).toFixed(2));
+              const gstRate = Number(settings?.gstRate ?? settings?.taxRate ?? 5);
+              const isTaxInclusive = Boolean((settings as any)?.taxInclusivePricing ?? settings?.taxInclusive);
+              const taxableAmount = isTaxInclusive && gstRate > 0
+                ? Number((subtotal / (1 + gstRate / 100)).toFixed(2))
+                : subtotal;
+              const gst = isTaxInclusive && gstRate > 0
+                ? Number((subtotal - taxableAmount).toFixed(2))
+                : Number(((subtotal * gstRate) / 100).toFixed(2));
+              const grandTotal = isTaxInclusive ? subtotal : Number((subtotal + gst).toFixed(2));
               billToSettle = {
                 id: `bill_${Date.now()}`,
                 orderId: ord.id,
@@ -661,9 +691,10 @@ export const POSScreen: React.FC = () => {
                 customerName: ord.customerName || `Table ${selectedTable.tableNumber}`,
                 items: ord.items || [],
                 subtotal: subtotal,
-                taxableAmount: subtotal,
+                taxableAmount,
+                gstRate,
                 gstAmount: gst,
-                grandTotal: Number((subtotal + gst).toFixed(2)),
+                grandTotal,
                 status: 'PENDING',
                 createdAt: new Date().toISOString(),
               } as any;
@@ -718,6 +749,7 @@ export const POSScreen: React.FC = () => {
     setPlacedBill(settledBill);
     setPaymentInfo(payInfo);
     setSettleModalVisible(false);
+    setCartModalVisible(false);
 
     // Free the table immediately across memory, storage and server
     const tblId = settledBill.tableId || selectedTable?.id;
@@ -791,7 +823,15 @@ export const POSScreen: React.FC = () => {
     if (shouldShowReceipt) {
       setReceiptModalVisible(true);
     } else {
+<<<<<<< HEAD
       Alert.alert('Payment Successful ✅', `Bill #${settledBill.billNumber || settledBill.orderNumber} settled successfully.`);
+=======
+      Alert.alert(
+        'Payment Successful ✅',
+        `Bill #${settledBill.billNumber || settledBill.orderNumber} settled successfully.`,
+        [{ text: 'OK', onPress: handleResetNewOrder }]
+      );
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
     }
   };
 
@@ -800,7 +840,13 @@ export const POSScreen: React.FC = () => {
     setPlacedOrder(null);
     setPlacedBill(null);
     setCartModalVisible(false);
+<<<<<<< HEAD
     tableService.getTables(businessId, undefined, effectiveBranchId).then(setTables).catch(() => null);
+=======
+    setSettleModalVisible(false);
+    setReceiptModalVisible(false);
+    tableService.getTables(businessId).then(setTables).catch(() => null);
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
   };
 
   return (
@@ -869,18 +915,24 @@ export const POSScreen: React.FC = () => {
               ) : null}
             </View>
           ) : orderType === 'TAKEAWAY' ? (
+<<<<<<< HEAD
             tr('Takeaway')
           ) : orderType === 'DELIVERY' ? (
             tr('Delivery')
+=======
+            'Takeaway Order'
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
           ) : (
             tr('New Order')
           )
         }
         showPaymentBtn={false}
         rightAction={
-          <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
-            <Feather name="refresh-cw" size={18} color={COLORS.primary} />
-          </TouchableOpacity>
+          <CafeRefreshButton
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            accessibilityLabel="Refresh POS catalog and tables"
+          />
         }
       />
 
@@ -938,9 +990,14 @@ export const POSScreen: React.FC = () => {
         {/* 2. Dining Mode Segmented Switcher (Below Search & Category) */}
         <View style={styles.segmentedContainer}>
           {[
+<<<<<<< HEAD
             { type: 'DINE_IN' as const, label: tr('Dine-In'), icon: 'coffee' as const },
             { type: 'TAKEAWAY' as const, label: tr('Takeaway'), icon: 'shopping-bag' as const },
             { type: 'DELIVERY' as const, label: tr('Delivery'), icon: 'truck' as const },
+=======
+            { type: 'DINE_IN' as const, label: 'Dine-In', icon: 'coffee' as const },
+            { type: 'TAKEAWAY' as const, label: 'Takeaway', icon: 'shopping-bag' as const },
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
           ].map((item) => {
             const isActive = orderType === item.type;
             return (
@@ -1081,6 +1138,7 @@ export const POSScreen: React.FC = () => {
                   onPress={() => handleItemPress(item)}
                   scaleDown={0.97}
                 >
+<<<<<<< HEAD
                   <View style={styles.cardHeaderRow}>
                     <View style={styles.vegIndicator}>
                       <View
@@ -1093,14 +1151,42 @@ export const POSScreen: React.FC = () => {
                     {hasCustomizations && (
                       <View style={styles.customBadge}>
                         <Text style={styles.customBadgeText}>{tr('Options')}</Text>
+=======
+                  {/* Compact Professional Food/Beverage Image Banner */}
+                  <View style={styles.cardImageContainer}>
+                    <Image
+                      source={{ uri: getMenuItemImage(item) }}
+                      style={styles.cardImage}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.cardImageOverlayTop}>
+                      <View style={styles.vegIndicatorFloating}>
+                        <View
+                          style={[
+                            styles.vegDot,
+                            { backgroundColor: item.vegetarian ? COLORS.success : COLORS.error },
+                          ]}
+                        />
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                       </View>
-                    )}
+                      <View style={styles.priceBadgeFloating}>
+                        <Text style={styles.priceBadgeTextFloating}>₹{item.price}</Text>
+                      </View>
+                    </View>
                   </View>
 
+<<<<<<< HEAD
                   <Text style={styles.menuName} numberOfLines={2}>
                     {tDb(item.itemName)}
                   </Text>
                   <Text style={styles.menuPrice}>₹{item.price}</Text>
+=======
+                  {/* Card Content Body */}
+                  <View style={styles.cardBody}>
+                    <Text style={styles.menuName} numberOfLines={2}>
+                      {item.itemName}
+                    </Text>
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
 
                   <View style={styles.cardActionRow}>
                     {inCartQty > 0 ? (
@@ -1142,6 +1228,7 @@ export const POSScreen: React.FC = () => {
                         <Text style={styles.btnCustomMenuText}>{tr('Custom')}</Text>
                       </GsapPressable>
                     )}
+                  </View>
                   </View>
                 </GsapPressable>
               </GsapAnimatedItem>
@@ -1189,7 +1276,11 @@ export const POSScreen: React.FC = () => {
                 </Text>
                 {placedOrder && (
                   <Text style={styles.modalSubTitle}>
+<<<<<<< HEAD
                     {tr('Order')} #{placedOrder.orderNumber} • {tr(orderType)}
+=======
+                    Order #{placedOrder.orderNumber} • {orderType}
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                   </Text>
                 )}
               </View>
@@ -1203,8 +1294,18 @@ export const POSScreen: React.FC = () => {
             <ScrollView style={styles.cartItemsScroll}>
               {cart.map((c) => (
                 <View key={c.id} style={styles.cartRow}>
+<<<<<<< HEAD
                   <View style={{ flex: 1 }}>
                     <Text style={styles.cartItemName}>{tDb(c.item.itemName)}</Text>
+=======
+                  <Image
+                    source={{ uri: getMenuItemImage(c.item) }}
+                    style={styles.cartItemThumb}
+                    resizeMode="cover"
+                  />
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={styles.cartItemName}>{c.item.itemName}</Text>
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                     {c.customizations && c.customizations.length > 0 && (
                       <Text style={styles.cartCustomDesc}>
                         {c.customizations.map((x) => x.optionName).join(' • ')}
@@ -1291,7 +1392,11 @@ export const POSScreen: React.FC = () => {
                         color={COLORS.textOnPrimary}
                       />
                       <Text style={styles.btnActionSettleText}>
+<<<<<<< HEAD
                         {placedBill?.status === 'PAID' ? `${tr('Paid')} ✓` : tr('Settle Bill')}
+=======
+                        {placedBill?.status === 'PAID' ? 'Paid ✓' : 'Settle Bill'}
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -1336,7 +1441,10 @@ export const POSScreen: React.FC = () => {
           bill={placedBill}
           settings={settings}
           paymentInfo={paymentInfo}
-          onClose={() => setReceiptModalVisible(false)}
+          onClose={() => {
+            setReceiptModalVisible(false);
+            handleResetNewOrder();
+          }}
         />
       ) : null}
 
@@ -1881,11 +1989,88 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     margin: SPACING.xs,
     borderRadius: RADIUS.lg,
-    padding: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    minHeight: 125,
+    overflow: 'hidden',
     justifyContent: 'space-between',
+  },
+  cardImageContainer: {
+    width: '100%',
+    height: 135,
+    backgroundColor: COLORS.subtle,
+    position: 'relative',
+    overflow: 'hidden',
+    borderTopLeftRadius: RADIUS.lg - 1,
+    borderTopRightRadius: RADIUS.lg - 1,
+  },
+  cardImage: {
+    width: '100%',
+    height: '100%',
+  },
+  cardImageOverlayTop: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    right: 6,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  vegIndicatorFloating: {
+    width: 16,
+    height: 16,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 1.5,
+    elevation: 2,
+  },
+  priceBadgeFloating: {
+    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.25,
+    shadowRadius: 2,
+    elevation: 3,
+  },
+  priceBadgeTextFloating: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+  },
+  customBadgeFloating: {
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+  },
+  customBadgeTextFloating: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+  },
+  cardBody: {
+    paddingHorizontal: 8,
+    paddingTop: 5,
+    paddingBottom: 7,
+    justifyContent: 'flex-start',
+  },
+  cartItemThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.subtle,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -1918,9 +2103,11 @@ const styles = StyleSheet.create({
   },
   menuName: {
     fontWeight: '700',
-    fontSize: FONT_SIZES.sm,
+    fontSize: 13,
+    lineHeight: 16,
     color: COLORS.textPrimary,
-    marginTop: 4,
+    marginTop: 0,
+    marginBottom: 4,
   },
   menuPrice: {
     fontWeight: '800',
@@ -1931,7 +2118,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 8,
+    marginTop: 2,
   },
   btnDefaultMenu: {
     flex: 1,

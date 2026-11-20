@@ -10,6 +10,8 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -36,6 +38,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         seedMenuItems();
         if (appProperties.isSeedDemoData()) {
             seedOrdersAndPayments();
+            seedHistoricalOrdersIfMissing();
         } else {
             log.info("Production mode: automatic dummy Cafe orders and payments seeding is disabled (app.seed-demo-data=false).");
         }
@@ -847,5 +850,317 @@ public class CafeDataInitializer implements CommandLineRunner {
                 .build());
 
         log.info("Cafe dummy report data successfully seeded with 8 completed orders, bills, and payments!");
+    }
+
+    public synchronized int seedHistoricalOrdersIfMissing() {
+        LocalDate today = LocalDate.now();
+        boolean hasPastData = orderRepository.findAll().stream()
+                .anyMatch(o -> o.getCreatedAt() != null && o.getCreatedAt().toLocalDate().isBefore(today));
+        if (hasPastData) {
+            log.info("Historical cafe orders already exist. Skipping historical seeding.");
+            return 0;
+        }
+
+        log.info("Seeding realistic historical dummy data for Cafe Reports & Trends (Yesterday & Past 6 Days)...");
+        LocalDateTime now = LocalDateTime.now();
+        int seededCount = 0;
+
+        // Day -1 (Yesterday): 3 orders
+        // 1. Yesterday Lunch: Dine In T5 (Sameer Joshi)
+        LocalDateTime yestLunch = now.minusDays(1).withHour(12).withMinute(45).withSecond(0);
+        seededCount += seedOrderWithBillAndPayment(
+                "HIST-ORD-101", OrderType.DINE_IN, 5L, "T5", "Sameer Joshi", "9422033445", null,
+                List.of(
+                        createItem(5L, "Paneer Tikka Sandwich", 2, new BigDecimal("190.00"), "Regular"),
+                        createItem(8L, "Chocolate Brownie", 1, new BigDecimal("160.00"), "Standard"),
+                        createItem(7L, "Cold Brew", 1, new BigDecimal("170.00"), "Standard")
+                ),
+                new BigDecimal("710.00"), new BigDecimal("35.50"), new BigDecimal("0.50"), new BigDecimal("746.00"),
+                PaymentMethod.UPI, "HIST-BILL-101", "HIST-INV-101", "HIST-PAY-101", "UPI/HIST/778812", yestLunch
+        );
+
+        // 2. Yesterday Evening: Delivery (Ananya Sen)
+        LocalDateTime yestEve = now.minusDays(1).withHour(18).withMinute(30).withSecond(0);
+        seededCount += seedOrderWithBillAndPayment(
+                "HIST-ORD-102", OrderType.DELIVERY, null, "Delivery", "Ananya Sen", "9833411223", "Flat 402, Green Glen Heights, Pune",
+                List.of(
+                        createItem(9L, "Farmhouse Pizza", 1, new BigDecimal("280.00"), "Regular"),
+                        createItem(10L, "Creamy Alfredo Pasta", 1, new BigDecimal("240.00"), "Regular")
+                ),
+                new BigDecimal("520.00"), new BigDecimal("26.00"), BigDecimal.ZERO, new BigDecimal("546.00"),
+                PaymentMethod.WALLET, "HIST-BILL-102", "HIST-INV-102", "HIST-PAY-102", "PAYTM-WLT-55410", yestEve
+        );
+
+        // 3. Yesterday Night: Dine In T2 (Kavita Nair)
+        LocalDateTime yestNight = now.minusDays(1).withHour(20).withMinute(15).withSecond(0);
+        seededCount += seedOrderWithBillAndPayment(
+                "HIST-ORD-103", OrderType.DINE_IN, 2L, "T2", "Kavita Nair", "9876501234", null,
+                List.of(
+                        createItem(1L, "Artisan Cappuccino", 2, new BigDecimal("160.00"), "Regular"),
+                        createItem(6L, "Butter Croissant", 2, new BigDecimal("120.00"), "Fresh Bake"),
+                        createItem(12L, "Masala Chai", 1, new BigDecimal("60.00"), "Regular")
+                ),
+                new BigDecimal("620.00"), new BigDecimal("31.00"), new BigDecimal("-1.00"), new BigDecimal("650.00"),
+                PaymentMethod.CASH, "HIST-BILL-103", "HIST-INV-103", "HIST-PAY-103", "CSH-HIST-103", yestNight
+        );
+
+        // Day -2 (2 Days Ago): 2 orders
+        LocalDateTime d2Lunch = now.minusDays(2).withHour(14).withMinute(15).withSecond(0);
+        seededCount += seedOrderWithBillAndPayment(
+                "HIST-ORD-201", OrderType.DINE_IN, 3L, "T3", "Amit Deshmukh", "9822456789", null,
+                List.of(
+                        createItem(1L, "Artisan Cappuccino", 1, new BigDecimal("160.00"), "Regular"),
+                        createItem(2L, "Hazelnut Cold Coffee", 1, new BigDecimal("180.00"), "Regular"),
+                        createItem(3L, "Peri Peri French Fries", 1, new BigDecimal("130.00"), "Regular")
+                ),
+                new BigDecimal("470.00"), new BigDecimal("23.50"), new BigDecimal("0.50"), new BigDecimal("494.00"),
+                PaymentMethod.UPI, "HIST-BILL-201", "HIST-INV-201", "HIST-PAY-201", "UPI/HIST/223311", d2Lunch
+        );
+
+        LocalDateTime d2Eve = now.minusDays(2).withHour(19).withMinute(0).withSecond(0);
+        seededCount += seedOrderWithBillAndPayment(
+                "HIST-ORD-202", OrderType.TAKEAWAY, null, "Takeaway", "Priyanka Ranade", "9923098123", null,
+                List.of(
+                        createItem(10L, "Creamy Alfredo Pasta", 1, new BigDecimal("240.00"), "Regular"),
+                        createItem(12L, "Masala Chai", 2, new BigDecimal("60.00"), "Regular")
+                ),
+                new BigDecimal("360.00"), new BigDecimal("18.00"), BigDecimal.ZERO, new BigDecimal("378.00"),
+                PaymentMethod.CASH, "HIST-BILL-202", "HIST-INV-202", "HIST-PAY-202", "CSH-HIST-202", d2Eve
+        );
+
+        // Day -3 (3 Days Ago): 2 orders
+        LocalDateTime d3Lunch = now.minusDays(3).withHour(13).withMinute(30).withSecond(0);
+        seededCount += seedOrderWithBillAndPayment(
+                "HIST-ORD-301", OrderType.DINE_IN, 1L, "T1", "Kunal Roy", "9890123456", null,
+                List.of(
+                        createItem(1L, "Artisan Cappuccino", 1, new BigDecimal("160.00"), "Regular"),
+                        createItem(5L, "Paneer Tikka Sandwich", 1, new BigDecimal("190.00"), "Regular"),
+                        createItem(4L, "French Fries", 1, new BigDecimal("110.00"), "Regular")
+                ),
+                new BigDecimal("450.00"), new BigDecimal("22.50"), new BigDecimal("-0.50"), new BigDecimal("472.00"),
+                PaymentMethod.CASH, "HIST-BILL-301", "HIST-INV-301", "HIST-PAY-301", "CSH-HIST-301", d3Lunch
+        );
+
+        LocalDateTime d3Night = now.minusDays(3).withHour(20).withMinute(30).withSecond(0);
+        seededCount += seedOrderWithBillAndPayment(
+                "HIST-ORD-302", OrderType.DINE_IN, 8L, "T8", "Sneha Kadam", "9766554433", null,
+                List.of(
+                        createItem(9L, "Farmhouse Pizza", 2, new BigDecimal("280.00"), "Regular"),
+                        createItem(7L, "Cold Brew", 2, new BigDecimal("170.00"), "Standard")
+                ),
+                new BigDecimal("900.00"), new BigDecimal("45.00"), BigDecimal.ZERO, new BigDecimal("945.00"),
+                PaymentMethod.CARD, "HIST-BILL-302", "HIST-INV-302", "HIST-PAY-302", "POS-HDFC-88991", d3Night
+        );
+
+        // Day -4 (4 Days Ago): 2 orders
+        LocalDateTime d4Lunch = now.minusDays(4).withHour(13).withMinute(10).withSecond(0);
+        seededCount += seedOrderWithBillAndPayment(
+                "HIST-ORD-401", OrderType.DINE_IN, 10L, "T10", "Vikram Mehta (Nexus IT)", "9820098765", null,
+                List.of(
+                        createItem(9L, "Farmhouse Pizza", 2, new BigDecimal("280.00"), "Regular"),
+                        createItem(10L, "Creamy Alfredo Pasta", 2, new BigDecimal("240.00"), "Regular"),
+                        createItem(3L, "Peri Peri French Fries", 2, new BigDecimal("130.00"), "Regular")
+                ),
+                new BigDecimal("1320.00"), new BigDecimal("66.00"), BigDecimal.ZERO, new BigDecimal("1386.00"),
+                PaymentMethod.CARD, "HIST-BILL-401", "HIST-INV-401", "HIST-PAY-401", "POS-CORP-4401", d4Lunch
+        );
+
+        LocalDateTime d4Tea = now.minusDays(4).withHour(17).withMinute(45).withSecond(0);
+        seededCount += seedOrderWithBillAndPayment(
+                "HIST-ORD-402", OrderType.DINE_IN, 6L, "T6", "Tanvi Shinde", "9819123890", null,
+                List.of(
+                        createItem(2L, "Hazelnut Cold Coffee", 2, new BigDecimal("180.00"), "Regular"),
+                        createItem(8L, "Chocolate Brownie", 2, new BigDecimal("160.00"), "Regular")
+                ),
+                new BigDecimal("680.00"), new BigDecimal("34.00"), BigDecimal.ZERO, new BigDecimal("714.00"),
+                PaymentMethod.UPI, "HIST-BILL-402", "HIST-INV-402", "HIST-PAY-402", "UPI/HIST/667788", d4Tea
+        );
+
+        // Day -5 (5 Days Ago): 2 orders
+        LocalDateTime d5Tea = now.minusDays(5).withHour(15).withMinute(20).withSecond(0);
+        seededCount += seedOrderWithBillAndPayment(
+                "HIST-ORD-501", OrderType.DINE_IN, 4L, "T4", "Neha Gupta", "9819088776", null,
+                List.of(
+                        createItem(2L, "Hazelnut Cold Coffee", 1, new BigDecimal("180.00"), "Regular"),
+                        createItem(1L, "Artisan Cappuccino", 1, new BigDecimal("160.00"), "Regular"),
+                        createItem(8L, "Chocolate Brownie", 1, new BigDecimal("160.00"), "Regular"),
+                        createItem(6L, "Butter Croissant", 1, new BigDecimal("120.00"), "Regular")
+                ),
+                new BigDecimal("540.00"), new BigDecimal("27.00"), BigDecimal.ZERO, new BigDecimal("567.00"),
+                PaymentMethod.UPI, "HIST-BILL-501", "HIST-INV-501", "HIST-PAY-501", "UPI/HIST/119933", d5Tea
+        );
+
+        LocalDateTime d5Eve = now.minusDays(5).withHour(19).withMinute(15).withSecond(0);
+        seededCount += seedOrderWithBillAndPayment(
+                "HIST-ORD-502", OrderType.TAKEAWAY, null, "Takeaway", "Rohit Bhave", "9922114455", null,
+                List.of(
+                        createItem(9L, "Farmhouse Pizza", 1, new BigDecimal("280.00"), "Regular"),
+                        createItem(11L, "Iced Caramel Macchiato", 1, new BigDecimal("195.00"), "Regular")
+                ),
+                new BigDecimal("475.00"), new BigDecimal("23.75"), new BigDecimal("0.25"), new BigDecimal("499.00"),
+                PaymentMethod.CASH, "HIST-BILL-502", "HIST-INV-502", "HIST-PAY-502", "CSH-HIST-502", d5Eve
+        );
+
+        // Day -6 (6 Days Ago): 2 orders
+        LocalDateTime d6Lunch = now.minusDays(6).withHour(12).withMinute(30).withSecond(0);
+        seededCount += seedOrderWithBillAndPayment(
+                "HIST-ORD-601", OrderType.DINE_IN, 7L, "T7", "Manish Verma", "9823344556", null,
+                List.of(
+                        createItem(10L, "Creamy Alfredo Pasta", 1, new BigDecimal("240.00"), "Regular"),
+                        createItem(4L, "French Fries", 1, new BigDecimal("110.00"), "Regular"),
+                        createItem(1L, "Artisan Cappuccino", 1, new BigDecimal("160.00"), "Regular")
+                ),
+                new BigDecimal("510.00"), new BigDecimal("25.50"), new BigDecimal("0.50"), new BigDecimal("536.00"),
+                PaymentMethod.UPI, "HIST-BILL-601", "HIST-INV-601", "HIST-PAY-601", "UPI/HIST/998877", d6Lunch
+        );
+
+        LocalDateTime d6Eve = now.minusDays(6).withHour(18).withMinute(0).withSecond(0);
+        seededCount += seedOrderWithBillAndPayment(
+                "HIST-ORD-602", OrderType.DINE_IN, 9L, "T9", "Deepak Thorat", "9765123987", null,
+                List.of(
+                        createItem(5L, "Paneer Tikka Sandwich", 2, new BigDecimal("190.00"), "Regular"),
+                        createItem(12L, "Masala Chai", 2, new BigDecimal("60.00"), "Regular")
+                ),
+                new BigDecimal("500.00"), new BigDecimal("25.00"), BigDecimal.ZERO, new BigDecimal("525.00"),
+                PaymentMethod.CASH, "HIST-BILL-602", "HIST-INV-602", "HIST-PAY-602", "CSH-HIST-602", d6Eve
+        );
+
+        log.info("Historical cafe dummy data successfully seeded with {} completed orders, bills, and payments across the past 6 days!", seededCount);
+        return seededCount;
+    }
+
+    private int seedOrderWithBillAndPayment(
+            String orderNumber, OrderType orderType, Long tableId, String tableNumber,
+            String customerName, String customerPhone, String deliveryAddress,
+            List<CafeOrderItem> items, BigDecimal subtotal, BigDecimal taxAmount,
+            BigDecimal roundOff, BigDecimal totalAmount, PaymentMethod paymentMethod,
+            String billId, String billNumber, String paymentId, String txRef,
+            LocalDateTime timestamp) {
+
+        if (orderRepository.existsByOrderNumber(orderNumber)) return 0;
+        if (billRepository.existsById(billId)) return 0;
+
+        BigDecimal halfTax = taxAmount.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP);
+
+        CafeOrder order = CafeOrder.builder()
+                .businessId(1L)
+                .branchId(1L)
+                .tableId(tableId)
+                .tableNumber(tableNumber)
+                .orderNumber(orderNumber)
+                .orderType(orderType)
+                .status(OrderStatus.COMPLETED)
+                .subtotal(subtotal)
+                .taxableAmount(subtotal)
+                .taxAmount(taxAmount)
+                .cgstAmount(halfTax)
+                .sgstAmount(halfTax)
+                .igstAmount(BigDecimal.ZERO)
+                .discountAmount(BigDecimal.ZERO)
+                .serviceChargeAmount(BigDecimal.ZERO)
+                .roundOffAmount(roundOff)
+                .totalAmount(totalAmount)
+                .customerName(customerName)
+                .customerPhone(customerPhone)
+                .deliveryAddress(deliveryAddress)
+                .billId(billId)
+                .paymentMethod(paymentMethod)
+                .createdAt(timestamp)
+                .updatedAt(timestamp)
+                .build();
+
+        for (CafeOrderItem item : items) {
+            order.addItem(item);
+        }
+        order = orderRepository.save(order);
+
+        CafeBill bill = CafeBill.builder()
+                .businessId(1L)
+                .branchId(1L)
+                .id(billId)
+                .billNumber(billNumber)
+                .orderId(order.getId())
+                .orderNumber(order.getOrderNumber())
+                .tableId(tableId)
+                .tableNumber(tableNumber)
+                .orderType(orderType.name())
+                .customerName(customerName)
+                .customerPhone(customerPhone)
+                .deliveryAddress(deliveryAddress)
+                .subtotal(subtotal)
+                .taxableAmount(subtotal)
+                .gstRate(new BigDecimal("5.00"))
+                .gstAmount(taxAmount)
+                .cgstRate(new BigDecimal("2.50"))
+                .cgstAmount(halfTax)
+                .sgstRate(new BigDecimal("2.50"))
+                .sgstAmount(halfTax)
+                .igstRate(BigDecimal.ZERO)
+                .igstAmount(BigDecimal.ZERO)
+                .roundOff(roundOff)
+                .grandTotal(totalAmount)
+                .status(BillStatus.PAID)
+                .paymentId(paymentId)
+                .paymentMethod(paymentMethod)
+                .createdAt(timestamp)
+                .paidAt(timestamp)
+                .build();
+        billRepository.save(bill);
+
+        CafePayment payment = CafePayment.builder()
+                .businessId(1L)
+                .branchId(1L)
+                .id(paymentId)
+                .paymentId(paymentId)
+                .billId(billId)
+                .billNumber(billNumber)
+                .orderId(order.getId())
+                .orderNumber(order.getOrderNumber())
+                .tableId(tableId)
+                .tableNumber(tableNumber)
+                .customerName(customerName)
+                .amount(totalAmount)
+                .paymentMethod(paymentMethod)
+                .transactionRef(txRef)
+                .status("SUCCESS")
+                .notes("Historical settlement (" + paymentMethod + ")")
+                .tenderedAmount(totalAmount)
+                .changeAmount(BigDecimal.ZERO)
+                .createdAt(timestamp)
+                .completedAt(timestamp)
+                .build();
+        paymentRepository.save(payment);
+
+        try {
+            jdbcTemplate.update("UPDATE cafe_orders SET created_at = ?, updated_at = ? WHERE id = ?", timestamp, timestamp, order.getId());
+            jdbcTemplate.update("UPDATE cafe_bills SET created_at = ?, paid_at = ? WHERE id = ?", timestamp, timestamp, billId);
+            jdbcTemplate.update("UPDATE cafe_payments SET created_at = ?, completed_at = ? WHERE id = ?", timestamp, timestamp, paymentId);
+        } catch (Exception ex) {
+            log.warn("Failed to override historical timestamps via SQL for order {}: {}", orderNumber, ex.getMessage());
+        }
+
+        return 1;
+    }
+
+    private CafeOrderItem createItem(Long menuItemId, String itemName, int qty, BigDecimal unitPrice, String variant) {
+        BigDecimal total = unitPrice.multiply(BigDecimal.valueOf(qty));
+        BigDecimal taxRate = new BigDecimal("5.00");
+        BigDecimal tax = total.multiply(taxRate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        BigDecimal halfTax = tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP);
+        return CafeOrderItem.builder()
+                .menuItemId(menuItemId)
+                .itemName(itemName)
+                .quantity(qty)
+                .unitPrice(unitPrice)
+                .totalPrice(total)
+                .variant(variant)
+                .status(OrderItemStatus.SERVED)
+                .hsnCode("996331")
+                .taxRate(taxRate)
+                .taxableAmount(total)
+                .cgstAmount(halfTax)
+                .sgstAmount(halfTax)
+                .igstAmount(BigDecimal.ZERO)
+                .build();
     }
 }

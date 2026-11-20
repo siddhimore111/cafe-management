@@ -389,7 +389,6 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: is80mm ? '0.72rem' : '0.65rem' }}>
             <span>{new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
-            <span>Cashier: Admin</span>
           </div>
 
           {/* Separator */}

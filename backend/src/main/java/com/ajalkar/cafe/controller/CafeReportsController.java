@@ -15,6 +15,13 @@ import org.springframework.web.bind.annotation.*;
 public class CafeReportsController {
 
     private final CafeReportsService reportsService;
+    private final com.ajalkar.cafe.config.CafeDataInitializer dataInitializer;
+
+    @PostMapping("/seed-history")
+    public ResponseEntity<java.util.Map<String, Object>> seedHistoricalData() {
+        int count = dataInitializer.seedHistoricalOrdersIfMissing();
+        return ResponseEntity.ok(java.util.Map.of("success", true, "seededOrders", count));
+    }
 
     @GetMapping("/analytics")
     public ResponseEntity<CafeAnalyticsResponseDto> getAnalytics(

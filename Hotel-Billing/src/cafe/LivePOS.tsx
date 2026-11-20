@@ -59,7 +59,16 @@ interface CartItem {
   notes?: string;
 }
 
-const money = (n: number) => `₹${Number(n || 0).toFixed(2)}`;
+export const getCurrencySymbol = (currencyStr?: string): string => {
+  if (!currencyStr) return '₹';
+  if (currencyStr.includes('$') || currencyStr.toUpperCase().includes('USD')) return '$';
+  if (currencyStr.includes('€') || currencyStr.toUpperCase().includes('EUR')) return '€';
+  if (currencyStr.toUpperCase().includes('AED') || currencyStr.includes('د.إ')) return 'AED ';
+  return '₹';
+};
+
+let activeCurrencySymbol = '₹';
+const money = (n: number) => `${activeCurrencySymbol}${Number(n || 0).toFixed(2)}`;
 
 // Zero-dependency Web Audio synthesizer for tactile POS feedback
 const playAudioFeedback = (type: 'add' | 'remove' | 'settle' | 'kot') => {
@@ -165,9 +174,213 @@ const normalizeCategory = (categoryName?: string): string => {
   if (lower === 'dessert' || lower === 'desserts') return 'Desserts';
   return trimmed;
 };
+// Item-name-level image mapping — keys are lowercase; matched via .includes()
+// Ordered from most-specific to least-specific within each category
+const ITEM_NAME_IMAGES: [string, string][] = [
+  // ── Hot Coffee ──────────────────────────────────────────────
+  ['south indian coffee',  'https://images.unsplash.com/photo-1610889556528-9a770e32642f?w=500&q=80'],
+  ['filter coffee',        'https://images.unsplash.com/photo-1595981234058-a9302fb97229?w=500&q=80'],
+  ['caramel latte',        'https://images.unsplash.com/photo-1599398054066-846f28917ce0?w=500&q=80'],
+  ['vanilla latte',        'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=500&q=80'],
+  ['hazelnut coffee',      'https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=500&q=80'],
+  ['irish coffee',         'https://images.unsplash.com/photo-1534687941688-651ccaafbff8?w=500&q=80'],
+  ['hot chocolate',        'https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?w=500&q=80'],
+  ['cappuccino',           'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=500&q=80'],
+  ['americano',            'https://images.unsplash.com/photo-1551030173-122aabc4489c?w=500&q=80'],
+  ['espresso',             'https://images.unsplash.com/photo-1510707577719-ae7c14805e3a?w=500&q=80'],
+  ['macchiato',            'https://images.unsplash.com/photo-1485808191679-5f86510681a2?w=500&q=80'],
+  ['mocha',                'https://images.unsplash.com/photo-1578314675249-a6910f80cc4e?w=500&q=80'],
+  ['latte',                'https://images.unsplash.com/photo-1570968915860-54d5c301fa9f?w=500&q=80'],
+  ['black coffee',         'https://images.unsplash.com/photo-1494314671902-399b18174975?w=500&q=80'],
 
-const getItemImage = (item: { image?: string; categoryName: string }) => {
+  // ── Cold Coffee ─────────────────────────────────────────────
+  ['cold brew',            'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=500&q=80'],
+  ['iced cappuccino',      'https://images.unsplash.com/photo-1553909489-ec8e68e5c9be?w=500&q=80'],
+  ['iced americano',       'https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=500&q=80'],
+  ['iced mocha',           'https://images.unsplash.com/photo-1592318951566-30f1f7e69e44?w=500&q=80'],
+  ['iced latte',           'https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=500&q=80'],
+  ['coffee shake',         'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=500&q=80'],
+  ['cold coffee',          'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=500&q=80'],
+  ['frappe',               'https://images.unsplash.com/photo-1620360289812-0ab191bbd22e?w=500&q=80'],
+  ['affogato',             'https://images.unsplash.com/photo-1594631252845-29fc4cc8cde9?w=500&q=80'],
+
+  // ── Tea ─────────────────────────────────────────────────────
+  ['kashmiri kahwa',       'https://images.unsplash.com/photo-1571934811356-5cc061b6821f?w=500&q=80'],
+  ['masala chai',          'https://images.unsplash.com/photo-1563639234920-3c4eea0d0be4?w=500&q=80'],
+  ['chamomile tea',        'https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=500&q=80'],
+  ['peppermint tea',       'https://images.unsplash.com/photo-1587118029776-77cf010e34c0?w=500&q=80'],
+  ['matcha latte',         'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?w=500&q=80'],
+  ['green tea',            'https://images.unsplash.com/photo-1556881286-fc6915169721?w=500&q=80'],
+  ['lemon tea',            'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80'],
+  ['ginger tea',           'https://images.unsplash.com/photo-1585600736861-ac1b4f946d80?w=500&q=80'],
+  ['herbal tea',           'https://images.unsplash.com/photo-1597318181409-cf64d0b5d8a2?w=500&q=80'],
+  ['iced tea',             'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80'],
+  ['black tea',            'https://images.unsplash.com/photo-1594631252845-29fc4cc8cde9?w=500&q=80'],
+  ['chai',                 'https://images.unsplash.com/photo-1563639234920-3c4eea0d0be4?w=500&q=80'],
+  ['tea',                  'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=500&q=80'],
+
+  // ── Beverages / Drinks ──────────────────────────────────────
+  ['fresh lime soda',      'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&q=80'],
+  ['mango lassi',          'https://images.unsplash.com/photo-1527661591475-527312dd65f5?w=500&q=80'],
+  ['strawberry shake',     'https://images.unsplash.com/photo-1579954115545-a95591f28bfc?w=500&q=80'],
+  ['chocolate shake',      'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=500&q=80'],
+  ['sugarcane juice',      'https://images.unsplash.com/photo-1625865797095-25deef973afe?w=500&q=80'],
+  ['watermelon juice',     'https://images.unsplash.com/photo-1534353473418-4cfa6c56fd38?w=500&q=80'],
+  ['orange juice',         'https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?w=500&q=80'],
+  ['fresh juice',          'https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=500&q=80'],
+  ['coconut water',        'https://images.unsplash.com/photo-1536657464919-892534f60d6e?w=500&q=80'],
+  ['virgin mojito',        'https://images.unsplash.com/photo-1546171753-97d7676e4602?w=500&q=80'],
+  ['badam milk',           'https://images.unsplash.com/photo-1626078436829-8dc4aba81be3?w=500&q=80'],
+  ['aam panna',            'https://images.unsplash.com/photo-1546173159-315724a31696?w=500&q=80'],
+  ['buttermilk',           'https://images.unsplash.com/photo-1587049352851-8d4e89133924?w=500&q=80'],
+  ['thandai',              'https://images.unsplash.com/photo-1626200925544-8b16f1bf1f4a?w=500&q=80'],
+  ['jaljeera',             'https://images.unsplash.com/photo-1573865526739-10659fec78a5?w=500&q=80'],
+  ['milkshake',            'https://images.unsplash.com/photo-1568901839119-631418a3910d?w=500&q=80'],
+  ['smoothie',             'https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=500&q=80'],
+  ['lemonade',             'https://images.unsplash.com/photo-1621263764928-df1444c5e859?w=500&q=80'],
+  ['mojito',               'https://images.unsplash.com/photo-1551538827-9c037cb4f32a?w=500&q=80'],
+  ['lassi',                'https://images.unsplash.com/photo-1587049352851-8d4e89133924?w=500&q=80'],
+  ['chaas',                'https://images.unsplash.com/photo-1587049352851-8d4e89133924?w=500&q=80'],
+  ['juice',                'https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=500&q=80'],
+  ['shake',                'https://images.unsplash.com/photo-1568901839119-631418a3910d?w=500&q=80'],
+  ['soda',                 'https://images.unsplash.com/photo-1527960471264-932f39eb5846?w=500&q=80'],
+
+  // ── Sandwich ────────────────────────────────────────────────
+  ['bombay sandwich',      'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500&q=80'],
+  ['club sandwich',        'https://images.unsplash.com/photo-1567234669003-dce7a7a88821?w=500&q=80'],
+  ['grilled sandwich',     'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500&q=80'],
+  ['paneer sandwich',      'https://images.unsplash.com/photo-1521390188846-e2a3a97453a0?w=500&q=80'],
+  ['cheese sandwich',      'https://images.unsplash.com/photo-1475090169767-40ed8d18f67d?w=500&q=80'],
+  ['chicken sandwich',     'https://images.unsplash.com/photo-1553909489-cd47e0907980?w=500&q=80'],
+  ['veg sandwich',         'https://images.unsplash.com/photo-1554433607-66b5efe9d304?w=500&q=80'],
+  ['sandwich',             'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500&q=80'],
+
+  // ── Burger ──────────────────────────────────────────────────
+  ['aloo tikki burger',    'https://images.unsplash.com/photo-1572802419224-296b0aeee0d9?w=500&q=80'],
+  ['chicken burger',       'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&q=80'],
+  ['cheese burger',        'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&q=80'],
+  ['paneer burger',        'https://images.unsplash.com/photo-1572802419224-296b0aeee0d9?w=500&q=80'],
+  ['veg burger',           'https://images.unsplash.com/photo-1525059696034-4967a8e1dca2?w=500&q=80'],
+  ['burger',               'https://images.unsplash.com/photo-1550547660-d9450f859349?w=500&q=80'],
+
+  // ── Pizza ───────────────────────────────────────────────────
+  ['margherita',           'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=500&q=80'],
+  ['pepperoni',            'https://images.unsplash.com/photo-1628840042765-356cda07504e?w=500&q=80'],
+  ['farmhouse',            'https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?w=500&q=80'],
+  ['paneer pizza',         'https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?w=500&q=80'],
+  ['cheese pizza',         'https://images.unsplash.com/photo-1571407970349-bc81e7e96d47?w=500&q=80'],
+  ['veggie pizza',         'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=500&q=80'],
+  ['pizza',                'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&q=80'],
+
+  // ── Indian Main Course ──────────────────────────────────────
+  ['paneer butter masala', 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=500&q=80'],
+  ['butter chicken',       'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?w=500&q=80'],
+  ['chicken curry',        'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=500&q=80'],
+  ['palak paneer',         'https://images.unsplash.com/photo-1645177628172-a94c1f96e6db?w=500&q=80'],
+  ['kadai paneer',         'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=500&q=80'],
+  ['malai kofta',          'https://images.unsplash.com/photo-1574484284002-952d92456975?w=500&q=80'],
+  ['dal makhani',          'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&q=80'],
+  ['chole',                'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=500&q=80'],
+  ['rajma',                'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=500&q=80'],
+  ['biryani',              'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=500&q=80'],
+  ['pulao',                'https://images.unsplash.com/photo-1596097635121-14b63a7a0c19?w=500&q=80'],
+  ['fried rice',           'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=500&q=80'],
+  ['jeera rice',           'https://images.unsplash.com/photo-1596097635121-14b63a7a0c19?w=500&q=80'],
+  ['noodles',              'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500&q=80'],
+  ['paratha',              'https://images.unsplash.com/photo-1626074353765-517a681e40be?w=500&q=80'],
+  ['naan',                 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=500&q=80'],
+  ['roti',                 'https://images.unsplash.com/photo-1626074353765-517a681e40be?w=500&q=80'],
+  ['dosa',                 'https://images.unsplash.com/photo-1668236543090-82eb5eadfeec?w=500&q=80'],
+  ['idli',                 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=500&q=80'],
+  ['vada',                 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=500&q=80'],
+  ['upma',                 'https://images.unsplash.com/photo-1630383249896-424e482df921?w=500&q=80'],
+  ['poha',                 'https://images.unsplash.com/photo-1613292443284-8d10ef9383fe?w=500&q=80'],
+  ['thali',                'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&q=80'],
+  ['paneer',               'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=500&q=80'],
+  ['dal',                  'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&q=80'],
+  ['curry',                'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=500&q=80'],
+  ['rice',                 'https://images.unsplash.com/photo-1596097635121-14b63a7a0c19?w=500&q=80'],
+
+  // ── Rice & Noodle Specials ──────────────────────────────────
+  ['hakka noodles',        'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500&q=80'],
+  ['schezwan noodles',     'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=500&q=80'],
+  ['chow mein',            'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=500&q=80'],
+
+  // ── Wraps & Rolls ──────────────────────────────────────────
+  ['kathi roll',           'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500&q=80'],
+  ['shawarma',             'https://images.unsplash.com/photo-1529006557810-274b9b2fc783?w=500&q=80'],
+  ['burrito',              'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500&q=80'],
+  ['frankie',              'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500&q=80'],
+  ['wrap',                 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500&q=80'],
+  ['roll',                 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500&q=80'],
+
+  // ── Snacks / Sides ─────────────────────────────────────────
+  ['french fries',         'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&q=80'],
+  ['garlic bread',         'https://images.unsplash.com/photo-1619535860434-ba1d8fa12536?w=500&q=80'],
+  ['spring roll',          'https://images.unsplash.com/photo-1548507200-e4f1e8307b5d?w=500&q=80'],
+  ['pav bhaji',            'https://images.unsplash.com/photo-1626132647523-66f5bf380027?w=500&q=80'],
+  ['vada pav',             'https://images.unsplash.com/photo-1606491956689-2ea866880049?w=500&q=80'],
+  ['pani puri',            'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=500&q=80'],
+  ['bhel puri',            'https://images.unsplash.com/photo-1606491956689-2ea866880049?w=500&q=80'],
+  ['sev puri',             'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=500&q=80'],
+  ['aloo tikki',           'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=500&q=80'],
+  ['bruschetta',           'https://images.unsplash.com/photo-1572695157366-5e585ab2b69f?w=500&q=80'],
+  ['tandoori',             'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?w=500&q=80'],
+  ['samosa',               'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=500&q=80'],
+  ['pakora',               'https://images.unsplash.com/photo-1626132647523-66f5bf380027?w=500&q=80'],
+  ['bhajia',               'https://images.unsplash.com/photo-1626132647523-66f5bf380027?w=500&q=80'],
+  ['cutlet',               'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80'],
+  ['kebab',                'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?w=500&q=80'],
+  ['momos',                'https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=500&q=80'],
+  ['nachos',               'https://images.unsplash.com/photo-1513456852971-30c0b8199d4d?w=500&q=80'],
+  ['pasta',                'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=500&q=80'],
+  ['maggi',                'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500&q=80'],
+  ['chaat',                'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=500&q=80'],
+  ['fries',                'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&q=80'],
+
+  // ── Bakery & Desserts ───────────────────────────────────────
+  ['gulab jamun',          'https://images.unsplash.com/photo-1666190053674-8e5a7e5e1f36?w=500&q=80'],
+  ['french toast',         'https://images.unsplash.com/photo-1484723091739-30a097e8f929?w=500&q=80'],
+  ['ice cream',            'https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?w=500&q=80'],
+  ['cheesecake',           'https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=500&q=80'],
+  ['croissant',            'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500&q=80'],
+  ['rasgulla',             'https://images.unsplash.com/photo-1645177628172-a94c1f96e6db?w=500&q=80'],
+  ['tiramisu',             'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?w=500&q=80'],
+  ['brownie',              'https://images.unsplash.com/photo-1564355808539-22fda35bed7e?w=500&q=80'],
+  ['pancake',              'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=500&q=80'],
+  ['cupcake',              'https://images.unsplash.com/photo-1587668178277-295251f900ce?w=500&q=80'],
+  ['muffin',               'https://images.unsplash.com/photo-1607958996333-41aef7caefaa?w=500&q=80'],
+  ['cookie',               'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=500&q=80'],
+  ['pastry',               'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500&q=80'],
+  ['donut',                'https://images.unsplash.com/photo-1551024601-bec78aea704b?w=500&q=80'],
+  ['waffle',               'https://images.unsplash.com/photo-1562376552-0d160a2f238d?w=500&q=80'],
+  ['jalebi',               'https://images.unsplash.com/photo-1666190053674-8e5a7e5e1f36?w=500&q=80'],
+  ['kheer',                'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=500&q=80'],
+  ['kulfi',                'https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?w=500&q=80'],
+  ['halwa',                'https://images.unsplash.com/photo-1666190053674-8e5a7e5e1f36?w=500&q=80'],
+  ['ladoo',                'https://images.unsplash.com/photo-1666190053674-8e5a7e5e1f36?w=500&q=80'],
+  ['barfi',                'https://images.unsplash.com/photo-1666190053674-8e5a7e5e1f36?w=500&q=80'],
+  ['cake',                 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=500&q=80'],
+
+  // ── Breakfast ───────────────────────────────────────────────
+  ['scrambled eggs',       'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=500&q=80'],
+  ['omelette',             'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=500&q=80'],
+  ['toast',                'https://images.unsplash.com/photo-1484723091739-30a097e8f929?w=500&q=80'],
+  ['cereal',               'https://images.unsplash.com/photo-1517456793572-1d8efd6dc135?w=500&q=80'],
+  ['oats',                 'https://images.unsplash.com/photo-1517456793572-1d8efd6dc135?w=500&q=80'],
+];
+
+const getItemImage = (item: { image?: string; categoryName: string; itemName?: string }) => {
   if (item.image && item.image.trim()) return item.image;
+
+  // Try matching item name keywords (most-specific first)
+  if (item.itemName) {
+    const lowerName = item.itemName.toLowerCase();
+    for (const [keyword, url] of ITEM_NAME_IMAGES) {
+      if (lowerName.includes(keyword)) return url;
+    }
+  }
+
   const normCat = normalizeCategory(item.categoryName);
   return CATEGORY_FALLBACK_IMAGES[normCat] || CATEGORY_FALLBACK_IMAGES[item.categoryName] || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80';
 };
@@ -196,7 +409,7 @@ export const LivePOS: React.FC = () => {
   const [backendConnected, setBackendConnected] = useState<boolean>(true);
   const [backendError, setBackendError] = useState<string | null>(null);
 
-  const [type, setType] = useState<'DINE_IN' | 'TAKEAWAY' | 'DELIVERY'>('DINE_IN');
+  const [type, setType] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN');
   const [tableId, setTableId] = useState<number | ''>('');
   const [isTableDropdownOpen, setIsTableDropdownOpen] = useState(false);
   const tableDropdownRef = useRef<HTMLDivElement>(null);
@@ -322,11 +535,11 @@ export const LivePOS: React.FC = () => {
             setType('DINE_IN');
             hasInitializedType.current = true;
           }
-        } else if (urlType && ['DINE_IN', 'TAKEAWAY', 'DELIVERY'].includes(urlType.toUpperCase())) {
-          setType(urlType.toUpperCase() as 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY');
+        } else if (urlType && ['DINE_IN', 'TAKEAWAY'].includes(urlType.toUpperCase())) {
+          setType(urlType.toUpperCase() as 'DINE_IN' | 'TAKEAWAY');
           hasInitializedType.current = true;
-        } else if (s?.defaultOrderType && ['DINE_IN', 'TAKEAWAY', 'DELIVERY'].includes(s.defaultOrderType)) {
-          setType(s.defaultOrderType as 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY');
+        } else if (s?.defaultOrderType && ['DINE_IN', 'TAKEAWAY'].includes(s.defaultOrderType)) {
+          setType(s.defaultOrderType as 'DINE_IN' | 'TAKEAWAY');
           hasInitializedType.current = true;
         }
       }
@@ -385,6 +598,8 @@ export const LivePOS: React.FC = () => {
       const ok = await load();
       if (ok) {
         showToast('success', 'POS catalog & tables refreshed');
+      } else {
+        showToast('warning', backendError || 'Loaded cached POS data (backend unreachable)');
       }
     } catch (err: any) {
       console.error('Failed to refresh POS data', err);
@@ -412,6 +627,10 @@ export const LivePOS: React.FC = () => {
       window.removeEventListener('cafe_settings_updated', handleSettingsUpdate);
     };
   }, [searchParams]);
+
+  useEffect(() => {
+    activeCurrencySymbol = getCurrencySymbol(settings?.currency);
+  }, [settings?.currency]);
 
   // Categories list
   const categories = useMemo(() => {
@@ -709,22 +928,30 @@ export const LivePOS: React.FC = () => {
   }, [currentItems]);
 
   const gstRate = settings?.gstEnabled !== false ? Number(settings?.gstRate ?? 5) : 0;
-  const gst = Number(((subtotal * gstRate) / 100).toFixed(2));
+  const isTaxInclusive = Boolean(settings?.taxInclusivePricing);
+
+  const taxableAmount = isTaxInclusive && gstRate > 0
+    ? Number((subtotal / (1 + (gstRate / 100))).toFixed(2))
+    : subtotal;
+
+  const gst = isTaxInclusive && gstRate > 0
+    ? Number((subtotal - taxableAmount).toFixed(2))
+    : Number(((subtotal * gstRate) / 100).toFixed(2));
 
   const scEnabled =
-    settings?.serviceChargeEnabled ??
+    settings?.serviceChargeEnabled !== false &&
     Number(settings?.serviceChargeRate ?? settings?.serviceCharge ?? 0) > 0;
-  const serviceRate = scEnabled
+  const serviceRate = (scEnabled && type === 'DINE_IN')
     ? Number(settings?.serviceChargeRate ?? settings?.serviceCharge ?? 0)
     : 0;
-  const service = Number(((subtotal * serviceRate) / 100).toFixed(2));
+  const service = Number(((taxableAmount * serviceRate) / 100).toFixed(2));
 
-  const preRound = subtotal + gst + service;
+  const preRound = isTaxInclusive ? (subtotal + service) : (subtotal + gst + service);
   const total = settings?.roundOff ? Math.round(preRound) : Number(preRound.toFixed(2));
   const roundOff = Number((total - preRound).toFixed(2));
 
   // Order Type Change Handler (preserves intent and manages active order context)
-  const handleOrderTypeChange = (newType: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY') => {
+  const handleOrderTypeChange = (newType: 'DINE_IN' | 'TAKEAWAY') => {
     if (newType === type) return;
     hasInitializedType.current = true;
     setType(newType);
@@ -748,29 +975,11 @@ export const LivePOS: React.FC = () => {
     const errs: {
       customerName?: string;
       customerPhone?: string;
-      deliveryAddress?: string;
     } = {};
 
-    const nameTrim = customerName.trim();
     const phoneTrim = customerPhone.trim().replace(/\D/g, '');
-    const addressTrim = deliveryAddress.trim();
-
-    if (type === 'DELIVERY') {
-      if (!nameTrim) {
-        errs.customerName = 'Customer name is required for home delivery.';
-      }
-      if (!phoneTrim) {
-        errs.customerPhone = '10-digit phone number is required for delivery.';
-      } else if (phoneTrim.length !== 10 || !/^[6-9]\d{9}$/.test(phoneTrim)) {
-        errs.customerPhone = 'Enter a valid 10-digit mobile number.';
-      }
-      if (!addressTrim) {
-        errs.deliveryAddress = 'Delivery address is required.';
-      }
-    } else {
-      if (phoneTrim && (phoneTrim.length !== 10 || !/^[6-9]\d{9}$/.test(phoneTrim))) {
-        errs.customerPhone = 'Enter a valid 10-digit mobile number.';
-      }
+    if (phoneTrim && (phoneTrim.length !== 10 || !/^[6-9]\d{9}$/.test(phoneTrim))) {
+      errs.customerPhone = 'Enter a valid 10-digit mobile number.';
     }
 
     return errs;
@@ -877,6 +1086,43 @@ export const LivePOS: React.FC = () => {
 
   // Available payment methods from settings
   const availablePaymentMethods = useMemo(() => {
+    // 1. Prioritize active items from paymentMethodItems if configured
+    const configuredItems = Array.isArray(settings?.paymentMethodItems) && settings.paymentMethodItems.length > 0
+      ? settings.paymentMethodItems.filter((m) => m.enabled)
+      : null;
+
+    if (configuredItems && configuredItems.length > 0) {
+      return configuredItems.map((m) => {
+        const t = m.name.toUpperCase();
+        let icon: React.ReactNode = <Tag size={17} />;
+        let id = m.name;
+
+        if (t.includes('CASH')) {
+          icon = <Banknote size={17} />;
+          id = 'CASH';
+        } else if (t.includes('UPI') || t.includes('QR')) {
+          icon = <QrCode size={17} />;
+          id = 'UPI';
+        } else if (t.includes('CARD') || t.includes('POS')) {
+          icon = <CreditCard size={17} />;
+          id = 'CARD';
+        } else if (t.includes('WALLET') || t.includes('PAYTM')) {
+          icon = <Wallet size={17} />;
+          id = 'WALLET';
+        } else if (t.includes('BANK')) {
+          icon = <Building2 size={17} />;
+          id = 'NET_BANKING';
+        } else if (t.includes('DUE') || t.includes('CREDIT')) {
+          icon = <FileText size={17} />;
+          id = 'DUE';
+        } else if (t.includes('CHEQUE')) {
+          icon = <ReceiptIndianRupee size={17} />;
+          id = 'CHEQUE';
+        }
+        return { id, label: m.name, icon };
+      });
+    }
+
     const tagList = Array.isArray(settings?.paymentMethods) && settings.paymentMethods.length > 0
       ? settings.paymentMethods
       : Array.isArray(settings?.onlinePaymentMethods) && settings.onlinePaymentMethods.length > 0
@@ -898,7 +1144,7 @@ export const LivePOS: React.FC = () => {
         } else if (t.includes('CARD') || t.includes('POS')) {
           icon = <CreditCard size={17} />;
           id = 'CARD';
-        } else if (t.includes('WALLET')) {
+        } else if (t.includes('WALLET') || t.includes('PAYTM')) {
           icon = <Wallet size={17} />;
           id = 'WALLET';
         } else if (t.includes('BANK')) {
@@ -923,7 +1169,7 @@ export const LivePOS: React.FC = () => {
     return list;
   }, [settings]);
 
-  // Live calculation of bill totals factoring in discount
+  // Live calculation of bill totals factoring in discount and tax inclusive settings
   const computedSettleBill = useMemo(() => {
     if (!settleBill) return null;
     const subtotal = Number(settleBill.subtotal || 0);
@@ -937,13 +1183,22 @@ export const LivePOS: React.FC = () => {
       }
     }
 
-    const taxable = Math.max(0, subtotal - discAmount);
+    const postDisc = Math.max(0, subtotal - discAmount);
     const gstRate = Number(settleBill.gstRate || 0);
-    const gstAmount = Number(((taxable * gstRate) / 100).toFixed(2));
+    const isTaxInclusive = Boolean(settings?.taxInclusivePricing);
+
+    const taxable = isTaxInclusive && gstRate > 0
+      ? Number((postDisc / (1 + (gstRate / 100))).toFixed(2))
+      : postDisc;
+
+    const gstAmount = isTaxInclusive && gstRate > 0
+      ? Number((postDisc - taxable).toFixed(2))
+      : Number(((taxable * gstRate) / 100).toFixed(2));
+
     const scRate = Number(settleBill.serviceChargeRate || 0);
     const scAmount = Number(((taxable * scRate) / 100).toFixed(2));
 
-    const preRound = taxable + gstAmount + scAmount;
+    const preRound = isTaxInclusive ? (postDisc + scAmount) : (taxable + gstAmount + scAmount);
     const roundOff = settings?.roundOff ?? true;
     const gTotal = roundOff ? Math.round(preRound) : Number(preRound.toFixed(2));
     const rOff = Number((gTotal - preRound).toFixed(2));
@@ -1248,13 +1503,12 @@ const handleDirectHardwarePrint = async () => {
     }
   };
 
-  // Order types filtered by Cafe Settings
+  // Order types filtered by Cafe Settings (Delivery removed from Live POS terminal)
   const enabledTypes = useMemo(() => {
     return [
       settings?.dineInEnabled !== false ? 'DINE_IN' : null,
       settings?.takeawayEnabled !== false ? 'TAKEAWAY' : null,
-      settings?.deliveryEnabled !== false ? 'DELIVERY' : null,
-    ].filter(Boolean) as ('DINE_IN' | 'TAKEAWAY' | 'DELIVERY')[];
+    ].filter(Boolean) as ('DINE_IN' | 'TAKEAWAY')[];
   }, [settings]);
 
 
@@ -1279,7 +1533,7 @@ const handleDirectHardwarePrint = async () => {
               )}
               <h2 style={{ margin: 0, fontSize: 17, display: 'flex', alignItems: 'center', gap: 7, fontWeight: 800 }}>
                 <ShoppingBag size={18} className={isCartBumping ? 'livepos-cart-bump' : ''} />
-                <span>{dict.pos.cartTitle} {type === 'TAKEAWAY' ? `(${dict.pos.takeaway})` : type === 'DELIVERY' ? `(${dict.pos.delivery})` : selectedTable ? `(${selectedTable.tableNumber})` : ''}</span>
+                <span>{dict.pos.cartTitle} {type === 'TAKEAWAY' ? `(${dict.pos.takeaway})` : selectedTable ? `(${selectedTable.tableNumber})` : ''}</span>
               </h2>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -2154,7 +2408,7 @@ const handleDirectHardwarePrint = async () => {
                 className={`btn ${type === t ? 'btn-cafe' : 'btn-outline'}`}
                 onClick={() => handleOrderTypeChange(t)}
               >
-                {t === 'DINE_IN' ? dict.pos.dineIn : t === 'TAKEAWAY' ? dict.pos.takeaway : dict.pos.delivery}
+                {t === 'DINE_IN' ? dict.pos.dineIn : dict.pos.takeaway}
               </button>
             ))}
           </div>
@@ -2304,12 +2558,12 @@ const handleDirectHardwarePrint = async () => {
             </div>
           )}
 
-          {/* Takeaway & Delivery Customer Details */}
-          {(type === 'TAKEAWAY' || type === 'DELIVERY') && (
+          {/* Takeaway Customer Details */}
+          {type === 'TAKEAWAY' && (
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: type === 'DELIVERY' ? 'repeat(auto-fit, minmax(140px, 1fr))' : '1fr 1fr',
+                gridTemplateColumns: '1fr 1fr',
                 gap: 10,
                 marginBottom: 14,
                 width: '100%',
@@ -2317,59 +2571,41 @@ const handleDirectHardwarePrint = async () => {
             >
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label" style={{ fontSize: 12 }}>
-                  {dict.pos.customerName} {type === 'DELIVERY' && <span style={{ color: '#DC2626' }}>*</span>}
+                  {dict.pos.customerName}
                 </label>
                 <input
                   className="input"
-                  placeholder={type === 'DELIVERY' ? 'e.g. Rahul Sharma' : `${dict.pos.customerName} (optional)`}
+                  placeholder={`${dict.pos.customerName} (optional)`}
                   value={customerName}
                   onChange={(e) => {
                     const val = e.target.value;
                     setCustomerName(val);
                     if (customerErrors.customerName) {
-                      if (type === 'DELIVERY' && !val.trim()) {
-                        setCustomerErrors((prev) => ({ ...prev, customerName: 'Customer name is required for home delivery.' }));
-                      } else {
-                        setCustomerErrors((prev) => {
-                          const copy = { ...prev };
-                          delete copy.customerName;
-                          return copy;
-                        });
-                      }
+                      setCustomerErrors((prev) => {
+                        const copy = { ...prev };
+                        delete copy.customerName;
+                        return copy;
+                      });
                     }
                   }}
-                  onBlur={() => {
-                    if (type === 'DELIVERY' && !customerName.trim()) {
-                      setCustomerErrors((prev) => ({ ...prev, customerName: 'Customer name is required for home delivery.' }));
-                    }
-                  }}
-                  aria-invalid={!!customerErrors.customerName}
                   style={{
                     borderColor: customerErrors.customerName ? '#DC2626' : undefined,
-                    boxShadow: customerErrors.customerName ? '0 0 0 1px #DC2626' : undefined,
                   }}
                 />
-                {customerErrors.customerName && (
-                  <span style={{ color: '#DC2626', fontSize: '0.72rem', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                    <AlertCircle size={11} /> {customerErrors.customerName}
-                  </span>
-                )}
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label" style={{ fontSize: 12 }}>
-                  {dict.pos.customerPhone} {type === 'DELIVERY' && <span style={{ color: '#DC2626' }}>*</span>}
+                  {dict.pos.customerPhone}
                 </label>
                 <input
                   className="input"
-                  placeholder={type === 'DELIVERY' ? 'e.g. 9876543210' : `${dict.pos.customerPhone} (optional)`}
+                  placeholder={`${dict.pos.customerPhone} (optional)`}
                   value={customerPhone}
                   onChange={(e) => {
                     const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
                     setCustomerPhone(digits);
                     if (customerErrors.customerPhone) {
-                      if (type === 'DELIVERY' && !digits) {
-                        setCustomerErrors((prev) => ({ ...prev, customerPhone: '10-digit phone number is required for delivery.' }));
-                      } else if (digits && (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits))) {
+                      if (digits && (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits))) {
                         setCustomerErrors((prev) => ({ ...prev, customerPhone: 'Enter a valid 10-digit mobile number.' }));
                       } else {
                         setCustomerErrors((prev) => {
@@ -2382,13 +2618,7 @@ const handleDirectHardwarePrint = async () => {
                   }}
                   onBlur={() => {
                     const digits = customerPhone.trim().replace(/\D/g, '');
-                    if (type === 'DELIVERY') {
-                      if (!digits) {
-                        setCustomerErrors((prev) => ({ ...prev, customerPhone: '10-digit phone number is required for delivery.' }));
-                      } else if (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits)) {
-                        setCustomerErrors((prev) => ({ ...prev, customerPhone: 'Enter a valid 10-digit mobile number.' }));
-                      }
-                    } else if (digits && (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits))) {
+                    if (digits && (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits))) {
                       setCustomerErrors((prev) => ({ ...prev, customerPhone: 'Enter a valid 10-digit mobile number.' }));
                     }
                   }}
@@ -2404,48 +2634,6 @@ const handleDirectHardwarePrint = async () => {
                   </span>
                 )}
               </div>
-              {type === 'DELIVERY' && (
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" style={{ fontSize: 12 }}>
-                    {dict.pos.deliveryAddress} <span style={{ color: '#DC2626' }}>*</span>
-                  </label>
-                  <input
-                    className="input"
-                    placeholder="Street / Flat / Area"
-                    value={deliveryAddress}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setDeliveryAddress(val);
-                      if (customerErrors.deliveryAddress) {
-                        if (!val.trim()) {
-                          setCustomerErrors((prev) => ({ ...prev, deliveryAddress: 'Delivery address is required.' }));
-                        } else {
-                          setCustomerErrors((prev) => {
-                            const copy = { ...prev };
-                            delete copy.deliveryAddress;
-                            return copy;
-                          });
-                        }
-                      }
-                    }}
-                    onBlur={() => {
-                      if (!deliveryAddress.trim()) {
-                        setCustomerErrors((prev) => ({ ...prev, deliveryAddress: 'Delivery address is required.' }));
-                      }
-                    }}
-                    aria-invalid={!!customerErrors.deliveryAddress}
-                    style={{
-                      borderColor: customerErrors.deliveryAddress ? '#DC2626' : undefined,
-                      boxShadow: customerErrors.deliveryAddress ? '0 0 0 1px #DC2626' : undefined,
-                    }}
-                  />
-                  {customerErrors.deliveryAddress && (
-                    <span style={{ color: '#DC2626', fontSize: '0.72rem', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                      <AlertCircle size={11} /> {customerErrors.deliveryAddress}
-                    </span>
-                  )}
-                </div>
-              )}
             </div>
           )}
 
@@ -2468,8 +2656,6 @@ const handleDirectHardwarePrint = async () => {
                 <b>{runningOrder.orderNumber}</b> ·{' '}
                 {type === 'TAKEAWAY'
                   ? 'Takeaway Order'
-                  : type === 'DELIVERY'
-                  ? `Delivery Order${runningOrder.customerName ? ` (${runningOrder.customerName})` : ''}`
                   : `Table ${runningOrder.tableNumber || selectedTable?.tableNumber}`}{' '}
                 · {runningOrder.kotIds?.length || 1} KOT(s) sent
               </div>
@@ -2970,7 +3156,7 @@ const handleDirectHardwarePrint = async () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <ShoppingBag size={18} color="#C18553" className={isCartBumping ? 'livepos-cart-bump' : ''} />
                 <h2 style={{ margin: 0, fontSize: 17, fontWeight: 750, color: '#22201D' }}>
-                  {dict.pos.cartTitle} {type === 'TAKEAWAY' ? `(${dict.pos.takeaway})` : type === 'DELIVERY' ? `(${dict.pos.delivery})` : selectedTable ? `(${selectedTable.tableNumber})` : ''}
+                  {dict.pos.cartTitle} {type === 'TAKEAWAY' ? `(${dict.pos.takeaway})` : selectedTable ? `(${selectedTable.tableNumber})` : ''}
                 </h2>
                 <span
                   className={`livepos-badge-status ${isCartBumping ? 'livepos-badge-pop' : ''}`}

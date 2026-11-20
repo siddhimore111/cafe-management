@@ -13,12 +13,15 @@ import {
   Switch,
   Alert,
   ScrollView,
+  Image,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { menuService } from '../services/cafeApi';
+import { menuService, clearCafeApiCache } from '../services/cafeApi';
 import { CafeMenuItem } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
+import { CafeRefreshButton } from '../components/CafeRefreshButton';
 import { toast } from '../services/cafeToastService';
+import { getMenuItemImage } from '../utils/menuImageHelper';
 import {
   isNonEmpty,
   isPositiveNumber,
@@ -81,6 +84,7 @@ export const MenuManagementScreen: React.FC = () => {
   const [formTaxRate, setFormTaxRate] = useState('5');
   const [formPrepTime, setFormPrepTime] = useState('5');
   const [formDesc, setFormDesc] = useState('');
+  const [formImage, setFormImage] = useState('');
   const [saving, setSaving] = useState(false);
 
   // Customization Form State
@@ -113,9 +117,18 @@ export const MenuManagementScreen: React.FC = () => {
     }, [loadMenu])
   );
 
-  const onRefresh = () => {
+  const onRefresh = async () => {
     setRefreshing(true);
-    loadMenu();
+    toast.info('Refreshing menu items...');
+    try {
+      clearCafeApiCache(businessId);
+      await loadMenu();
+      toast.success('Menu catalog refreshed');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to refresh menu items');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const handleToggleAvailability = async (item: CafeMenuItem) => {
@@ -151,6 +164,7 @@ export const MenuManagementScreen: React.FC = () => {
     setFormTaxRate('5');
     setFormPrepTime('5');
     setFormDesc('');
+    setFormImage('');
     setFormHasCustomizations(false);
     setCustomizationGroups([]);
     setAddingGroup(false);
@@ -170,6 +184,7 @@ export const MenuManagementScreen: React.FC = () => {
     setFormTaxRate(String(item.taxRate || 5));
     setFormPrepTime(String(item.preparationTimeMins || 5));
     setFormDesc(item.description || '');
+    setFormImage(item.image || '');
 
     // Check customizations
     const rawCust = item.customizations?.trim();
@@ -363,6 +378,7 @@ export const MenuManagementScreen: React.FC = () => {
         taxRate: parseFloat(formTaxRate) || 5,
         preparationTimeMins: parseInt(formPrepTime) || 5,
         description: formDesc.trim(),
+        image: formImage.trim() || null,
         available: editingItem ? editingItem.available : true,
         customizations: serializedCustomizations,
       };
@@ -420,12 +436,18 @@ export const MenuManagementScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <CafeHeader
+<<<<<<< HEAD
         title={tr('Menu & Pricing')}
         subtitle={`${items.length} ${tr('Items')} • ${availableCount} ${tr('In Stock')}`}
+=======
+        title="Menu Management"
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
         rightAction={
-          <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
-            <Feather name="refresh-cw" size={18} color={COLORS.primary} />
-          </TouchableOpacity>
+          <CafeRefreshButton
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            accessibilityLabel="Refresh Menu Items"
+          />
         }
       />
 
@@ -484,9 +506,11 @@ export const MenuManagementScreen: React.FC = () => {
         </View>
       ) : (
         <FlatList
+          key="menu-management-grid-2"
           data={filteredItems}
           keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={styles.listContent}
+          numColumns={2}
+          contentContainerStyle={styles.menuList}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
           }
@@ -504,16 +528,16 @@ export const MenuManagementScreen: React.FC = () => {
             const isCustomizable = !isExplicitlyDisabled && custGroups.length > 0;
 
             return (
-              <GsapAnimatedItem index={index}>
-                <View style={[styles.itemCard, SHADOWS.card]}>
-                  <View style={styles.itemMainRow}>
-                    {/* Veg/Non-Veg Dot */}
-                    <View
-                      style={[
-                        styles.vegDot,
-                        { backgroundColor: item.vegetarian ? COLORS.success : COLORS.error },
-                      ]}
+              <GsapAnimatedItem index={index} style={{ flex: 1 }}>
+                <View style={[styles.menuCard, SHADOWS.card, !item.available && styles.cardUnavailable]}>
+                  {/* Food / Beverage Image Banner (Exact Live POS 135px Height) */}
+                  <View style={styles.cardImageContainer}>
+                    <Image
+                      source={{ uri: getMenuItemImage(item) }}
+                      style={[styles.cardImage, !item.available && { opacity: 0.65 }]}
+                      resizeMode="cover"
                     />
+<<<<<<< HEAD
 
                     <View style={{ flex: 1, marginLeft: 8 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -547,11 +571,38 @@ export const MenuManagementScreen: React.FC = () => {
                           onValueChange={() => handleToggleAvailability(item)}
                           trackColor={{ false: '#E2E8F0', true: COLORS.successBg }}
                           thumbColor={item.available ? COLORS.success : '#94A3B8'}
+=======
+                    <View style={styles.cardImageOverlayTop}>
+                      <View style={styles.vegIndicatorFloating}>
+                        <View
+                          style={[
+                            styles.vegDot,
+                            { backgroundColor: item.vegetarian ? COLORS.success : COLORS.error },
+                          ]}
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                         />
                       </View>
+                      <View style={styles.priceBadgeFloating}>
+                        <Text style={styles.priceBadgeTextFloating}>₹{item.price}</Text>
+                      </View>
                     </View>
+
+                    {isCustomizable && (
+                      <View style={styles.customBadgeFloating}>
+                        <Text style={styles.customBadgeTextFloating}>Options</Text>
+                      </View>
+                    )}
+
+                    {!item.available && (
+                      <View style={styles.soldOutOverlay}>
+                        <View style={styles.soldOutBadge}>
+                          <Text style={styles.soldOutText}>SOLD OUT</Text>
+                        </View>
+                      </View>
+                    )}
                   </View>
 
+<<<<<<< HEAD
                   {/* Action Buttons */}
                   <View style={styles.itemActions}>
                     <GsapPressable
@@ -569,6 +620,64 @@ export const MenuManagementScreen: React.FC = () => {
                       <Feather name="trash-2" size={14} color={COLORS.error} />
                       <Text style={styles.actionBtnDeleteText}>{tr('Delete')}</Text>
                     </GsapPressable>
+=======
+                  {/* Card Content Body */}
+                  <View style={styles.cardBody}>
+                    <Text style={styles.menuName} numberOfLines={2}>
+                      {item.itemName}
+                    </Text>
+
+                    <View style={styles.cardMetaRow}>
+                      <Text style={styles.cardCategoryText} numberOfLines={1}>
+                        {item.categoryName}
+                      </Text>
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        style={[
+                          styles.stockPill,
+                          item.available ? styles.stockPillAvailable : styles.stockPillUnavailable,
+                        ]}
+                        onPress={() => handleToggleAvailability(item)}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      >
+                        <View
+                          style={[
+                            styles.stockDot,
+                            { backgroundColor: item.available ? COLORS.success : COLORS.error },
+                          ]}
+                        />
+                        <Text
+                          style={[
+                            styles.stockPillText,
+                            { color: item.available ? COLORS.success : COLORS.error },
+                          ]}
+                        >
+                          {item.available ? 'In Stock' : 'Sold Out'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    {/* Action Buttons: Edit & Delete */}
+                    <View style={styles.cardActionRow}>
+                      <GsapPressable
+                        style={styles.btnActionEdit}
+                        onPress={() => handleOpenEdit(item)}
+                        scaleDown={0.92}
+                      >
+                        <Feather name="edit-2" size={12} color={COLORS.textOnPrimary} />
+                        <Text style={styles.btnActionEditText}>Edit</Text>
+                      </GsapPressable>
+
+                      <GsapPressable
+                        style={styles.btnActionDelete}
+                        onPress={() => handleDelete(item)}
+                        scaleDown={0.92}
+                      >
+                        <Feather name="trash-2" size={12} color={COLORS.error} />
+                        <Text style={styles.btnActionDeleteText}>Delete</Text>
+                      </GsapPressable>
+                    </View>
+>>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                   </View>
                 </View>
               </GsapAnimatedItem>
@@ -628,6 +737,37 @@ export const MenuManagementScreen: React.FC = () => {
                   </TouchableOpacity>
                 ))}
               </ScrollView>
+
+              <ThemedValidatedInput
+                label="Image URL (Optional)"
+                placeholder="https://example.com/dish.jpg or Unsplash link"
+                value={formImage}
+                onChangeText={setFormImage}
+                leftIcon="image"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              {formImage.trim().length > 5 && (
+                <View style={styles.imagePreviewWrap}>
+                  <Image
+                    source={{ uri: formImage.trim() }}
+                    style={styles.imagePreviewThumb}
+                    resizeMode="cover"
+                  />
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={styles.imagePreviewLabel}>Photo Preview</Text>
+                    <Text style={styles.imagePreviewHint} numberOfLines={1}>
+                      {formImage.trim()}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setFormImage('')}
+                    style={styles.btnClearImage}
+                  >
+                    <Feather name="x" size={16} color={COLORS.textSecondary} />
+                  </TouchableOpacity>
+                </View>
+              )}
 
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <ThemedValidatedInput
@@ -991,93 +1131,244 @@ const styles = StyleSheet.create({
   categoryPillTextActive: {
     color: COLORS.textOnPrimary,
   },
-  listContent: {
-    padding: SPACING.md,
-    paddingBottom: 110,
+  menuList: {
+    padding: SPACING.xs,
+    paddingBottom: 120,
   },
-  itemCard: {
+  menuCard: {
+    flex: 1,
     backgroundColor: COLORS.surface,
+    margin: SPACING.xs,
     borderRadius: RADIUS.lg,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+    justifyContent: 'space-between',
+  },
+  cardUnavailable: {
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+  },
+  cardImageContainer: {
+    width: '100%',
+    height: 135,
+    backgroundColor: COLORS.subtle,
+    position: 'relative',
+    overflow: 'hidden',
+    borderTopLeftRadius: RADIUS.lg - 1,
+    borderTopRightRadius: RADIUS.lg - 1,
+  },
+  cardImage: {
+    width: '100%',
+    height: '100%',
+  },
+  cardImageOverlayTop: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    right: 6,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  vegIndicatorFloating: {
+    width: 16,
+    height: 16,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 1.5,
+    elevation: 2,
+  },
+  vegDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  priceBadgeFloating: {
+    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.25,
+    shadowRadius: 2,
+    elevation: 3,
+  },
+  priceBadgeTextFloating: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+  },
+  customBadgeFloating: {
+    position: 'absolute',
+    bottom: 6,
+    right: 6,
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+  },
+  customBadgeTextFloating: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+  },
+  soldOutOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  soldOutBadge: {
+    backgroundColor: 'rgba(220, 38, 38, 0.92)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+  },
+  soldOutText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
+  },
+  cardBody: {
+    paddingHorizontal: 8,
+    paddingTop: 6,
+    paddingBottom: 8,
+    justifyContent: 'flex-start',
+  },
+  menuName: {
+    fontWeight: '700',
+    fontSize: 13,
+    lineHeight: 16,
+    color: COLORS.textPrimary,
+    marginTop: 0,
+    marginBottom: 4,
+    minHeight: 32,
+  },
+  cardMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+    gap: 4,
+  },
+  cardCategoryText: {
+    fontSize: 10,
+    color: COLORS.textSecondary,
+    fontWeight: '600',
+    flex: 1,
+  },
+  stockPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+  },
+  stockPillAvailable: {
+    backgroundColor: 'rgba(34, 197, 94, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(34, 197, 94, 0.25)',
+  },
+  stockPillUnavailable: {
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.25)',
+  },
+  stockDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+  },
+  stockPillText: {
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  cardActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
+  },
+  btnActionEdit: {
+    flex: 1,
+    backgroundColor: COLORS.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 7,
+    paddingHorizontal: 6,
+    borderRadius: RADIUS.sm,
+    gap: 4,
+  },
+  btnActionEditText: {
+    color: COLORS.textOnPrimary,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  btnActionDelete: {
+    flex: 1,
+    backgroundColor: COLORS.errorBg,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.25)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    borderRadius: RADIUS.sm,
+    gap: 4,
+  },
+  btnActionDeleteText: {
+    color: COLORS.error,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  imagePreviewWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.subtle,
+    borderRadius: RADIUS.md,
+    padding: 8,
+    marginBottom: 12,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  itemMainRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  imagePreviewThumb: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.sm,
+    backgroundColor: '#E2E8F0',
   },
-  vegDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  itemName: {
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '800',
+  imagePreviewLabel: {
+    fontSize: 12,
+    fontWeight: '700',
     color: COLORS.textPrimary,
   },
-  itemMeta: {
+  imagePreviewHint: {
     fontSize: 11,
     color: COLORS.textSecondary,
     marginTop: 2,
   },
-  itemDesc: {
-    fontSize: 10,
-    color: COLORS.textPlaceholder,
-    marginTop: 2,
-  },
-  itemPrice: {
-    fontSize: FONT_SIZES.md,
-    fontWeight: '900',
-    color: COLORS.primary,
-  },
-  switchWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 4,
-  },
-  switchLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  itemActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 8,
-    marginTop: SPACING.sm,
-    paddingTop: SPACING.sm,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.borderSubtle,
-  },
-  actionBtnEdit: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.subtle,
-  },
-  actionBtnEditText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
-  actionBtnDelete: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.errorBg,
-  },
-  actionBtnDeleteText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.error,
+  btnClearImage: {
+    padding: 6,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(0,0,0,0.06)',
   },
   emptyContainer: {
     alignItems: 'center',

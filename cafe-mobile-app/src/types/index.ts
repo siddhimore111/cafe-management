@@ -95,6 +95,7 @@ export interface CafeOrderItem {
 export interface CafeOrder {
   id: number;
   businessId: number;
+  branchId?: number | null;
   tableId?: number | null;
   tableNumber?: string | null;
   orderNumber: string;
@@ -224,12 +225,17 @@ export interface CafeSettingsConfig {
   website?: string;
   logo?: string;
   gstin?: string;
+  gstNumber?: string;
+  gst?: string;
   gstRegistered: boolean;
   taxRate: number;
+  gstRate?: number;
   cgstRate?: number;
   sgstRate?: number;
   taxInclusive: boolean;
+  taxInclusivePricing?: boolean;
   serviceCharge: number;
+  serviceChargeRate?: number;
   serviceChargeEnabled: boolean;
   roundOff: boolean;
   paymentMethodItems?: CafePaymentMethodConfig[];
@@ -358,9 +364,12 @@ export interface DashboardOverview {
   todayTotalSales: number;
   todayTotalOrders: number;
   monthlyTotalSales: number;
+  totalSales?: number;
+  totalBillingAmount?: number;
   collectedPayments: number;
   totalPurchases: number;
   estimatedGrossProfit: number;
+  timeframe?: string;
   branchRankings: BranchSalesSummary[];
 }
 
@@ -376,8 +385,8 @@ export interface BranchSalesSummary {
 
 export interface ProfitAnalysisResponse {
   totalRevenue: number;
-  totalPurchases: number;
-  estimatedGrossProfit: number;
+  totalPurchases?: number;
+  estimatedGrossProfit?: number;
   grossMarginPercent: number;
   branchBreakdown: {
     branchId: number;
