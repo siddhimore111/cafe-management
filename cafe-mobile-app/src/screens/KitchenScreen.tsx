@@ -836,19 +836,21 @@ const styles = StyleSheet.create({
   },
   headerRightCol: {
     alignItems: 'flex-end',
-    gap: 4,
+    justifyContent: 'flex-start',
+    gap: 5,
   },
   statusDotSmall: {
     width: 6,
     height: 6,
     borderRadius: 3,
+    flexShrink: 0,
   },
   timerBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
     borderRadius: RADIUS.pill,
   },
   timerBadgeNormal: {
@@ -878,26 +880,32 @@ const styles = StyleSheet.create({
     color: '#DC2626',
   },
   statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
     borderRadius: RADIUS.pill,
+    borderWidth: 1,
   },
   statusBadgePending: {
     backgroundColor: '#FEF3C7',
+    borderColor: '#FDE68A',
   },
   statusBadgePrep: {
     backgroundColor: '#FFF8F0',
-    borderWidth: 1,
     borderColor: '#FDE4CE',
   },
   statusBadgeServed: {
     backgroundColor: '#D1FAE5',
+    borderColor: '#A7F3D0',
   },
   statusBadgeCompleted: {
     backgroundColor: '#F3F4F6',
+    borderColor: '#E5E7EB',
   },
   statusBadgeText: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '800',
     letterSpacing: 0.4,
   },
