@@ -33,6 +33,7 @@ import { ThemedValidatedInput } from '../components/ThemedValidatedInput';
 import { GsapScreenWrapper } from '../components/GsapScreenWrapper';
 import { SettingsSkeleton } from '../components/CafeSkeleton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { navigate } from '../navigation/navigationRef';
 import {
   DEFAULT_SERVER_IP,
   APP_STORAGE_KEYS,
@@ -236,20 +237,8 @@ export const SettingsScreen: React.FC = () => {
   const [currentPlanTier, setCurrentPlanTier] = useState<string>('pro');
   const [upgradingPlan, setUpgradingPlan] = useState<boolean>(false);
 
-  const handleUpgradePlan = (planId: string, planName: string) => {
-    if (planId === currentPlanTier) {
-      Alert.alert(
-        tr('Active Plan'),
-        `${planName} ${tr('is currently active for your workspace.')}`
-      );
-      return;
-    }
-    setUpgradingPlan(true);
-    setTimeout(() => {
-      setCurrentPlanTier(planId);
-      setUpgradingPlan(false);
-      toast.saved(`${planName} ${tr('plan activated successfully!')}`);
-    }, 450);
+  const handleUpgradePlan = (_planId: string, _planName: string) => {
+    navigate('PlanUpgrade');
   };
 
   // Localization & Language State
@@ -1030,6 +1019,26 @@ export const SettingsScreen: React.FC = () => {
                     <Text style={styles.planHeroStatVal}>{'Enabled'}</Text>
                   </View>
                 </View>
+
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={{
+                    marginTop: 12,
+                    backgroundColor: '#C18553',
+                    paddingVertical: 10,
+                    borderRadius: 8,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                  onPress={() => navigate('PlanUpgrade')}
+                >
+                  <Feather name="zap" size={15} color="#FFFFFF" />
+                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>
+                    {tr('Renew / Upgrade Plan')}
+                  </Text>
+                </TouchableOpacity>
               </View>
 
               {/* 2. Billing Cycle Switcher */}

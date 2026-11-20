@@ -14,6 +14,7 @@ import { MenuManagementScreen } from '../screens/MenuManagementScreen';
 import { ReportsScreen } from '../screens/ReportsScreen';
 import { BranchManagementScreen } from '../screens/BranchManagementScreen';
 import { OwnerDashboardScreen } from '../screens/OwnerDashboardScreen';
+import { PlanUpgradeScreen } from '../screens/PlanUpgradeScreen';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
@@ -285,6 +286,7 @@ export const RootNavigator: React.FC = () => {
       <Stack.Screen name="Reports" component={ReportsScreen} />
       <Stack.Screen name="BranchManagement" component={BranchManagementScreen} />
       <Stack.Screen name="OwnerDashboard" component={OwnerDashboardScreen} />
+      <Stack.Screen name="PlanUpgrade" component={PlanUpgradeScreen} />
       <Stack.Screen name="Purchases" component={ReportsScreen} />
     </Stack.Navigator>
   );

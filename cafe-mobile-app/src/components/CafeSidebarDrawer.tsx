@@ -395,13 +395,7 @@ export const CafeSidebarDrawer: React.FC = () => {
                 activeOpacity={0.85}
                 onPress={() => {
                   closeDrawer();
-                  setTimeout(() => {
-                    Alert.alert(
-                      tr('Bistro POS Pro Plan'),
-                      'Your Enterprise license is fully active with unlimited KOT, tables, GST billing and cloud sync.',
-                      [{ text: 'OK' }]
-                    );
-                  }, 200);
+                  navigate('PlanUpgrade');
                 }}
               >
                 <Text style={styles.planUpgradeText}>{tr('Upgrade Plan')}</Text>

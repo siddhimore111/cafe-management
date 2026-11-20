@@ -654,7 +654,7 @@ export const Navbar: React.FC = () => {
             <span>28 Days Free Trial • 21 Days Left</span>
             <button
               type="button"
-              onClick={() => navigate('/hotel/plans')}
+              onClick={() => navigate(activeIndustryCode === 'CAFE' ? '/cafe/plans' : activeIndustryCode === 'MESS' ? '/mess/plans-pricing' : '/hotel/plans')}
               style={{
                 background: '#D97706',
                 color: '#FFFFFF',
