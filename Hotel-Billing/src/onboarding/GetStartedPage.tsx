@@ -1511,9 +1511,8 @@ export const GetStartedPage: React.FC = () => {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginTop: '20px' }}>
                   {/* Business Type */}
                   <div className="form-group">
-                    <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <label className="form-label" style={{ marginBottom: '8px' }}>
                       <span>Business Type <span style={{ color: '#DC2626' }}>*</span></span>
-                      <span style={{ fontSize: '0.74rem', color: '#78716C', fontWeight: 500 }}>Single vs Multiple Outlets</span>
                     </label>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
@@ -1524,6 +1523,10 @@ export const GetStartedPage: React.FC = () => {
                           setBusinessType('SINGLE');
                           markTouched('businessType');
                           validateAndSet('businessType', 'SINGLE');
+                          // Automatically select Single User role
+                          setUserRole('SINGLE_USER');
+                          markTouched('userRole');
+                          validateAndSet('userRole', 'SINGLE_USER');
                         }}
                         style={{
                           display: 'flex',
@@ -1591,6 +1594,10 @@ export const GetStartedPage: React.FC = () => {
                           setBusinessType('MULTIPLE');
                           markTouched('businessType');
                           validateAndSet('businessType', 'MULTIPLE');
+                          // Automatically select Admin / Owner role
+                          setUserRole('ADMIN_OWNER');
+                          markTouched('userRole');
+                          validateAndSet('userRole', 'ADMIN_OWNER');
                         }}
                         style={{
                           display: 'flex',
@@ -1655,15 +1662,13 @@ export const GetStartedPage: React.FC = () => {
                     <FieldFeedback
                       name="businessType"
                       value={businessType}
-                      successText={businessType === 'MULTIPLE' ? 'Multi-Outlet Model selected' : 'Single Outlet Model selected'}
                     />
                   </div>
 
                   {/* Account Role */}
                   <div className="form-group">
-                    <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <label className="form-label" style={{ marginBottom: '8px' }}>
                       <span>Role <span style={{ color: '#DC2626' }}>*</span></span>
-                      <span style={{ fontSize: '0.74rem', color: '#78716C', fontWeight: 500 }}>Admin vs Single User</span>
                     </label>
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
@@ -1805,7 +1810,6 @@ export const GetStartedPage: React.FC = () => {
                     <FieldFeedback
                       name="userRole"
                       value={userRole}
-                      successText={userRole === 'ADMIN_OWNER' ? 'Admin / Owner access assigned' : 'Single User operator assigned'}
                     />
                   </div>
                 </div>
