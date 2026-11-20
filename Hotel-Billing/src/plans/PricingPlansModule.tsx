@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   ArrowRight,
   Shield,
   Smartphone,
@@ -241,67 +240,6 @@ export const PricingPlansModule: React.FC = () => {
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#FFF8F0', color: '#332218', fontFamily: 'Inter, system-ui, sans-serif' }}>
-      {/* Top Header - Deep Espresso & Terracotta */}
-      <header
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          padding: '14px 24px',
-          backgroundColor: '#332218',
-          borderBottom: '1px solid #4A3326',
-          position: 'sticky',
-          top: 0,
-          zIndex: 40,
-        }}
-      >
-        <button
-          onClick={() => {
-            if (currentStep === 4) {
-              navigate('/cafe/overview');
-            } else if (currentStep === 3) {
-              setCurrentStep(2);
-            } else if (currentStep === 2) {
-              setCurrentStep(1);
-            } else {
-              navigate(-1);
-            }
-          }}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            background: 'transparent',
-            border: 'none',
-            color: '#FFFFFF',
-            fontSize: '0.92rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          <ArrowLeft size={18} />
-          <span>{currentStep === 2 ? 'Change Plan' : currentStep === 3 ? 'Back' : 'Back'}</span>
-        </button>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ color: '#DEC3AA', fontSize: '0.8rem' }}>Order Reference:</span>
-          <span
-            style={{
-              backgroundColor: '#4A3326',
-              border: '1px solid #C18553',
-              color: '#FFF8F0',
-              padding: '2px 8px',
-              borderRadius: '6px',
-              fontSize: '0.85rem',
-              fontWeight: 800,
-              fontFamily: 'monospace',
-            }}
-          >
-            {orderReference}
-          </span>
-        </div>
-      </header>
-
       {/* Stepper Progress Bar */}
       {currentStep < 4 && (
         <div

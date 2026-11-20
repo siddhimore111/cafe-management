@@ -227,37 +227,6 @@ export const PlanUpgradeScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Top Header - Cafe Espresso Themed */}
-      <View style={styles.topHeader}>
-        <TouchableOpacity
-          onPress={() => {
-            if (currentStep === 4) {
-              navigation.goBack();
-            } else if (currentStep === 3) {
-              setCurrentStep(2);
-            } else if (currentStep === 2) {
-              setCurrentStep(1);
-            } else {
-              navigation.goBack();
-            }
-          }}
-          style={styles.backButton}
-          activeOpacity={0.7}
-        >
-          <Feather name="arrow-left" size={20} color="#FFFFFF" />
-          <Text style={styles.backButtonText}>
-            {currentStep === 2 ? 'Change Plan' : currentStep === 3 ? 'Back' : 'Back'}
-          </Text>
-        </TouchableOpacity>
-
-        <View style={styles.headerRefWrap}>
-          <Text style={styles.headerRefLabel}>Order Reference:</Text>
-          <View style={styles.orderRefPill}>
-            <Text style={styles.headerRefVal}>{orderReference}</Text>
-          </View>
-        </View>
-      </View>
-
       {/* Stepper Progress Bar */}
       {currentStep < 4 && (
         <View style={styles.stepperContainer}>
