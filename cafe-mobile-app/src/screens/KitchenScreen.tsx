@@ -318,97 +318,117 @@ export const KitchenScreen: React.FC = () => {
               return (
                 <GsapAnimatedItem index={index}>
                   <View style={[styles.kotCard, SHADOWS.card]}>
-                    {/* Header Row */}
+                    {/* Header Row: Table/Destination on Left, Status & Timer on Right */}
                     <View style={styles.cardHeader}>
-                      <View style={{ flex: 1 }}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
                         <View style={styles.cardTitleRow}>
-                          <Text style={styles.kotNumber}>
-                            {item.orderNumber || `KOT #${item.id}`}
-                          </Text>
-                          {item.tableNumber ? (
-                            <View style={styles.tableBadge}>
-                              <Feather name="grid" size={11} color={COLORS.secondary} />
-                              <Text style={styles.tableBadgeText}>{tr('Table')} {item.tableNumber}</Text>
-                            </View>
-                          ) : (
-                            <View style={[styles.tableBadge, { backgroundColor: COLORS.infoBg }]}>
-                              <Feather name="shopping-bag" size={11} color={COLORS.info} />
-                              <Text style={[styles.tableBadgeText, { color: COLORS.info }]}>
-                                {tr(item.orderType || 'ORDER')}
-                              </Text>
-                            </View>
-                          )}
-                        </View>
-
-                        {/* Station, Order Time & Elapsed Badge */}
-                        <View style={styles.metaRow}>
-                          <Text style={styles.kotMeta}>
-                            {tr('Station')}: {tDb(item.station || 'KITCHEN')} •{' '}
-                            {item.createdAt
-                              ? new Date(item.createdAt).toLocaleTimeString([], {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })
-                              : 'Just now'}
+                          <Text style={styles.tableTitleText}>
+                            {item.orderType?.toUpperCase() === 'TAKEAWAY' || !item.tableNumber
+                              ? tr('Takeaway')
+                              : `${tr('Table')} ${item.tableNumber}`}
                           </Text>
                           <View
                             style={[
-                              styles.timerBadge,
-                              elapsed.isCritical
-                                ? styles.timerBadgeCritical
-                                : elapsed.isUrgent
-                                ? styles.timerBadgeUrgent
-                                : styles.timerBadgeNormal,
+                              styles.orderTypeBadge,
+                              item.orderType?.toUpperCase() === 'TAKEAWAY'
+                                ? styles.orderTypeBadgeTakeaway
+                                : styles.orderTypeBadgeDineIn,
                             ]}
                           >
-                            <Feather
-                              name="clock"
-                              size={10}
-                              color={elapsed.isCritical ? '#DC2626' : elapsed.isUrgent ? '#D97706' : COLORS.textSecondary}
-                            />
                             <Text
                               style={[
-                                styles.timerBadgeText,
-                                elapsed.isCritical
-                                  ? styles.timerTextCritical
-                                  : elapsed.isUrgent
-                                  ? styles.timerTextUrgent
-                                  : styles.timerTextNormal,
+                                styles.orderTypeBadgeText,
+                                item.orderType?.toUpperCase() === 'TAKEAWAY'
+                                  ? styles.orderTypeTextTakeaway
+                                  : styles.orderTypeTextDineIn,
                               ]}
                             >
-                              {elapsed.text}
+                              {item.orderType?.toUpperCase() === 'TAKEAWAY' ? tr('TAKEAWAY') : tr('DINE-IN')}
                             </Text>
                           </View>
                         </View>
+
+                        {/* KOT # & Order # */}
+                        <View style={styles.subMetaRow}>
+                          <Text style={styles.kotMetaBold}>{item.kotNumber || `KOT #${item.id}`}</Text>
+                          <Text style={styles.kotMetaDot}>•</Text>
+                          <Text style={styles.kotMeta}>Order #{item.orderNumber || item.orderId || item.id}</Text>
+                        </View>
                       </View>
 
-                      {/* Status Badge */}
-                      <View
-                        style={[
-                          styles.statusBadge,
-                          status === 'PENDING'
-                            ? styles.statusBadgePending
-                            : status === 'PREPARING'
-                            ? styles.statusBadgePrep
-                            : status === 'SERVED' || status === 'READY'
-                            ? styles.statusBadgeServed
-                            : styles.statusBadgeCompleted,
-                        ]}
-                      >
-                        <Text
+                      {/* Right side: Status Tag & Time */}
+                      <View style={styles.headerRightCol}>
+                        <View
                           style={[
-                            styles.statusBadgeText,
+                            styles.statusBadge,
                             status === 'PENDING'
-                              ? styles.statusTextPending
+                              ? styles.statusBadgePending
                               : status === 'PREPARING'
-                              ? styles.statusTextPrep
+                              ? styles.statusBadgePrep
                               : status === 'SERVED' || status === 'READY'
-                              ? styles.statusTextServed
-                              : styles.statusTextCompleted,
+                              ? styles.statusBadgeServed
+                              : styles.statusBadgeCompleted,
                           ]}
                         >
-                          {tr(status === 'PREPARING' ? 'Cooking' : status)}
-                        </Text>
+                          <View
+                            style={[
+                              styles.statusDotSmall,
+                              {
+                                backgroundColor:
+                                  status === 'PENDING'
+                                    ? '#D97706'
+                                    : status === 'PREPARING'
+                                    ? COLORS.primary
+                                    : status === 'SERVED' || status === 'READY'
+                                    ? '#059669'
+                                    : '#6B7280',
+                              },
+                            ]}
+                          />
+                          <Text
+                            style={[
+                              styles.statusBadgeText,
+                              status === 'PENDING'
+                                ? styles.statusTextPending
+                                : status === 'PREPARING'
+                                ? styles.statusTextPrep
+                                : status === 'SERVED' || status === 'READY'
+                                ? styles.statusTextServed
+                                : styles.statusTextCompleted,
+                            ]}
+                          >
+                            {tr(status === 'PREPARING' ? 'Cooking' : status)}
+                          </Text>
+                        </View>
+
+                        <View
+                          style={[
+                            styles.timerBadge,
+                            elapsed.isCritical
+                              ? styles.timerBadgeCritical
+                              : elapsed.isUrgent
+                              ? styles.timerBadgeUrgent
+                              : styles.timerBadgeNormal,
+                          ]}
+                        >
+                          <Feather
+                            name="clock"
+                            size={10}
+                            color={elapsed.isCritical ? '#DC2626' : elapsed.isUrgent ? '#D97706' : COLORS.textSecondary}
+                          />
+                          <Text
+                            style={[
+                              styles.timerBadgeText,
+                              elapsed.isCritical
+                                ? styles.timerTextCritical
+                                : elapsed.isUrgent
+                                ? styles.timerTextUrgent
+                                : styles.timerTextNormal,
+                            ]}
+                          >
+                            {elapsed.text}
+                          </Text>
+                        </View>
                       </View>
                     </View>
 
@@ -422,6 +442,9 @@ export const KitchenScreen: React.FC = () => {
 
                     {/* Items Checklist List */}
                     <View style={styles.itemsList}>
+                      <Text style={styles.itemsSectionHeader}>
+                        {tr('ITEMS')} ({item.items?.length || 0})
+                      </Text>
                       {item.items?.map((it, idx) => {
                         const itemKey = `${item.id}_${idx}`;
                         const isChecked = checkedItems[itemKey];
@@ -435,19 +458,17 @@ export const KitchenScreen: React.FC = () => {
                           >
                             {/* Checkbox indicator */}
                             <View style={[styles.checkCircle, isChecked && styles.checkCircleActive]}>
-                              {isChecked ? <Feather name="check" size={12} color="#FFFFFF" /> : null}
+                              {isChecked ? <Feather name="check" size={11} color="#FFFFFF" /> : null}
                             </View>
 
-                            <View style={styles.itemQtyBox}>
-                              <Text style={styles.itemQtyText}>{it.quantity}x</Text>
-                            </View>
+                            <Text style={styles.itemQtyPrefix}>{it.quantity}×</Text>
 
                             <View style={{ flex: 1 }}>
                               <Text style={[styles.itemName, isChecked && styles.itemNameChecked]}>
                                 {tDb(it.itemName)}
                               </Text>
-                              {it.specialInstructions ? (
-                                <Text style={styles.itemNote}>{tr('Notes')}: {it.specialInstructions}</Text>
+                              {(it.specialInstructions || it.notes) ? (
+                                <Text style={styles.itemNote}>↳ {it.specialInstructions || it.notes}</Text>
                               ) : null}
                             </View>
                           </TouchableOpacity>
@@ -455,71 +476,15 @@ export const KitchenScreen: React.FC = () => {
                       })}
                     </View>
 
-                    {/* Card Actions: Primary Status Advance CTA + Thermal Print Button */}
+                    {/* Card Actions: Single Clean Full-width Print KOT Button */}
                     <View style={styles.cardActionsRow}>
-                      {/* Status Advance Action Button */}
-                      {status === 'PENDING' && (
-                        <TouchableOpacity
-                          style={[styles.btnActionPrimary, styles.btnStartPrep, isUpdating && { opacity: 0.6 }]}
-                          onPress={() => handleStartPrep(item)}
-                          disabled={isUpdating}
-                          activeOpacity={0.85}
-                        >
-                          {isUpdating ? (
-                            <ActivityIndicator size="small" color="#FFFFFF" />
-                          ) : (
-                            <>
-                              <Feather name="play" size={15} color="#FFFFFF" />
-                              <Text style={styles.btnActionPrimaryText}>{tr('Mark Cooking')} →</Text>
-                            </>
-                          )}
-                        </TouchableOpacity>
-                      )}
-
-                      {status === 'PREPARING' && (
-                        <TouchableOpacity
-                          style={[styles.btnActionPrimary, styles.btnMarkServed, isUpdating && { opacity: 0.6 }]}
-                          onPress={() => handleMarkServed(item)}
-                          disabled={isUpdating}
-                          activeOpacity={0.85}
-                        >
-                          {isUpdating ? (
-                            <ActivityIndicator size="small" color="#FFFFFF" />
-                          ) : (
-                            <>
-                              <Feather name="check-circle" size={15} color="#FFFFFF" />
-                              <Text style={styles.btnActionPrimaryText}>{tr('Mark Ready')} / {tr('Served')} ✓</Text>
-                            </>
-                          )}
-                        </TouchableOpacity>
-                      )}
-
-                      {(status === 'SERVED' || status === 'READY') && (
-                        <TouchableOpacity
-                          style={[styles.btnActionPrimary, styles.btnSettleBill]}
-                          onPress={() => handleSettleBill(item)}
-                          activeOpacity={0.85}
-                        >
-                          <Feather name="credit-card" size={15} color="#FFFFFF" />
-                          <Text style={styles.btnActionPrimaryText}>{tr('Settle Bill')} ✓</Text>
-                        </TouchableOpacity>
-                      )}
-
-                      {status === 'COMPLETED' && (
-                        <View style={styles.completedBadgeWrap}>
-                          <Feather name="check" size={14} color="#059669" />
-                          <Text style={styles.completedBadgeText}>{tr('Completed')} & {tr('Paid')}</Text>
-                        </View>
-                      )}
-
-                      {/* Print Ticket Button */}
                       <TouchableOpacity
-                        style={styles.btnPrintSlip}
+                        style={styles.btnPrintSlipFull}
                         onPress={() => handlePrintReceipt(item)}
                         activeOpacity={0.7}
                       >
                         <Feather name="printer" size={15} color={COLORS.primary} />
-                        <Text style={styles.btnPrintSlipText}>{tr('Print')} KOT</Text>
+                        <Text style={styles.btnPrintSlipFullText}>{tr('Print')} KOT</Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -817,34 +782,66 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  kotNumber: {
-    fontSize: FONT_SIZES.md,
+  tableTitleText: {
+    fontSize: 17,
     fontWeight: '800',
-    color: COLORS.textPrimary,
+    color: '#22201D',
+    letterSpacing: -0.2,
   },
-  tableBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: COLORS.subtle,
+  orderTypeBadge: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.pill,
+    paddingVertical: 2,
+    borderRadius: RADIUS.sm,
   },
-  tableBadgeText: {
-    fontSize: 11,
+  orderTypeBadgeDineIn: {
+    backgroundColor: '#FAF0E4',
+    borderWidth: 1,
+    borderColor: '#EEDFCF',
+  },
+  orderTypeBadgeTakeaway: {
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#DBEAFE',
+  },
+  orderTypeBadgeText: {
+    fontSize: 10,
     fontWeight: '800',
-    color: COLORS.secondary,
+    letterSpacing: 0.3,
   },
-  metaRow: {
+  orderTypeTextDineIn: {
+    color: '#8C5B3D',
+  },
+  orderTypeTextTakeaway: {
+    color: '#2563EB',
+  },
+  subMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginTop: 4,
+    gap: 6,
+    marginTop: 3,
+  },
+  kotMetaBold: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#7B6252',
+  },
+  kotMetaDot: {
+    fontSize: 11,
+    color: '#A8998C',
   },
   kotMeta: {
-    fontSize: FONT_SIZES.xs,
-    color: COLORS.textSecondary,
+    fontSize: 12,
+    color: '#8A7B70',
+    fontWeight: '500',
+  },
+  headerRightCol: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  statusDotSmall: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   timerBadge: {
     flexDirection: 'row',
@@ -963,18 +960,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#10B981',
     borderColor: '#10B981',
   },
-  itemQtyBox: {
-    width: 26,
-    height: 26,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.subtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  itemQtyText: {
+  itemsSectionHeader: {
     fontSize: 11,
     fontWeight: '800',
+    color: '#9B9A97',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  itemQtyPrefix: {
+    fontSize: 14,
+    fontWeight: '800',
     color: COLORS.primary,
+    marginRight: 2,
   },
   itemName: {
     fontSize: FONT_SIZES.sm,
@@ -987,55 +985,31 @@ const styles = StyleSheet.create({
   },
   itemNote: {
     fontSize: FONT_SIZES.xs,
-    color: COLORS.error,
-    marginTop: 1,
+    color: '#B45309',
+    marginTop: 2,
+    fontWeight: '600',
   },
   cardActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
     borderTopWidth: 1,
     borderTopColor: COLORS.borderSubtle,
     paddingTop: SPACING.sm,
     marginTop: SPACING.xs,
   },
-  btnActionPrimary: {
-    flex: 1,
+  btnPrintSlipFull: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
+    gap: 8,
+    height: 38,
     borderRadius: RADIUS.md,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
   },
-  btnStartPrep: {
-    backgroundColor: '#D97706',
-  },
-  btnMarkServed: {
-    backgroundColor: '#059669',
-  },
-  btnSettleBill: {
-    backgroundColor: COLORS.primary,
-  },
-  btnActionPrimaryText: {
-    color: '#FFFFFF',
-    fontWeight: '800',
+  btnPrintSlipFullText: {
     fontSize: 13,
-  },
-  completedBadgeWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#ECFDF5',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: RADIUS.md,
-  },
-  completedBadgeText: {
-    fontSize: 12,
     fontWeight: '700',
-    color: '#059669',
+    color: '#332218',
   },
   btnPrintSlip: {
     flexDirection: 'row',
