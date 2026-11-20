@@ -57,7 +57,16 @@ interface CartItem {
   notes?: string;
 }
 
-const money = (n: number) => `₹${Number(n || 0).toFixed(2)}`;
+export const getCurrencySymbol = (currencyStr?: string): string => {
+  if (!currencyStr) return '₹';
+  if (currencyStr.includes('$') || currencyStr.toUpperCase().includes('USD')) return '$';
+  if (currencyStr.includes('€') || currencyStr.toUpperCase().includes('EUR')) return '€';
+  if (currencyStr.toUpperCase().includes('AED') || currencyStr.includes('د.إ')) return 'AED ';
+  return '₹';
+};
+
+let activeCurrencySymbol = '₹';
+const money = (n: number) => `${activeCurrencySymbol}${Number(n || 0).toFixed(2)}`;
 
 // Zero-dependency Web Audio synthesizer for tactile POS feedback
 const playAudioFeedback = (type: 'add' | 'remove' | 'settle' | 'kot') => {
@@ -379,7 +388,7 @@ export const LivePOS: React.FC = () => {
   const [backendConnected, setBackendConnected] = useState<boolean>(true);
   const [backendError, setBackendError] = useState<string | null>(null);
 
-  const [type, setType] = useState<'DINE_IN' | 'TAKEAWAY' | 'DELIVERY'>('DINE_IN');
+  const [type, setType] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN');
   const [tableId, setTableId] = useState<number | ''>('');
   const [isTableDropdownOpen, setIsTableDropdownOpen] = useState(false);
   const tableDropdownRef = useRef<HTMLDivElement>(null);
@@ -505,11 +514,11 @@ export const LivePOS: React.FC = () => {
             setType('DINE_IN');
             hasInitializedType.current = true;
           }
-        } else if (urlType && ['DINE_IN', 'TAKEAWAY', 'DELIVERY'].includes(urlType.toUpperCase())) {
-          setType(urlType.toUpperCase() as 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY');
+        } else if (urlType && ['DINE_IN', 'TAKEAWAY'].includes(urlType.toUpperCase())) {
+          setType(urlType.toUpperCase() as 'DINE_IN' | 'TAKEAWAY');
           hasInitializedType.current = true;
-        } else if (s?.defaultOrderType && ['DINE_IN', 'TAKEAWAY', 'DELIVERY'].includes(s.defaultOrderType)) {
-          setType(s.defaultOrderType as 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY');
+        } else if (s?.defaultOrderType && ['DINE_IN', 'TAKEAWAY'].includes(s.defaultOrderType)) {
+          setType(s.defaultOrderType as 'DINE_IN' | 'TAKEAWAY');
           hasInitializedType.current = true;
         }
       }
@@ -542,6 +551,8 @@ export const LivePOS: React.FC = () => {
       const ok = await load();
       if (ok) {
         showToast('success', 'POS catalog & tables refreshed');
+      } else {
+        showToast('warning', backendError || 'Loaded cached POS data (backend unreachable)');
       }
     } catch (err: any) {
       console.error('Failed to refresh POS data', err);
@@ -569,6 +580,10 @@ export const LivePOS: React.FC = () => {
       window.removeEventListener('cafe_settings_updated', handleSettingsUpdate);
     };
   }, [searchParams]);
+
+  useEffect(() => {
+    activeCurrencySymbol = getCurrencySymbol(settings?.currency);
+  }, [settings?.currency]);
 
   // Categories list
   const categories = useMemo(() => {
@@ -865,22 +880,30 @@ export const LivePOS: React.FC = () => {
   }, [currentItems]);
 
   const gstRate = settings?.gstEnabled !== false ? Number(settings?.gstRate ?? 5) : 0;
-  const gst = Number(((subtotal * gstRate) / 100).toFixed(2));
+  const isTaxInclusive = Boolean(settings?.taxInclusivePricing);
+
+  const taxableAmount = isTaxInclusive && gstRate > 0
+    ? Number((subtotal / (1 + (gstRate / 100))).toFixed(2))
+    : subtotal;
+
+  const gst = isTaxInclusive && gstRate > 0
+    ? Number((subtotal - taxableAmount).toFixed(2))
+    : Number(((subtotal * gstRate) / 100).toFixed(2));
 
   const scEnabled =
-    settings?.serviceChargeEnabled ??
+    settings?.serviceChargeEnabled !== false &&
     Number(settings?.serviceChargeRate ?? settings?.serviceCharge ?? 0) > 0;
-  const serviceRate = scEnabled
+  const serviceRate = (scEnabled && type === 'DINE_IN')
     ? Number(settings?.serviceChargeRate ?? settings?.serviceCharge ?? 0)
     : 0;
-  const service = Number(((subtotal * serviceRate) / 100).toFixed(2));
+  const service = Number(((taxableAmount * serviceRate) / 100).toFixed(2));
 
-  const preRound = subtotal + gst + service;
+  const preRound = isTaxInclusive ? (subtotal + service) : (subtotal + gst + service);
   const total = settings?.roundOff ? Math.round(preRound) : Number(preRound.toFixed(2));
   const roundOff = Number((total - preRound).toFixed(2));
 
   // Order Type Change Handler (preserves intent and manages active order context)
-  const handleOrderTypeChange = (newType: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY') => {
+  const handleOrderTypeChange = (newType: 'DINE_IN' | 'TAKEAWAY') => {
     if (newType === type) return;
     hasInitializedType.current = true;
     setType(newType);
@@ -904,29 +927,11 @@ export const LivePOS: React.FC = () => {
     const errs: {
       customerName?: string;
       customerPhone?: string;
-      deliveryAddress?: string;
     } = {};
 
-    const nameTrim = customerName.trim();
     const phoneTrim = customerPhone.trim().replace(/\D/g, '');
-    const addressTrim = deliveryAddress.trim();
-
-    if (type === 'DELIVERY') {
-      if (!nameTrim) {
-        errs.customerName = 'Customer name is required for home delivery.';
-      }
-      if (!phoneTrim) {
-        errs.customerPhone = '10-digit phone number is required for delivery.';
-      } else if (phoneTrim.length !== 10 || !/^[6-9]\d{9}$/.test(phoneTrim)) {
-        errs.customerPhone = 'Enter a valid 10-digit mobile number.';
-      }
-      if (!addressTrim) {
-        errs.deliveryAddress = 'Delivery address is required.';
-      }
-    } else {
-      if (phoneTrim && (phoneTrim.length !== 10 || !/^[6-9]\d{9}$/.test(phoneTrim))) {
-        errs.customerPhone = 'Enter a valid 10-digit mobile number.';
-      }
+    if (phoneTrim && (phoneTrim.length !== 10 || !/^[6-9]\d{9}$/.test(phoneTrim))) {
+      errs.customerPhone = 'Enter a valid 10-digit mobile number.';
     }
 
     return errs;
@@ -1033,6 +1038,43 @@ export const LivePOS: React.FC = () => {
 
   // Available payment methods from settings
   const availablePaymentMethods = useMemo(() => {
+    // 1. Prioritize active items from paymentMethodItems if configured
+    const configuredItems = Array.isArray(settings?.paymentMethodItems) && settings.paymentMethodItems.length > 0
+      ? settings.paymentMethodItems.filter((m) => m.enabled)
+      : null;
+
+    if (configuredItems && configuredItems.length > 0) {
+      return configuredItems.map((m) => {
+        const t = m.name.toUpperCase();
+        let icon: React.ReactNode = <Tag size={17} />;
+        let id = m.name;
+
+        if (t.includes('CASH')) {
+          icon = <Banknote size={17} />;
+          id = 'CASH';
+        } else if (t.includes('UPI') || t.includes('QR')) {
+          icon = <QrCode size={17} />;
+          id = 'UPI';
+        } else if (t.includes('CARD') || t.includes('POS')) {
+          icon = <CreditCard size={17} />;
+          id = 'CARD';
+        } else if (t.includes('WALLET') || t.includes('PAYTM')) {
+          icon = <Wallet size={17} />;
+          id = 'WALLET';
+        } else if (t.includes('BANK')) {
+          icon = <Building2 size={17} />;
+          id = 'NET_BANKING';
+        } else if (t.includes('DUE') || t.includes('CREDIT')) {
+          icon = <FileText size={17} />;
+          id = 'DUE';
+        } else if (t.includes('CHEQUE')) {
+          icon = <ReceiptIndianRupee size={17} />;
+          id = 'CHEQUE';
+        }
+        return { id, label: m.name, icon };
+      });
+    }
+
     const tagList = Array.isArray(settings?.paymentMethods) && settings.paymentMethods.length > 0
       ? settings.paymentMethods
       : Array.isArray(settings?.onlinePaymentMethods) && settings.onlinePaymentMethods.length > 0
@@ -1054,7 +1096,7 @@ export const LivePOS: React.FC = () => {
         } else if (t.includes('CARD') || t.includes('POS')) {
           icon = <CreditCard size={17} />;
           id = 'CARD';
-        } else if (t.includes('WALLET')) {
+        } else if (t.includes('WALLET') || t.includes('PAYTM')) {
           icon = <Wallet size={17} />;
           id = 'WALLET';
         } else if (t.includes('BANK')) {
@@ -1079,7 +1121,7 @@ export const LivePOS: React.FC = () => {
     return list;
   }, [settings]);
 
-  // Live calculation of bill totals factoring in discount
+  // Live calculation of bill totals factoring in discount and tax inclusive settings
   const computedSettleBill = useMemo(() => {
     if (!settleBill) return null;
     const subtotal = Number(settleBill.subtotal || 0);
@@ -1093,13 +1135,22 @@ export const LivePOS: React.FC = () => {
       }
     }
 
-    const taxable = Math.max(0, subtotal - discAmount);
+    const postDisc = Math.max(0, subtotal - discAmount);
     const gstRate = Number(settleBill.gstRate || 0);
-    const gstAmount = Number(((taxable * gstRate) / 100).toFixed(2));
+    const isTaxInclusive = Boolean(settings?.taxInclusivePricing);
+
+    const taxable = isTaxInclusive && gstRate > 0
+      ? Number((postDisc / (1 + (gstRate / 100))).toFixed(2))
+      : postDisc;
+
+    const gstAmount = isTaxInclusive && gstRate > 0
+      ? Number((postDisc - taxable).toFixed(2))
+      : Number(((taxable * gstRate) / 100).toFixed(2));
+
     const scRate = Number(settleBill.serviceChargeRate || 0);
     const scAmount = Number(((taxable * scRate) / 100).toFixed(2));
 
-    const preRound = taxable + gstAmount + scAmount;
+    const preRound = isTaxInclusive ? (postDisc + scAmount) : (taxable + gstAmount + scAmount);
     const roundOff = settings?.roundOff ?? true;
     const gTotal = roundOff ? Math.round(preRound) : Number(preRound.toFixed(2));
     const rOff = Number((gTotal - preRound).toFixed(2));
@@ -1404,13 +1455,12 @@ const handleDirectHardwarePrint = async () => {
     }
   };
 
-  // Order types filtered by Cafe Settings
+  // Order types filtered by Cafe Settings (Delivery removed from Live POS terminal)
   const enabledTypes = useMemo(() => {
     return [
       settings?.dineInEnabled !== false ? 'DINE_IN' : null,
       settings?.takeawayEnabled !== false ? 'TAKEAWAY' : null,
-      settings?.deliveryEnabled !== false ? 'DELIVERY' : null,
-    ].filter(Boolean) as ('DINE_IN' | 'TAKEAWAY' | 'DELIVERY')[];
+    ].filter(Boolean) as ('DINE_IN' | 'TAKEAWAY')[];
   }, [settings]);
 
 
@@ -1435,7 +1485,7 @@ const handleDirectHardwarePrint = async () => {
               )}
               <h2 style={{ margin: 0, fontSize: 17, display: 'flex', alignItems: 'center', gap: 7, fontWeight: 800 }}>
                 <ShoppingBag size={18} className={isCartBumping ? 'livepos-cart-bump' : ''} />
-                <span>{dict.pos.cartTitle} {type === 'TAKEAWAY' ? `(${dict.pos.takeaway})` : type === 'DELIVERY' ? `(${dict.pos.delivery})` : selectedTable ? `(${selectedTable.tableNumber})` : ''}</span>
+                <span>{dict.pos.cartTitle} {type === 'TAKEAWAY' ? `(${dict.pos.takeaway})` : selectedTable ? `(${selectedTable.tableNumber})` : ''}</span>
               </h2>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -2343,7 +2393,7 @@ const handleDirectHardwarePrint = async () => {
                 className={`btn ${type === t ? 'btn-cafe' : 'btn-outline'}`}
                 onClick={() => handleOrderTypeChange(t)}
               >
-                {t === 'DINE_IN' ? dict.pos.dineIn : t === 'TAKEAWAY' ? dict.pos.takeaway : dict.pos.delivery}
+                {t === 'DINE_IN' ? dict.pos.dineIn : dict.pos.takeaway}
               </button>
             ))}
           </div>
@@ -2493,12 +2543,12 @@ const handleDirectHardwarePrint = async () => {
             </div>
           )}
 
-          {/* Takeaway & Delivery Customer Details */}
-          {(type === 'TAKEAWAY' || type === 'DELIVERY') && (
+          {/* Takeaway Customer Details */}
+          {type === 'TAKEAWAY' && (
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: type === 'DELIVERY' ? 'repeat(auto-fit, minmax(140px, 1fr))' : '1fr 1fr',
+                gridTemplateColumns: '1fr 1fr',
                 gap: 10,
                 marginBottom: 14,
                 width: '100%',
@@ -2506,59 +2556,41 @@ const handleDirectHardwarePrint = async () => {
             >
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label" style={{ fontSize: 12 }}>
-                  {dict.pos.customerName} {type === 'DELIVERY' && <span style={{ color: '#DC2626' }}>*</span>}
+                  {dict.pos.customerName}
                 </label>
                 <input
                   className="input"
-                  placeholder={type === 'DELIVERY' ? 'e.g. Rahul Sharma' : `${dict.pos.customerName} (optional)`}
+                  placeholder={`${dict.pos.customerName} (optional)`}
                   value={customerName}
                   onChange={(e) => {
                     const val = e.target.value;
                     setCustomerName(val);
                     if (customerErrors.customerName) {
-                      if (type === 'DELIVERY' && !val.trim()) {
-                        setCustomerErrors((prev) => ({ ...prev, customerName: 'Customer name is required for home delivery.' }));
-                      } else {
-                        setCustomerErrors((prev) => {
-                          const copy = { ...prev };
-                          delete copy.customerName;
-                          return copy;
-                        });
-                      }
+                      setCustomerErrors((prev) => {
+                        const copy = { ...prev };
+                        delete copy.customerName;
+                        return copy;
+                      });
                     }
                   }}
-                  onBlur={() => {
-                    if (type === 'DELIVERY' && !customerName.trim()) {
-                      setCustomerErrors((prev) => ({ ...prev, customerName: 'Customer name is required for home delivery.' }));
-                    }
-                  }}
-                  aria-invalid={!!customerErrors.customerName}
                   style={{
                     borderColor: customerErrors.customerName ? '#DC2626' : undefined,
-                    boxShadow: customerErrors.customerName ? '0 0 0 1px #DC2626' : undefined,
                   }}
                 />
-                {customerErrors.customerName && (
-                  <span style={{ color: '#DC2626', fontSize: '0.72rem', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                    <AlertCircle size={11} /> {customerErrors.customerName}
-                  </span>
-                )}
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label" style={{ fontSize: 12 }}>
-                  {dict.pos.customerPhone} {type === 'DELIVERY' && <span style={{ color: '#DC2626' }}>*</span>}
+                  {dict.pos.customerPhone}
                 </label>
                 <input
                   className="input"
-                  placeholder={type === 'DELIVERY' ? 'e.g. 9876543210' : `${dict.pos.customerPhone} (optional)`}
+                  placeholder={`${dict.pos.customerPhone} (optional)`}
                   value={customerPhone}
                   onChange={(e) => {
                     const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
                     setCustomerPhone(digits);
                     if (customerErrors.customerPhone) {
-                      if (type === 'DELIVERY' && !digits) {
-                        setCustomerErrors((prev) => ({ ...prev, customerPhone: '10-digit phone number is required for delivery.' }));
-                      } else if (digits && (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits))) {
+                      if (digits && (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits))) {
                         setCustomerErrors((prev) => ({ ...prev, customerPhone: 'Enter a valid 10-digit mobile number.' }));
                       } else {
                         setCustomerErrors((prev) => {
@@ -2571,13 +2603,7 @@ const handleDirectHardwarePrint = async () => {
                   }}
                   onBlur={() => {
                     const digits = customerPhone.trim().replace(/\D/g, '');
-                    if (type === 'DELIVERY') {
-                      if (!digits) {
-                        setCustomerErrors((prev) => ({ ...prev, customerPhone: '10-digit phone number is required for delivery.' }));
-                      } else if (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits)) {
-                        setCustomerErrors((prev) => ({ ...prev, customerPhone: 'Enter a valid 10-digit mobile number.' }));
-                      }
-                    } else if (digits && (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits))) {
+                    if (digits && (digits.length !== 10 || !/^[6-9]\d{9}$/.test(digits))) {
                       setCustomerErrors((prev) => ({ ...prev, customerPhone: 'Enter a valid 10-digit mobile number.' }));
                     }
                   }}
@@ -2593,48 +2619,6 @@ const handleDirectHardwarePrint = async () => {
                   </span>
                 )}
               </div>
-              {type === 'DELIVERY' && (
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" style={{ fontSize: 12 }}>
-                    {dict.pos.deliveryAddress} <span style={{ color: '#DC2626' }}>*</span>
-                  </label>
-                  <input
-                    className="input"
-                    placeholder="Street / Flat / Area"
-                    value={deliveryAddress}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setDeliveryAddress(val);
-                      if (customerErrors.deliveryAddress) {
-                        if (!val.trim()) {
-                          setCustomerErrors((prev) => ({ ...prev, deliveryAddress: 'Delivery address is required.' }));
-                        } else {
-                          setCustomerErrors((prev) => {
-                            const copy = { ...prev };
-                            delete copy.deliveryAddress;
-                            return copy;
-                          });
-                        }
-                      }
-                    }}
-                    onBlur={() => {
-                      if (!deliveryAddress.trim()) {
-                        setCustomerErrors((prev) => ({ ...prev, deliveryAddress: 'Delivery address is required.' }));
-                      }
-                    }}
-                    aria-invalid={!!customerErrors.deliveryAddress}
-                    style={{
-                      borderColor: customerErrors.deliveryAddress ? '#DC2626' : undefined,
-                      boxShadow: customerErrors.deliveryAddress ? '0 0 0 1px #DC2626' : undefined,
-                    }}
-                  />
-                  {customerErrors.deliveryAddress && (
-                    <span style={{ color: '#DC2626', fontSize: '0.72rem', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                      <AlertCircle size={11} /> {customerErrors.deliveryAddress}
-                    </span>
-                  )}
-                </div>
-              )}
             </div>
           )}
 
@@ -2657,8 +2641,6 @@ const handleDirectHardwarePrint = async () => {
                 <b>{runningOrder.orderNumber}</b> ·{' '}
                 {type === 'TAKEAWAY'
                   ? 'Takeaway Order'
-                  : type === 'DELIVERY'
-                  ? `Delivery Order${runningOrder.customerName ? ` (${runningOrder.customerName})` : ''}`
                   : `Table ${runningOrder.tableNumber || selectedTable?.tableNumber}`}{' '}
                 · {runningOrder.kotIds?.length || 1} KOT(s) sent
               </div>
@@ -3159,7 +3141,7 @@ const handleDirectHardwarePrint = async () => {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <ShoppingBag size={18} color="#C18553" className={isCartBumping ? 'livepos-cart-bump' : ''} />
                 <h2 style={{ margin: 0, fontSize: 17, fontWeight: 750, color: '#22201D' }}>
-                  {dict.pos.cartTitle} {type === 'TAKEAWAY' ? `(${dict.pos.takeaway})` : type === 'DELIVERY' ? `(${dict.pos.delivery})` : selectedTable ? `(${selectedTable.tableNumber})` : ''}
+                  {dict.pos.cartTitle} {type === 'TAKEAWAY' ? `(${dict.pos.takeaway})` : selectedTable ? `(${selectedTable.tableNumber})` : ''}
                 </h2>
                 <span
                   className={`livepos-badge-status ${isCartBumping ? 'livepos-badge-pop' : ''}`}

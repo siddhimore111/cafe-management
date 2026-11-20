@@ -11,9 +11,11 @@ import {
   Alert,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { kotService, settingsService, addSettingsChangeListener } from '../services/cafeApi';
+import { kotService, settingsService, addSettingsChangeListener, clearCafeApiCache } from '../services/cafeApi';
 import { CafeKOT, CafeSettingsConfig } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
+import { CafeRefreshButton } from '../components/CafeRefreshButton';
+import { toast } from '../services/cafeToastService';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
 
@@ -80,9 +82,18 @@ export const KitchenScreen: React.FC = () => {
     return unsub;
   }, []);
 
-  const onRefresh = () => {
+  const onRefresh = async () => {
     setRefreshing(true);
-    loadData();
+    toast.info('Refreshing kitchen orders...');
+    try {
+      clearCafeApiCache(businessId);
+      await loadData();
+      toast.success('Kitchen orders refreshed');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to refresh kitchen orders');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const handlePrintReceipt = (kot: CafeKOT) => {
@@ -120,9 +131,11 @@ export const KitchenScreen: React.FC = () => {
       <CafeHeader
         title="Kitchen Orders (KOT)"
         rightAction={
-          <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
-            <Feather name="refresh-cw" size={18} color={COLORS.primary} />
-          </TouchableOpacity>
+          <CafeRefreshButton
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            accessibilityLabel="Refresh Kitchen Orders"
+          />
         }
       />
 

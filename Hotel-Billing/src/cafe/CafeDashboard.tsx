@@ -245,6 +245,8 @@ export const CafeDashboard: React.FC = () => {
       const ok = await loadData(true);
       if (ok) {
         showToast('success', 'Dashboard synced with live backend data');
+      } else {
+        showToast('warning', backendError || 'Loaded cached dashboard data');
       }
     } catch (err: any) {
       console.error('Failed to refresh dashboard', err);

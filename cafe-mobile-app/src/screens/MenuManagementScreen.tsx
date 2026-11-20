@@ -16,9 +16,10 @@ import {
   Image,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { menuService } from '../services/cafeApi';
+import { menuService, clearCafeApiCache } from '../services/cafeApi';
 import { CafeMenuItem } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
+import { CafeRefreshButton } from '../components/CafeRefreshButton';
 import { toast } from '../services/cafeToastService';
 import { getMenuItemImage } from '../utils/menuImageHelper';
 import {
@@ -109,9 +110,18 @@ export const MenuManagementScreen: React.FC = () => {
     }, [loadMenu])
   );
 
-  const onRefresh = () => {
+  const onRefresh = async () => {
     setRefreshing(true);
-    loadMenu();
+    toast.info('Refreshing menu items...');
+    try {
+      clearCafeApiCache(businessId);
+      await loadMenu();
+      toast.success('Menu catalog refreshed');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to refresh menu items');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const handleToggleAvailability = async (item: CafeMenuItem) => {
@@ -420,9 +430,11 @@ export const MenuManagementScreen: React.FC = () => {
       <CafeHeader
         title="Menu Management"
         rightAction={
-          <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
-            <Feather name="refresh-cw" size={18} color={COLORS.primary} />
-          </TouchableOpacity>
+          <CafeRefreshButton
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            accessibilityLabel="Refresh Menu Items"
+          />
         }
       />
 

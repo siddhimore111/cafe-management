@@ -335,10 +335,17 @@ export const OwnerDashboardScreen: React.FC = () => {
     loadInitialData(false);
   }, [loadInitialData]);
 
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
     setIsRefreshing(true);
-    toast.saved('Synchronizing multi-branch intelligence...');
-    loadInitialData();
+    toast.info('Synchronizing multi-branch intelligence...');
+    try {
+      await loadInitialData();
+      toast.success('Multi-branch data synced');
+    } catch {
+      toast.error('Failed to sync multi-branch data');
+    } finally {
+      setIsRefreshing(false);
+    }
   };
 
   // =========================================================================

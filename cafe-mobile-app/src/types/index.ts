@@ -94,6 +94,7 @@ export interface CafeOrderItem {
 export interface CafeOrder {
   id: number;
   businessId: number;
+  branchId?: number | null;
   tableId?: number | null;
   tableNumber?: string | null;
   orderNumber: string;
@@ -222,12 +223,17 @@ export interface CafeSettingsConfig {
   website?: string;
   logo?: string;
   gstin?: string;
+  gstNumber?: string;
+  gst?: string;
   gstRegistered: boolean;
   taxRate: number;
+  gstRate?: number;
   cgstRate?: number;
   sgstRate?: number;
   taxInclusive: boolean;
+  taxInclusivePricing?: boolean;
   serviceCharge: number;
+  serviceChargeRate?: number;
   serviceChargeEnabled: boolean;
   roundOff: boolean;
   paymentMethodItems?: CafePaymentMethodConfig[];

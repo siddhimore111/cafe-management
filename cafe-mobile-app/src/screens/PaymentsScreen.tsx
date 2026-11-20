@@ -16,9 +16,10 @@ import {
 } from 'react-native';
 import * as Print from 'expo-print';
 import { useAuth } from '../context/AuthContext';
-import { billService, settingsService, tableService, orderService, paymentService, addSettingsChangeListener } from '../services/cafeApi';
+import { billService, settingsService, tableService, orderService, paymentService, addSettingsChangeListener, clearCafeApiCache } from '../services/cafeApi';
 import { CafeBill, CafeSettingsConfig, CafeTable, CafeOrder } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
+import { CafeRefreshButton } from '../components/CafeRefreshButton';
 import { toast } from '../services/cafeToastService';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
@@ -302,10 +303,19 @@ export const PaymentsScreen: React.FC = () => {
     return unsub;
   }, []);
 
-  const onRefresh = () => {
+  const onRefresh = async () => {
     hasUserSelectedFilter.current = false;
     setRefreshing(true);
-    loadData();
+    toast.info('Refreshing payments & bills...');
+    try {
+      clearCafeApiCache(businessId);
+      await loadData();
+      toast.success('Payments & bills refreshed');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to refresh payments');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   // Date Range Calculation for Filters & Exports
@@ -744,9 +754,11 @@ export const PaymentsScreen: React.FC = () => {
             >
               <Feather name="download" size={17} color={COLORS.primary} />
             </TouchableOpacity>
-            <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn} activeOpacity={0.7}>
-              <Feather name="refresh-cw" size={17} color={COLORS.primary} />
-            </TouchableOpacity>
+            <CafeRefreshButton
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              accessibilityLabel="Refresh Payments & Bills"
+            />
           </View>
         }
       />

@@ -2,7 +2,7 @@ import { Platform, NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Current Machine WiFi IP for Physical Phone & Expo connectivity
-export const DEFAULT_SERVER_IP = '192.168.1.53';
+export const DEFAULT_SERVER_IP = '192.168.1.56';
 
 export const APP_STORAGE_KEYS = {
   TOKEN: 'cafe_auth_token',
@@ -16,6 +16,7 @@ export const STALE_SERVER_IPS = new Set([
   '10.165.242.143',
   '192.168.1.39',
   '192.168.1.59',
+  '192.168.1.73',
   '192.168.1.79',
   '10.0.2.2',
 ]);

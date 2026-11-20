@@ -169,6 +169,8 @@ export const TableLayout: React.FC = () => {
       const ok = await loadData();
       if (ok) {
         showToast('success', 'Tables & floor layout refreshed');
+      } else {
+        showToast('warning', backendError || 'Loaded cached tables (backend unreachable)');
       }
     } catch (err: any) {
       console.error('Failed to refresh tables', err);

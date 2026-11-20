@@ -15,9 +15,10 @@ import {
 } from 'react-native';
 import { getMenuItemImage } from '../utils/menuImageHelper';
 import { useAuth } from '../context/AuthContext';
-import { menuService, tableService, orderService, kotService, billService, settingsService, addSettingsChangeListener } from '../services/cafeApi';
+import { menuService, tableService, orderService, kotService, billService, settingsService, addSettingsChangeListener, clearCafeApiCache } from '../services/cafeApi';
 import { CafeMenuItem, CafeTable, CafeOrder, CafeBill, CafeSettingsConfig } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
+import { CafeRefreshButton } from '../components/CafeRefreshButton';
 import { ItemCustomizationModal } from '../components/ItemCustomizationModal';
 import { getItemCustomizations, SelectedCustomization } from '../config/customizationConfig';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING, TABLE_STATUS_COLOR } from '../theme/cafeTheme';
@@ -66,7 +67,7 @@ export const POSScreen: React.FC = () => {
   const [selectedTable, setSelectedTable] = useState<CafeTable | null>(
     () => route.params?.selectedTable || (tableService.getInstantTables(businessId).length > 0 ? tableService.getInstantTables(businessId)[0] : null)
   );
-  const [orderType, setOrderType] = useState<'DINE_IN' | 'TAKEAWAY' | 'DELIVERY'>('DINE_IN');
+  const [orderType, setOrderType] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN');
 
   // Cart State
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -125,9 +126,18 @@ export const POSScreen: React.FC = () => {
     }
   }, [businessId, route.params?.selectedTable?.id, route.params?.tableId]);
 
-  const onRefresh = () => {
+  const onRefresh = async () => {
     setRefreshing(true);
-    loadInitial();
+    toast.info('Refreshing POS catalog & tables...');
+    try {
+      clearCafeApiCache(businessId);
+      await loadInitial();
+      toast.success('POS catalog & tables refreshed');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to refresh POS data');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   // Sync incoming table from route navigation (e.g. from TablesScreen "Take Order")
@@ -442,9 +452,15 @@ export const POSScreen: React.FC = () => {
       // If billData is null, build fallback
       if (!billData) {
         const subtotal = totalCartAmount;
-        const gstRate = settings?.taxRate ?? 5;
-        const gstAmount = Number(((subtotal * gstRate) / 100).toFixed(2));
-        const grandTotal = Number((subtotal + gstAmount).toFixed(2));
+        const gstRate = Number(settings?.gstRate ?? settings?.taxRate ?? 5);
+        const isTaxInclusive = Boolean((settings as any)?.taxInclusivePricing ?? settings?.taxInclusive);
+        const taxableAmount = isTaxInclusive && gstRate > 0
+          ? Number((subtotal / (1 + gstRate / 100)).toFixed(2))
+          : subtotal;
+        const gstAmount = isTaxInclusive && gstRate > 0
+          ? Number((subtotal - taxableAmount).toFixed(2))
+          : Number(((subtotal * gstRate) / 100).toFixed(2));
+        const grandTotal = isTaxInclusive ? subtotal : Number((subtotal + gstAmount).toFixed(2));
         billData = {
           id: String(order.id),
           businessId,
@@ -454,7 +470,7 @@ export const POSScreen: React.FC = () => {
           tableNumber: order.tableNumber || undefined,
           orderType: order.orderType,
           subtotal,
-          taxableAmount: subtotal,
+          taxableAmount,
           gstRate,
           gstAmount,
           serviceChargeRate: 0,
@@ -588,7 +604,15 @@ export const POSScreen: React.FC = () => {
             } catch (e) {}
             if (!billToSettle) {
               const subtotal = Number(ord.totalAmount || ord.subtotal || 0);
-              const gst = Number(((subtotal * (settings?.taxRate ?? 5)) / 100).toFixed(2));
+              const gstRate = Number(settings?.gstRate ?? settings?.taxRate ?? 5);
+              const isTaxInclusive = Boolean((settings as any)?.taxInclusivePricing ?? settings?.taxInclusive);
+              const taxableAmount = isTaxInclusive && gstRate > 0
+                ? Number((subtotal / (1 + gstRate / 100)).toFixed(2))
+                : subtotal;
+              const gst = isTaxInclusive && gstRate > 0
+                ? Number((subtotal - taxableAmount).toFixed(2))
+                : Number(((subtotal * gstRate) / 100).toFixed(2));
+              const grandTotal = isTaxInclusive ? subtotal : Number((subtotal + gst).toFixed(2));
               billToSettle = {
                 id: `bill_${Date.now()}`,
                 orderId: ord.id,
@@ -598,9 +622,10 @@ export const POSScreen: React.FC = () => {
                 customerName: ord.customerName || `Table ${selectedTable.tableNumber}`,
                 items: ord.items || [],
                 subtotal: subtotal,
-                taxableAmount: subtotal,
+                taxableAmount,
+                gstRate,
                 gstAmount: gst,
-                grandTotal: Number((subtotal + gst).toFixed(2)),
+                grandTotal,
                 status: 'PENDING',
                 createdAt: new Date().toISOString(),
               } as any;
@@ -812,17 +837,17 @@ export const POSScreen: React.FC = () => {
             </View>
           ) : orderType === 'TAKEAWAY' ? (
             'Takeaway Order'
-          ) : orderType === 'DELIVERY' ? (
-            'Delivery Order'
           ) : (
             'New Order'
           )
         }
         showPaymentBtn={false}
         rightAction={
-          <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
-            <Feather name="refresh-cw" size={18} color={COLORS.primary} />
-          </TouchableOpacity>
+          <CafeRefreshButton
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            accessibilityLabel="Refresh POS catalog and tables"
+          />
         }
       />
 
@@ -882,7 +907,6 @@ export const POSScreen: React.FC = () => {
           {[
             { type: 'DINE_IN' as const, label: 'Dine-In', icon: 'coffee' as const },
             { type: 'TAKEAWAY' as const, label: 'Takeaway', icon: 'shopping-bag' as const },
-            { type: 'DELIVERY' as const, label: 'Delivery', icon: 'truck' as const },
           ].map((item) => {
             const isActive = orderType === item.type;
             return (

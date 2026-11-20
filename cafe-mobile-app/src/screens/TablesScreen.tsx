@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -14,14 +14,16 @@ import {
   Platform,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { tableService, orderService } from '../services/cafeApi';
+import { tableService, orderService, clearCafeApiCache } from '../services/cafeApi';
 import { CafeTable, TableStatus } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
+import { CafeRefreshButton } from '../components/CafeRefreshButton';
 import { toast } from '../services/cafeToastService';
 import { isNonEmpty, isValidPhone } from '../utils/validation';
 import { TablesSkeleton } from '../components/CafeSkeleton';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING, TABLE_STATUS_COLOR } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable, GsapPulse, GsapModalContent } from '../components/GsapScreenWrapper';
 
@@ -82,9 +84,18 @@ export const TablesScreen: React.FC = () => {
     }, [loadTables])
   );
 
-  const onRefresh = () => {
+  const onRefresh = async () => {
     setRefreshing(true);
-    loadTables();
+    toast.info('Refreshing tables & layout...');
+    try {
+      clearCafeApiCache(businessId);
+      await loadTables();
+      toast.success('Tables & floor layout refreshed');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to refresh tables');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const sections = useMemo(() => {
@@ -284,9 +295,11 @@ export const TablesScreen: React.FC = () => {
       <CafeHeader
         title="Table Layout"
         rightAction={
-          <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
-            <Feather name="refresh-cw" size={18} color={COLORS.primary} />
-          </TouchableOpacity>
+          <CafeRefreshButton
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            accessibilityLabel="Refresh Table Layout"
+          />
         }
       />
 
@@ -334,66 +347,81 @@ export const TablesScreen: React.FC = () => {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
           }
           renderItem={({ item, index }) => {
-            const meta = TABLE_STATUS_COLOR[item.status] || TABLE_STATUS_COLOR.AVAILABLE;
-            const isOccupied = item.status === 'OCCUPIED' || item.status === 'BILLING';
+            const isAvail = item.status === 'AVAILABLE';
+            const statusDotColor = isAvail
+              ? '#22C55E'
+              : item.status === 'OCCUPIED'
+              ? '#E07A28'
+              : item.status === 'BILLING'
+              ? '#C18553'
+              : item.status === 'RESERVED'
+              ? '#8B5CF6'
+              : item.status === 'CLEANING'
+              ? '#0D9488'
+              : '#94A3B8';
 
             return (
               <GsapAnimatedItem index={index} style={{ flex: 1 }}>
                 <GsapPressable
-                  style={[
-                    styles.tableCard,
-                    SHADOWS.card,
-                    { backgroundColor: COLORS.surface, borderColor: meta.border },
-                  ]}
+                  style={styles.tableCardContainer}
                   onPress={() => handleTableTap(item)}
+                  activeOpacity={0.85}
                 >
-                  <View style={styles.cardTopRow}>
-                    <Text style={styles.tableNumText}>{item.tableNumber}</Text>
-                    <GsapPulse active={isOccupied}>
-                      <View style={[styles.badgePill, { backgroundColor: meta.bg }]}>
-                        <Text style={[styles.badgePillText, { color: meta.text }]}>{item.status}</Text>
+                  <LinearGradient
+                    colors={['#FFFDFB', '#FDF2E8', '#F7DFCA']}
+                    start={{ x: 0.05, y: 0.0 }}
+                    end={{ x: 0.9, y: 1.0 }}
+                    style={styles.tableCardGradient}
+                  >
+                    {/* Decorative subtle curved light sheen across top-right matching reference design */}
+                    <View style={styles.cornerSheen} pointerEvents="none" />
+
+                    {/* Top Right Status Dot (e.g. green for Available) */}
+                    <View
+                      style={[
+                        styles.statusDot,
+                        { backgroundColor: statusDotColor },
+                      ]}
+                    />
+
+                    {/* Main Content: Left Details + Right Arrow Circle Button */}
+                    <View style={styles.cardMainRow}>
+                      {/* Left Column */}
+                      <View style={styles.cardLeftCol}>
+                        <Text style={styles.tableNumText} numberOfLines={1}>
+                          {item.tableNumber}
+                        </Text>
+
+                        {/* Capacity Row */}
+                        <View style={styles.metaRow}>
+                          <Feather name="user" size={13} color="#332218" style={styles.metaIcon} />
+                          <Text style={styles.metaText} numberOfLines={1}>
+                            {item.seatingCapacity} Seats
+                          </Text>
+                        </View>
+
+                        {/* Location / Section Row */}
+                        <View style={styles.metaRow}>
+                          <Feather name="map-pin" size={13} color="#332218" style={styles.metaIcon} />
+                          <Text style={styles.metaText} numberOfLines={1}>
+                            {item.section || 'Main Hall'}
+                          </Text>
+                        </View>
                       </View>
-                    </GsapPulse>
-                  </View>
 
-                  <View style={styles.cardMidRow}>
-                    <View style={styles.metaRow}>
-                      <Feather name="users" size={13} color={COLORS.textSecondary} />
-                      <Text style={styles.metaText}>{item.seatingCapacity} Seats</Text>
+                      {/* Right Arrow Button: Circle with existing dark color #332218 and white right arrow */}
+                      <TouchableOpacity
+                        style={styles.arrowCircleBtn}
+                        activeOpacity={0.75}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          navigation.navigate('POS', { selectedTable: item, tableId: item.id, timestamp: Date.now() });
+                        }}
+                      >
+                        <Feather name="arrow-right" size={17} color="#FFFFFF" strokeWidth={2.4} />
+                      </TouchableOpacity>
                     </View>
-                    <View style={styles.metaRow}>
-                      <Feather name="map-pin" size={13} color={COLORS.textSecondary} />
-                      <Text style={styles.metaText}>{item.section || 'Main Hall'}</Text>
-                    </View>
-                  </View>
-
-                  {isOccupied && item.currentOrderNumber ? (
-                    <View style={styles.orderPill}>
-                      <Feather name="shopping-bag" size={11} color={COLORS.secondary} />
-                      <Text style={styles.orderPillText} numberOfLines={1}>
-                        {item.currentOrderNumber}
-                      </Text>
-                    </View>
-                  ) : item.status === 'RESERVED' ? (
-                    <View style={[styles.orderPill, { backgroundColor: COLORS.infoBg }]}>
-                      <Feather name="clock" size={11} color={COLORS.info} />
-                      <Text style={[styles.orderPillText, { color: COLORS.info }]} numberOfLines={1}>
-                        {item.time ? `@ ${item.time}` : 'Reserved'}
-                      </Text>
-                    </View>
-                  ) : (
-                    <TouchableOpacity
-                      style={styles.tapActionRow}
-                      activeOpacity={0.7}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        navigation.navigate('POS', { selectedTable: item, tableId: item.id, timestamp: Date.now() });
-                      }}
-                    >
-                      <Text style={styles.tapActionText}>Take Order</Text>
-                      <Feather name="arrow-right" size={12} color={COLORS.primary} />
-                    </TouchableOpacity>
-                  )}
+                  </LinearGradient>
                 </GsapPressable>
               </GsapAnimatedItem>
             );
@@ -1027,27 +1055,106 @@ const styles = StyleSheet.create({
     color: COLORS.textOnPrimary,
   },
   gridContent: {
-    padding: SPACING.sm,
-    paddingBottom: 100,
+    paddingHorizontal: 8,
+    paddingTop: 8,
+    paddingBottom: 110,
+  },
+  tableCardContainer: {
+    flex: 1,
+    margin: 5,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#5C381E',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  tableCardGradient: {
+    flex: 1,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#EED9C7',
+    paddingVertical: 13,
+    paddingHorizontal: 15,
+    overflow: 'hidden',
+    position: 'relative',
+    minHeight: 104,
+    justifyContent: 'center',
+  },
+  cornerSheen: {
+    position: 'absolute',
+    top: -28,
+    right: -24,
+    width: 115,
+    height: 115,
+    borderRadius: 58,
+    backgroundColor: 'rgba(255, 255, 255, 0.45)',
+  },
+  statusDot: {
+    position: 'absolute',
+    top: 10,
+    right: 12,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  cardMainRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  cardLeftCol: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingRight: 6,
+  },
+  tableNumText: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#332218',
+    letterSpacing: -0.4,
+    marginBottom: 5,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 3,
+  },
+  metaIcon: {
+    marginRight: 6,
+  },
+  metaText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#332218',
+    letterSpacing: -0.1,
+  },
+  arrowCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#332218', // Our signature dark color
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#332218',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.22,
+    shadowRadius: 3,
+    elevation: 2,
   },
   tableCard: {
     flex: 1,
-    margin: SPACING.xs,
-    borderRadius: RADIUS.lg,
+    margin: 5,
+    borderRadius: 22,
     padding: SPACING.md,
-    borderWidth: 1.5,
-    minHeight: 110,
-    justifyContent: 'space-between',
+    minHeight: 104,
+    justifyContent: 'center',
   },
   cardTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  tableNumText: {
-    fontSize: FONT_SIZES.lg,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
   },
   badgePill: {
     paddingHorizontal: 8,
@@ -1063,16 +1170,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: SPACING.md,
     marginVertical: 4,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metaText: {
-    fontSize: 11,
-    color: COLORS.textSecondary,
-    fontWeight: '600',
   },
   orderPill: {
     flexDirection: 'row',

@@ -489,6 +489,8 @@ export const CafeMenuManagement: React.FC = () => {
       const ok = await loadMenu();
       if (ok) {
         showToast('success', 'Menu catalog refreshed');
+      } else {
+        showToast('warning', backendError || 'Loaded cached menu items (backend unreachable)');
       }
     } catch (err: any) {
       console.error('Failed to refresh menu items', err);

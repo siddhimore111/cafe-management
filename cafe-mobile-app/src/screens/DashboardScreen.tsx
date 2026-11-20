@@ -24,7 +24,10 @@ import {
   menuService,
   dashboardService,
   addSettingsChangeListener,
+  clearCafeApiCache,
 } from '../services/cafeApi';
+import { toast } from '../services/cafeToastService';
+import { CafeRefreshButton } from '../components/CafeRefreshButton';
 import {
   CafeTable,
   CafeOrder,
@@ -154,9 +157,18 @@ export const DashboardScreen: React.FC = () => {
     return unsub;
   }, []);
 
-  const onRefresh = () => {
+  const onRefresh = async () => {
     setRefreshing(true);
-    loadData();
+    toast.info('Refreshing dashboard data...');
+    try {
+      clearCafeApiCache(businessId);
+      await loadData();
+      toast.success('Dashboard synced with live backend data');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to sync dashboard');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   // ---------------------------------------------------------------------------
@@ -448,6 +460,14 @@ export const DashboardScreen: React.FC = () => {
         title={`${greeting}, ${user?.fullName || 'Manager'}`}
         rightAction={
           <View style={styles.headerRightActions}>
+            {/* Live Refresh Button */}
+            <CafeRefreshButton
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              style={styles.headerIconBtn}
+              accessibilityLabel="Refresh Dashboard Data"
+            />
+
             {/* Day-End Settlement Z-Report Button */}
             <TouchableOpacity
               onPress={() => setZReportModalVisible(true)}
@@ -469,7 +489,7 @@ export const DashboardScreen: React.FC = () => {
               activeOpacity={0.7}
             >
               <Feather
-                name={isPrivacyMode ? 'eye-off' : 'eye'}
+                name={isPrivacyMode ? 'eye' : 'eye-off'}
                 size={17}
                 color={isPrivacyMode ? COLORS.textOnPrimary : COLORS.primary}
               />

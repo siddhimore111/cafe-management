@@ -122,13 +122,13 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
       (m) => m.enabled && m.name.toLowerCase().includes('cash')
     );
     const hasUpi = updated.some(
-      (m) => m.enabled && (m.name.toUpperCase().includes('upi') || m.name.toUpperCase().includes('qr'))
+      (m) => m.enabled && (m.name.toLowerCase().includes('upi') || m.name.toLowerCase().includes('qr'))
     );
     const hasCard = updated.some(
-      (m) => m.enabled && (m.name.toUpperCase().includes('card') || m.name.toUpperCase().includes('pos'))
+      (m) => m.enabled && (m.name.toLowerCase().includes('card') || m.name.toLowerCase().includes('pos'))
     );
     const hasWallet = updated.some(
-      (m) => m.enabled && m.name.toUpperCase().includes('wallet')
+      (m) => m.enabled && (m.name.toLowerCase().includes('wallet') || m.name.toLowerCase().includes('paytm'))
     );
 
     onChange({
