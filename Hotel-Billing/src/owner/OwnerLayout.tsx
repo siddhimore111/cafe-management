@@ -21,11 +21,13 @@ import { CafeLanguageSelector } from '../cafe/components/CafeLanguageSelector';
 import './ownerStyles.css';
 
 export const OwnerLayout: React.FC = () => {
-  const { user, business, logout } = useAuth();
+  const { user, business, logout, selectedBranchId } = useAuth();
   const { activeIndustryCode } = useIndustry();
   const { language, t, tr } = useCafeLanguage();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const isMainBranchAdmin = !selectedBranchId || Number(selectedBranchId) === 1;
 
   // Mobile sidebar drawer state
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -485,40 +487,42 @@ export const OwnerLayout: React.FC = () => {
               <CafeLanguageSelector variant="compact" />
 
               {/* Trial Pill (Admin Page) */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  background: '#FEF3C7',
-                  border: '1px solid #FDE68A',
-                  padding: '5px 12px',
-                  borderRadius: '8px',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  color: '#92400E',
-                }}
-              >
-                <span style={{ color: '#D97706' }}>⚡</span>
-                <span>{tr('28 Days Free Trial • 21 Days Left')}</span>
-                <button
-                  type="button"
-                  onClick={() => navigate(activeIndustryCode === 'CAFE' ? '/cafe/plans' : activeIndustryCode === 'MESS' ? '/mess/plans-pricing' : '/hotel/plans')}
+              {isMainBranchAdmin && (
+                <div
                   style={{
-                    background: '#D97706',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    padding: '3px 9px',
-                    borderRadius: '5px',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    marginLeft: '4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    background: '#FEF3C7',
+                    border: '1px solid #FDE68A',
+                    padding: '5px 12px',
+                    borderRadius: '8px',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    color: '#92400E',
                   }}
                 >
-                  {t.nav?.renew || tr('Renew')}
-                </button>
-              </div>
+                  <span style={{ color: '#D97706' }}>⚡</span>
+                  <span>{tr('28 Days Free Trial • 21 Days Left')}</span>
+                  <button
+                    type="button"
+                    onClick={() => navigate(activeIndustryCode === 'CAFE' ? '/cafe/plans' : activeIndustryCode === 'MESS' ? '/mess/plans-pricing' : '/hotel/plans')}
+                    style={{
+                      background: '#D97706',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      padding: '3px 9px',
+                      borderRadius: '5px',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      marginLeft: '4px',
+                    }}
+                  >
+                    {t.nav?.renew || tr('Renew')}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 

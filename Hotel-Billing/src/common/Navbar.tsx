@@ -634,8 +634,8 @@ export const Navbar: React.FC = () => {
 
       {/* 2. RIGHT SIDE: Top Badges, Dropdowns, Bell, Profile box, Logout (Image 1 reference) */}
       <div className="navbar-right" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        {/* Trial Pill (Visible strictly on Admin / Plans pages) */}
-        {isAdminPage && (
+        {/* Trial Pill (Visible strictly on Admin / Plans pages for Main Branch Admin) */}
+        {isAdminPage && isOwner && (effectiveBranchId === 1 || !user?.branchId) && (
           <div
             style={{
               display: 'flex',

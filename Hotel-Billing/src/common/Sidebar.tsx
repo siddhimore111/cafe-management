@@ -39,8 +39,10 @@ import { useCafeLanguage } from '../cafe/useCafeLanguage';
  
 export const Sidebar: React.FC = () => { 
   const { activeIndustryCode, selectedIndustry } = useIndustry(); 
-  const { user } = useAuth();
+  const { user, selectedBranchId } = useAuth();
   const isOwner = isOwnerUser(user);
+  const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : user?.branchId != null ? Number(user.branchId) : 1;
+  const isMainBranchAdmin = isOwner && (effectiveBranchId === 1 || !user?.branchId);
   const { language: cafeLang, t, tr } = useCafeLanguage();
   const [cafeLogo, setCafeLogo] = useState<string | null>(null);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -470,49 +472,51 @@ export const Sidebar: React.FC = () => {
           </nav> 
         </div> 
  
-        {/* Bottom Subscription Widget */} 
-        <div 
-          style={{ 
-            margin: '12px 10px', 
-            padding: '12px 12px', 
-            borderRadius: '8px', 
-            background: '#FFFFFF', 
-            border: '1px solid var(--border-default, #E9E9E7)', 
-            boxShadow: 'var(--shadow-xs, 0 1px 2px rgba(15, 15, 15, 0.04))', 
-          }} 
-        > 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '4px' }}> 
-            <Crown size={15} color={activeIndustryCode === 'CAFE' ? '#C18553' : '#2563EB'} /> 
-            <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary, #37352F)' }}>
-              {activeIndustryCode === 'HOTEL'
-                ? isOwner
-                  ? 'Hospitality Multi-Branch Pro'
-                  : 'Branch Terminal Active'
-                : activeIndustryCode === 'MESS'
-                ? 'Ajalkar Premium Plan'
-                : 'Bistro POS Pro Plan'}
-            </span> 
-          </div> 
-          <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #787774)', marginBottom: '10px', marginTop: '2px' }}> 
-            {activeIndustryCode === 'HOTEL' && isOwner
-              ? '28-Day Trial: Full Access'
-              : 'Valid Till : 31 Dec 2026'} 
-          </p> 
-          
-            <button 
-              onClick={() => navigate(activeIndustryCode === 'HOTEL' ? '/hotel/plans' : activeIndustryCode === 'MESS' ? '/mess/plans-pricing' : '/cafe/plans')}
-              className="btn btn-primary"
-              style={{ 
-                width: '100%', 
-                height: '30px', 
-                borderRadius: '6px', 
-                fontSize: '0.78rem', 
-                fontWeight: 600, 
-              }} 
-            >
-              {tr('Upgrade Plan')}
-            </button>
-        </div> 
+        {/* Bottom Subscription Widget (Strictly for Main Branch Admin) */} 
+        {isMainBranchAdmin && (
+          <div 
+            style={{ 
+              margin: '12px 10px', 
+              padding: '12px 12px', 
+              borderRadius: '8px', 
+              background: '#FFFFFF', 
+              border: '1px solid var(--border-default, #E9E9E7)', 
+              boxShadow: 'var(--shadow-xs, 0 1px 2px rgba(15, 15, 15, 0.04))', 
+            }} 
+          > 
+            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '4px' }}> 
+              <Crown size={15} color={activeIndustryCode === 'CAFE' ? '#C18553' : '#2563EB'} /> 
+              <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary, #37352F)' }}>
+                {activeIndustryCode === 'HOTEL'
+                  ? isOwner
+                    ? 'Hospitality Multi-Branch Pro'
+                    : 'Branch Terminal Active'
+                  : activeIndustryCode === 'MESS'
+                  ? 'Ajalkar Premium Plan'
+                  : 'Bistro POS Pro Plan'}
+              </span> 
+            </div> 
+            <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary, #787774)', marginBottom: '10px', marginTop: '2px' }}> 
+              {activeIndustryCode === 'HOTEL' && isOwner
+                ? '28-Day Trial: Full Access'
+                : 'Valid Till : 31 Dec 2026'} 
+            </p> 
+            
+              <button 
+                onClick={() => navigate(activeIndustryCode === 'HOTEL' ? '/hotel/plans' : activeIndustryCode === 'MESS' ? '/mess/plans-pricing' : '/cafe/plans')}
+                className="btn btn-primary"
+                style={{ 
+                  width: '100%', 
+                  height: '30px', 
+                  borderRadius: '6px', 
+                  fontSize: '0.78rem', 
+                  fontWeight: 600, 
+                }} 
+              >
+                {tr('Upgrade Plan')}
+              </button>
+          </div>
+        )} 
 
         {activeIndustryCode === 'CAFE' && (
           <div

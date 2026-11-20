@@ -48,7 +48,9 @@ interface NavItem {
 export const CafeSidebarDrawer: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { isOpen, closeDrawer } = useDrawer();
-  const { user, isOwner, logout, selectedBranchName } = useAuth();
+  const { user, isOwner, logout, selectedBranchName, selectedBranchId } = useAuth();
+  const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : user?.branchId != null ? Number(user.branchId) : 1;
+  const isMainBranchAdmin = isOwner && (effectiveBranchId === 1 || !user?.branchId);
   const { language, changeLanguage, tr } = useCafeLanguage();
 
   const [visible, setVisible] = useState(false);
@@ -383,24 +385,26 @@ export const CafeSidebarDrawer: React.FC = () => {
               </View>
             </View>
 
-            {/* Bistro POS Pro Plan Card */}
-            <View style={styles.planCard}>
-              <View style={styles.planHeader}>
-                <Feather name="award" size={16} color={THEME.accent} />
-                <Text style={styles.planTitle}>{tr('Bistro POS Pro Plan')}</Text>
+            {/* Bistro POS Pro Plan Card - Strictly for Main Branch Admin */}
+            {isMainBranchAdmin && (
+              <View style={styles.planCard}>
+                <View style={styles.planHeader}>
+                  <Feather name="award" size={16} color={THEME.accent} />
+                  <Text style={styles.planTitle}>{tr('Bistro POS Pro Plan')}</Text>
+                </View>
+                <Text style={styles.planValidity}>{tr('Valid Till')} : 31 Dec 2026</Text>
+                <TouchableOpacity
+                  style={styles.planUpgradeBtn}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    closeDrawer();
+                    navigate('PlanUpgrade');
+                  }}
+                >
+                  <Text style={styles.planUpgradeText}>{tr('Upgrade Plan')}</Text>
+                </TouchableOpacity>
               </View>
-              <Text style={styles.planValidity}>{tr('Valid Till')} : 31 Dec 2026</Text>
-              <TouchableOpacity
-                style={styles.planUpgradeBtn}
-                activeOpacity={0.85}
-                onPress={() => {
-                  closeDrawer();
-                  navigate('PlanUpgrade');
-                }}
-              >
-                <Text style={styles.planUpgradeText}>{tr('Upgrade Plan')}</Text>
-              </TouchableOpacity>
-            </View>
+            )}
 
             {/* Tagline matching reference */}
            

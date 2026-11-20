@@ -30,6 +30,8 @@ import {
 import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import { useIndustry } from '../context/IndustryContext';
 import { useToast } from '../context/ToastContext';
+import { useAuth } from '../context/AuthContext';
+import { isOwnerUser } from '../routes/OwnerGuard';
 
 export type PlatformOption = 'mobile' | 'desktop' | 'both';
 export type PlanTypeOption = 'software' | 'printer';
@@ -40,6 +42,11 @@ export const PricingPlansModule: React.FC = () => {
   const { tr } = useCafeLanguage();
   const { selectedIndustry } = useIndustry();
   const { showToast } = useToast();
+  const { user, selectedBranchId } = useAuth();
+
+  const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : (user?.branchId != null ? Number(user.branchId) : 1);
+  const isOwner = isOwnerUser(user);
+  const isMainBranchAdmin = isOwner && (effectiveBranchId === 1 || !user?.branchId);
 
   // Wizard Step: 1 = Select Plan, 2 = Pay for Your Plan, 3 = Submit Verification, 4 = Success
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
@@ -175,6 +182,62 @@ export const PricingPlansModule: React.FC = () => {
     setCurrentStep(4);
     showToast('success', 'Verification submitted! Your request status is now PENDING VERIFICATION.');
   };
+
+  if (!isMainBranchAdmin) {
+    return (
+      <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', backgroundColor: '#FFF8F0' }}>
+        <div
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderRadius: '12px',
+            padding: '36px 24px',
+            border: '1px solid #EEDFCF',
+            maxWidth: '460px',
+            textAlign: 'center',
+            boxShadow: '0 4px 14px rgba(51, 34, 24, 0.05)',
+          }}
+        >
+          <div
+            style={{
+              width: '56px',
+              height: '56px',
+              borderRadius: '50%',
+              backgroundColor: '#FAF0E4',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 16px',
+              border: '1px solid #EEDFCF',
+            }}
+          >
+            <Lock size={26} color="#C18553" />
+          </div>
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#332218', marginBottom: '8px' }}>
+            Main Branch Only Access
+          </h2>
+          <p style={{ color: '#7B6252', fontSize: '0.86rem', lineHeight: 1.5, marginBottom: '24px' }}>
+            Subscription plans and renewal options are exclusively available to the Central Main Branch (HQ) Administrator. Sub-branches cannot view or modify subscription plans.
+          </p>
+          <button
+            onClick={() => navigate('/cafe/overview')}
+            style={{
+              backgroundColor: '#C18553',
+              color: '#FFFFFF',
+              padding: '12px 28px',
+              borderRadius: '8px',
+              border: 'none',
+              fontSize: '0.92rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              boxShadow: '0 4px 14px rgba(193, 133, 83, 0.3)',
+            }}
+          >
+            Return to Dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: '#FFF8F0', color: '#332218', fontFamily: 'Inter, system-ui, sans-serif' }}>

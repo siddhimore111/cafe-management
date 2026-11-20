@@ -26,7 +26,10 @@ export type DurationOption = '1year' | '3years' | 'lifetime';
 export const PlanUpgradeScreen: React.FC = () => {
   const navigation = useNavigation();
   const { tr } = useCafeLanguage();
-  const { user } = useAuth();
+  const { user, isOwner, selectedBranchId } = useAuth();
+
+  const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : user?.branchId != null ? Number(user.branchId) : 1;
+  const isMainBranchAdmin = isOwner && (effectiveBranchId === 1 || !user?.branchId);
 
   // Wizard Step: 1 = Select Plan, 2 = Pay for Your Plan, 3 = Submit Verification, 4 = Success
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
@@ -196,6 +199,31 @@ export const PlanUpgradeScreen: React.FC = () => {
     }
     setCurrentStep(4);
   };
+
+  if (!isMainBranchAdmin) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
+        <View style={[styles.accountCard, SHADOWS.card, { alignItems: 'center', padding: 24, width: '100%', maxWidth: 400 }]}>
+          <View style={[styles.shieldIconWrap, { width: 56, height: 56, borderRadius: 28, marginBottom: 16 }]}>
+            <Feather name="lock" size={26} color="#C18553" />
+          </View>
+          <Text style={[styles.mainTitle, { textAlign: 'center', fontSize: 18, marginBottom: 8 }]}>
+            Main Branch Only Access
+          </Text>
+          <Text style={[styles.mainSubtitle, { textAlign: 'center', lineHeight: 20, marginBottom: 20 }]}>
+            Subscription plans and renewal options are exclusively available to the Central Main Branch (HQ) Administrator. Sub-branches cannot view or modify subscription plans.
+          </Text>
+          <TouchableOpacity
+            style={[styles.continueButton, { width: '100%' }]}
+            onPress={() => navigation.goBack()}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.continueButtonText}>Return to Dashboard</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>

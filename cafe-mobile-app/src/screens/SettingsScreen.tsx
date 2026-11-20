@@ -178,7 +178,9 @@ const getPaymentMethodVisual = (name: string) => {
 };
 
 export const SettingsScreen: React.FC = () => {
-  const { businessId, user, logout } = useAuth();
+  const { businessId, user, logout, isOwner, selectedBranchId } = useAuth();
+  const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : user?.branchId != null ? Number(user.branchId) : 1;
+  const isMainBranchAdmin = isOwner && (effectiveBranchId === 1 || !user?.branchId);
   const { language, changeLanguage, tr, tDb } = useCafeLanguage();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('business');
@@ -770,7 +772,12 @@ export const SettingsScreen: React.FC = () => {
     return <SettingsSkeleton />;
   }
 
-  const allTabs = SETTINGS_CATEGORIES.flatMap((c) => c.tabs);
+  const allTabs = useMemo(() => {
+    return SETTINGS_CATEGORIES.flatMap((c) => c.tabs).filter((tab) => {
+      if (tab.id === 'plans' && !isMainBranchAdmin) return false;
+      return true;
+    });
+  }, [isMainBranchAdmin]);
 
   return (
     <View style={styles.container}>
@@ -981,9 +988,9 @@ export const SettingsScreen: React.FC = () => {
           )}
 
           {/* ========================================================================= */}
-          {/* UPGRADE PLAN & SUBSCRIPTION TAB                                           */}
+          {/* UPGRADE PLAN & SUBSCRIPTION TAB (Strictly Main Branch Admin)              */}
           {/* ========================================================================= */}
-          {activeTab === 'plans' && (
+          {activeTab === 'plans' && isMainBranchAdmin && (
             <View style={styles.sectionWrap}>
               {/* 1. Current Active Plan Summary Card */}
               <View style={[styles.panelCard, styles.planHeroCard, SHADOWS.card]}>

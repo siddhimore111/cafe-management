@@ -6,6 +6,7 @@ import { useCafeLanguage, setStoredCafeLanguage } from './useCafeLanguage';
 import { useToast } from '../context/ToastContext';
 import { useTenant } from '../hooks/useTenant';
 import { useAuth } from '../context/AuthContext';
+import { isOwnerUser } from '../routes/OwnerGuard';
 import './CafeSettings.css';
 
 // Modular Settings Subcomponents
@@ -31,6 +32,8 @@ export const CafeSettings: React.FC = () => {
   const businessId = useTenant();
   const { user, selectedBranchId } = useAuth();
   const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : (user?.branchId != null ? Number(user.branchId) : 1);
+  const isOwner = isOwnerUser(user);
+  const isMainBranchAdmin = isOwner && (effectiveBranchId === 1 || !user?.branchId);
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('business');
@@ -52,7 +55,14 @@ export const CafeSettings: React.FC = () => {
   const { language: currentLang, changeLanguage, tr } = useCafeLanguage();
 
   const t = cafeSettingsI18n[currentLang] || cafeSettingsI18n.English;
-  const categorizedTabs = useMemo(() => getCategorizedTabItems(t, tr), [t, tr]);
+  const categorizedTabs = useMemo(() => {
+    const all = getCategorizedTabItems(t, tr);
+    if (isMainBranchAdmin) return all;
+    return all.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.id !== 'plans'),
+    }));
+  }, [t, tr, isMainBranchAdmin]);
 
   // Click outside to close nav popup menu
   useEffect(() => {
@@ -427,28 +437,30 @@ export const CafeSettings: React.FC = () => {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('plans')}
-            className="btn btn-sm"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              backgroundColor: activeTab === 'plans' ? '#C18553' : '#FFF7ED',
-              color: activeTab === 'plans' ? '#FFFFFF' : '#9A3412',
-              border: '1px solid #FED7AA',
-              fontWeight: 700,
-              padding: '8px 14px',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-            }}
-            title="Upgrade Plan & Subscription"
-          >
-            <Sparkles size={14} color={activeTab === 'plans' ? '#FFFFFF' : '#EA580C'} />
-            <span>{tr ? tr('Upgrade Plan') : 'Upgrade Plan'}</span>
-          </button>
+          {isMainBranchAdmin && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('plans')}
+              className="btn btn-sm"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                backgroundColor: activeTab === 'plans' ? '#C18553' : '#FFF7ED',
+                color: activeTab === 'plans' ? '#FFFFFF' : '#9A3412',
+                border: '1px solid #FED7AA',
+                fontWeight: 700,
+                padding: '8px 14px',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+              title="Upgrade Plan & Subscription"
+            >
+              <Sparkles size={14} color={activeTab === 'plans' ? '#FFFFFF' : '#EA580C'} />
+              <span>{tr ? tr('Upgrade Plan') : 'Upgrade Plan'}</span>
+            </button>
+          )}
 
           {isDirty && (
             <button
@@ -556,7 +568,7 @@ export const CafeSettings: React.FC = () => {
             />
           )}
 
-          {activeTab === 'plans' && (
+          {activeTab === 'plans' && isMainBranchAdmin && (
             <div style={{ padding: '4px' }}>
               <PricingPlansModule />
             </div>
