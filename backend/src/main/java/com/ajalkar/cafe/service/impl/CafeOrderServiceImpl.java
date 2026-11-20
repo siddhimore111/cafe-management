@@ -327,7 +327,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
             if (targetTable != null && targetTable.getBusinessId() != null) {
                 targetBizId = targetTable.getBusinessId();
             }
-        } else if (request.getTableNumber() != null && !request.getTableNumber().equalsIgnoreCase("TAKEAWAY") && !request.getTableNumber().equalsIgnoreCase("DELIVERY")) {
+        } else if (request.getTableNumber() != null && !request.getTableNumber().equalsIgnoreCase("TAKEAWAY")) {
             final Long searchBranch = request.getBranchId() != null ? request.getBranchId() : 1L;
             targetTable = tableRepository.findByBusinessId(targetBizId).stream()
                     .filter(t -> t.getTableNumber() != null && t.getTableNumber().equalsIgnoreCase(request.getTableNumber())
@@ -348,7 +348,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         Long effectiveTableId = (orderType == OrderType.DINE_IN && targetTable != null) ? targetTable.getId() : null;
         String effectiveTableNumber = (orderType == OrderType.DINE_IN && targetTable != null)
                 ? targetTable.getTableNumber()
-                : (orderType == OrderType.DELIVERY ? "Delivery" : "Takeaway");
+                : "Takeaway";
 
         if (targetTable != null && !targetBizId.equals(targetTable.getBusinessId())) {
             throw new org.springframework.security.access.AccessDeniedException("Access denied: Table does not belong to authorized business");

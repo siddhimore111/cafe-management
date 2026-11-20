@@ -293,8 +293,6 @@ public class CafeReportsServiceImpl implements CafeReportsService {
                     trend.setTotal(trend.getTotal().add(amt));
                     if (o.getOrderType() == OrderType.DINE_IN) {
                         trend.setDineIn(trend.getDineIn().add(amt));
-                    } else if (o.getOrderType() == OrderType.DELIVERY) {
-                        trend.setDelivery(trend.getDelivery().add(amt));
                     } else {
                         trend.setTakeaway(trend.getTakeaway().add(amt));
                     }

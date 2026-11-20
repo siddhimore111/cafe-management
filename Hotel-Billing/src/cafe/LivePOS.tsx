@@ -1516,7 +1516,7 @@ const handleDirectHardwarePrint = async () => {
                     setCustomerPhone('');
                     setDeliveryAddress('');
                   }}
-                  title="Start a new Takeaway/Delivery order"
+                  title="Start a new Takeaway order"
                   style={{ fontSize: 11, padding: '3px 8px' }}
                 >
                   + {dict.pos.newOrder || 'New Order'}

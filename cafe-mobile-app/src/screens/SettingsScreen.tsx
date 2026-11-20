@@ -2594,7 +2594,7 @@ export const SettingsScreen: React.FC = () => {
 
                 <Text style={styles.inputLabel}>{"Default Order Mode on Launch:"}</Text>
                 <View style={styles.presetWrap}>
-                  {(['DINE_IN', 'TAKEAWAY', 'DELIVERY'] as const).map((type) => (
+                  {(['DINE_IN', 'TAKEAWAY'] as const).map((type) => (
                     <TouchableOpacity
                       key={type}
                       style={[
@@ -2682,7 +2682,6 @@ export const SettingsScreen: React.FC = () => {
                 {[
                   { key: 'dineInEnabled' as const, label: 'Enable Dine-In Service', val: form.dineInEnabled !== false },
                   { key: 'takeawayEnabled' as const, label: 'Enable Takeaway / Parcel Orders', val: form.takeawayEnabled !== false },
-                  { key: 'deliveryEnabled' as const, label: 'Enable Delivery Orders', val: form.deliveryEnabled !== false },
                 ].map((item) => (
                   <View key={item.key} style={styles.switchRow}>
                     <Text style={styles.switchLabel}>{item.label}</Text>

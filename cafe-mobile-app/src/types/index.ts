@@ -8,7 +8,7 @@ export type OrderStatus =
   | 'PAID'
   | 'CANCELLED';
 
-export type OrderType = 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
+export type OrderType = 'DINE_IN' | 'TAKEAWAY';
 
 export type TableStatus =
   | 'AVAILABLE'

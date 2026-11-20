@@ -531,14 +531,14 @@ public class CafeDataInitializer implements CommandLineRunner {
                 .completedAt(yesterday)
                 .build());
 
-        // Order 5 (Yesterday): Delivery (Ananya Sen)
+        // Order 5 (Yesterday): Takeaway (Ananya Sen)
         CafeOrder o5 = CafeOrder.builder()
                 .businessId(1L)
                 .branchId(1L)
                 .tableId(null)
-                .tableNumber("Delivery")
+                .tableNumber("Takeaway")
                 .orderNumber("ORD-1005")
-                .orderType(OrderType.DELIVERY)
+                .orderType(OrderType.TAKEAWAY)
                 .status(OrderStatus.COMPLETED)
                 .subtotal(new BigDecimal("520.00"))
                 .taxableAmount(new BigDecimal("520.00"))
@@ -548,9 +548,8 @@ public class CafeDataInitializer implements CommandLineRunner {
                 .totalAmount(new BigDecimal("546.00"))
                 .customerName("Ananya Sen")
                 .customerPhone("9833411223")
-                .deliveryAddress("Flat 402, Green Glen Heights, Koregaon Park, Pune")
                 .billId("BILL-1005")
-                .paymentMethod(PaymentMethod.WALLET)
+                .paymentMethod(PaymentMethod.UPI)
                 .createdAt(yesterday)
                 .updatedAt(yesterday)
                 .build();
@@ -567,7 +566,6 @@ public class CafeDataInitializer implements CommandLineRunner {
                 .orderNumber(o5.getOrderNumber())
                 .customerName("Ananya Sen")
                 .customerPhone("9833411223")
-                .deliveryAddress("Flat 402, Green Glen Heights, Koregaon Park, Pune")
                 .subtotal(new BigDecimal("520.00"))
                 .taxableAmount(new BigDecimal("520.00"))
                 .gstRate(new BigDecimal("5.00"))
@@ -578,9 +576,9 @@ public class CafeDataInitializer implements CommandLineRunner {
                 .sgstAmount(new BigDecimal("13.00"))
                 .grandTotal(new BigDecimal("546.00"))
                 .status(BillStatus.PAID)
-                .orderType("DELIVERY")
+                .orderType("TAKEAWAY")
                 .paymentId("PAY-1005")
-                .paymentMethod(PaymentMethod.WALLET)
+                .paymentMethod(PaymentMethod.UPI)
                 .createdAt(yesterday)
                 .paidAt(yesterday)
                 .build();
@@ -879,16 +877,16 @@ public class CafeDataInitializer implements CommandLineRunner {
                 PaymentMethod.UPI, "HIST-BILL-101", "HIST-INV-101", "HIST-PAY-101", "UPI/HIST/778812", yestLunch
         );
 
-        // 2. Yesterday Evening: Delivery (Ananya Sen)
+        // 2. Yesterday Evening: Takeaway (Ananya Sen)
         LocalDateTime yestEve = now.minusDays(1).withHour(18).withMinute(30).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-102", OrderType.DELIVERY, null, "Delivery", "Ananya Sen", "9833411223", "Flat 402, Green Glen Heights, Pune",
+                "HIST-ORD-102", OrderType.TAKEAWAY, null, "Takeaway", "Ananya Sen", "9833411223", null,
                 List.of(
                         createItem(9L, "Farmhouse Pizza", 1, new BigDecimal("280.00"), "Regular"),
                         createItem(10L, "Creamy Alfredo Pasta", 1, new BigDecimal("240.00"), "Regular")
                 ),
                 new BigDecimal("520.00"), new BigDecimal("26.00"), BigDecimal.ZERO, new BigDecimal("546.00"),
-                PaymentMethod.WALLET, "HIST-BILL-102", "HIST-INV-102", "HIST-PAY-102", "PAYTM-WLT-55410", yestEve
+                PaymentMethod.UPI, "HIST-BILL-102", "HIST-INV-102", "HIST-PAY-102", "UPI/HIST/554101", yestEve
         );
 
         // 3. Yesterday Night: Dine In T2 (Kavita Nair)

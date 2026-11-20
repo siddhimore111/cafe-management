@@ -491,9 +491,8 @@ public class CafeOwnerAnalyticsController {
         for (CafeBill b : filteredBills) {
             String oType = b.getOrderType() != null ? b.getOrderType().toUpperCase() : "DINE_IN";
             BigDecimal amt = b.getGrandTotal() != null ? b.getGrandTotal() : BigDecimal.ZERO;
-            if (oType.contains("TAKEAWAY")) { takeawayOrders++; takeawaySales = takeawaySales.add(amt); }
-            else if (oType.contains("DELIVERY") || oType.contains("ONLINE")) { onlineOrders++; onlineSales = onlineSales.add(amt); }
-            else { dineInOrders++; dineInSales = dineInSales.add(amt); }
+            if (oType.contains("DINE")) { dineInOrders++; dineInSales = dineInSales.add(amt); }
+            else { takeawayOrders++; takeawaySales = takeawaySales.add(amt); }
         }
 
         List<CafeOwnerAnalyticsDto.ChannelDistributionItem> channels = Arrays.asList(

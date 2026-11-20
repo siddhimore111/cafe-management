@@ -28,7 +28,7 @@ import { KitchenSkeleton } from '../components/CafeSkeleton';
 import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 type StatusFilter = 'ALL' | 'PENDING' | 'PREPARING' | 'SERVED' | 'COMPLETED';
-type OrderTypeFilter = 'ALL' | 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
+type OrderTypeFilter = 'ALL' | 'DINE_IN' | 'TAKEAWAY';
 
 export const KitchenScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -386,9 +386,9 @@ export const KitchenScreen: React.FC = () => {
 
         {/* Order Type Chips */}
         <View style={styles.orderTypeRail}>
-          {(['ALL', 'DINE_IN', 'TAKEAWAY', 'DELIVERY'] as OrderTypeFilter[]).map((type) => {
+          {(['ALL', 'DINE_IN', 'TAKEAWAY'] as OrderTypeFilter[]).map((type) => {
             const active = orderTypeFilter === type;
-            const label = type === 'ALL' ? tr('All') : type === 'DINE_IN' ? tr('Dine-In') : type === 'TAKEAWAY' ? tr('Takeaway') : tr('Delivery');
+            const label = type === 'ALL' ? tr('All') : type === 'DINE_IN' ? tr('Dine-In') : tr('Takeaway');
             return (
               <TouchableOpacity
                 key={type}

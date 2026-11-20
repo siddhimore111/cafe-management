@@ -1854,7 +1854,7 @@ export const CafeMenuManagement: React.FC = () => {
                         >
                           {[
                             { code: '996331', description: 'Restaurant service with food/beverage', taxRate: 5 },
-                            { code: '996332', description: 'Takeaway / Delivery / Counter Food Service', taxRate: 5 },
+                            { code: '996332', description: 'Takeaway / Counter Food Service', taxRate: 5 },
                             { code: '2106', description: 'Food preparations, syrups, snacks', taxRate: 12 },
                             { code: '2202', description: 'Aerated / Flavored beverages', taxRate: 18 },
                             { code: '1905', description: 'Pastries, cakes, biscuits & bakery', taxRate: 18 },

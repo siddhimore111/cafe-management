@@ -169,7 +169,6 @@ interface TrendBar {
   sublabel: string;
   dineIn: number;
   takeaway: number;
-  delivery: number;
   total: number;
 }
 
@@ -548,23 +547,18 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
     };
   }, [nonCancelledOrders, paidBills, successfulPayments]);
 
-  // Order Channels (Dine-In, Takeaway, Delivery)
+  // Order Channels (Dine-In, Takeaway)
   const channelData = useMemo(() => {
     let dineInAmt = 0;
     let dineInCount = 0;
     let takeawayAmt = 0;
     let takeawayCount = 0;
-    let deliveryAmt = 0;
-    let deliveryCount = 0;
 
     nonCancelledOrders.forEach((o) => {
       const amt = Number(o.totalAmount) || 0;
       if (o.orderType === 'TAKEAWAY') {
         takeawayAmt += amt;
         takeawayCount += 1;
-      } else if (o.orderType === 'DELIVERY') {
-        deliveryAmt += amt;
-        deliveryCount += 1;
       } else {
         dineInAmt += amt;
         dineInCount += 1;
@@ -724,7 +718,6 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
       slots.forEach((slot) => {
         let dineIn = 0;
         let takeaway = 0;
-        let delivery = 0;
 
         nonCancelledOrders.forEach((o) => {
           const d = new Date(o.createdAt || Date.now());
@@ -732,7 +725,6 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
           if (h >= slot.startH && h < slot.endH) {
             const amt = Number(o.totalAmount) || 0;
             if (o.orderType === 'TAKEAWAY') takeaway += amt;
-            else if (o.orderType === 'DELIVERY') delivery += amt;
             else dineIn += amt;
           }
         });
@@ -742,8 +734,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
           sublabel: slot.sublabel,
           dineIn,
           takeaway,
-          delivery,
-          total: dineIn + takeaway + delivery,
+          total: dineIn + takeaway,
         });
       });
     } else {
@@ -770,14 +761,12 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
 
         let dineIn = 0;
         let takeaway = 0;
-        let delivery = 0;
 
         nonCancelledOrders.forEach((o) => {
           const oDate = new Date(o.createdAt || Date.now());
           if (oDate.toDateString() === targetDate.toDateString()) {
             const amt = Number(o.totalAmount) || 0;
             if (o.orderType === 'TAKEAWAY') takeaway += amt;
-            else if (o.orderType === 'DELIVERY') delivery += amt;
             else dineIn += amt;
           }
         });
@@ -787,8 +776,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
           sublabel: dayName,
           dineIn,
           takeaway,
-          delivery,
-          total: dineIn + takeaway + delivery,
+          total: dineIn + takeaway,
         });
       }
     }

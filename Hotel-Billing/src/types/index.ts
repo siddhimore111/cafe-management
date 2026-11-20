@@ -587,7 +587,7 @@ export interface CafeSettingsConfig {
   defaultTableCapacity?: number;
 
   // Order / POS Preferences
-  defaultOrderType?: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
+  defaultOrderType?: 'DINE_IN' | 'TAKEAWAY';
   dineInEnabled?: boolean;
   takeawayEnabled?: boolean;
   deliveryEnabled?: boolean;

@@ -332,8 +332,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
       const matchesType =
         orderTypeFilter === 'ALL' ||
         (orderTypeFilter === 'DINE_IN' && normType === 'DINE_IN') ||
-        (orderTypeFilter === 'TAKEAWAY' && normType === 'TAKEAWAY') ||
-        (orderTypeFilter === 'DELIVERY' && normType === 'DELIVERY');
+        (orderTypeFilter === 'TAKEAWAY' && normType === 'TAKEAWAY');
 
       return matchesSearch && matchesType;
     });
@@ -572,9 +571,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                 ? `${dict.kitchen.allOrders} (${kots.length})`
                 : orderTypeFilter === 'DINE_IN'
                 ? dict.kitchen.dineInOrders
-                : orderTypeFilter === 'TAKEAWAY'
-                ? dict.kitchen.takeawayOrders
-                : dict.kitchen.deliveryOrders}
+                : dict.kitchen.takeawayOrders}
             </span>
             <ChevronDown
               size={15}
@@ -615,11 +612,6 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                   id: 'TAKEAWAY',
                   label: dict.kitchen.takeawayOrders,
                   count: kots.filter((k) => (k.orderType || '').toUpperCase() === 'TAKEAWAY').length,
-                },
-                {
-                  id: 'DELIVERY',
-                  label: dict.kitchen.deliveryOrders,
-                  count: kots.filter((k) => (k.orderType || '').toUpperCase() === 'DELIVERY').length,
                 },
               ].map((opt) => {
                 const isSelected = orderTypeFilter === opt.id;
@@ -732,7 +724,6 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
           {filteredKOTs.map((kot) => {
             const elapsed = getElapsedMins(kot.createdAt);
             const isDineIn = kot.orderType?.toUpperCase() === 'DINE_IN';
-            const isDelivery = kot.orderType?.toUpperCase() === 'DELIVERY';
             const isUrgent = elapsed >= 15 && elapsed <= 240;
             const isCritical = elapsed >= 25 && elapsed <= 240;
             // Reference clockTick to force re-render every second
@@ -789,14 +780,14 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                               letterSpacing: '-0.01em',
                             }}
                           >
-                            {isDineIn ? `Table ${kot.tableNumber || '—'}` : isDelivery ? 'Delivery' : 'Takeaway'}
+                            {isDineIn ? `Table ${kot.tableNumber || '—'}` : 'Takeaway'}
                           </span>
                           <CafeBadge
-                            variant={isDineIn ? 'gold' : isDelivery ? 'success' : 'info'}
+                            variant={isDineIn ? 'gold' : 'info'}
                             size="sm"
                             pill={false}
                           >
-                            {isDineIn ? 'DINE-IN' : isDelivery ? 'DELIVERY' : 'TAKEAWAY'}
+                            {isDineIn ? 'DINE-IN' : 'TAKEAWAY'}
                           </CafeBadge>
                         </div>
                         <div style={{ fontSize: '0.76rem', color: '#7B6252', marginTop: '3px', display: 'flex', gap: '6px', alignItems: 'center' }}>
@@ -869,8 +860,8 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                       </div>
                     </div>
 
-                    {/* Delivery Details (if applicable) */}
-                    {isDelivery && (kot.customerName || kot.deliveryAddress) && (
+                    {/* Customer Details for Takeaway */}
+                    {!isDineIn && (kot.customerName || kot.customerPhone) && (
                       <div
                         style={{
                           fontSize: '0.76rem',
@@ -885,7 +876,6 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                         <div style={{ fontWeight: 600, color: '#1E293B' }}>
                           {kot.customerName} {kot.customerPhone ? `(${kot.customerPhone})` : ''}
                         </div>
-                        {kot.deliveryAddress && <div>{kot.deliveryAddress}</div>}
                       </div>
                     )}
 
@@ -1062,12 +1052,6 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
                 {printingKot.customerPhone && <div style={{ fontSize: '12px' }}>Phone: {printingKot.customerPhone}</div>}
               </div>
             </div>
-
-            {printingKot.deliveryAddress && (
-              <div style={{ borderBottom: '1px dashed #000', paddingBottom: '6px', marginBottom: '8px', fontSize: '12px' }}>
-                <strong>Delivery:</strong> {printingKot.deliveryAddress}
-              </div>
-            )}
 
             <div style={{ borderBottom: '2px dashed #000', paddingBottom: '8px', marginBottom: '8px' }}>
               <div style={{ fontWeight: 800, fontSize: '12px', marginBottom: '6px' }}>ITEMS TO PREPARE</div>

@@ -599,9 +599,8 @@ export const OwnerDashboardScreen: React.FC = () => {
     : [];
 
   const channelsList = [
-    { channel: 'Dine-In Orders', share: grossSalesCalc > 0 ? '54%' : '0%', orders: Math.round(totalOrdersCalc * 0.54), amount: formatINR(grossSalesCalc * 0.54), color: '#6B3E26' },
-    { channel: 'Takeaway Counter', share: grossSalesCalc > 0 ? '32%' : '0%', orders: Math.round(totalOrdersCalc * 0.32), amount: formatINR(grossSalesCalc * 0.32), color: '#B86F43' },
-    { channel: 'Online Delivery (Aggregators)', share: grossSalesCalc > 0 ? '14%' : '0%', orders: Math.round(totalOrdersCalc * 0.14), amount: formatINR(grossSalesCalc * 0.14), color: '#F3B178' },
+    { channel: 'Dine-In Orders', share: grossSalesCalc > 0 ? '65%' : '0%', orders: Math.round(totalOrdersCalc * 0.65), amount: formatINR(grossSalesCalc * 0.65), color: '#6B3E26' },
+    { channel: 'Takeaway Counter', share: grossSalesCalc > 0 ? '35%' : '0%', orders: Math.round(totalOrdersCalc * 0.35), amount: formatINR(grossSalesCalc * 0.35), color: '#B86F43' },
   ];
 
 

@@ -1199,7 +1199,7 @@ export const cafeService = {
     existingOrderId?: number | null;
     tableId?: number | null;
     tableNumber?: string;
-    orderType?: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY' | string;
+    orderType?: 'DINE_IN' | 'TAKEAWAY' | string;
     items: {
       menuItemId?: number;
       itemName: string;
@@ -1266,14 +1266,14 @@ export const cafeService = {
     let targetTable: CafeTable | undefined;
     if (params.tableId) {
       targetTable = state.tables.find((t) => t.id === params.tableId);
-    } else if (params.tableNumber && params.tableNumber.toUpperCase() !== 'TAKEAWAY' && params.tableNumber.toUpperCase() !== 'DELIVERY') {
+    } else if (params.tableNumber && params.tableNumber.toUpperCase() !== 'TAKEAWAY') {
       targetTable = state.tables.find(
         (t) => t.tableNumber.toUpperCase() === params.tableNumber!.toUpperCase()
       );
     }
 
     const orderType = (params.orderType || (targetTable ? 'DINE_IN' : 'TAKEAWAY')).toUpperCase();
-    const effectiveTableNumber = orderType === 'DINE_IN' && targetTable ? targetTable.tableNumber : (orderType === 'DELIVERY' ? 'Delivery' : 'Takeaway');
+    const effectiveTableNumber = orderType === 'DINE_IN' && targetTable ? targetTable.tableNumber : 'Takeaway';
     const effectiveTableId = orderType === 'DINE_IN' && targetTable ? targetTable.id : null;
 
     let existingOrderIndex = -1;

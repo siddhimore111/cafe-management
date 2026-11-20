@@ -168,7 +168,6 @@ interface TrendBar {
   label: string;
   dineIn: number;
   takeaway: number;
-  delivery: number;
   total: number;
 }
 
@@ -793,7 +792,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
       slots.forEach((slot) => {
         let dineIn = 0;
         let takeaway = 0;
-        let delivery = 0;
 
         nonCancelledOrders.forEach((o) => {
           const d = new Date(o.createdAt);
@@ -801,7 +799,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           if (h >= slot.startH && h < slot.endH) {
             const amt = Number(o.totalAmount) || 0;
             if (o.orderType === 'TAKEAWAY') takeaway += amt;
-            else if (o.orderType === 'DELIVERY') delivery += amt;
             else dineIn += amt;
           }
         });
@@ -810,8 +807,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           label: slot.label,
           dineIn,
           takeaway,
-          delivery,
-          total: dineIn + takeaway + delivery,
+          total: dineIn + takeaway,
         });
       });
     } else {
@@ -831,14 +827,12 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
 
         let dineIn = 0;
         let takeaway = 0;
-        let delivery = 0;
 
         nonCancelledOrders.forEach((o) => {
           const oDate = new Date(o.createdAt);
           if (oDate.toDateString() === targetDate.toDateString()) {
             const amt = Number(o.totalAmount) || 0;
             if (o.orderType === 'TAKEAWAY') takeaway += amt;
-            else if (o.orderType === 'DELIVERY') delivery += amt;
             else dineIn += amt;
           }
         });
@@ -847,8 +841,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           label: dateLabel,
           dineIn,
           takeaway,
-          delivery,
-          total: dineIn + takeaway + delivery,
+          total: dineIn + takeaway,
         });
       }
     }
@@ -860,30 +853,25 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
     return Math.max(...salesTrendData.map((b) => b.total), 1);
   }, [salesTrendData]);
 
-  // Sales by Order Type Breakdown (Dine-In, Takeaway, Delivery)
+  // Sales by Order Type Breakdown (Dine-In, Takeaway)
   const salesByOrderType = useMemo(() => {
     let dineInAmt = 0;
     let dineInOrders = 0;
     let takeawayAmt = 0;
     let takeawayOrders = 0;
-    let deliveryAmt = 0;
-    let deliveryOrders = 0;
 
     nonCancelledOrders.forEach((o) => {
       const amt = Number(o.totalAmount) || 0;
       if (o.orderType === 'TAKEAWAY') {
         takeawayAmt += amt;
         takeawayOrders += 1;
-      } else if (o.orderType === 'DELIVERY') {
-        deliveryAmt += amt;
-        deliveryOrders += 1;
       } else {
         dineInAmt += amt;
         dineInOrders += 1;
       }
     });
 
-    const totalAmt = dineInAmt + takeawayAmt + deliveryAmt || 1;
+    const totalAmt = dineInAmt + takeawayAmt || 1;
 
     return [
       {
@@ -899,13 +887,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
         amount: takeawayAmt,
         percentage: Math.round((takeawayAmt / totalAmt) * 100),
         color: 'var(--text-primary, #37352F)',
-      },
-      {
-        type: 'Delivery',
-        orders: deliveryOrders,
-        amount: deliveryAmt,
-        percentage: Math.round((deliveryAmt / totalAmt) * 100),
-        color: '#C59B27',
       },
     ];
   }, [nonCancelledOrders]);
@@ -1629,10 +1610,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                     <span style={{ ...styles.legendDot, backgroundColor: '#B86F43' }} />
                     <span>{dict.pos.takeaway}</span>
                   </div>
-                  <div style={styles.legendItem}>
-                    <span style={{ ...styles.legendDot, backgroundColor: '#F3B178' }} />
-                    <span>{dict.pos.delivery}</span>
-                  </div>
                 </div>
               </div>
 
@@ -1649,9 +1626,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                         bar.total > 0 ? Math.max(Math.round((bar.total / maxTrendValue) * 140), 12) : 4;
                       const dineInH =
                         bar.total > 0 ? Math.round((bar.dineIn / bar.total) * totalBarHeight) : 0;
-                      const takeawayH =
-                        bar.total > 0 ? Math.round((bar.takeaway / bar.total) * totalBarHeight) : 0;
-                      const deliveryH = totalBarHeight - (dineInH + takeawayH);
+                      const takeawayH = totalBarHeight - dineInH;
 
                       return (
                         <div
@@ -1671,15 +1646,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                                 style={{ ...styles.stackedBar, height: `${totalBarHeight}px` }}
                                 className="reports-stacked-bar"
                               >
-                                {deliveryH > 0 && (
-                                  <div
-                                    style={{
-                                      height: `${deliveryH}px`,
-                                      backgroundColor: '#C59B27',
-                                    }}
-                                    title={`Delivery: ${formatMoney(bar.delivery)}`}
-                                  />
-                                )}
                                 {takeawayH > 0 && (
                                   <div
                                     style={{
@@ -2271,10 +2237,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                   <span style={{ ...styles.legendDot, backgroundColor: 'var(--primary, #3366CC)' }} />
                   <span>Takeaway</span>
                 </div>
-                <div style={styles.legendItem}>
-                  <span style={{ ...styles.legendDot, backgroundColor: '#C59B27' }} />
-                  <span>Delivery</span>
-                </div>
               </div>
             </div>
 
@@ -2291,9 +2253,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                       bar.total > 0 ? Math.max(Math.round((bar.total / maxTrendValue) * 140), 12) : 4;
                     const dineInH =
                       bar.total > 0 ? Math.round((bar.dineIn / bar.total) * totalBarHeight) : 0;
-                    const takeawayH =
-                      bar.total > 0 ? Math.round((bar.takeaway / bar.total) * totalBarHeight) : 0;
-                    const deliveryH = totalBarHeight - (dineInH + takeawayH);
+                    const takeawayH = totalBarHeight - dineInH;
 
                     return (
                       <div key={idx} style={styles.barCol}>
@@ -2303,11 +2263,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                         <div style={styles.barColumnTrack}>
                           {bar.total > 0 ? (
                             <div style={{ ...styles.stackedBar, height: `${totalBarHeight}px` }}>
-                              {deliveryH > 0 && (
-                                <div
-                                  style={{ height: `${deliveryH}px`, backgroundColor: '#C59B27' }}
-                                />
-                              )}
                               {takeawayH > 0 && (
                                 <div
                                   style={{ height: `${takeawayH}px`, backgroundColor: 'var(--primary, #3366CC)' }}
@@ -2377,9 +2332,9 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                         style={{
                           ...styles.typeTag,
                           backgroundColor:
-                            t === 'TAKEAWAY' ? '#FEF3C7' : t === 'DELIVERY' ? '#FFEDD5' : '#E0E7FF',
+                            t === 'TAKEAWAY' ? '#FEF3C7' : '#E0E7FF',
                           color:
-                            t === 'TAKEAWAY' ? '#92400E' : t === 'DELIVERY' ? '#9A3412' : '#3730A3',
+                            t === 'TAKEAWAY' ? '#92400E' : '#3730A3',
                         }}
                       >
                         {t}
