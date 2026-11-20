@@ -27,7 +27,6 @@ import { thermalPrinterManager } from '../services/thermalPrinterManager';
 import { KitchenSkeleton } from '../components/CafeSkeleton';
 import { useCafeLanguage } from '../utils/useCafeLanguage';
 
-type StatusFilter = 'ALL' | 'PENDING' | 'PREPARING' | 'SERVED' | 'COMPLETED';
 type OrderTypeFilter = 'ALL' | 'DINE_IN' | 'TAKEAWAY';
 
 export const KitchenScreen: React.FC = () => {
@@ -46,10 +45,8 @@ export const KitchenScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
 
   // Filters & Search
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [orderTypeFilter, setOrderTypeFilter] = useState<OrderTypeFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [soundOn, setSoundOn] = useState(true);
 
   // Status updating & Item checklist
   const [updatingKotId, setUpdatingKotId] = useState<string | null>(null);
@@ -121,35 +118,13 @@ export const KitchenScreen: React.FC = () => {
     }
   };
 
-  // Status Metrics
-  const metrics = useMemo(() => {
-    let pending = 0;
-    let preparing = 0;
-    let served = 0;
-    let completed = 0;
-
-    kots.forEach((k) => {
-      const st = (k.status || 'PENDING').toUpperCase();
-      if (st === 'PENDING') pending++;
-      else if (st === 'PREPARING') preparing++;
-      else if (st === 'SERVED' || st === 'READY') served++;
-      else if (st === 'COMPLETED') completed++;
-    });
-
-    return { pending, preparing, served, completed, total: kots.length };
-  }, [kots]);
-
   // Filtered KOTs
   const filteredKots = useMemo(() => {
     return kots.filter((k) => {
       const st = (k.status || 'PENDING').toUpperCase();
 
-      // Status Filter
-      if (statusFilter === 'PENDING' && st !== 'PENDING') return false;
-      if (statusFilter === 'PREPARING' && st !== 'PREPARING') return false;
-      if (statusFilter === 'SERVED' && st !== 'SERVED' && st !== 'READY') return false;
-      if (statusFilter === 'COMPLETED' && st !== 'COMPLETED') return false;
-      if (statusFilter === 'ALL' && st === 'COMPLETED') return false; // In ALL view, show active operational tickets
+      // In default view, exclude COMPLETED tickets (match web behaviour)
+      if (st === 'COMPLETED') return false;
 
       // Order Type Filter
       if (orderTypeFilter !== 'ALL') {
@@ -168,7 +143,7 @@ export const KitchenScreen: React.FC = () => {
 
       return true;
     });
-  }, [kots, statusFilter, orderTypeFilter, searchQuery]);
+  }, [kots, orderTypeFilter, searchQuery]);
 
   // Status Advancement Handlers
   const handleStartPrep = async (kot: CafeKOT) => {
@@ -256,91 +231,25 @@ export const KitchenScreen: React.FC = () => {
     <View style={styles.container}>
       <CafeHeader
         title="Kitchen Display System (KDS)"
-        subtitle={`${filteredKots.length} active tickets • ${metrics.pending} pending prep`}
+        subtitle={`${filteredKots.length} active kitchen tickets`}
         rightAction={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <TouchableOpacity
-              onPress={() => {
-                setSoundOn((s) => !s);
-                toast.saved(soundOn ? 'Kitchen chime muted' : 'Kitchen sound enabled');
-              }}
-              style={[styles.headerIconBtn, !soundOn && styles.headerIconBtnMuted]}
-              activeOpacity={0.8}
-            >
-              <Feather name={soundOn ? 'volume-2' : 'volume-x'} size={17} color={soundOn ? COLORS.primary : COLORS.textPlaceholder} />
-            </TouchableOpacity>
-            <CafeRefreshButton
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              accessibilityLabel="Refresh Kitchen Orders"
-            />
-          </View>
+          <CafeRefreshButton
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            accessibilityLabel="Refresh Kitchen Orders"
+          />
         }
       />
 
       <GsapScreenWrapper duration={0.35} slideDistance={10}>
-        {/* Velocity Metric Summary Cards */}
-        <View style={styles.metricsGrid}>
-          <TouchableOpacity
-            style={[styles.metricCard, statusFilter === 'PENDING' && styles.metricCardActivePending]}
-            onPress={() => setStatusFilter(statusFilter === 'PENDING' ? 'ALL' : 'PENDING')}
-            activeOpacity={0.8}
-          >
-            <View style={styles.metricCardHeader}>
-              <Text style={styles.metricTitle}>Pending</Text>
-              <View style={[styles.statusDot, { backgroundColor: '#F59E0B' }]} />
-            </View>
-            <Text style={[styles.metricValue, { color: '#D97706' }]}>{metrics.pending}</Text>
-            <Text style={styles.metricSub}>Needs Action</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.metricCard, statusFilter === 'PREPARING' && styles.metricCardActivePrep]}
-            onPress={() => setStatusFilter(statusFilter === 'PREPARING' ? 'ALL' : 'PREPARING')}
-            activeOpacity={0.8}
-          >
-            <View style={styles.metricCardHeader}>
-              <Text style={styles.metricTitle}>In Oven / Prep</Text>
-              <View style={[styles.statusDot, { backgroundColor: COLORS.primary }]} />
-            </View>
-            <Text style={[styles.metricValue, { color: COLORS.primary }]}>{metrics.preparing}</Text>
-            <Text style={styles.metricSub}>Active Cooking</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.metricCard, statusFilter === 'SERVED' && styles.metricCardActiveServed]}
-            onPress={() => setStatusFilter(statusFilter === 'SERVED' ? 'ALL' : 'SERVED')}
-            activeOpacity={0.8}
-          >
-            <View style={styles.metricCardHeader}>
-              <Text style={styles.metricTitle}>Ready / Served</Text>
-              <View style={[styles.statusDot, { backgroundColor: '#10B981' }]} />
-            </View>
-            <Text style={[styles.metricValue, { color: '#059669' }]}>{metrics.served}</Text>
-            <Text style={styles.metricSub}>Ready for Bill</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.metricCard, statusFilter === 'COMPLETED' && styles.metricCardActiveCompleted]}
-            onPress={() => setStatusFilter(statusFilter === 'COMPLETED' ? 'ALL' : 'COMPLETED')}
-            activeOpacity={0.8}
-          >
-            <View style={styles.metricCardHeader}>
-              <Text style={styles.metricTitle}>Completed</Text>
-              <View style={[styles.statusDot, { backgroundColor: '#6B7280' }]} />
-            </View>
-            <Text style={[styles.metricValue, { color: '#4B5563' }]}>{metrics.completed}</Text>
-            <Text style={styles.metricSub}>Settled Today</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Search & Channel Filter Bar */}
-        <View style={styles.searchBarContainer}>
+      {/* Search & Channel Filter Bar - Combined Row like web */}
+        <View style={styles.filterBarRow}>
+          {/* Left: Search */}
           <View style={styles.searchInputWrap}>
             <Feather name="search" size={16} color={COLORS.textPlaceholder} />
             <TextInput
               style={styles.searchInput}
-              placeholder="Search by KOT #, table, or recipe..."
+              placeholder="Search KOT #, table, or item..."
               placeholderTextColor={COLORS.textPlaceholder}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -353,55 +262,26 @@ export const KitchenScreen: React.FC = () => {
               </TouchableOpacity>
             )}
           </View>
-        </View>
 
-        {/* Status Filter Tabs Rail */}
-        <View style={styles.filterRailWrap}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRail}>
-            {(
-              [
-                { key: 'ALL', label: `${tr('Active')} (${metrics.pending + metrics.preparing + metrics.served})` },
-                { key: 'PENDING', label: `${tr('Pending')} (${metrics.pending})` },
-                { key: 'PREPARING', label: `${tr('Cooking')} (${metrics.preparing})` },
-                { key: 'SERVED', label: `${tr('Served')} (${metrics.served})` },
-                { key: 'COMPLETED', label: `${tr('Completed')} (${metrics.completed})` },
-              ] as { key: StatusFilter; label: string }[]
-            ).map((tab) => {
-              const active = statusFilter === tab.key;
+          {/* Right: Order Type Chips (All / Dine-In / Takeaway) */}
+          <View style={styles.orderTypeRail}>
+            {(['ALL', 'DINE_IN', 'TAKEAWAY'] as OrderTypeFilter[]).map((type) => {
+              const active = orderTypeFilter === type;
+              const label = type === 'ALL' ? tr('All') : type === 'DINE_IN' ? tr('Dine-In') : tr('Takeaway');
               return (
                 <TouchableOpacity
-                  key={tab.key}
-                  style={[styles.filterChip, active && styles.filterChipActive]}
-                  onPress={() => setStatusFilter(tab.key)}
+                  key={type}
+                  style={[styles.orderTypePill, active && styles.orderTypePillActive]}
+                  onPress={() => setOrderTypeFilter(type)}
                   activeOpacity={0.8}
                 >
-                  <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
-                    {tab.label}
+                  <Text style={[styles.orderTypePillText, active && styles.orderTypePillTextActive]}>
+                    {label}
                   </Text>
                 </TouchableOpacity>
               );
             })}
-          </ScrollView>
-        </View>
-
-        {/* Order Type Chips */}
-        <View style={styles.orderTypeRail}>
-          {(['ALL', 'DINE_IN', 'TAKEAWAY'] as OrderTypeFilter[]).map((type) => {
-            const active = orderTypeFilter === type;
-            const label = type === 'ALL' ? tr('All') : type === 'DINE_IN' ? tr('Dine-In') : tr('Takeaway');
-            return (
-              <TouchableOpacity
-                key={type}
-                style={[styles.orderTypePill, active && styles.orderTypePillActive]}
-                onPress={() => setOrderTypeFilter(type)}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.orderTypePillText, active && styles.orderTypePillTextActive]}>
-                  {label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+          </View>
         </View>
 
         {/* KOT Cards List */}
@@ -422,9 +302,7 @@ export const KitchenScreen: React.FC = () => {
                 </View>
                 <Text style={styles.emptyTitle}>{tr('Kitchen is Clear')}</Text>
                 <Text style={styles.emptySubtitle}>
-                  {statusFilter === 'ALL'
-                    ? tr('No active kitchen tickets pending preparation.')
-                    : `${tr('No matching items.')}`}
+                  {tr('No active kitchen tickets pending preparation.')}
                 </Text>
               </View>
             }
@@ -833,7 +711,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.sm,
   },
+  filterBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.sm,
+    gap: 10,
+  },
   searchInputWrap: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -879,9 +765,8 @@ const styles = StyleSheet.create({
   },
   orderTypeRail: {
     flexDirection: 'row',
-    paddingHorizontal: SPACING.md,
-    marginTop: 6,
-    gap: 6,
+    flexShrink: 0,
+    gap: 5,
   },
   orderTypePill: {
     paddingHorizontal: 9,
