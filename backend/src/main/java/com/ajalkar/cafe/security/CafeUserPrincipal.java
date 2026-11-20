@@ -47,7 +47,18 @@ public class CafeUserPrincipal implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return Collections.singletonList(new SimpleGrantedAuthority(this.role));
+        java.util.List<GrantedAuthority> authorities = new java.util.ArrayList<>();
+        if (this.role != null && !this.role.isBlank()) {
+            authorities.add(new SimpleGrantedAuthority(this.role));
+            String raw = this.role.startsWith("ROLE_") ? this.role.substring(5) : this.role;
+            if (!this.role.equals(raw)) {
+                authorities.add(new SimpleGrantedAuthority(raw));
+            }
+        } else {
+            authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
+            authorities.add(new SimpleGrantedAuthority("USER"));
+        }
+        return authorities;
     }
 
     @Override

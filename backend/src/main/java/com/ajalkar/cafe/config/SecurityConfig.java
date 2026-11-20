@@ -73,10 +73,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/cafe/branches/**").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN")
                 .requestMatchers("/api/owner/**", "/api/v1/owner/**").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_MANAGER", "MANAGER")
                 .requestMatchers(HttpMethod.GET, "/api/auth/users").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_MANAGER", "MANAGER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN", "ROLE_CASHIER", "CASHIER")
-                .requestMatchers("/api/cafe/reports/**").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_MANAGER", "MANAGER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/cafe/settings").hasAnyRole("ADMIN", "OWNER", "CAFE_ADMIN", "BRANCH_ADMIN")
-                .requestMatchers("/api/cafe/purchase/**").hasAnyRole("ADMIN", "OWNER", "MANAGER", "CAFE_ADMIN", "BRANCH_ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/cafe/**").hasAnyRole("ADMIN", "OWNER", "MANAGER", "CAFE_ADMIN", "BRANCH_ADMIN")
+                .requestMatchers("/api/cafe/reports/**").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_MANAGER", "MANAGER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN", "ROLE_CASHIER", "CASHIER")
+                .requestMatchers(HttpMethod.PUT, "/api/cafe/settings").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN")
+                .requestMatchers("/api/cafe/purchase/**").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_MANAGER", "MANAGER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/cafe/**").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_MANAGER", "MANAGER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN")
 
                 // All other /api/** endpoints require authentication
                 .requestMatchers("/api/**").authenticated()

@@ -71,10 +71,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         .active(true)
                         .build();
 
+                java.util.List<SimpleGrantedAuthority> authorities = new java.util.ArrayList<>();
+                authorities.add(new SimpleGrantedAuthority(role));
+                String rawRole = role.startsWith("ROLE_") ? role.substring(5) : role;
+                if (!role.equals(rawRole)) {
+                    authorities.add(new SimpleGrantedAuthority(rawRole));
+                }
+
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                         principal,
                         null,
-                        Collections.singletonList(new SimpleGrantedAuthority(role))
+                        authorities
                 );
 
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
