@@ -402,7 +402,6 @@ export const LivePOS: React.FC = () => {
   const [tables, setTables] = useState<CafeTable[]>([]);
   const [orders, setOrders] = useState<CafeOrder[]>([]);
   const [kots, setKots] = useState<CafeKOT[]>([]);
-  const [sidePanelTab, setSidePanelTab] = useState<'cart' | 'kots'>('cart');
   const [selectedKotForPreview, setSelectedKotForPreview] = useState<CafeKOT | null>(null);
   const [isPrintingKotHardware, setIsPrintingKotHardware] = useState<boolean>(false);
   const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
@@ -759,27 +758,6 @@ export const LivePOS: React.FC = () => {
       }
     }
   }, [runningOrder?.id]);
-
-    // Active KOTs relevant to current table or running order
-  const activeTableKots = useMemo(() => {
-    if (!Array.isArray(kots)) return [];
-    if (type === 'DINE_IN' && selectedTable) {
-      return kots.filter((k) => {
-        const matchesTable =
-          k.tableId === selectedTable.id ||
-          k.tableNumber === selectedTable.tableNumber ||
-          (k.tableNumber && String(k.tableNumber).trim() === String(selectedTable.tableNumber).trim());
-        const matchesOrder = runningOrder ? k.orderId === runningOrder.id : false;
-        return matchesTable || matchesOrder;
-      });
-    }
-
-    if (runningOrder) {
-      return kots.filter((k) => k.orderId === runningOrder.id);
-    }
-
-    return kots;
-  }, [kots, selectedTable, runningOrder, type]);
 
   const totalOpenKots = useMemo(() => {
     if (!Array.isArray(kots)) return 0;
@@ -1567,341 +1545,15 @@ const handleDirectHardwarePrint = async () => {
           </div>
         )}
 
-        {/* Segmented Control Switcher: Cart vs KOT Section */}
+        {/* Current Items List */}
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            background: '#F1F5F9',
-            padding: '3px',
-            borderRadius: '9px',
-            marginBottom: '10px',
-            gap: '4px',
+            maxHeight: isInsideDrawer ? '44vh' : '320px',
+            overflowY: 'auto',
+            marginTop: isInsideDrawer ? 0 : 4,
+            paddingRight: 4,
           }}
         >
-          <button
-            type="button"
-            onClick={() => setSidePanelTab('cart')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              padding: '6px 8px',
-              borderRadius: '7px',
-              border: 'none',
-              background: sidePanelTab === 'cart' ? '#FFFFFF' : 'transparent',
-              boxShadow: sidePanelTab === 'cart' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-              color: sidePanelTab === 'cart' ? '#0F172A' : '#64748B',
-              fontWeight: sidePanelTab === 'cart' ? 750 : 600,
-              fontSize: '0.80rem',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            <ShoppingBag size={14} color={sidePanelTab === 'cart' ? '#C18553' : '#64748B'} />
-            <span>Order Cart</span>
-            {currentItems.length > 0 && (
-              <span
-                style={{
-                  background: sidePanelTab === 'cart' ? '#C18553' : '#94A3B8',
-                  color: '#FFFFFF',
-                  fontSize: '0.68rem',
-                  padding: '1px 6px',
-                  borderRadius: '999px',
-                  fontWeight: 700,
-                }}
-              >
-                {currentItems.length}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSidePanelTab('kots')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              padding: '6px 8px',
-              borderRadius: '7px',
-              border: 'none',
-              background: sidePanelTab === 'kots' ? '#FFFFFF' : 'transparent',
-              boxShadow: sidePanelTab === 'kots' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-              color: sidePanelTab === 'kots' ? '#C18553' : '#64748B',
-              fontWeight: sidePanelTab === 'kots' ? 750 : 600,
-              fontSize: '0.80rem',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            <Flame size={14} color={sidePanelTab === 'kots' ? '#C18553' : '#64748B'} />
-            <span>KOT Section</span>
-            {activeTableKots.length > 0 && (
-              <span
-                style={{
-                  background: sidePanelTab === 'kots' ? '#C18553' : '#94A3B8',
-                  color: '#FFFFFF',
-                  fontSize: '0.68rem',
-                  padding: '1px 6px',
-                  borderRadius: '999px',
-                  fontWeight: 700,
-                }}
-              >
-                {activeTableKots.length}
-              </span>
-            )}
-          </button>
-        </div>
-
-        {/* TAB 1: KOT SECTION */}
-        {sidePanelTab === 'kots' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-            {/* Table & Status Info Bar */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '8px 10px',
-                background: '#FFFBF5',
-                borderRadius: '8px',
-                border: '1px solid #F6D8BC',
-                marginBottom: '10px',
-                fontSize: '0.78rem',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <ChefHat size={14} color="#C18553" />
-                <span style={{ fontWeight: 700, color: '#451A03' }}>
-                  {type === 'DINE_IN'
-                    ? selectedTable
-                      ? `Table ${selectedTable.tableNumber} Tickets`
-                      : 'All Active KOTs'
-                    : `${type} KOTs`}
-                </span>
-              </div>
-              <span style={{ color: '#92400E', fontWeight: 650, fontSize: '0.72rem' }}>
-                {activeTableKots.length} {activeTableKots.length === 1 ? 'ticket' : 'tickets'}
-              </span>
-            </div>
-
-            {/* KOT List */}
-            <div
-              style={{
-                flex: 1,
-                maxHeight: isInsideDrawer ? '55vh' : '420px',
-                overflowY: 'auto',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '10px',
-                paddingRight: '4px',
-              }}
-            >
-              {activeTableKots.length === 0 ? (
-                <div
-                  style={{
-                    padding: '36px 16px',
-                    textAlign: 'center',
-                    background: '#F8FAFC',
-                    borderRadius: '10px',
-                    border: '1px dashed #CBD5E1',
-                    margin: '10px 0',
-                  }}
-                >
-                  <ChefHat size={32} color="#94A3B8" style={{ margin: '0 auto 8px' }} />
-                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#334155' }}>
-                    No KOTs generated yet
-                  </div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '4px', maxWidth: '240px', marginInline: 'auto', lineHeight: 1.4 }}>
-                    Select menu items and click <strong>"Send KOT"</strong> to dispatch orders to kitchen & thermal printer.
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSidePanelTab('cart')}
-                    className="btn btn-sm btn-outline"
-                    style={{ marginTop: '12px', fontSize: '0.78rem' }}
-                  >
-                    ← Back to Cart
-                  </button>
-                </div>
-              ) : (
-                activeTableKots.map((kot) => {
-                  const statusColors: Record<string, { bg: string; text: string; border: string }> = {
-                    PENDING: { bg: '#FEF3C7', text: '#92400E', border: '#FDE68A' },
-                    PREPARING: { bg: '#DBEAFE', text: '#1E40AF', border: '#BFDBFE' },
-                    READY: { bg: '#DCFCE7', text: '#166534', border: '#BBF7D0' },
-                    SERVED: { bg: '#F1F5F9', text: '#475569', border: '#E2E8F0' },
-                    CANCELLED: { bg: '#FEE2E2', text: '#991B1B', border: '#FECACA' },
-                  };
-                  const st = (kot.status || 'PENDING').toUpperCase();
-                  const badgeStyle = statusColors[st] || statusColors.PENDING;
-
-                  return (
-                    <div
-                      key={kot.id}
-                      style={{
-                        padding: '12px',
-                        borderRadius: '10px',
-                        background: '#FFFFFF',
-                        border: '1px solid #E2E8F0',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '8px',
-                      }}
-                    >
-                      {/* KOT Header */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ fontWeight: 850, fontSize: '0.90rem', color: '#0F172A' }}>
-                            {kot.kotNumber}
-                          </span>
-                          <span
-                            style={{
-                              fontSize: '0.66rem',
-                              padding: '2px 7px',
-                              borderRadius: '999px',
-                              fontWeight: 750,
-                              background: badgeStyle.bg,
-                              color: badgeStyle.text,
-                              border: `1px solid ${badgeStyle.border}`,
-                            }}
-                          >
-                            {kot.status || 'PENDING'}
-                          </span>
-                        </div>
-
-                        <span style={{ fontSize: '0.70rem', color: '#64748B' }}>
-                          {kot.createdAt ? new Date(kot.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
-                        </span>
-                      </div>
-
-                      {/* Order info badge */}
-                      <div style={{ fontSize: '0.72rem', color: '#64748B', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        <span>Order #{kot.orderNumber || kot.orderId}</span>
-                        {kot.tableNumber && <span>• Table {kot.tableNumber}</span>}
-                        {kot.orderType && <span>• {kot.orderType}</span>}
-                      </div>
-
-                      {/* Items */}
-                      <div
-                        style={{
-                          background: '#F8FAFC',
-                          borderRadius: '6px',
-                          padding: '8px 10px',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '6px',
-                          border: '1px solid #F1F5F9',
-                        }}
-                      >
-                        {kot.items?.map((it, itIdx) => (
-                          <div key={it.id || itIdx} style={{ fontSize: '0.80rem' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                              <span style={{ fontWeight: 700, color: '#1E293B' }}>
-                                {it.quantity}× {it.itemName}
-                              </span>
-                            </div>
-                            {it.variant && (
-                              <div style={{ fontSize: '0.70rem', color: '#64748B', marginTop: '1px', fontStyle: 'italic' }}>
-                                {it.variant}
-                              </div>
-                            )}
-                            {it.notes && (
-                              <div style={{ fontSize: '0.70rem', color: '#D97706', marginTop: '1px', fontWeight: 600 }}>
-                                Note: {it.notes}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-
-                      {kot.notes && (
-                        <div style={{ fontSize: '0.72rem', color: '#D97706', fontStyle: 'italic' }}>
-                          {kot.notes}
-                        </div>
-                      )}
-
-                      {/* Action buttons on KOT Ticket */}
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '4px' }}>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedKotForPreview(kot)}
-                          className="btn btn-sm btn-secondary"
-                          style={{ fontSize: '0.72rem', padding: '3px 8px', height: '28px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                          title="View thermal slip preview"
-                        >
-                          <FileText size={12} />
-                          <span>Slip</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handlePrintKotThermal(kot)}
-                          disabled={isPrintingKotHardware}
-                          className="btn btn-sm"
-                          style={{
-                            fontSize: '0.72rem',
-                            padding: '3px 10px',
-                            height: '28px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            background: '#C18553',
-                            color: '#FFFFFF',
-                            border: '1px solid #A86D3E',
-                            fontWeight: 700,
-                          }}
-                          title="Direct print to thermal printer"
-                        >
-                          <Printer size={12} />
-                          <span>{isPrintingKotHardware ? 'Printing...' : 'Print Thermal'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Quick Kitchen Navigation button */}
-            <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid #E2E8F0' }}>
-              <button
-                type="button"
-                onClick={() => navigate('/cafe/kitchen')}
-                className="btn btn-sm btn-outline"
-                style={{
-                  width: '100%',
-                  height: '34px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  fontSize: '0.78rem',
-                  fontWeight: 650,
-                  color: '#475569',
-                }}
-              >
-                <span>Open Full Kitchen Display (KDS)</span>
-                <ArrowRight size={13} />
-              </button>
-            </div>
-          </div>
-        ) : (
-          /* TAB 2: ORDER CART (Standard POS Cart Flow) */
-          <>
-            {/* Current Items List */}
-            <div
-              style={{
-                maxHeight: isInsideDrawer ? '44vh' : '320px',
-                overflowY: 'auto',
-                marginTop: isInsideDrawer ? 0 : 4,
-                paddingRight: 4,
-              }}
-            >
               {/* Running Order Items */}
               {runningOrder?.items.map((i, idx) => (
                 <div
@@ -2222,7 +1874,7 @@ const handleDirectHardwarePrint = async () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSidePanelTab('kots')}
+                    onClick={() => navigate('/cafe/kitchen')}
                     className="btn btn-sm"
                     style={{
                       fontSize: 11,
@@ -2232,14 +1884,13 @@ const handleDirectHardwarePrint = async () => {
                       border: '1px solid #BBF7D0',
                       fontWeight: 700,
                     }}
+                    title="Open Kitchen Display System"
                   >
-                    View KOTs
+                    Kitchen KDS
                   </button>
                 </div>
               </div>
             )}
-          </>
-        )}
       </div>
     );
   };
