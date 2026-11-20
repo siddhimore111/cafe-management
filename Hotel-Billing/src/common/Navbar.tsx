@@ -819,24 +819,6 @@ export const Navbar: React.FC = () => {
         {/* Global Interface Language Selector */}
         <CafeLanguageSelector variant="compact" />
 
-        {/* Current Date Display */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            background: '#FFFFFF',
-            border: '1px solid #E2E8F0',
-            padding: '6px 10px',
-            borderRadius: '8px',
-            fontSize: '0.78rem',
-            fontWeight: 600,
-            color: '#475569',
-          }}
-        >
-          <span>{new Date().toLocaleDateString(language === 'Hindi' ? 'hi-IN' : language === 'Marathi' ? 'mr-IN' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
-        </div>
-
         {/* Notifications Icon with count & panel */}
         <div ref={notificationRef} style={{ position: 'relative' }}>
           <div
