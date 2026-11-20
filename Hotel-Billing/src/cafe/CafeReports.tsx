@@ -278,8 +278,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
 
   // Primary Navigation Tabs
   const [activeTab, setActiveTab] = useState<MainTab>('Overview');
-  const [showNavDropdown, setShowNavDropdown] = useState<boolean>(false);
-  const navDropdownRef = useRef<HTMLDivElement>(null);
 
   // Export Dropdown State (Aligned with Payments Hub UX)
   const [showExportMenu, setShowExportMenu] = useState<boolean>(false);
@@ -289,9 +287,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (navDropdownRef.current && !navDropdownRef.current.contains(target)) {
-        setShowNavDropdown(false);
-      }
       if (exportDropdownRef.current && !exportDropdownRef.current.contains(target)) {
         setShowExportMenu(false);
       }
@@ -350,19 +345,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
       ],
     },
   ], [dict]);
-
-  const activeTabMeta = useMemo(() => {
-    for (const group of reportTabs) {
-      const found = group.items.find((item) => item.id === activeTab);
-      if (found) return found;
-    }
-    return {
-      id: activeTab,
-      label: activeTab,
-      icon: <BarChart3 size={15} />,
-      desc: 'Analytics & Insights',
-    };
-  }, [reportTabs, activeTab]);
 
   // Date Filter State
   const [dateFilter, setDateFilter] = useState<DateFilter>(initialDateFilter || 'Today');
@@ -1490,10 +1472,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => {
-                  setActiveTab(tab.id);
-                  setShowNavDropdown(false);
-                }}
+                onClick={() => setActiveTab(tab.id)}
                 className={`reports-tab-btn ${active ? 'active' : ''}`}
                 title={tab.desc}
               >
@@ -1503,108 +1482,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
               </button>
             );
           })}
-        </div>
-      </div>
-
-      {/* 2. Active Section Banner & Quick Actions */}
-      <div className="reports-nav-bar no-print">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div className="reports-section-icon-tile">
-            {activeTabMeta.icon}
-          </div>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: '1.02rem', color: 'var(--apple-text-primary, #332218)' }}>
-              {activeTabMeta.label}
-            </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--apple-text-secondary, #7B6252)' }}>
-              {activeTabMeta.desc}
-            </div>
-          </div>
-        </div>
-
-        {/* Section Right Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {activeTab === 'Expenses' && !isReadOnly && (
-            <button
-              type="button"
-              onClick={handleOpenAddExpense}
-              className="reports-expense-btn-add"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                background: 'var(--primary, #C18553)',
-                color: '#FFFFFF',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '8px 16px',
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                boxShadow: '0 2px 6px rgba(193, 133, 83, 0.25)',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <Plus size={15} />
-              <span>Record Expense</span>
-            </button>
-          )}
-
-          {/* Quick Dropdown switcher for alternate access */}
-          <div style={{ position: 'relative', zIndex: 60 }} ref={navDropdownRef}>
-            <button
-              type="button"
-              onClick={() => setShowNavDropdown((prev) => !prev)}
-              className="reports-dropdown-trigger-btn"
-              title="All Report Views"
-            >
-              <Menu size={15} color="#7B6252" />
-              <span>{activeTabMeta.label}</span>
-              <ChevronDown
-                size={14}
-                style={{
-                  transform: showNavDropdown ? 'rotate(180deg)' : 'none',
-                  transition: 'transform 0.15s ease',
-                  color: '#7B6252',
-                }}
-              />
-            </button>
-
-            {/* Popup Dropdown Menu */}
-            {showNavDropdown && (
-              <div className="reports-nav-popup-menu">
-                {reportTabs.map((group, gIdx) => (
-                  <div key={group.groupName} className="reports-nav-popup-group">
-                    <div className="reports-nav-popup-group-title">{group.groupName}</div>
-                    {group.items.map((tab) => {
-                      const active = activeTab === tab.id;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => {
-                            setActiveTab(tab.id);
-                            setShowNavDropdown(false);
-                          }}
-                          className={`reports-nav-popup-item ${active ? 'active' : ''}`}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-                            <span className="reports-nav-popup-icon">{tab.icon}</span>
-                            <span style={{ fontWeight: active ? 700 : 500 }}>{tab.label}</span>
-                          </div>
-                          {tab.badge && <span className="reports-nav-pill-badge">{tab.badge}</span>}
-                          {active && <Check size={14} color="#C18553" strokeWidth={2.5} />}
-                        </button>
-                      );
-                    })}
-                    {gIdx < reportTabs.length - 1 && (
-                      <div style={{ height: '1px', background: '#F5ECE3', margin: '4px 6px' }} />
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
       </div>
 
