@@ -32,12 +32,13 @@ public class CafeKOTController {
             @RequestParam(required = false) String station,
             @RequestParam(required = false) String status) {
         Long bId = SecurityUtils.validateAndGetBusinessId(businessId);
+        Long effBranchId = SecurityUtils.resolveEffectiveBranchId(branchId);
         List<CafeKOT> kots = kotService.getAllKOTs(bId, station, status);
-        if (branchId != null) {
+        if (effBranchId != null) {
             kots = kots.stream()
                     .filter(k -> {
                         Long br = k.getBranchId() != null ? k.getBranchId() : 1L;
-                        return branchId.equals(br);
+                        return effBranchId.equals(br);
                     })
                     .collect(Collectors.toList());
         }

@@ -13,6 +13,7 @@ public class RequestBillRequestDto {
     private Long orderId;
     private Long tableId;
     private String tableNumber;
+    private Long branchId;
     private java.math.BigDecimal discountAmount;
     private String discountReason;
 }

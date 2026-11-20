@@ -160,15 +160,19 @@ public class CafeBillServiceImpl implements CafeBillService {
 
         if (order == null && (request.getTableId() != null || request.getTableNumber() != null)) {
             Long authBizId = SecurityUtils.validateAndGetBusinessId(null);
+            Long effBranch = SecurityUtils.resolveEffectiveBranchId(request.getBranchId());
             List<CafeOrder> orders = orderRepository.findByBusinessId(authBizId);
             order = orders.stream()
                     .filter(o -> {
                         boolean match = (request.getTableId() != null && request.getTableId().equals(o.getTableId()))
                                 || (request.getTableNumber() != null && request.getTableNumber().equalsIgnoreCase(o.getTableNumber()));
+                        boolean matchBranch = (effBranch == null)
+                                || (o.getBranchId() != null && o.getBranchId().equals(effBranch))
+                                || (effBranch.equals(1L) && o.getBranchId() == null);
                         boolean active = o.getStatus() != OrderStatus.COMPLETED
                                 && o.getStatus() != OrderStatus.CANCELLED
                                 && o.getStatus() != OrderStatus.PAID;
-                        return match && active;
+                        return match && matchBranch && active;
                     })
                     .findFirst()
                     .orElse(null);

@@ -1127,11 +1127,11 @@ export const cafeService = {
     return cafeService.getOrderById(orderId);
   },
 
-  getOrderByTableId: async (tableIdOrNumber: number | string): Promise<CafeOrder | undefined> => {
-    const tableId = typeof tableIdOrNumber === 'number' ? tableIdOrNumber : state.tables.find(t => t.tableNumber.toUpperCase() === String(tableIdOrNumber).toUpperCase())?.id;
+  getOrderByTableId: async (tableIdOrNumber: number | string, branchId?: number): Promise<CafeOrder | undefined> => {
+    const tableId = typeof tableIdOrNumber === 'number' ? tableIdOrNumber : state.tables.find(t => t.tableNumber.toUpperCase() === String(tableIdOrNumber).toUpperCase() && (branchId == null || ((t as any).branchId != null ? Number((t as any).branchId) : 1) === Number(branchId)))?.id;
     if (tableId) {
       try {
-        const res = await api.get('/cafe/orders/by-table', { params: { tableId } });
+        const res = await api.get('/cafe/orders/by-table', { params: { tableId, branchId } });
         const data = unwrapData<CafeOrder>(res);
         if (data) {
           return data;
@@ -1139,13 +1139,15 @@ export const cafeService = {
       } catch {}
     }
     const table = state.tables.find(
-      (t) => t.id === Number(tableIdOrNumber) || t.tableNumber.toUpperCase() === String(tableIdOrNumber).toUpperCase()
+      (t) => (t.id === Number(tableIdOrNumber) || t.tableNumber.toUpperCase() === String(tableIdOrNumber).toUpperCase()) &&
+             (branchId == null || ((t as any).branchId != null ? Number((t as any).branchId) : 1) === Number(branchId))
     );
     if (!table) return undefined;
 
     // Search for active order for this table
     return state.orders.find(
       (o) =>
+        (branchId == null || ((o as any).branchId != null ? Number((o as any).branchId) : 1) === Number(branchId)) &&
         (o.tableId === table.id || (o.tableNumber && o.tableNumber.toUpperCase() === table.tableNumber.toUpperCase())) &&
         ['OPEN', 'PREPARING', 'READY', 'SERVED', 'BILL_REQUESTED'].includes(o.status.toUpperCase())
     );
@@ -1405,9 +1407,11 @@ export const cafeService = {
 
       const fin = calculateFinancials(orderItems);
 
+      const effBranch = params.branchId || 1;
       currentOrder = {
         id: orderId,
         businessId: 1,
+        branchId: effBranch,
         tableId: effectiveTableId,
         tableNumber: effectiveTableNumber,
         orderNumber,
@@ -1436,6 +1440,7 @@ export const cafeService = {
     // Create KOT record
     const newKOT: CafeKOT = {
       id: kotId,
+      branchId: params.branchId || (currentOrder as any).branchId || 1,
       kotNumber,
       orderId: currentOrder.id,
       orderNumber: currentOrder.orderNumber,
@@ -1465,6 +1470,7 @@ export const cafeService = {
     if (billIndex >= 0) {
       currentBill = {
         ...state.bills[billIndex],
+        branchId: state.bills[billIndex].branchId || params.branchId || (currentOrder as any).branchId || 1,
         orderType,
         tableId: effectiveTableId,
         tableNumber: effectiveTableNumber,
@@ -1489,6 +1495,7 @@ export const cafeService = {
 
       currentBill = {
         id: billId,
+        branchId: params.branchId || (currentOrder as any).branchId || 1,
         billNumber: billId,
         orderId: currentOrder.id,
         orderNumber: currentOrder.orderNumber,
@@ -1639,7 +1646,7 @@ export const cafeService = {
   },
 
   // 5. BILLING & INVOICES
-  requestBill: async (orderIdOrTableId: number | string): Promise<CafeBill> => {
+  requestBill: async (orderIdOrTableId: number | string, branchId?: number): Promise<CafeBill> => {
     try {
       let resolvedOrderId: number | undefined;
       let resolvedTableId: number | undefined;
@@ -1649,11 +1656,11 @@ export const cafeService = {
       const isNumeric = !isNaN(parsedNum) && parsedNum > 0;
 
       if (isNumeric) {
-        const matchedOrder = state.orders.find((o) => o.id === parsedNum);
+        const matchedOrder = state.orders.find((o) => o.id === parsedNum && (branchId == null || ((o as any).branchId != null ? Number((o as any).branchId) : 1) === Number(branchId)));
         if (matchedOrder) {
           resolvedOrderId = matchedOrder.id;
         } else {
-          const matchedTable = state.tables.find((t) => t.id === parsedNum);
+          const matchedTable = state.tables.find((t) => t.id === parsedNum && (branchId == null || ((t as any).branchId != null ? Number((t as any).branchId) : 1) === Number(branchId)));
           if (matchedTable) {
             resolvedTableId = matchedTable.id;
             resolvedTableNumber = matchedTable.tableNumber;
@@ -1664,7 +1671,9 @@ export const cafeService = {
         }
       } else {
         const strVal = String(orderIdOrTableId).trim();
-        const matchedTable = state.tables.find((t) => t.tableNumber.toUpperCase() === strVal.toUpperCase());
+        const matchedTable = state.tables.find(
+          (t) => t.tableNumber.toUpperCase() === strVal.toUpperCase() && (branchId == null || ((t as any).branchId != null ? Number((t as any).branchId) : 1) === Number(branchId))
+        );
         if (matchedTable) {
           resolvedTableId = matchedTable.id;
           resolvedTableNumber = matchedTable.tableNumber;
@@ -1678,9 +1687,11 @@ export const cafeService = {
         orderId: resolvedOrderId,
         tableId: resolvedTableId,
         tableNumber: resolvedTableNumber,
+        branchId: branchId != null ? branchId : undefined,
       });
       const bill = unwrapData<CafeBill>(res);
       if (bill) {
+        if (branchId != null) bill.branchId = branchId;
         const bIdx = state.bills.findIndex((b) => b.id === bill.id);
         if (bIdx >= 0) state.bills[bIdx] = bill;
         else state.bills.unshift(bill);
@@ -1696,9 +1707,10 @@ export const cafeService = {
     await delay(40);
 
     let order: CafeOrder | undefined = state.orders.find(
-      (o) => o.id === Number(orderIdOrTableId) || o.orderNumber === orderIdOrTableId
+      (o) => (o.id === Number(orderIdOrTableId) || o.orderNumber === orderIdOrTableId) &&
+             (branchId == null || ((o as any).branchId != null ? Number((o as any).branchId) : 1) === Number(branchId))
     );
-    if (!order) order = await cafeService.getOrderByTableId(orderIdOrTableId);
+    if (!order) order = await cafeService.getOrderByTableId(orderIdOrTableId, branchId);
     if (!order) throw new Error(`Active order not found for ${orderIdOrTableId}`);
     if (order.status === 'COMPLETED' || order.status === 'CANCELLED') {
       throw new Error('This order is already completed or cancelled');
@@ -1726,9 +1738,11 @@ export const cafeService = {
 
     let billIndex = state.bills.findIndex((b) => b.orderId === order!.id && b.status === 'BILL_REQUESTED');
     let bill: CafeBill;
+    const effBillBranch = branchId || (order as any).branchId || 1;
     if (billIndex >= 0) {
       bill = {
         ...state.bills[billIndex],
+        branchId: state.bills[billIndex].branchId || effBillBranch,
         items: order.items.map((item) => ({ ...item })),
         subtotal,
         gstRate,
@@ -1750,6 +1764,7 @@ export const cafeService = {
       const billId = `${invPrefix}-${invNumber}`;
       bill = {
         id: billId,
+        branchId: effBillBranch,
         billNumber: billId,
         orderId: order.id,
         orderNumber: order.orderNumber,
@@ -1817,13 +1832,21 @@ export const cafeService = {
         });
         const data = unwrapData<CafeBill[]>(res);
         if (Array.isArray(data)) {
-          state.bills = data;
+          if (branchId != null) {
+            const otherBranchBills = (state.bills || []).filter((b) => {
+              const bId = (b as any).branchId != null ? Number((b as any).branchId) : 1;
+              return bId !== Number(branchId);
+            });
+            state.bills = [...data, ...otherBranchBills];
+          } else {
+            state.bills = data;
+          }
           persistState(false);
           let filtered = data;
           if (branchId != null) {
             filtered = filtered.filter((b) => {
               const bId = (b as any).branchId != null ? Number((b as any).branchId) : 1;
-              return bId === Number(branchId) || (Number(branchId) === 1 && (b as any).branchId == null);
+              return bId === Number(branchId);
             });
           }
           if (status && status !== 'ALL') {
@@ -1888,13 +1911,21 @@ export const cafeService = {
         });
         const data = unwrapData<CafePayment[]>(res);
         if (Array.isArray(data)) {
-          state.payments = data;
+          if (branchId != null) {
+            const otherBranchPayments = (state.payments || []).filter((p) => {
+              const pId = (p as any).branchId != null ? Number((p as any).branchId) : 1;
+              return pId !== Number(branchId);
+            });
+            state.payments = [...data, ...otherBranchPayments];
+          } else {
+            state.payments = data;
+          }
           persistState(false);
           let filtered = data;
           if (branchId != null) {
             filtered = filtered.filter((p) => {
               const bId = (p as any).branchId != null ? Number((p as any).branchId) : 1;
-              return bId === Number(branchId) || (Number(branchId) === 1 && (p as any).branchId == null);
+              return bId === Number(branchId);
             });
           }
           if (status && status !== 'ALL') {
@@ -1998,6 +2029,7 @@ export const cafeService = {
    */
   processPayment: async (params: {
     billId: string;
+    branchId?: number;
     amount: number;
     tenderedAmount?: number;
     paymentMethod: 'CASH' | 'UPI' | 'CARD' | 'WALLET' | 'NET_BANKING' | 'DUE' | 'CHEQUE' | 'ONLINE' | 'OTHER' | string;
@@ -2024,6 +2056,7 @@ export const cafeService = {
 
     const payload = {
       ...params,
+      branchId: params.branchId != null ? params.branchId : undefined,
       autoFreeTable: params.autoFreeTable ?? true,
       paymentMethod: normalizedMethod,
       idempotencyKey: `PAY-IDEM-${params.billId}-${Date.now()}`,
@@ -2115,8 +2148,9 @@ export const cafeService = {
     const tendered = params.paymentMethod === 'CASH' && params.tenderedAmount !== undefined ? Number(params.tenderedAmount) : undefined;
     const change = tendered !== undefined ? Math.max(0, tendered - amount) : undefined;
 
+    const effPayBranch = params.branchId || bill.branchId || order.branchId || 1;
     const newPayment: CafePayment = {
-      id: payId, paymentId: payId, billId: bill.id, billNumber: bill.billNumber,
+      id: payId, paymentId: payId, branchId: effPayBranch, billId: bill.id, billNumber: bill.billNumber,
       orderId: order.id, orderNumber: order.orderNumber, tableId: order.tableId, tableNumber: order.tableNumber,
       customerName: params.customerName || bill.customerName || order.customerName, amount,
       paymentMethod: params.paymentMethod as CafePayment['paymentMethod'], transactionRef: txRef, status: 'SUCCESS',
@@ -2125,7 +2159,7 @@ export const cafeService = {
     };
     state.payments.unshift(newPayment);
 
-    const paidBill: CafeBill = { ...bill, status: 'PAID', paidAt: now, paymentId: payId, paymentMethod: params.paymentMethod };
+    const paidBill: CafeBill = { ...bill, branchId: effPayBranch, status: 'PAID', paidAt: now, paymentId: payId, paymentMethod: params.paymentMethod };
     state.bills[billIndex] = paidBill;
 
     const completedOrder: CafeOrder = { ...order, status: 'COMPLETED', updatedAt: now, billId: bill.id };

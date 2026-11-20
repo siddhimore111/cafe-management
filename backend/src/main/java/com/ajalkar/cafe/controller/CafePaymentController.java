@@ -25,7 +25,8 @@ public class CafePaymentController {
             @RequestParam(required = false) Long businessId,
             @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) String status) {
-        return ResponseEntity.ok(paymentService.getAllPayments(businessId, branchId, status));
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(branchId);
+        return ResponseEntity.ok(paymentService.getAllPayments(businessId, effBranchId, status));
     }
 
     @GetMapping("/{id}")

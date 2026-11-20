@@ -1015,9 +1015,9 @@ export const orderService = {
       return { id: orderId, status } as any;
     }
   },
-  getOrderByTable: async (tableId?: number, tableNumber?: string): Promise<CafeOrder | null> => {
+  getOrderByTable: async (tableId?: number, tableNumber?: string, branchId?: number): Promise<CafeOrder | null> => {
     try {
-      const res = await apiClient.get('/cafe/orders/by-table', { params: { tableId, tableNumber }, timeout: 3500 });
+      const res = await apiClient.get('/cafe/orders/by-table', { params: { tableId, tableNumber, branchId }, timeout: 3500 });
       if (res.data) return res.data;
     } catch {
       // fallback
@@ -1025,8 +1025,9 @@ export const orderService = {
     const allCached = Object.values(_cachedOrders).flat();
     const matched = allCached.find(
       (o) =>
-        (tableId && o.tableId === tableId) ||
-        (tableNumber && o.tableNumber && o.tableNumber.toUpperCase() === tableNumber.toUpperCase())
+        (branchId == null || ((o as any).branchId != null ? Number((o as any).branchId) : 1) === Number(branchId)) &&
+        ((tableId && o.tableId === tableId) ||
+          (tableNumber && o.tableNumber && o.tableNumber.toUpperCase() === tableNumber.toUpperCase()))
     );
     return matched || null;
   },

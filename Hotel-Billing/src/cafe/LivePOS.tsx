@@ -1191,7 +1191,7 @@ export const LivePOS: React.FC = () => {
     }
     setBusy(true);
     try {
-      let bill: CafeBill = await cafeService.requestBill(targetOrder.id);
+      let bill: CafeBill = await cafeService.requestBill(targetOrder.id, effectiveBranchId);
       // Ensure bill items are populated from targetOrder if empty
       if (!bill.items || !bill.items.length) {
         bill = {
@@ -1246,6 +1246,7 @@ export const LivePOS: React.FC = () => {
       setIsSettling(true);
       const res = await cafeService.processPayment({
         billId: settleBill.id,
+        branchId: effectiveBranchId,
         amount: computedSettleBill.grandTotal,
         tenderedAmount:
           selectedPaymentMethod === 'CASH'

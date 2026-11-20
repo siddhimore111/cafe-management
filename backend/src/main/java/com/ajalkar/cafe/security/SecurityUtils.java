@@ -52,4 +52,39 @@ public final class SecurityUtils {
         }
         return clientSuppliedBusinessId != null ? clientSuppliedBusinessId : 1L;
     }
+
+    /**
+     * Checks if current user is an Admin, Owner, or Cafe Admin with centralized multi-branch oversight.
+     */
+    public static boolean isCurrentUserAdminOrOwner() {
+        CafeUserPrincipal principal = getCurrentUser();
+        if (principal == null) return false;
+        String username = principal.getUsername() != null ? principal.getUsername().toLowerCase() : "";
+        if ("admin".equals(username) || "owner".equals(username)) return true;
+        String role = principal.getRole() != null ? principal.getRole().toUpperCase() : "";
+        return role.contains("ADMIN") || role.contains("OWNER") || role.contains("SUPER");
+    }
+
+    /**
+     * Resolves the authenticated user's assigned branchId, if any.
+     */
+    public static Long getCurrentUserBranchId() {
+        CafeUserPrincipal principal = getCurrentUser();
+        return principal != null ? principal.getBranchId() : null;
+    }
+
+    /**
+     * Resolves effective branch ID:
+     * - If user is a branch staff/admin (tied to a branch and not super admin/owner), strictly force their assigned branchId.
+     * - If user is Admin/Owner, honor clientSuppliedBranchId (or null if all branches).
+     */
+    public static Long resolveEffectiveBranchId(Long clientSuppliedBranchId) {
+        CafeUserPrincipal principal = getCurrentUser();
+        if (principal != null && !isCurrentUserAdminOrOwner()) {
+            if (principal.getBranchId() != null) {
+                return principal.getBranchId();
+            }
+        }
+        return clientSuppliedBranchId;
+    }
 }

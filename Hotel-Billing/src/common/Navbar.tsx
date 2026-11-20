@@ -142,10 +142,10 @@ export const Navbar: React.FC = () => {
     if (activeIndustryCode === 'CAFE') {
       try {
         const [t, m, o, b] = await Promise.all([
-          cafeService.getTables(1),
-          cafeService.getMenuItems(1),
-          cafeService.getOrders(1),
-          cafeService.getBills(),
+          cafeService.getTables(1, undefined, effBranchId ? Number(effBranchId) : undefined),
+          cafeService.getMenuItems(1, undefined, effBranchId ? Number(effBranchId) : undefined),
+          cafeService.getOrders(1, undefined, effBranchId ? Number(effBranchId) : undefined),
+          cafeService.getBills(undefined, effBranchId ? Number(effBranchId) : undefined),
         ]);
         setTables(t);
         setMenuItems(m);

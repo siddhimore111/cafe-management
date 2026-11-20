@@ -136,6 +136,7 @@ export interface CafeKOTItem {
 export interface CafeKOT {
   id: string;
   businessId: number;
+  branchId?: number | null;
   orderId?: number | null;
   orderNumber?: string | null;
   kotNumber?: string | null;
@@ -156,6 +157,7 @@ export interface CafeKOT {
 export interface CafeBill {
   id: string;
   businessId: number;
+  branchId?: number | null;
   billNumber: string;
   orderId: number;
   orderNumber: string;
@@ -194,6 +196,7 @@ export interface CafeBill {
 export interface CafePayment {
   id: string;
   businessId: number;
+  branchId?: number | null;
   orderId?: number | null;
   orderNumber?: string | null;
   billId?: string | null;

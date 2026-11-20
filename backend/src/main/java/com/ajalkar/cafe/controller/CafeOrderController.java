@@ -29,7 +29,8 @@ public class CafeOrderController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long tableId) {
         Long bId = SecurityUtils.validateAndGetBusinessId(businessId);
-        return ResponseEntity.ok(orderService.getAllOrders(bId, branchId, status, tableId)
+        Long effBranchId = SecurityUtils.resolveEffectiveBranchId(branchId);
+        return ResponseEntity.ok(orderService.getAllOrders(bId, effBranchId, status, tableId)
                 .stream().map(CafeMapper::mapToOrderDto).collect(Collectors.toList()));
     }
 
@@ -47,8 +48,10 @@ public class CafeOrderController {
     @GetMapping("/by-table")
     public ResponseEntity<CafeOrderResponseDto> getOrderByTable(
             @RequestParam(required = false) Long tableId,
-            @RequestParam(required = false) String tableNumber) {
-        CafeOrder order = orderService.getOrderByTableId(tableId, tableNumber);
+            @RequestParam(required = false) String tableNumber,
+            @RequestParam(required = false) Long branchId) {
+        Long effBranchId = SecurityUtils.resolveEffectiveBranchId(branchId);
+        CafeOrder order = orderService.getOrderByTableId(tableId, tableNumber, effBranchId);
         return order != null ? ResponseEntity.ok(CafeMapper.mapToOrderDto(order)) : ResponseEntity.noContent().build();
     }
 

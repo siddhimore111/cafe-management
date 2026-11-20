@@ -67,7 +67,8 @@ public class CafeBillController {
             @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) String status) {
         Long bId = SecurityUtils.validateAndGetBusinessId(businessId);
-        List<CafeBill> bills = billService.getAllBills(bId, branchId, status);
+        Long effBranchId = SecurityUtils.resolveEffectiveBranchId(branchId);
+        List<CafeBill> bills = billService.getAllBills(bId, effBranchId, status);
         if (bills == null || bills.isEmpty()) {
             return ResponseEntity.ok(Collections.emptyList());
         }

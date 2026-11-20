@@ -198,6 +198,7 @@ export const PaymentsScreen: React.FC = () => {
               syntheticBills.push({
                 id: matchingOrder.billId || `pending_order_${matchingOrder.id}`,
                 businessId,
+                branchId: (matchingOrder as any).branchId != null ? Number((matchingOrder as any).branchId) : effectiveBranchId,
                 billNumber: resolvedBillNumber,
                 orderId: matchingOrder.id,
                 orderNumber: matchingOrder.orderNumber || `ORD-${matchingOrder.id}`,
@@ -280,6 +281,7 @@ export const PaymentsScreen: React.FC = () => {
             syntheticBills.push({
               id: ord.billId || `pending_order_${ord.id}`,
               businessId,
+              branchId: (ord as any).branchId != null ? Number((ord as any).branchId) : effectiveBranchId,
               billNumber: resolvedBillNumber,
               orderId: ord.id,
               orderNumber: ord.orderNumber || `ORD-${ord.id}`,
@@ -450,13 +452,15 @@ export const PaymentsScreen: React.FC = () => {
 
   const dateFilteredBills = useMemo(() => {
     return bills.filter((b) => {
+      const bBranch = (b as any).branchId != null ? Number((b as any).branchId) : 1;
+      if (bBranch !== effectiveBranchId) return false;
       const isPending = b.status !== 'PAID';
       if (isPending && (dateFilter === 'Today' || filterStatus === 'PENDING')) {
         return true;
       }
       return isDateInRange(b.createdAt, isPending);
     });
-  }, [bills, dateFilter, filterStatus, isDateInRange]);
+  }, [bills, dateFilter, filterStatus, isDateInRange, effectiveBranchId]);
 
   // KPI Calculations based on active date range
   const metrics = useMemo(() => {
@@ -468,7 +472,10 @@ export const PaymentsScreen: React.FC = () => {
     const upiTotal = paidBills
       .filter((b) => b.paymentMethod?.toUpperCase().includes('UPI') || b.paymentMethod?.toUpperCase().includes('QR'))
       .reduce((acc, b) => acc + (b.grandTotal || 0), 0);
-    const allPendingBills = bills.filter((b) => b.status !== 'PAID' && (b.grandTotal || 0) > 0);
+    const allPendingBills = bills.filter((b) => {
+      const bBranch = (b as any).branchId != null ? Number((b as any).branchId) : 1;
+      return bBranch === effectiveBranchId && b.status !== 'PAID' && (b.grandTotal || 0) > 0;
+    });
     const pendingCount = (dateFilter === 'Today' || filterStatus === 'PENDING')
       ? allPendingBills.length
       : dateFilteredBills.filter((b) => b.status !== 'PAID' && (b.grandTotal || 0) > 0).length;

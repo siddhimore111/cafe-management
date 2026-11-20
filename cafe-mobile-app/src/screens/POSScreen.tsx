@@ -655,7 +655,7 @@ export const POSScreen: React.FC = () => {
       }
       if (!billToSettle && selectedTable.currentOrderNumber) {
         try {
-          const allBills = await billService.getBills(businessId);
+          const allBills = await billService.getBills(businessId, undefined, effectiveBranchId);
           billToSettle = allBills.find((b) => b.orderNumber === selectedTable.currentOrderNumber) || null;
         } catch (e) {}
       }
@@ -663,7 +663,7 @@ export const POSScreen: React.FC = () => {
       // If still no bill, try retrieving order directly for this table
       if (!billToSettle) {
         try {
-          const ord = await orderService.getOrderByTable(selectedTable.id, selectedTable.tableNumber);
+          const ord = await orderService.getOrderByTable(selectedTable.id, selectedTable.tableNumber, effectiveBranchId);
           if (ord && ord.id) {
             try {
               billToSettle = await billService.generateBill(ord.id);

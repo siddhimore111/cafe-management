@@ -5,4 +5,5 @@ import lombok.Data;
 @Data
 public class GenerateBillRequestDto {
     private Long orderId;
+    private Long branchId;
 }

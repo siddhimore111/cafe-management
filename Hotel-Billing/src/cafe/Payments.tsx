@@ -151,8 +151,14 @@ export const Payments: React.FC = () => {
         cafeService.getBills(undefined, effectiveBranchId),
         cafeService.getSettings(),
       ]);
-      setPayments(Array.isArray(payList) ? payList : []);
-      setBills(Array.isArray(billList) ? billList : []);
+      const branchPays = Array.isArray(payList)
+        ? payList.filter((p) => ((p as any).branchId != null ? Number((p as any).branchId) : 1) === effectiveBranchId)
+        : [];
+      const branchBills = Array.isArray(billList)
+        ? billList.filter((b) => ((b as any).branchId != null ? Number((b as any).branchId) : 1) === effectiveBranchId)
+        : [];
+      setPayments(branchPays);
+      setBills(branchBills);
       setSettings(sett);
       setBackendConnected(true);
       setBackendError(null);
@@ -217,11 +223,13 @@ export const Payments: React.FC = () => {
 
     window.addEventListener('cafe_data_updated', handleUpdate);
     window.addEventListener('cafe_settings_updated', handleUpdate);
+    window.addEventListener('cafe_branch_changed', handleUpdate);
     return () => {
       window.removeEventListener('cafe_data_updated', handleUpdate);
       window.removeEventListener('cafe_settings_updated', handleUpdate);
+      window.removeEventListener('cafe_branch_changed', handleUpdate);
     };
-  }, []);
+  }, [effectiveBranchId]);
 
   // Real-time synchronization when bills or payments are modified
   useRealTimeSync(
@@ -379,6 +387,7 @@ export const Payments: React.FC = () => {
       setIsProcessing(true);
       const res = await cafeService.processPayment({
         billId: selectedBillToPay.id,
+        branchId: effectiveBranchId,
         amount: computedModalBill.grandTotal,
         paymentMethod: selectedMethod,
         transactionRef: transactionRef.trim() || undefined,
@@ -758,10 +767,13 @@ export const Payments: React.FC = () => {
     }
   }, [dateFilter]);
 
-  // Payments filtered by Date Filter
+  // Payments filtered by Date Filter & Branch Isolation
   const dateFilteredPayments = useMemo(() => {
-    return payments.filter((p) => isDateInFilter(p.createdAt));
-  }, [payments, dateFilter]);
+    return payments.filter((p) => {
+      const pBranch = (p as any).branchId != null ? Number((p as any).branchId) : 1;
+      return pBranch === effectiveBranchId && isDateInFilter(p.createdAt);
+    });
+  }, [payments, dateFilter, effectiveBranchId]);
 
   // KPIs
   const todaySuccessfulPayments = useMemo(() => {
@@ -774,12 +786,14 @@ export const Payments: React.FC = () => {
 
   const pendingBills = useMemo(() => {
     return bills.filter((b) => {
+      const bBranch = (b as any).branchId != null ? Number((b as any).branchId) : 1;
+      if (bBranch !== effectiveBranchId) return false;
       const isPending = b.status === 'BILL_REQUESTED' || (b.status as string) === 'PENDING';
       if (!isPending || (b.grandTotal || 0) <= 0) return false;
       if (dateFilter === 'TODAY' || dateFilter === 'ALL') return true;
       return isDateInFilter(b.createdAt);
     });
-  }, [bills, dateFilter]);
+  }, [bills, dateFilter, effectiveBranchId]);
 
   const pendingAmount = useMemo(() => {
     return pendingBills.reduce((sum, b) => sum + b.grandTotal, 0);
