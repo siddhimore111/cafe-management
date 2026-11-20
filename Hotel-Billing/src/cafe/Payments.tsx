@@ -251,7 +251,7 @@ export const Payments: React.FC = () => {
           if (t.includes('CARD') || t.includes('POS')) return { id: 'CARD', label: tag, icon: <CreditCard size={17} /> };
           return null;
         })
-        .filter((item): item is { id: string; label: string; icon: React.ReactNode } => item !== null);
+        .filter((item): item is NonNullable<typeof item> => item !== null);
 
       if (filtered.length > 0) {
         return filtered;

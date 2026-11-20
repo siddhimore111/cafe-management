@@ -1214,7 +1214,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
   };
 
   return (
-    <div style={styles.pageContainer}>
+    <div className="cafe-dashboard-container reports-screen-dashboard" style={styles.pageContainer}>
       <style>{`
         @media print {
           /* Hide app chrome, background and modal navigation */
@@ -1292,20 +1292,43 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
         `}</style>
       )}
 
-      <div className="reports-screen-dashboard">
-        {/* Top Header Box */}
-        {!hideHeaderNavigation && (
-          <div className="no-print" style={{ marginBottom: '16px' }}>
-            <CafePageHeader
-              title={dict.reports.title}
-              badge={
-                <span style={styles.liveIndicator} className="reports-live-indicator">
-                  <span style={styles.liveDot} className="reports-live-dot" />
-                  {dict.common.realTime}
-                </span>
-              }
-              subtitle={dict.reports.subtitle}
-              actions={
+      {/* Top Header Box */}
+      {!hideHeaderNavigation && (
+        <div className="no-print">
+          <CafePageHeader
+            eyebrow="CAFE & BISTRO MANAGEMENT • REPORTS & ANALYTICS"
+            title={dict.reports.title}
+            badge={
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  padding: '3px 9px',
+                  borderRadius: '20px',
+                  background: '#EDF3EC',
+                  color: '#059669',
+                  border: '1px solid #D3E5D2',
+                  letterSpacing: '0.02em',
+                }}
+                className="reports-live-indicator"
+              >
+                <span
+                  style={{
+                    width: '6px',
+                    height: '6px',
+                    borderRadius: '50%',
+                    backgroundColor: '#059669',
+                  }}
+                  className="reports-live-dot"
+                />
+                {dict.common.realTime || 'Real-time'}
+              </span>
+            }
+            subtitle={dict.reports.subtitle}
+            actions={
                 <div style={styles.headerActions}>
                   <div style={styles.dateFilterWrapper}>
                     <Calendar size={15} color="#6B7280" />
@@ -2661,7 +2684,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           Last sync: {lastRefreshedAt.toLocaleTimeString()}
         </div>
       </div>
-    </div>
 
     {/* Executive Report Preview & PDF Export Modal */}
     {isReportModalOpen && createPortal(
@@ -3999,12 +4021,14 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
 // Inline CSS Styles tailored to the warm Cafe theme
 const styles: { [key: string]: React.CSSProperties } = {
   pageContainer: {
-    backgroundColor: '#FAF9F7',
-    minHeight: '100vh',
-    padding: 'clamp(16px, 2.5vw, 28px) clamp(12px, 2.5vw, 32px)',
+    width: '100%',
+    maxWidth: '100%',
     boxSizing: 'border-box',
     fontFamily: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
-    color: 'var(--text-primary, #37352F)',
+    color: 'var(--apple-text-primary, #332218)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '16px',
   },
   headerRow: {
     display: 'flex',
@@ -4030,10 +4054,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '6px',
-    backgroundColor: '#ECFDF5',
-    color: 'var(--primary, #3366CC)',
+    backgroundColor: '#EDF3EC',
+    color: '#059669',
+    border: '1px solid #D3E5D2',
     padding: '3px 9px',
-    borderRadius: '12px',
+    borderRadius: '20px',
     fontSize: '11px',
     fontWeight: '700',
   },
@@ -4041,7 +4066,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     width: '6px',
     height: '6px',
     borderRadius: '50%',
-    backgroundColor: 'var(--primary, #3366CC)',
+    backgroundColor: '#059669',
   },
   subTitle: {
     fontSize: '13px',
@@ -4058,10 +4083,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     display: 'flex',
     alignItems: 'center',
     gap: '8px',
-    backgroundColor: '#FFFFFF',
-    border: '1px solid #E8E5DF',
+    backgroundColor: 'var(--apple-surface, #FFFFFF)',
+    border: '1px solid var(--apple-border, #EEDFCF)',
     padding: '7px 12px',
     borderRadius: '8px',
+    boxShadow: 'var(--apple-shadow-xs, 0 1px 2px rgba(15, 15, 15, 0.04))',
   },
   dateSelect: {
     border: 'none',
@@ -4076,8 +4102,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     display: 'flex',
     alignItems: 'center',
     gap: '6px',
-    backgroundColor: '#FFFFFF',
-    border: '1px solid #E8E5DF',
+    backgroundColor: 'var(--apple-surface, #FFFFFF)',
+    border: '1px solid var(--apple-border, #EEDFCF)',
     padding: '6px 10px',
     borderRadius: '8px',
   },
@@ -4094,8 +4120,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     alignItems: 'center',
     justifyContent: 'center',
     padding: '8px',
-    backgroundColor: '#FFFFFF',
-    border: '1px solid #E8E5DF',
+    backgroundColor: 'var(--apple-surface, #FFFFFF)',
+    border: '1px solid var(--apple-border, #EEDFCF)',
     borderRadius: '8px',
     cursor: 'pointer',
   },
@@ -4120,14 +4146,14 @@ const styles: { [key: string]: React.CSSProperties } = {
     marginBottom: '20px',
   },
   kpiCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'var(--apple-surface, #FFFFFF)',
     borderRadius: '12px',
     padding: '18px',
     display: 'flex',
     alignItems: 'center',
     gap: '14px',
-    border: '1px solid #E8E5DF',
-    boxShadow: '0 2px 8px rgba(23,16,68,0.03)',
+    border: '1px solid var(--apple-border, #EEDFCF)',
+    boxShadow: 'var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04))',
   },
   kpiIconWrapper: {
     padding: '12px',
@@ -4157,10 +4183,10 @@ const styles: { [key: string]: React.CSSProperties } = {
   },
   tabsContainer: {
     display: 'flex',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'var(--apple-surface, #FFFFFF)',
     padding: '4px',
     borderRadius: '10px',
-    border: '1px solid #E8E5DF',
+    border: '1px solid var(--apple-border, #EEDFCF)',
     gap: '4px',
     marginBottom: '20px',
     overflowX: 'auto',
@@ -4200,11 +4226,11 @@ const styles: { [key: string]: React.CSSProperties } = {
     gap: '20px',
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'var(--apple-surface, #FFFFFF)',
     borderRadius: '12px',
     padding: '20px',
-    border: '1px solid #E8E5DF',
-    boxShadow: '0 2px 8px rgba(23,16,68,0.02)',
+    border: '1px solid var(--apple-border, #EEDFCF)',
+    boxShadow: 'var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04))',
   },
   cardHeader: {
     display: 'flex',

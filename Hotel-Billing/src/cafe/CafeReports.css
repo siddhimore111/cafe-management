@@ -29,7 +29,7 @@
   background: var(--apple-surface, #FFFFFF);
   padding: 16px 20px;
   border-radius: var(--radius-xl, 10px);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
 }
 
@@ -51,7 +51,7 @@
 
 .reports-kpi-card {
   background: var(--apple-surface, #FFFFFF);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: var(--radius-lg, 8px);
   padding: 18px;
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
@@ -70,7 +70,7 @@
 /* 3. Section Chart & Breakdown Cards */
 .reports-card-section {
   background: var(--apple-surface, #FFFFFF);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: var(--radius-xl, 10px);
   padding: 20px;
   box-shadow: var(--apple-shadow-card, 0 1px 2px rgba(15, 15, 15, 0.04));
@@ -467,7 +467,7 @@
 .reports-analytics-panel {
   background: var(--apple-surface, #FFFFFF);
   border-radius: var(--radius-xl, 12px);
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03), 0 1px 2px rgba(0, 0, 0, 0.02);
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
               box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
@@ -684,7 +684,7 @@
   align-items: center;
   gap: 8px;
   background: #FFFFFF;
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: 8px;
   padding: 8px 12px;
   flex: 1;
@@ -732,7 +732,7 @@
 
 .reports-expense-select {
   background: #FFFFFF;
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
   border-radius: 8px;
   padding: 7px 12px;
   font-size: 0.82rem;
@@ -751,7 +751,7 @@
 .reports-expense-table-container {
   overflow-x: auto;
   border-radius: 8px;
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
 }
 
 .reports-expense-table {
@@ -887,7 +887,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--apple-border, #E9E9E7);
+  border: 1px solid var(--apple-border, #EEDFCF);
 }
 
 .reports-expense-modal-header {
