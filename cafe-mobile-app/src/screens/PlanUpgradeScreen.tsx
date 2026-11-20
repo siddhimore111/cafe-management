@@ -17,6 +17,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useNavigation } from '@react-navigation/native';
 import { useCafeLanguage } from '../utils/useCafeLanguage';
 import { useAuth } from '../context/AuthContext';
+import { COLORS, SHADOWS } from '../theme/cafeTheme';
 
 export type PlatformOption = 'mobile' | 'desktop' | 'both';
 export type PlanTypeOption = 'software' | 'printer';
@@ -24,7 +25,7 @@ export type DurationOption = '1year' | '3years' | 'lifetime';
 
 export const PlanUpgradeScreen: React.FC = () => {
   const navigation = useNavigation();
-  const { tr, language } = useCafeLanguage();
+  const { tr } = useCafeLanguage();
   const { user } = useAuth();
 
   // Wizard Step: 1 = Select Plan, 2 = Pay for Your Plan, 3 = Submit Verification, 4 = Success
@@ -46,7 +47,7 @@ export const PlanUpgradeScreen: React.FC = () => {
   const merchantUpi = 'ajalkarkalyani00-1@okaxis';
   const supportPhone = '+91 9625619177';
 
-  // Pricing Matrix
+  // Base Pricing Matrix
   const basePrices: Record<DurationOption, Record<PlanTypeOption, number>> = {
     '1year': { software: 2999, printer: 6999 },
     '3years': { software: 6999, printer: 10999 },
@@ -157,7 +158,6 @@ export const PlanUpgradeScreen: React.FC = () => {
       };
       input.click();
     } else {
-      // Mobile fallback simulation / prompt
       Alert.alert(
         'Upload Payment Screenshot',
         'Attach your payment slip or transaction confirmation screen.',
@@ -199,7 +199,7 @@ export const PlanUpgradeScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Top Header */}
+      {/* Top Header - Cafe Espresso Themed */}
       <View style={styles.topHeader}>
         <TouchableOpacity
           onPress={() => {
@@ -224,7 +224,9 @@ export const PlanUpgradeScreen: React.FC = () => {
 
         <View style={styles.headerRefWrap}>
           <Text style={styles.headerRefLabel}>Order Reference:</Text>
-          <Text style={styles.headerRefVal}>{orderReference}</Text>
+          <View style={styles.orderRefPill}>
+            <Text style={styles.headerRefVal}>{orderReference}</Text>
+          </View>
         </View>
       </View>
 
@@ -288,7 +290,7 @@ export const PlanUpgradeScreen: React.FC = () => {
         {/* ========================================================================= */}
         {currentStep === 1 && (
           <View>
-            {/* Promo Banner */}
+            {/* Promo Banner - Warm Caramel Cream */}
             <View style={styles.promoBanner}>
               <Text style={styles.promoIcon}>⚡</Text>
               <Text style={styles.promoText}>50% discount on 3-year plan + camera QR scanner</Text>
@@ -303,10 +305,10 @@ export const PlanUpgradeScreen: React.FC = () => {
             </View>
 
             {/* Account & License Card */}
-            <View style={styles.accountCard}>
+            <View style={[styles.accountCard, SHADOWS.card]}>
               <View style={styles.accountCardHeader}>
                 <View style={styles.shieldIconWrap}>
-                  <Feather name="shield" size={18} color="#3B82F6" />
+                  <Feather name="shield" size={18} color="#C18553" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <View style={styles.accountCardTopRow}>
@@ -324,7 +326,7 @@ export const PlanUpgradeScreen: React.FC = () => {
               <View style={styles.licenseMetricsGrid}>
                 <View style={styles.licenseMetric}>
                   <Text style={styles.metricLabel}>Status</Text>
-                  <Text style={[styles.metricVal, { color: '#10B981' }]}>Active (Pro)</Text>
+                  <Text style={[styles.metricVal, { color: '#218653' }]}>Active (Pro)</Text>
                 </View>
                 <View style={styles.licenseMetric}>
                   <Text style={styles.metricLabel}>Current Plan</Text>
@@ -332,12 +334,12 @@ export const PlanUpgradeScreen: React.FC = () => {
                 </View>
                 <View style={styles.licenseMetric}>
                   <Text style={styles.metricLabel}>Validity</Text>
-                  <Text style={[styles.metricVal, { color: '#38BDF8' }]}>158 Days Left</Text>
+                  <Text style={[styles.metricVal, { color: '#C18553' }]}>158 Days Left</Text>
                 </View>
               </View>
 
               <View style={styles.accountInfoNotice}>
-                <Feather name="info" size={14} color="#94A3B8" style={{ marginTop: 2 }} />
+                <Feather name="info" size={14} color="#7B6252" style={{ marginTop: 2 }} />
                 <Text style={styles.accountInfoNoticeText}>
                   Your data and settings are safe. Choosing a plan here adds time to your current expiry date. No downtime, and you won't lose any configuration, bills, or items.
                 </Text>
@@ -358,13 +360,13 @@ export const PlanUpgradeScreen: React.FC = () => {
 
               {/* Mobile Only */}
               <TouchableOpacity
-                style={[styles.platformCard, selectedPlatform === 'mobile' && styles.platformCardActive]}
+                style={[styles.platformCard, selectedPlatform === 'mobile' && styles.platformCardActive, SHADOWS.card]}
                 onPress={() => setSelectedPlatform('mobile')}
                 activeOpacity={0.8}
               >
                 <View style={styles.platformCardTop}>
                   <View style={styles.platformIconWrap}>
-                    <Feather name="smartphone" size={20} color="#94A3B8" />
+                    <Feather name="smartphone" size={20} color="#7B6252" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <View style={styles.platformNameRow}>
@@ -389,13 +391,13 @@ export const PlanUpgradeScreen: React.FC = () => {
 
               {/* Desktop Only */}
               <TouchableOpacity
-                style={[styles.platformCard, selectedPlatform === 'desktop' && styles.platformCardActive]}
+                style={[styles.platformCard, selectedPlatform === 'desktop' && styles.platformCardActive, SHADOWS.card]}
                 onPress={() => setSelectedPlatform('desktop')}
                 activeOpacity={0.8}
               >
                 <View style={styles.platformCardTop}>
                   <View style={styles.platformIconWrap}>
-                    <Feather name="monitor" size={20} color="#94A3B8" />
+                    <Feather name="monitor" size={20} color="#7B6252" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <View style={styles.platformNameRow}>
@@ -420,22 +422,22 @@ export const PlanUpgradeScreen: React.FC = () => {
 
               {/* Mobile + Desktop (Recommended) */}
               <TouchableOpacity
-                style={[styles.platformCard, selectedPlatform === 'both' && styles.platformCardActive, styles.platformCardRecommended]}
+                style={[styles.platformCard, selectedPlatform === 'both' && styles.platformCardActive, SHADOWS.card]}
                 onPress={() => setSelectedPlatform('both')}
                 activeOpacity={0.8}
               >
                 <View style={styles.platformCardTop}>
-                  <View style={[styles.platformIconWrap, { backgroundColor: '#1E3A8A' }]}>
-                    <MaterialCommunityIcons name="devices" size={22} color="#60A5FA" />
+                  <View style={[styles.platformIconWrap, { backgroundColor: '#FAF0E4' }]}>
+                    <MaterialCommunityIcons name="devices" size={22} color="#C18553" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <View style={styles.platformNameRow}>
-                      <Text style={[styles.platformName, { color: '#FFFFFF' }]}>Mobile + Desktop</Text>
-                      <View style={[styles.tierPill, { backgroundColor: '#B45309' }]}>
-                        <Text style={[styles.tierPillText, { color: '#FEF3C7' }]}>RECOMMENDED</Text>
+                      <Text style={[styles.platformName, { color: '#332218' }]}>Mobile + Desktop</Text>
+                      <View style={[styles.tierPill, { backgroundColor: '#C18553' }]}>
+                        <Text style={[styles.tierPillText, { color: '#FFFFFF' }]}>RECOMMENDED</Text>
                       </View>
                     </View>
-                    <Text style={[styles.platformDesc, { color: '#CBD5E1' }]}>
+                    <Text style={[styles.platformDesc, { color: '#7B6252' }]}>
                       Total solution: Run cashier counters on desktop while waitstaff take orders on mobile. Cloud-synced in real-time.
                     </Text>
                   </View>
@@ -445,7 +447,7 @@ export const PlanUpgradeScreen: React.FC = () => {
                 </View>
                 <View style={styles.platformCardBottom}>
                   <Text style={styles.platformSubInfo}>Software License</Text>
-                  <Text style={[styles.platformPrice, { color: '#60A5FA' }]}>from ₹2,000/yr</Text>
+                  <Text style={[styles.platformPrice, { color: '#C18553' }]}>from ₹2,000/yr</Text>
                 </View>
               </TouchableOpacity>
             </View>
@@ -464,13 +466,13 @@ export const PlanUpgradeScreen: React.FC = () => {
 
               {/* Software Only */}
               <TouchableOpacity
-                style={[styles.planTypeCard, selectedPlanType === 'software' && styles.planTypeCardActive]}
+                style={[styles.planTypeCard, selectedPlanType === 'software' && styles.planTypeCardActive, SHADOWS.card]}
                 onPress={() => setSelectedPlanType('software')}
                 activeOpacity={0.8}
               >
                 <View style={styles.planTypeTop}>
-                  <View style={[styles.planTypeIconWrap, selectedPlanType === 'software' && { backgroundColor: '#2563EB' }]}>
-                    <Feather name="code" size={18} color="#FFFFFF" />
+                  <View style={[styles.planTypeIconWrap, selectedPlanType === 'software' && { backgroundColor: '#C18553' }]}>
+                    <Feather name="code" size={18} color={selectedPlanType === 'software' ? '#FFFFFF' : '#7B6252'} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.planTypeTitle}>Software Only</Text>
@@ -483,15 +485,15 @@ export const PlanUpgradeScreen: React.FC = () => {
 
                 <View style={styles.checklistWrap}>
                   <View style={styles.checkItem}>
-                    <Feather name="check" size={14} color="#10B981" />
+                    <Feather name="check" size={14} color="#218653" />
                     <Text style={styles.checkText}>Full AjalkarBill access for all chosen platforms</Text>
                   </View>
                   <View style={styles.checkItem}>
-                    <Feather name="check" size={14} color="#10B981" />
+                    <Feather name="check" size={14} color="#218653" />
                     <Text style={styles.checkText}>All updates and new features during subscription period</Text>
                   </View>
                   <View style={styles.checkItem}>
-                    <Feather name="check" size={14} color="#10B981" />
+                    <Feather name="check" size={14} color="#218653" />
                     <Text style={styles.checkText}>Unlimited cloud sync and backup</Text>
                   </View>
                 </View>
@@ -504,19 +506,19 @@ export const PlanUpgradeScreen: React.FC = () => {
 
               {/* Software + Printer */}
               <TouchableOpacity
-                style={[styles.planTypeCard, selectedPlanType === 'printer' && styles.planTypeCardActive]}
+                style={[styles.planTypeCard, selectedPlanType === 'printer' && styles.planTypeCardActive, SHADOWS.card]}
                 onPress={() => setSelectedPlanType('printer')}
                 activeOpacity={0.8}
               >
                 <View style={styles.planTypeTop}>
-                  <View style={[styles.planTypeIconWrap, selectedPlanType === 'printer' && { backgroundColor: '#2563EB' }]}>
-                    <Feather name="printer" size={18} color="#FFFFFF" />
+                  <View style={[styles.planTypeIconWrap, selectedPlanType === 'printer' && { backgroundColor: '#C18553' }]}>
+                    <Feather name="printer" size={18} color={selectedPlanType === 'printer' ? '#FFFFFF' : '#7B6252'} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       <Text style={styles.planTypeTitle}>Software + Printer</Text>
-                      <View style={[styles.tierPill, { backgroundColor: '#065F46' }]}>
-                        <Text style={[styles.tierPillText, { color: '#A7F3D0' }]}>RECOMMENDED BUNDLE</Text>
+                      <View style={[styles.tierPill, { backgroundColor: '#EDF5EE' }]}>
+                        <Text style={[styles.tierPillText, { color: '#218653' }]}>RECOMMENDED BUNDLE</Text>
                       </View>
                     </View>
                     <Text style={styles.planTypeSubtitle}>Includes 2-inch Bluetooth / USB Thermal Printer</Text>
@@ -528,21 +530,21 @@ export const PlanUpgradeScreen: React.FC = () => {
 
                 <View style={styles.checklistWrap}>
                   <View style={styles.checkItem}>
-                    <Feather name="check" size={14} color="#10B981" />
+                    <Feather name="check" size={14} color="#218653" />
                     <Text style={styles.checkText}>Full AjalkarBill software license for all platforms</Text>
                   </View>
                   <View style={styles.checkItem}>
-                    <Feather name="check" size={14} color="#10B981" />
+                    <Feather name="check" size={14} color="#218653" />
                     <Text style={styles.checkText}>High-speed 58mm / 80mm Bluetooth Thermal Printer</Text>
                   </View>
                   <View style={styles.checkItem}>
-                    <Feather name="check" size={14} color="#10B981" />
+                    <Feather name="check" size={14} color="#218653" />
                     <Text style={styles.checkText}>3 thermal paper rolls + power adapter included</Text>
                   </View>
                 </View>
 
                 <View style={styles.planTypeFooter}>
-                  <Text style={[styles.footerNote, { color: '#60A5FA' }]}>Hardware: Printer Included</Text>
+                  <Text style={[styles.footerNote, { color: '#C18553' }]}>Hardware: Printer Included</Text>
                   <Text style={styles.footerNoteGreen}>Free Home Delivery (India)</Text>
                 </View>
               </TouchableOpacity>
@@ -562,7 +564,7 @@ export const PlanUpgradeScreen: React.FC = () => {
 
               {/* 1 Year */}
               <TouchableOpacity
-                style={[styles.durationCard, selectedDuration === '1year' && styles.durationCardActive]}
+                style={[styles.durationCard, selectedDuration === '1year' && styles.durationCardActive, SHADOWS.card]}
                 onPress={() => setSelectedDuration('1year')}
                 activeOpacity={0.8}
               >
@@ -587,18 +589,18 @@ export const PlanUpgradeScreen: React.FC = () => {
 
               {/* 3 Years */}
               <TouchableOpacity
-                style={[styles.durationCard, selectedDuration === '3years' && styles.durationCardActive]}
+                style={[styles.durationCard, selectedDuration === '3years' && styles.durationCardActive, SHADOWS.card]}
                 onPress={() => setSelectedDuration('3years')}
                 activeOpacity={0.8}
               >
                 <View style={styles.durationCardLeft}>
                   <View style={styles.durationHeaderRow}>
                     <Text style={styles.durationTitle}>3 Years</Text>
-                    <View style={[styles.durationBadge, { backgroundColor: '#065F46' }]}>
-                      <Text style={[styles.durationBadgeText, { color: '#A7F3D0' }]}>BEST VALUE</Text>
+                    <View style={[styles.durationBadge, { backgroundColor: '#EDF5EE' }]}>
+                      <Text style={[styles.durationBadgeText, { color: '#218653' }]}>BEST VALUE</Text>
                     </View>
                   </View>
-                  <Text style={[styles.durationSubtitle, { color: '#10B981', fontWeight: '600' }]}>
+                  <Text style={[styles.durationSubtitle, { color: '#218653', fontWeight: '600' }]}>
                     Save ₹2,000/- vs 1 year renewal
                   </Text>
                   <Text style={[styles.durationSubtitle, { marginTop: 2 }]}>
@@ -606,7 +608,7 @@ export const PlanUpgradeScreen: React.FC = () => {
                   </Text>
                 </View>
                 <View style={styles.durationCardRight}>
-                  <Text style={[styles.durationPrice, { color: '#10B981' }]}>
+                  <Text style={[styles.durationPrice, { color: '#218653' }]}>
                     ₹{basePrices['3years'][selectedPlanType].toLocaleString('en-IN')}/-
                   </Text>
                   <View style={[styles.radioCircle, selectedDuration === '3years' && styles.radioCircleActive]}>
@@ -617,21 +619,21 @@ export const PlanUpgradeScreen: React.FC = () => {
 
               {/* Lifetime */}
               <TouchableOpacity
-                style={[styles.durationCard, selectedDuration === 'lifetime' && styles.durationCardActive]}
+                style={[styles.durationCard, selectedDuration === 'lifetime' && styles.durationCardActive, SHADOWS.card]}
                 onPress={() => setSelectedDuration('lifetime')}
                 activeOpacity={0.8}
               >
                 <View style={styles.durationCardLeft}>
                   <View style={styles.durationHeaderRow}>
                     <Text style={styles.durationTitle}>Lifetime</Text>
-                    <View style={[styles.durationBadge, { backgroundColor: '#78350F' }]}>
-                      <Text style={[styles.durationBadgeText, { color: '#FDE68A' }]}>ONE-TIME</Text>
+                    <View style={[styles.durationBadge, { backgroundColor: '#FEF3C7' }]}>
+                      <Text style={[styles.durationBadgeText, { color: '#92400E' }]}>ONE-TIME</Text>
                     </View>
                   </View>
                   <Text style={styles.durationSubtitle}>Lifetime License • No Renewals</Text>
                 </View>
                 <View style={styles.durationCardRight}>
-                  <Text style={[styles.durationPrice, { color: '#F59E0B' }]}>
+                  <Text style={[styles.durationPrice, { color: '#C18553' }]}>
                     ₹{basePrices['lifetime'][selectedPlanType].toLocaleString('en-IN')}/-
                   </Text>
                   <View style={[styles.radioCircle, selectedDuration === 'lifetime' && styles.radioCircleActive]}>
@@ -643,17 +645,17 @@ export const PlanUpgradeScreen: React.FC = () => {
 
             {/* Feature Comparison Accordion */}
             <TouchableOpacity
-              style={styles.accordionHeader}
+              style={[styles.accordionHeader, SHADOWS.card]}
               onPress={() => setShowComparison(!showComparison)}
               activeOpacity={0.7}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <MaterialCommunityIcons name="layers-outline" size={18} color="#60A5FA" />
+                <MaterialCommunityIcons name="layers-outline" size={18} color="#C18553" />
                 <Text style={styles.accordionTitle}>Compare All Platform Features</Text>
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Text style={styles.accordionSubtext}>{showComparison ? 'Hide' : 'View Comparison'}</Text>
-                <Feather name={showComparison ? 'chevron-up' : 'chevron-down'} size={16} color="#94A3B8" />
+                <Feather name={showComparison ? 'chevron-up' : 'chevron-down'} size={16} color="#7B6252" />
               </View>
             </TouchableOpacity>
 
@@ -663,7 +665,7 @@ export const PlanUpgradeScreen: React.FC = () => {
                   <Text style={[styles.compColLabel, { fontWeight: '700' }]}>Feature</Text>
                   <Text style={styles.compCol}>Mobile</Text>
                   <Text style={styles.compCol}>Desktop</Text>
-                  <Text style={[styles.compCol, { color: '#60A5FA', fontWeight: '700' }]}>Both</Text>
+                  <Text style={[styles.compCol, { color: '#C18553', fontWeight: '700' }]}>Both</Text>
                 </View>
                 {[
                   ['Cloud Real-Time Sync', '✓', '✓', '✓'],
@@ -680,14 +682,14 @@ export const PlanUpgradeScreen: React.FC = () => {
                     <Text style={styles.compColLabel}>{feat}</Text>
                     <Text style={styles.compCol}>{m}</Text>
                     <Text style={styles.compCol}>{d}</Text>
-                    <Text style={[styles.compCol, { color: '#60A5FA', fontWeight: '600' }]}>{b}</Text>
+                    <Text style={[styles.compCol, { color: '#C18553', fontWeight: '600' }]}>{b}</Text>
                   </View>
                 ))}
               </View>
             )}
 
             {/* 4. Selected Plan Summary */}
-            <View style={styles.summaryCard}>
+            <View style={[styles.summaryCard, SHADOWS.card]}>
               <View style={styles.sectionHeaderRow}>
                 <View style={styles.sectionNumBadge}>
                   <Text style={styles.sectionNumText}>4</Text>
@@ -723,7 +725,7 @@ export const PlanUpgradeScreen: React.FC = () => {
               </View>
 
               <View style={styles.projectedValidityRow}>
-                <Feather name="calendar" size={14} color="#38BDF8" />
+                <Feather name="calendar" size={14} color="#C18553" />
                 <Text style={styles.projectedValidityLabel}>Projected Validity:</Text>
                 <Text style={styles.projectedValidityVal}>{projectedValidity}</Text>
               </View>
@@ -757,7 +759,7 @@ export const PlanUpgradeScreen: React.FC = () => {
             {/* Customised Software Callout */}
             <View style={styles.customCallout}>
               <View style={styles.customIconWrap}>
-                <MaterialCommunityIcons name="creation" size={20} color="#C084FC" />
+                <MaterialCommunityIcons name="creation" size={20} color="#C18553" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.customTitle}>Need Customised Software?</Text>
@@ -785,7 +787,7 @@ export const PlanUpgradeScreen: React.FC = () => {
             </View>
 
             {/* Locked Plan Details Header */}
-            <View style={styles.lockedOrderBox}>
+            <View style={[styles.lockedOrderBox, SHADOWS.card]}>
               <View style={styles.lockedRow}>
                 <Text style={styles.lockedLabel}>Selected Plan:</Text>
                 <Text style={[styles.lockedVal, { flex: 1, textAlign: 'right', fontWeight: '700' }]}>
@@ -804,16 +806,16 @@ export const PlanUpgradeScreen: React.FC = () => {
                   {selectedDuration === '1year' ? '1 Year' : selectedDuration === '3years' ? '3 Years' : 'Lifetime'}
                 </Text>
               </View>
-              <View style={[styles.lockedRow, { marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#334155' }]}>
+              <View style={[styles.lockedRow, { marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#EEDFCF' }]}>
                 <Text style={[styles.lockedLabel, { fontSize: 13 }]}>Amount (incl. 18% GST):</Text>
                 <Text style={styles.lockedAmountVal}>₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}/-</Text>
               </View>
             </View>
 
             {/* QR Code Card */}
-            <View style={styles.qrCard}>
+            <View style={[styles.qrCard, SHADOWS.card]}>
               <View style={styles.scanPayPill}>
-                <Feather name="maximize" size={12} color="#10B981" />
+                <Feather name="maximize" size={12} color="#218653" />
                 <Text style={styles.scanPayText}>Scan & Pay</Text>
               </View>
 
@@ -843,7 +845,7 @@ export const PlanUpgradeScreen: React.FC = () => {
             </View>
 
             {/* Merchant UPI ID Box */}
-            <View style={styles.merchantUpiBox}>
+            <View style={[styles.merchantUpiBox, SHADOWS.card]}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.merchantUpiLabel}>MERCHANT UPI ID</Text>
                 <Text style={styles.merchantUpiVal} numberOfLines={1}>{merchantUpi}</Text>
@@ -868,7 +870,7 @@ export const PlanUpgradeScreen: React.FC = () => {
 
               {/* Exact Amount Notice */}
               <View style={styles.exactAmountNotice}>
-                <Feather name="alert-circle" size={16} color="#F59E0B" style={{ marginTop: 2 }} />
+                <Feather name="alert-circle" size={16} color="#8C5B3D" style={{ marginTop: 2 }} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.exactAmountTitle}>
                     Enter this exact amount in payment app:
@@ -884,11 +886,11 @@ export const PlanUpgradeScreen: React.FC = () => {
               <View style={styles.appButtonsRow}>
                 {/* GPay */}
                 <TouchableOpacity
-                  style={[styles.appBtn, { backgroundColor: '#1E293B' }]}
+                  style={[styles.appBtn, SHADOWS.card]}
                   onPress={() => handleOpenUpiApp('Google Pay')}
                   activeOpacity={0.8}
                 >
-                  <View style={[styles.appIconCircle, { backgroundColor: '#FFFFFF' }]}>
+                  <View style={[styles.appIconCircle, { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#EEDFCF' }]}>
                     <Text style={{ fontSize: 13, fontWeight: '800', color: '#4285F4' }}>G</Text>
                   </View>
                   <Text style={styles.appBtnText}>GPay</Text>
@@ -896,7 +898,7 @@ export const PlanUpgradeScreen: React.FC = () => {
 
                 {/* PhonePe */}
                 <TouchableOpacity
-                  style={[styles.appBtn, { backgroundColor: '#1E293B' }]}
+                  style={[styles.appBtn, SHADOWS.card]}
                   onPress={() => handleOpenUpiApp('PhonePe')}
                   activeOpacity={0.8}
                 >
@@ -908,7 +910,7 @@ export const PlanUpgradeScreen: React.FC = () => {
 
                 {/* Paytm */}
                 <TouchableOpacity
-                  style={[styles.appBtn, { backgroundColor: '#1E293B' }]}
+                  style={[styles.appBtn, SHADOWS.card]}
                   onPress={() => handleOpenUpiApp('Paytm')}
                   activeOpacity={0.8}
                 >
@@ -921,9 +923,9 @@ export const PlanUpgradeScreen: React.FC = () => {
             </View>
 
             {/* Instructions Guide */}
-            <View style={styles.guideBox}>
+            <View style={[styles.guideBox, SHADOWS.card]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}>
-                <Feather name="info" size={15} color="#60A5FA" />
+                <Feather name="info" size={15} color="#C18553" />
                 <Text style={styles.guideTitle}>How to Complete Your Payment</Text>
               </View>
 
@@ -953,28 +955,28 @@ export const PlanUpgradeScreen: React.FC = () => {
             </View>
 
             {/* Proof Required Notice */}
-            <View style={styles.proofNoticeBox}>
+            <View style={[styles.proofNoticeBox, SHADOWS.card]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                <Feather name="alert-triangle" size={16} color="#F59E0B" />
+                <Feather name="alert-triangle" size={16} color="#C18553" />
                 <Text style={styles.proofNoticeTitle}>Important — Payment Proof Required</Text>
               </View>
               <Text style={styles.proofNoticeSub}>After completing your payment, please ensure the following:</Text>
 
               <View style={styles.proofChecklist}>
                 <View style={styles.proofCheckItem}>
-                  <Feather name="check-circle" size={14} color="#10B981" />
+                  <Feather name="check-circle" size={14} color="#218653" />
                   <Text style={styles.proofCheckText}>Save a screenshot of the successful payment.</Text>
                 </View>
                 <View style={styles.proofCheckItem}>
-                  <Feather name="check-circle" size={14} color="#10B981" />
+                  <Feather name="check-circle" size={14} color="#218653" />
                   <Text style={styles.proofCheckText}>Keep your UTR / Transaction reference Number.</Text>
                 </View>
                 <View style={styles.proofCheckItem}>
-                  <Feather name="check-circle" size={14} color="#10B981" />
+                  <Feather name="check-circle" size={14} color="#218653" />
                   <Text style={styles.proofCheckText}>Both are required for payment verification.</Text>
                 </View>
                 <View style={styles.proofCheckItem}>
-                  <Feather name="check-circle" size={14} color="#10B981" />
+                  <Feather name="check-circle" size={14} color="#218653" />
                   <Text style={styles.proofCheckText}>Your subscription will be activated only after Admin verification.</Text>
                 </View>
               </View>
@@ -1009,12 +1011,12 @@ export const PlanUpgradeScreen: React.FC = () => {
             </Text>
 
             {/* Need Help Footer */}
-            <View style={styles.supportFooter}>
+            <View style={[styles.supportFooter, SHADOWS.card]}>
               <Text style={styles.supportTitle}>Need help with your payment?</Text>
               <Text style={styles.supportSub}>Support phone: {supportPhone} • Ajalkar InfoTech</Text>
               <View style={styles.supportButtonsRow}>
                 <TouchableOpacity
-                  style={[styles.supportBtn, { backgroundColor: '#065F46' }]}
+                  style={[styles.supportBtn, { backgroundColor: '#218653' }]}
                   onPress={handleWhatsAppSupport}
                   activeOpacity={0.8}
                 >
@@ -1023,7 +1025,7 @@ export const PlanUpgradeScreen: React.FC = () => {
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[styles.supportBtn, { backgroundColor: '#1E293B' }]}
+                  style={[styles.supportBtn, { backgroundColor: '#C18553' }]}
                   onPress={handleCallSupport}
                   activeOpacity={0.8}
                 >
@@ -1048,10 +1050,10 @@ export const PlanUpgradeScreen: React.FC = () => {
             </View>
 
             {/* Locked Order Information Card */}
-            <View style={styles.lockedOrderBox}>
+            <View style={[styles.lockedOrderBox, SHADOWS.card]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Feather name="lock" size={14} color="#F59E0B" />
+                  <Feather name="lock" size={14} color="#C18553" />
                   <Text style={styles.lockedHeaderTitle}>LOCKED ORDER INFORMATION</Text>
                 </View>
                 <View style={styles.readOnlyBadge}>
@@ -1090,7 +1092,7 @@ export const PlanUpgradeScreen: React.FC = () => {
                 </View>
               </View>
 
-              <View style={[styles.lockedRow, { marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#334155' }]}>
+              <View style={[styles.lockedRow, { marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#EEDFCF' }]}>
                 <Text style={[styles.lockedLabel, { fontSize: 14, fontWeight: '700' }]}>Amount:</Text>
                 <Text style={styles.lockedAmountVal}>₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}/-</Text>
               </View>
@@ -1100,7 +1102,7 @@ export const PlanUpgradeScreen: React.FC = () => {
             <View style={styles.formGroup}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 }}>
                 <Text style={styles.inputLabel}>TRANSACTION / UTR NUMBER</Text>
-                <Text style={{ color: '#EF4444', fontWeight: '800' }}>*</Text>
+                <Text style={{ color: '#C74646', fontWeight: '800' }}>*</Text>
               </View>
 
               <View style={styles.inputWrap}>
@@ -1108,13 +1110,13 @@ export const PlanUpgradeScreen: React.FC = () => {
                 <TextInput
                   style={styles.textInput}
                   placeholder="ENTER 12-DIGIT UTR OR TRA"
-                  placeholderTextColor="#64748B"
+                  placeholderTextColor="#9E8575"
                   value={utrNumber}
                   onChangeText={(val) => setUtrNumber(val.toUpperCase())}
                   autoCapitalize="characters"
                 />
                 {isValidUtr && (
-                  <Feather name="check-circle" size={16} color="#10B981" style={{ marginRight: 12 }} />
+                  <Feather name="check-circle" size={16} color="#218653" style={{ marginRight: 12 }} />
                 )}
               </View>
               <Text style={styles.inputHelperText}>
@@ -1127,7 +1129,7 @@ export const PlanUpgradeScreen: React.FC = () => {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Text style={styles.inputLabel}>PAYMENT SCREENSHOT</Text>
-                  <Text style={{ color: '#EF4444', fontWeight: '800' }}>*</Text>
+                  <Text style={{ color: '#C74646', fontWeight: '800' }}>*</Text>
                 </View>
                 <Text style={styles.uploadSubtitle}>Supports Drag & Drop / Click / Paste</Text>
               </View>
@@ -1139,17 +1141,17 @@ export const PlanUpgradeScreen: React.FC = () => {
                   activeOpacity={0.8}
                 >
                   <View style={styles.cloudIconWrap}>
-                    <Feather name="upload-cloud" size={28} color="#60A5FA" />
+                    <Feather name="upload-cloud" size={28} color="#C18553" />
                   </View>
                   <Text style={styles.dropzoneTitle}>
-                    Drag & Drop Screenshot here, or <Text style={{ color: '#60A5FA', textDecorationLine: 'underline' }}>Upload Screenshot</Text>
+                    Drag & Drop Screenshot here, or <Text style={{ color: '#C18553', textDecorationLine: 'underline' }}>Upload Screenshot</Text>
                   </Text>
                   <Text style={styles.dropzoneSub}>
                     Supports PNG, JPG, JPEG, WEBP up to 10MB (or tap to browse)
                   </Text>
                 </TouchableOpacity>
               ) : (
-                <View style={styles.uploadedScreenshotBox}>
+                <View style={[styles.uploadedScreenshotBox, SHADOWS.card]}>
                   <Image source={{ uri: screenshotUri }} style={styles.screenshotPreview} resizeMode="cover" />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.screenshotFileName} numberOfLines={1}>{screenshotName || 'payment_screenshot.jpg'}</Text>
@@ -1162,14 +1164,14 @@ export const PlanUpgradeScreen: React.FC = () => {
                       setScreenshotName('');
                     }}
                   >
-                    <Feather name="trash-2" size={16} color="#EF4444" />
+                    <Feather name="trash-2" size={16} color="#C74646" />
                   </TouchableOpacity>
                 </View>
               )}
             </View>
 
             {/* Verification Requirements Checklist */}
-            <View style={styles.requirementsBox}>
+            <View style={[styles.requirementsBox, SHADOWS.card]}>
               <View style={styles.requirementsHeader}>
                 <Text style={styles.requirementsTitle}>VERIFICATION REQUIREMENTS</Text>
                 <View style={[styles.requirementsBadge, completedRequirementsCount === 2 && styles.requirementsBadgeFull]}>
@@ -1181,9 +1183,9 @@ export const PlanUpgradeScreen: React.FC = () => {
                 <Feather
                   name={isValidUtr ? 'check-circle' : 'alert-circle'}
                   size={15}
-                  color={isValidUtr ? '#10B981' : '#F59E0B'}
+                  color={isValidUtr ? '#218653' : '#8C5B3D'}
                 />
-                <Text style={[styles.requirementText, isValidUtr && { color: '#F1F5F9' }]}>
+                <Text style={[styles.requirementText, isValidUtr && { color: '#332218' }]}>
                   Valid Transaction / UTR Number (Min. 6 characters)
                 </Text>
               </View>
@@ -1192,15 +1194,15 @@ export const PlanUpgradeScreen: React.FC = () => {
                 <Feather
                   name={isScreenshotUploaded ? 'check-circle' : 'alert-circle'}
                   size={15}
-                  color={isScreenshotUploaded ? '#10B981' : '#F59E0B'}
+                  color={isScreenshotUploaded ? '#218653' : '#8C5B3D'}
                 />
-                <Text style={[styles.requirementText, isScreenshotUploaded && { color: '#F1F5F9' }]}>
+                <Text style={[styles.requirementText, isScreenshotUploaded && { color: '#332218' }]}>
                   Payment Screenshot Attached (Slip / Transaction Screen)
                 </Text>
               </View>
 
               <View style={styles.mandatoryNoticeRow}>
-                <Feather name="alert-triangle" size={13} color="#F59E0B" style={{ marginTop: 2 }} />
+                <Feather name="alert-triangle" size={13} color="#8C5B3D" style={{ marginTop: 2 }} />
                 <Text style={styles.mandatoryNoticeText}>
                   Both UTR number and payment screenshot are mandatory. You cannot proceed until both are attached.
                 </Text>
@@ -1219,7 +1221,7 @@ export const PlanUpgradeScreen: React.FC = () => {
             </TouchableOpacity>
 
             <Text style={styles.submitWarningFooter}>
-              After submission, your request status will become <Text style={{ fontWeight: '700', color: '#F59E0B' }}>PENDING VERIFICATION</Text>. Admin will verify that your UTR and screenshot match before accepting the request.
+              After submission, your request status will become <Text style={{ fontWeight: '700', color: '#8C5B3D' }}>PENDING VERIFICATION</Text>. Admin will verify that your UTR and screenshot match before accepting the request.
             </Text>
           </View>
         )}
@@ -1242,17 +1244,17 @@ export const PlanUpgradeScreen: React.FC = () => {
 
             <Text style={styles.successTitle}>Verification Submitted!</Text>
             <Text style={styles.successSubtitle}>
-              Your subscription renewal request has been registered under Order Reference <Text style={{ color: '#60A5FA', fontWeight: '700' }}>{orderReference}</Text>.
+              Your subscription renewal request has been registered under Order Reference <Text style={{ color: '#C18553', fontWeight: '700' }}>{orderReference}</Text>.
             </Text>
 
-            <View style={styles.successSummaryCard}>
+            <View style={[styles.successSummaryCard, SHADOWS.card]}>
               <View style={styles.successRow}>
                 <Text style={styles.successLabel}>Selected Plan:</Text>
                 <Text style={styles.successVal}>{selectedPlanTitle}</Text>
               </View>
               <View style={styles.successRow}>
                 <Text style={styles.successLabel}>Amount Paid:</Text>
-                <Text style={[styles.successVal, { color: '#10B981', fontWeight: '800' }]}>
+                <Text style={[styles.successVal, { color: '#218653', fontWeight: '800' }]}>
                   ₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </Text>
               </View>
@@ -1262,12 +1264,12 @@ export const PlanUpgradeScreen: React.FC = () => {
               </View>
               <View style={styles.successRow}>
                 <Text style={styles.successLabel}>Projected Validity:</Text>
-                <Text style={[styles.successVal, { color: '#38BDF8' }]}>{projectedValidity}</Text>
+                <Text style={[styles.successVal, { color: '#C18553' }]}>{projectedValidity}</Text>
               </View>
             </View>
 
             <View style={styles.successNoticeBox}>
-              <Feather name="clock" size={16} color="#60A5FA" style={{ marginTop: 2 }} />
+              <Feather name="clock" size={16} color="#C18553" style={{ marginTop: 2 }} />
               <Text style={styles.successNoticeText}>
                 Our administrative billing desk usually verifies payments within 15-30 minutes during business hours. Your POS features remain active in the meantime.
               </Text>
@@ -1286,7 +1288,7 @@ export const PlanUpgradeScreen: React.FC = () => {
               onPress={handleWhatsAppSupport}
               activeOpacity={0.8}
             >
-              <FontAwesome5 name="whatsapp" size={16} color="#10B981" />
+              <FontAwesome5 name="whatsapp" size={16} color="#218653" />
               <Text style={styles.successWhatsappText}>Notify Support on WhatsApp</Text>
             </TouchableOpacity>
           </View>
@@ -1299,7 +1301,7 @@ export const PlanUpgradeScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#090E17',
+    backgroundColor: '#FFF8F0', // Warm cafe canvas
   },
   topHeader: {
     flexDirection: 'row',
@@ -1308,9 +1310,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: Platform.OS === 'ios' ? 52 : 36,
     paddingBottom: 14,
-    backgroundColor: '#0C1322',
+    backgroundColor: '#332218', // Deep Espresso header
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#4A3326',
   },
   backButton: {
     flexDirection: 'row',
@@ -1320,9 +1322,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   backButtonText: {
-    color: '#F1F5F9',
+    color: '#FFFFFF',
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   headerRefWrap: {
     flexDirection: 'row',
@@ -1330,13 +1332,21 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   headerRefLabel: {
-    color: '#94A3B8',
+    color: '#DEC3AA',
     fontSize: 12,
   },
+  orderRefPill: {
+    backgroundColor: '#4A3326',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#C18553',
+  },
   headerRefVal: {
-    color: '#F8FAFC',
+    color: '#FFF8F0',
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
   },
   stepperContainer: {
@@ -1345,15 +1355,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#FAF0E4', // Warm latte tint
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#EEDFCF',
   },
   stepItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    opacity: 0.6,
+    opacity: 0.65,
   },
   stepItemActive: {
     opacity: 1,
@@ -1362,42 +1372,42 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#EEDFCF',
   },
   stepCircleActive: {
-    backgroundColor: '#2563EB',
-    borderColor: '#3B82F6',
+    backgroundColor: '#C18553',
+    borderColor: '#A5663D',
   },
   stepCircleCompleted: {
-    backgroundColor: '#10B981',
-    borderColor: '#059669',
+    backgroundColor: '#218653',
+    borderColor: '#18643D',
   },
   stepCircleText: {
-    color: '#FFFFFF',
+    color: '#332218',
     fontSize: 11,
     fontWeight: '700',
   },
   stepLabel: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 11,
     fontWeight: '600',
   },
   stepLabelActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
+    color: '#332218',
+    fontWeight: '800',
   },
   stepConnector: {
     flex: 1,
     height: 2,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#EEDFCF',
     marginHorizontal: 8,
   },
   stepConnectorActive: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#C18553',
   },
   scrollBody: {
     flex: 1,
@@ -1410,9 +1420,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#78350F25',
+    backgroundColor: '#FAF0E4',
     borderWidth: 1,
-    borderColor: '#D9770650',
+    borderColor: '#C18553',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -1422,31 +1432,31 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   promoText: {
-    color: '#FCD34D',
+    color: '#8C5B3D',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     flex: 1,
   },
   titleSection: {
     marginBottom: 16,
   },
   mainTitle: {
-    color: '#F8FAFC',
+    color: '#332218',
     fontSize: 20,
     fontWeight: '800',
     marginBottom: 6,
   },
   mainSubtitle: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 13,
     lineHeight: 18,
   },
   accountCard: {
-    backgroundColor: '#111C30',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     marginBottom: 20,
   },
   accountCardHeader: {
@@ -1459,11 +1469,11 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#1E3A8A40',
+    backgroundColor: '#FAF0E4',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#2563EB50',
+    borderColor: '#EEDFCF',
   },
   accountCardTopRow: {
     flexDirection: 'row',
@@ -1472,30 +1482,30 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   accountCardTag: {
-    color: '#64748B',
+    color: '#7B6252',
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
   proBadge: {
-    backgroundColor: '#1E3A8A',
+    backgroundColor: '#C18553',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
   },
   proBadgeText: {
-    color: '#93C5FD',
+    color: '#FFFFFF',
     fontSize: 9,
     fontWeight: '800',
   },
   shopName: {
-    color: '#F1F5F9',
+    color: '#332218',
     fontSize: 15,
     fontWeight: '700',
   },
   licenseMetricsGrid: {
     flexDirection: 'row',
-    backgroundColor: '#0B1322',
+    backgroundColor: '#FAF0E4',
     borderRadius: 8,
     padding: 10,
     justifyContent: 'space-between',
@@ -1505,12 +1515,12 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   metricLabel: {
-    color: '#64748B',
+    color: '#7B6252',
     fontSize: 11,
     marginBottom: 2,
   },
   metricVal: {
-    color: '#E2E8F0',
+    color: '#332218',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1518,12 +1528,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     alignItems: 'flex-start',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#FDF8F2',
     padding: 8,
     borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#EEDFCF',
   },
   accountInfoNoticeText: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 11,
     lineHeight: 15,
     flex: 1,
@@ -1541,7 +1553,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#C18553',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1551,28 +1563,25 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   sectionTitle: {
-    color: '#F1F5F9',
+    color: '#332218',
     fontSize: 15,
     fontWeight: '700',
   },
   sectionSub: {
-    color: '#64748B',
+    color: '#7B6252',
     fontSize: 11,
   },
   platformCard: {
-    backgroundColor: '#111A2E',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1.5,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     marginBottom: 10,
   },
   platformCardActive: {
-    borderColor: '#3B82F6',
-    backgroundColor: '#14213D',
-  },
-  platformCardRecommended: {
-    borderColor: '#2563EB',
+    borderColor: '#C18553',
+    backgroundColor: '#FFF5EB',
   },
   platformCardTop: {
     flexDirection: 'row',
@@ -1584,7 +1593,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 10,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FAF0E4',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1595,23 +1604,23 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   platformName: {
-    color: '#F1F5F9',
+    color: '#332218',
     fontSize: 14,
     fontWeight: '700',
   },
   tierPill: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FAF0E4',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
   },
   tierPillText: {
-    color: '#94A3B8',
+    color: '#8C5B3D',
     fontSize: 9,
     fontWeight: '800',
   },
   platformDesc: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 12,
     lineHeight: 16,
   },
@@ -1620,18 +1629,18 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 9,
     borderWidth: 1.5,
-    borderColor: '#475569',
+    borderColor: '#C5B4A5',
     alignItems: 'center',
     justifyContent: 'center',
   },
   radioCircleActive: {
-    borderColor: '#3B82F6',
+    borderColor: '#C18553',
   },
   radioDot: {
     width: 9,
     height: 9,
     borderRadius: 4.5,
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#C18553',
   },
   platformCardBottom: {
     flexDirection: 'row',
@@ -1639,28 +1648,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#1E293B',
+    borderTopColor: '#EEDFCF',
   },
   platformSubInfo: {
-    color: '#64748B',
+    color: '#7B6252',
     fontSize: 11,
   },
   platformPrice: {
-    color: '#CBD5E1',
+    color: '#332218',
     fontSize: 12,
     fontWeight: '700',
   },
   planTypeCard: {
-    backgroundColor: '#111A2E',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1.5,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     marginBottom: 10,
   },
   planTypeCardActive: {
-    borderColor: '#3B82F6',
-    backgroundColor: '#14213D',
+    borderColor: '#C18553',
+    backgroundColor: '#FFF5EB',
   },
   planTypeTop: {
     flexDirection: 'row',
@@ -1672,17 +1681,17 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 8,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FAF0E4',
     alignItems: 'center',
     justifyContent: 'center',
   },
   planTypeTitle: {
-    color: '#F8FAFC',
+    color: '#332218',
     fontSize: 14,
     fontWeight: '700',
   },
   planTypeSubtitle: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 11,
   },
   checklistWrap: {
@@ -1695,7 +1704,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   checkText: {
-    color: '#CBD5E1',
+    color: '#553E31',
     fontSize: 12,
     flex: 1,
   },
@@ -1705,31 +1714,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#1E293B',
+    borderTopColor: '#EEDFCF',
   },
   footerNote: {
-    color: '#64748B',
+    color: '#7B6252',
     fontSize: 11,
   },
   footerNoteGreen: {
-    color: '#10B981',
+    color: '#218653',
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   durationCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#111A2E',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1.5,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     marginBottom: 10,
   },
   durationCardActive: {
-    borderColor: '#3B82F6',
-    backgroundColor: '#14213D',
+    borderColor: '#C18553',
+    backgroundColor: '#FFF5EB',
   },
   durationCardLeft: {
     flex: 1,
@@ -1741,23 +1750,23 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   durationTitle: {
-    color: '#FFFFFF',
+    color: '#332218',
     fontSize: 15,
     fontWeight: '700',
   },
   durationBadge: {
-    backgroundColor: '#1E3A8A',
+    backgroundColor: '#FAF0E4',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
   },
   durationBadgeText: {
-    color: '#93C5FD',
+    color: '#8C5B3D',
     fontSize: 9,
     fontWeight: '800',
   },
   durationSubtitle: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 11,
   },
   durationCardRight: {
@@ -1765,7 +1774,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   durationPrice: {
-    color: '#F8FAFC',
+    color: '#332218',
     fontSize: 15,
     fontWeight: '800',
   },
@@ -1773,62 +1782,62 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#111C30',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     marginBottom: 16,
   },
   accordionTitle: {
-    color: '#E2E8F0',
+    color: '#332218',
     fontSize: 13,
     fontWeight: '600',
   },
   accordionSubtext: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 12,
   },
   comparisonTable: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     marginBottom: 20,
   },
   compRowHeader: {
     flexDirection: 'row',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: '#EEDFCF',
   },
   compRow: {
     flexDirection: 'row',
     paddingVertical: 7,
     borderBottomWidth: 0.5,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#F6EDE2',
   },
   compRowAlt: {
-    backgroundColor: '#111D33',
+    backgroundColor: '#FDF8F2',
   },
   compColLabel: {
     flex: 2,
-    color: '#E2E8F0',
+    color: '#332218',
     fontSize: 11,
   },
   compCol: {
     flex: 1,
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 11,
     textAlign: 'center',
   },
   summaryCard: {
-    backgroundColor: '#111C30',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     marginBottom: 16,
   },
   summaryGrid: {
@@ -1840,19 +1849,19 @@ const styles = StyleSheet.create({
   summaryTile: {
     flex: 1,
     minWidth: '45%',
-    backgroundColor: '#0B1322',
+    backgroundColor: '#FAF0E4',
     borderRadius: 8,
     padding: 10,
   },
   summaryTileLabel: {
-    color: '#64748B',
+    color: '#7B6252',
     fontSize: 10,
     fontWeight: '700',
     marginBottom: 2,
     textTransform: 'uppercase',
   },
   summaryTileVal: {
-    color: '#F8FAFC',
+    color: '#332218',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1860,23 +1869,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#FDF8F2',
     padding: 10,
     borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#EEDFCF',
     marginBottom: 14,
   },
   projectedValidityLabel: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 12,
   },
   projectedValidityVal: {
-    color: '#38BDF8',
+    color: '#C18553',
     fontSize: 12,
     fontWeight: '700',
   },
   pricingBreakdown: {
     borderTopWidth: 1,
-    borderTopColor: '#1E293B',
+    borderTopColor: '#EEDFCF',
     paddingTop: 12,
     marginBottom: 16,
   },
@@ -1887,17 +1898,17 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   pricingLabel: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 12,
   },
   pricingVal: {
-    color: '#E2E8F0',
+    color: '#332218',
     fontSize: 13,
     fontWeight: '600',
   },
   pricingDivider: {
     height: 1,
-    backgroundColor: '#334155',
+    backgroundColor: '#EEDFCF',
     marginVertical: 8,
   },
   pricingRowTotal: {
@@ -1906,13 +1917,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pricingTotalLabel: {
-    color: '#F1F5F9',
+    color: '#332218',
     fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   pricingTotalVal: {
-    color: '#10B981',
+    color: '#C18553',
     fontSize: 18,
     fontWeight: '800',
   },
@@ -1921,16 +1932,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#C18553',
     paddingVertical: 14,
     borderRadius: 10,
-    shadowColor: '#2563EB',
-    shadowOpacity: 0.4,
+    shadowColor: '#C18553',
+    shadowOpacity: 0.3,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
   },
   continueButtonDisabled: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#C5B4A5',
     opacity: 0.6,
     shadowOpacity: 0,
   },
@@ -1940,7 +1951,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   continueHelperText: {
-    color: '#64748B',
+    color: '#7B6252',
     fontSize: 11,
     textAlign: 'center',
     marginTop: 8,
@@ -1950,9 +1961,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    backgroundColor: '#1E1B4B40',
+    backgroundColor: '#FAF0E4',
     borderWidth: 1,
-    borderColor: '#4338CA50',
+    borderColor: '#EEDFCF',
     borderRadius: 12,
     padding: 14,
     marginBottom: 20,
@@ -1961,48 +1972,50 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#312E81',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#EEDFCF',
   },
   customTitle: {
-    color: '#E0E7FF',
+    color: '#332218',
     fontSize: 13,
     fontWeight: '700',
     marginBottom: 2,
   },
   customDesc: {
-    color: '#A5B4FC',
+    color: '#7B6252',
     fontSize: 11,
     lineHeight: 15,
   },
   customLink: {
-    color: '#C084FC',
+    color: '#C18553',
     fontSize: 12,
     fontWeight: '700',
   },
   lockedOrderBox: {
-    backgroundColor: '#111C30',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     marginBottom: 16,
   },
   lockedHeaderTitle: {
-    color: '#F8FAFC',
+    color: '#332218',
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.6,
   },
   readOnlyBadge: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FAF0E4',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
   },
   readOnlyText: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 9,
     fontWeight: '700',
   },
@@ -2013,36 +2026,38 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   lockedLabel: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 12,
   },
   lockedVal: {
-    color: '#E2E8F0',
+    color: '#332218',
     fontSize: 12,
     fontWeight: '600',
   },
   lockedAmountVal: {
-    color: '#10B981',
+    color: '#C18553',
     fontSize: 18,
     fontWeight: '800',
   },
   qrMethodPill: {
-    backgroundColor: '#1E3A8A',
+    backgroundColor: '#FAF0E4',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 4,
+    borderWidth: 1,
+    borderColor: '#EEDFCF',
   },
   qrMethodText: {
-    color: '#93C5FD',
+    color: '#8C5B3D',
     fontSize: 11,
     fontWeight: '700',
   },
   qrCard: {
-    backgroundColor: '#111C30',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     alignItems: 'center',
     marginBottom: 14,
   },
@@ -2050,16 +2065,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#065F4640',
+    backgroundColor: '#EDF5EE',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#10B98140',
+    borderColor: '#21865330',
     marginBottom: 12,
   },
   scanPayText: {
-    color: '#10B981',
+    color: '#218653',
     fontSize: 11,
     fontWeight: '700',
   },
@@ -2067,10 +2082,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     padding: 10,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#EEDFCF',
     marginBottom: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
   },
   qrImage: {
     width: 180,
@@ -2080,7 +2094,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#332218',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
@@ -2092,13 +2106,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   qrScanInstruction: {
-    color: '#CBD5E1',
+    color: '#332218',
     fontSize: 12,
     textAlign: 'center',
     marginBottom: 2,
   },
   qrCompatibleNote: {
-    color: '#64748B',
+    color: '#7B6252',
     fontSize: 10,
     textAlign: 'center',
   },
@@ -2106,22 +2120,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#111C30',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     marginBottom: 14,
   },
   merchantUpiLabel: {
-    color: '#64748B',
+    color: '#7B6252',
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 0.5,
     marginBottom: 2,
   },
   merchantUpiVal: {
-    color: '#F8FAFC',
+    color: '#332218',
     fontSize: 13,
     fontWeight: '700',
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
@@ -2130,13 +2144,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#C18553',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 6,
   },
   copyBtnSuccess: {
-    backgroundColor: '#10B981',
+    backgroundColor: '#218653',
   },
   copyBtnText: {
     color: '#FFFFFF',
@@ -2155,10 +2169,10 @@ const styles = StyleSheet.create({
   orLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#EEDFCF',
   },
   orText: {
-    color: '#64748B',
+    color: '#7B6252',
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
@@ -2167,26 +2181,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    backgroundColor: '#78350F25',
+    backgroundColor: '#FAF0E4',
     borderWidth: 1,
-    borderColor: '#D9770650',
+    borderColor: '#EEDFCF',
     borderRadius: 10,
     padding: 12,
     marginBottom: 12,
   },
   exactAmountTitle: {
-    color: '#FDE68A',
+    color: '#8C5B3D',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   exactAmountVal: {
-    color: '#F59E0B',
+    color: '#C18553',
     fontSize: 16,
     fontWeight: '800',
     marginVertical: 2,
   },
   exactAmountSub: {
-    color: '#CBD5E1',
+    color: '#7B6252',
     fontSize: 11,
     lineHeight: 14,
   },
@@ -2203,7 +2217,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#EEDFCF',
+    backgroundColor: '#FFFFFF',
   },
   appIconCircle: {
     width: 22,
@@ -2213,20 +2228,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   appBtnText: {
-    color: '#FFFFFF',
+    color: '#332218',
     fontSize: 12,
     fontWeight: '700',
   },
   guideBox: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     marginBottom: 14,
   },
   guideTitle: {
-    color: '#E2E8F0',
+    color: '#332218',
     fontSize: 13,
     fontWeight: '700',
   },
@@ -2240,41 +2255,41 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FAF0E4',
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
   },
   guideNumText: {
-    color: '#60A5FA',
+    color: '#C18553',
     fontSize: 10,
     fontWeight: '800',
   },
   guideStepHead: {
-    color: '#F1F5F9',
+    color: '#332218',
     fontSize: 12,
     fontWeight: '600',
   },
   guideStepSub: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 11,
     lineHeight: 15,
   },
   proofNoticeBox: {
-    backgroundColor: '#111C30',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     marginBottom: 14,
   },
   proofNoticeTitle: {
-    color: '#F59E0B',
+    color: '#C18553',
     fontSize: 13,
     fontWeight: '700',
   },
   proofNoticeSub: {
-    color: '#CBD5E1',
+    color: '#7B6252',
     fontSize: 11,
     marginBottom: 8,
   },
@@ -2287,7 +2302,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   proofCheckText: {
-    color: '#94A3B8',
+    color: '#553E31',
     fontSize: 11,
     flex: 1,
   },
@@ -2299,32 +2314,34 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   processStepChip: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FAF0E4',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 4,
+    borderWidth: 1,
+    borderColor: '#EEDFCF',
   },
   processStepText: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 9,
     fontWeight: '700',
   },
   supportFooter: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 14,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
   },
   supportTitle: {
-    color: '#F1F5F9',
+    color: '#332218',
     fontSize: 13,
     fontWeight: '700',
     marginBottom: 2,
   },
   supportSub: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 11,
     marginBottom: 12,
   },
@@ -2351,7 +2368,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   inputLabel: {
-    color: '#CBD5E1',
+    color: '#332218',
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.5,
@@ -2359,40 +2376,41 @@ const styles = StyleSheet.create({
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#111C30',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#334155',
+    borderColor: '#EEDFCF',
     borderRadius: 10,
     height: 48,
     paddingHorizontal: 12,
   },
   inputPrefix: {
-    color: '#64748B',
+    color: '#9E8575',
     fontSize: 16,
     fontWeight: '700',
     marginRight: 8,
   },
   textInput: {
     flex: 1,
-    color: '#F8FAFC',
+    color: '#332218',
     fontSize: 14,
     fontWeight: '700',
   },
   inputHelperText: {
-    color: '#64748B',
+    color: '#7B6252',
     fontSize: 11,
     marginTop: 6,
     lineHeight: 15,
   },
   uploadSubtitle: {
-    color: '#60A5FA',
+    color: '#C18553',
     fontSize: 10,
+    fontWeight: '600',
   },
   dropzoneBox: {
-    backgroundColor: '#111C30',
+    backgroundColor: '#FAF0E4',
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: '#334155',
+    borderColor: '#C18553',
     borderRadius: 12,
     padding: 24,
     alignItems: 'center',
@@ -2402,20 +2420,22 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#EEDFCF',
   },
   dropzoneTitle: {
-    color: '#E2E8F0',
+    color: '#332218',
     fontSize: 13,
     fontWeight: '600',
     textAlign: 'center',
     marginBottom: 4,
   },
   dropzoneSub: {
-    color: '#64748B',
+    color: '#7B6252',
     fontSize: 11,
     textAlign: 'center',
   },
@@ -2423,11 +2443,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#111C30',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 10,
-    borderWidth: 1,
-    borderColor: '#2563EB',
+    borderWidth: 1.5,
+    borderColor: '#C18553',
   },
   screenshotPreview: {
     width: 48,
@@ -2435,23 +2455,24 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   screenshotFileName: {
-    color: '#F1F5F9',
+    color: '#332218',
     fontSize: 12,
     fontWeight: '700',
   },
   screenshotStatusText: {
-    color: '#10B981',
+    color: '#218653',
     fontSize: 11,
+    fontWeight: '600',
   },
   removeScreenshotBtn: {
     padding: 8,
   },
   requirementsBox: {
-    backgroundColor: '#111C30',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     marginBottom: 20,
   },
   requirementsHeader: {
@@ -2461,22 +2482,22 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   requirementsTitle: {
-    color: '#CBD5E1',
+    color: '#332218',
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   requirementsBadge: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FAF0E4',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 4,
   },
   requirementsBadgeFull: {
-    backgroundColor: '#065F46',
+    backgroundColor: '#EDF5EE',
   },
   requirementsBadgeText: {
-    color: '#93C5FD',
+    color: '#C18553',
     fontSize: 10,
     fontWeight: '800',
   },
@@ -2487,7 +2508,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   requirementText: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 12,
     flex: 1,
   },
@@ -2495,19 +2516,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 6,
-    backgroundColor: '#78350F25',
+    backgroundColor: '#FAF0E4',
     padding: 8,
     borderRadius: 6,
     marginTop: 4,
+    borderWidth: 1,
+    borderColor: '#EEDFCF',
   },
   mandatoryNoticeText: {
-    color: '#FDE68A',
+    color: '#8C5B3D',
     fontSize: 10,
     lineHeight: 14,
     flex: 1,
   },
   submitWarningFooter: {
-    color: '#64748B',
+    color: '#7B6252',
     fontSize: 11,
     textAlign: 'center',
     lineHeight: 15,
@@ -2521,7 +2544,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#10B98125',
+    backgroundColor: '#EDF5EE',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
@@ -2530,7 +2553,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#10B981',
+    backgroundColor: '#218653',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2538,9 +2561,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#D9770630',
+    backgroundColor: '#FAF0E4',
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: '#C18553',
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 20,
@@ -2550,23 +2573,23 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#C18553',
   },
   pendingStatusText: {
-    color: '#FDE68A',
+    color: '#8C5B3D',
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   successTitle: {
-    color: '#F8FAFC',
+    color: '#332218',
     fontSize: 20,
     fontWeight: '800',
     marginBottom: 6,
     textAlign: 'center',
   },
   successSubtitle: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 18,
@@ -2575,11 +2598,11 @@ const styles = StyleSheet.create({
   },
   successSummaryCard: {
     width: '100%',
-    backgroundColor: '#111C30',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
     marginBottom: 16,
   },
   successRow: {
@@ -2589,11 +2612,11 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   successLabel: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 12,
   },
   successVal: {
-    color: '#F1F5F9',
+    color: '#332218',
     fontSize: 12,
     fontWeight: '700',
   },
@@ -2601,14 +2624,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#FAF0E4',
     borderRadius: 8,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#EEDFCF',
   },
   successNoticeText: {
-    color: '#94A3B8',
+    color: '#7B6252',
     fontSize: 11,
     lineHeight: 16,
     flex: 1,
@@ -2621,7 +2644,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   successWhatsappText: {
-    color: '#10B981',
+    color: '#218653',
     fontSize: 13,
     fontWeight: '700',
   },

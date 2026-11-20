@@ -177,16 +177,16 @@ export const PricingPlansModule: React.FC = () => {
   };
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#090E17', color: '#F1F5F9', fontFamily: 'Inter, system-ui, sans-serif' }}>
-      {/* Top Header */}
+    <div style={{ minHeight: '100vh', backgroundColor: '#FFF8F0', color: '#332218', fontFamily: 'Inter, system-ui, sans-serif' }}>
+      {/* Top Header - Deep Espresso & Terracotta */}
       <header
         style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           padding: '14px 24px',
-          backgroundColor: '#0C1322',
-          borderBottom: '1px solid #1E293B',
+          backgroundColor: '#332218',
+          borderBottom: '1px solid #4A3326',
           position: 'sticky',
           top: 0,
           zIndex: 40,
@@ -210,9 +210,9 @@ export const PricingPlansModule: React.FC = () => {
             gap: '8px',
             background: 'transparent',
             border: 'none',
-            color: '#F1F5F9',
+            color: '#FFFFFF',
             fontSize: '0.92rem',
-            fontWeight: 600,
+            fontWeight: 700,
             cursor: 'pointer',
           }}
         >
@@ -221,8 +221,19 @@ export const PricingPlansModule: React.FC = () => {
         </button>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ color: '#94A3B8', fontSize: '0.8rem' }}>Order Reference:</span>
-          <span style={{ color: '#F8FAFC', fontSize: '0.85rem', fontWeight: 700, fontFamily: 'monospace' }}>
+          <span style={{ color: '#DEC3AA', fontSize: '0.8rem' }}>Order Reference:</span>
+          <span
+            style={{
+              backgroundColor: '#4A3326',
+              border: '1px solid #C18553',
+              color: '#FFF8F0',
+              padding: '2px 8px',
+              borderRadius: '6px',
+              fontSize: '0.85rem',
+              fontWeight: 800,
+              fontFamily: 'monospace',
+            }}
+          >
             {orderReference}
           </span>
         </div>
@@ -236,8 +247,8 @@ export const PricingPlansModule: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'center',
             padding: '14px 20px',
-            backgroundColor: '#0F172A',
-            borderBottom: '1px solid #1E293B',
+            backgroundColor: '#FAF0E4',
+            borderBottom: '1px solid #EEDFCF',
             gap: '12px',
           }}
         >
@@ -257,24 +268,24 @@ export const PricingPlansModule: React.FC = () => {
                 width: '24px',
                 height: '24px',
                 borderRadius: '50%',
-                backgroundColor: currentStep > 1 ? '#10B981' : currentStep === 1 ? '#2563EB' : '#1E293B',
-                color: '#FFFFFF',
+                backgroundColor: currentStep > 1 ? '#218653' : currentStep === 1 ? '#C18553' : '#FFFFFF',
+                color: currentStep >= 1 ? '#FFFFFF' : '#7B6252',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: '0.75rem',
                 fontWeight: 700,
-                border: '1px solid #334155',
+                border: `1px solid ${currentStep >= 1 ? '#C18553' : '#EEDFCF'}`,
               }}
             >
               {currentStep > 1 ? <Check size={14} /> : '1'}
             </div>
-            <span style={{ fontSize: '0.82rem', fontWeight: currentStep === 1 ? 700 : 500, color: currentStep === 1 ? '#FFFFFF' : '#94A3B8' }}>
+            <span style={{ fontSize: '0.82rem', fontWeight: currentStep === 1 ? 800 : 600, color: currentStep === 1 ? '#332218' : '#7B6252' }}>
               Select Plan
             </span>
           </div>
 
-          <div style={{ width: '40px', height: '2px', backgroundColor: currentStep >= 2 ? '#2563EB' : '#1E293B' }} />
+          <div style={{ width: '40px', height: '2px', backgroundColor: currentStep >= 2 ? '#C18553' : '#EEDFCF' }} />
 
           {/* Step 2 */}
           <div
@@ -294,24 +305,24 @@ export const PricingPlansModule: React.FC = () => {
                 width: '24px',
                 height: '24px',
                 borderRadius: '50%',
-                backgroundColor: currentStep > 2 ? '#10B981' : currentStep === 2 ? '#2563EB' : '#1E293B',
-                color: '#FFFFFF',
+                backgroundColor: currentStep > 2 ? '#218653' : currentStep === 2 ? '#C18553' : '#FFFFFF',
+                color: currentStep >= 2 ? '#FFFFFF' : '#7B6252',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: '0.75rem',
                 fontWeight: 700,
-                border: '1px solid #334155',
+                border: `1px solid ${currentStep >= 2 ? '#C18553' : '#EEDFCF'}`,
               }}
             >
               {currentStep > 2 ? <Check size={14} /> : '2'}
             </div>
-            <span style={{ fontSize: '0.82rem', fontWeight: currentStep === 2 ? 700 : 500, color: currentStep === 2 ? '#FFFFFF' : '#94A3B8' }}>
+            <span style={{ fontSize: '0.82rem', fontWeight: currentStep === 2 ? 800 : 600, color: currentStep === 2 ? '#332218' : '#7B6252' }}>
               Pay for Your Plan
             </span>
           </div>
 
-          <div style={{ width: '40px', height: '2px', backgroundColor: currentStep >= 3 ? '#2563EB' : '#1E293B' }} />
+          <div style={{ width: '40px', height: '2px', backgroundColor: currentStep >= 3 ? '#C18553' : '#EEDFCF' }} />
 
           {/* Step 3 */}
           <div
@@ -331,19 +342,19 @@ export const PricingPlansModule: React.FC = () => {
                 width: '24px',
                 height: '24px',
                 borderRadius: '50%',
-                backgroundColor: currentStep === 3 ? '#2563EB' : '#1E293B',
-                color: '#FFFFFF',
+                backgroundColor: currentStep === 3 ? '#C18553' : '#FFFFFF',
+                color: currentStep === 3 ? '#FFFFFF' : '#7B6252',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontSize: '0.75rem',
                 fontWeight: 700,
-                border: '1px solid #334155',
+                border: `1px solid ${currentStep === 3 ? '#C18553' : '#EEDFCF'}`,
               }}
             >
               3
             </div>
-            <span style={{ fontSize: '0.82rem', fontWeight: currentStep === 3 ? 700 : 500, color: currentStep === 3 ? '#FFFFFF' : '#94A3B8' }}>
+            <span style={{ fontSize: '0.82rem', fontWeight: currentStep === 3 ? 800 : 600, color: currentStep === 3 ? '#332218' : '#7B6252' }}>
               Submit Verification
             </span>
           </div>
@@ -363,25 +374,25 @@ export const PricingPlansModule: React.FC = () => {
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
-                backgroundColor: 'rgba(120, 53, 15, 0.25)',
-                border: '1px solid rgba(217, 119, 6, 0.4)',
+                backgroundColor: '#FAF0E4',
+                border: '1px solid #C18553',
                 borderRadius: '8px',
                 padding: '8px 14px',
                 marginBottom: '16px',
               }}
             >
               <span>⚡</span>
-              <span style={{ color: '#FCD34D', fontSize: '0.82rem', fontWeight: 600 }}>
+              <span style={{ color: '#8C5B3D', fontSize: '0.82rem', fontWeight: 700 }}>
                 50% discount on 3-year plan + camera QR scanner
               </span>
             </div>
 
             {/* Title Section */}
             <div style={{ marginBottom: '20px' }}>
-              <h1 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#F8FAFC', marginBottom: '6px' }}>
+              <h1 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#332218', marginBottom: '6px' }}>
                 Renew Your AjalkarBill Plan
               </h1>
-              <p style={{ color: '#94A3B8', fontSize: '0.86rem', lineHeight: 1.5 }}>
+              <p style={{ color: '#7B6252', fontSize: '0.86rem', lineHeight: 1.5 }}>
                 Choose your software validity, platform options, and hardware bundle. All existing data, tables, and settings are preserved when you renew.
               </p>
             </div>
@@ -389,10 +400,11 @@ export const PricingPlansModule: React.FC = () => {
             {/* Account & License Card */}
             <div
               style={{
-                backgroundColor: '#111C30',
+                backgroundColor: '#FFFFFF',
                 borderRadius: '12px',
                 padding: '16px',
-                border: '1px solid #1E293B',
+                border: '1px solid #EEDFCF',
+                boxShadow: '0 2px 8px rgba(51, 34, 24, 0.04)',
                 marginBottom: '24px',
               }}
             >
@@ -402,24 +414,24 @@ export const PricingPlansModule: React.FC = () => {
                     width: '38px',
                     height: '38px',
                     borderRadius: '10px',
-                    backgroundColor: 'rgba(30, 58, 138, 0.4)',
+                    backgroundColor: '#FAF0E4',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    border: '1px solid rgba(37, 99, 235, 0.4)',
+                    border: '1px solid #EEDFCF',
                   }}
                 >
-                  <Shield size={20} color="#3B82F6" />
+                  <Shield size={20} color="#C18553" />
                 </div>
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2px' }}>
-                    <span style={{ color: '#64748B', fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.05em' }}>
+                    <span style={{ color: '#7B6252', fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.05em' }}>
                       ACCOUNT & LICENSE
                     </span>
                     <span
                       style={{
-                        backgroundColor: '#1E3A8A',
-                        color: '#93C5FD',
+                        backgroundColor: '#C18553',
+                        color: '#FFFFFF',
                         padding: '2px 8px',
                         borderRadius: '4px',
                         fontSize: '0.7rem',
@@ -429,7 +441,7 @@ export const PricingPlansModule: React.FC = () => {
                       PRO PLAN
                     </span>
                   </div>
-                  <h3 style={{ color: '#F1F5F9', fontSize: '1rem', fontWeight: 700, margin: 0 }}>
+                  <h3 style={{ color: '#332218', fontSize: '1rem', fontWeight: 700, margin: 0 }}>
                     Ajalkar Cafe & Bistro
                   </h3>
                 </div>
@@ -439,7 +451,7 @@ export const PricingPlansModule: React.FC = () => {
                 style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(3, 1fr)',
-                  backgroundColor: '#0B1322',
+                  backgroundColor: '#FAF0E4',
                   borderRadius: '8px',
                   padding: '12px',
                   gap: '8px',
@@ -447,16 +459,16 @@ export const PricingPlansModule: React.FC = () => {
                 }}
               >
                 <div>
-                  <div style={{ color: '#64748B', fontSize: '0.72rem', marginBottom: '2px' }}>Status</div>
-                  <div style={{ color: '#10B981', fontSize: '0.85rem', fontWeight: 700 }}>Active (Pro)</div>
+                  <div style={{ color: '#7B6252', fontSize: '0.72rem', marginBottom: '2px' }}>Status</div>
+                  <div style={{ color: '#218653', fontSize: '0.85rem', fontWeight: 700 }}>Active (Pro)</div>
                 </div>
                 <div>
-                  <div style={{ color: '#64748B', fontSize: '0.72rem', marginBottom: '2px' }}>Current Plan</div>
-                  <div style={{ color: '#E2E8F0', fontSize: '0.85rem', fontWeight: 700 }}>AjalkarBill Pro</div>
+                  <div style={{ color: '#7B6252', fontSize: '0.72rem', marginBottom: '2px' }}>Current Plan</div>
+                  <div style={{ color: '#332218', fontSize: '0.85rem', fontWeight: 700 }}>AjalkarBill Pro</div>
                 </div>
                 <div>
-                  <div style={{ color: '#64748B', fontSize: '0.72rem', marginBottom: '2px' }}>Validity</div>
-                  <div style={{ color: '#38BDF8', fontSize: '0.85rem', fontWeight: 700 }}>158 Days Left</div>
+                  <div style={{ color: '#7B6252', fontSize: '0.72rem', marginBottom: '2px' }}>Validity</div>
+                  <div style={{ color: '#C18553', fontSize: '0.85rem', fontWeight: 700 }}>158 Days Left</div>
                 </div>
               </div>
 
@@ -465,13 +477,14 @@ export const PricingPlansModule: React.FC = () => {
                   display: 'flex',
                   gap: '8px',
                   alignItems: 'flex-start',
-                  backgroundColor: '#0F172A',
+                  backgroundColor: '#FDF8F2',
                   padding: '10px',
                   borderRadius: '6px',
+                  border: '1px solid #EEDFCF',
                 }}
               >
-                <AlertCircle size={14} color="#94A3B8" style={{ marginTop: '2px', flexShrink: 0 }} />
-                <span style={{ color: '#94A3B8', fontSize: '0.75rem', lineHeight: 1.4 }}>
+                <AlertCircle size={14} color="#7B6252" style={{ marginTop: '2px', flexShrink: 0 }} />
+                <span style={{ color: '#7B6252', fontSize: '0.75rem', lineHeight: 1.4 }}>
                   Your data and settings are safe. Choosing a plan here adds time to your current expiry date. No downtime, and you won't lose any configuration, bills, or items.
                 </span>
               </div>
@@ -485,7 +498,7 @@ export const PricingPlansModule: React.FC = () => {
                     width: '24px',
                     height: '24px',
                     borderRadius: '50%',
-                    backgroundColor: '#2563EB',
+                    backgroundColor: '#C18553',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -497,10 +510,10 @@ export const PricingPlansModule: React.FC = () => {
                   1
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#F1F5F9', margin: 0 }}>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#332218', margin: 0 }}>
                     Choose Your Platform
                   </h3>
-                  <p style={{ color: '#64748B', fontSize: '0.75rem', margin: '2px 0 0' }}>
+                  <p style={{ color: '#7B6252', fontSize: '0.75rem', margin: '2px 0 0' }}>
                     All versions sync across devices with cloud login
                   </p>
                 </div>
@@ -511,11 +524,12 @@ export const PricingPlansModule: React.FC = () => {
                 <div
                   onClick={() => setSelectedPlatform('mobile')}
                   style={{
-                    backgroundColor: selectedPlatform === 'mobile' ? '#14213D' : '#111A2E',
-                    border: `1.5px solid ${selectedPlatform === 'mobile' ? '#3B82F6' : '#1E293B'}`,
+                    backgroundColor: selectedPlatform === 'mobile' ? '#FFF5EB' : '#FFFFFF',
+                    border: `1.5px solid ${selectedPlatform === 'mobile' ? '#C18553' : '#EEDFCF'}`,
                     borderRadius: '12px',
                     padding: '14px',
                     cursor: 'pointer',
+                    boxShadow: selectedPlatform === 'mobile' ? '0 2px 10px rgba(193, 133, 83, 0.15)' : 'none',
                     transition: 'all 0.2s ease',
                   }}
                 >
@@ -525,22 +539,22 @@ export const PricingPlansModule: React.FC = () => {
                         width: '40px',
                         height: '40px',
                         borderRadius: '10px',
-                        backgroundColor: '#1E293B',
+                        backgroundColor: '#FAF0E4',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
-                      <Smartphone size={20} color="#94A3B8" />
+                      <Smartphone size={20} color="#7B6252" />
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                        <span style={{ color: '#F1F5F9', fontSize: '0.92rem', fontWeight: 700 }}>Mobile Only</span>
-                        <span style={{ backgroundColor: '#1E293B', color: '#94A3B8', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
+                        <span style={{ color: '#332218', fontSize: '0.92rem', fontWeight: 700 }}>Mobile Only</span>
+                        <span style={{ backgroundColor: '#FAF0E4', color: '#8C5B3D', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
                           LITE
                         </span>
                       </div>
-                      <p style={{ color: '#94A3B8', fontSize: '0.78rem', margin: 0, lineHeight: 1.4 }}>
+                      <p style={{ color: '#7B6252', fontSize: '0.78rem', margin: 0, lineHeight: 1.4 }}>
                         Billing on Android phones and tablets. Best for dining spots, food trucks, and small cafes.
                       </p>
                     </div>
@@ -549,20 +563,20 @@ export const PricingPlansModule: React.FC = () => {
                         width: '18px',
                         height: '18px',
                         borderRadius: '50%',
-                        border: `1.5px solid ${selectedPlatform === 'mobile' ? '#3B82F6' : '#475569'}`,
+                        border: `1.5px solid ${selectedPlatform === 'mobile' ? '#C18553' : '#C5B4A5'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
                       {selectedPlatform === 'mobile' && (
-                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#3B82F6' }} />
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#C18553' }} />
                       )}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #1E293B', paddingTop: '8px', fontSize: '0.75rem' }}>
-                    <span style={{ color: '#64748B' }}>Software License</span>
-                    <span style={{ color: '#CBD5E1', fontWeight: 700 }}>from ₹1,000/yr</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #EEDFCF', paddingTop: '8px', fontSize: '0.75rem' }}>
+                    <span style={{ color: '#7B6252' }}>Software License</span>
+                    <span style={{ color: '#332218', fontWeight: 700 }}>from ₹1,000/yr</span>
                   </div>
                 </div>
 
@@ -570,11 +584,12 @@ export const PricingPlansModule: React.FC = () => {
                 <div
                   onClick={() => setSelectedPlatform('desktop')}
                   style={{
-                    backgroundColor: selectedPlatform === 'desktop' ? '#14213D' : '#111A2E',
-                    border: `1.5px solid ${selectedPlatform === 'desktop' ? '#3B82F6' : '#1E293B'}`,
+                    backgroundColor: selectedPlatform === 'desktop' ? '#FFF5EB' : '#FFFFFF',
+                    border: `1.5px solid ${selectedPlatform === 'desktop' ? '#C18553' : '#EEDFCF'}`,
                     borderRadius: '12px',
                     padding: '14px',
                     cursor: 'pointer',
+                    boxShadow: selectedPlatform === 'desktop' ? '0 2px 10px rgba(193, 133, 83, 0.15)' : 'none',
                     transition: 'all 0.2s ease',
                   }}
                 >
@@ -584,22 +599,22 @@ export const PricingPlansModule: React.FC = () => {
                         width: '40px',
                         height: '40px',
                         borderRadius: '10px',
-                        backgroundColor: '#1E293B',
+                        backgroundColor: '#FAF0E4',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
-                      <Monitor size={20} color="#94A3B8" />
+                      <Monitor size={20} color="#7B6252" />
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                        <span style={{ color: '#F1F5F9', fontSize: '0.92rem', fontWeight: 700 }}>Desktop Only</span>
-                        <span style={{ backgroundColor: '#1E293B', color: '#94A3B8', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
+                        <span style={{ color: '#332218', fontSize: '0.92rem', fontWeight: 700 }}>Desktop Only</span>
+                        <span style={{ backgroundColor: '#FAF0E4', color: '#8C5B3D', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
                           STANDARD
                         </span>
                       </div>
-                      <p style={{ color: '#94A3B8', fontSize: '0.78rem', margin: 0, lineHeight: 1.4 }}>
+                      <p style={{ color: '#7B6252', fontSize: '0.78rem', margin: 0, lineHeight: 1.4 }}>
                         Full desktop billing on Windows PC. Best for busy billing counters with thermal printers and barcode scanners.
                       </p>
                     </div>
@@ -608,20 +623,20 @@ export const PricingPlansModule: React.FC = () => {
                         width: '18px',
                         height: '18px',
                         borderRadius: '50%',
-                        border: `1.5px solid ${selectedPlatform === 'desktop' ? '#3B82F6' : '#475569'}`,
+                        border: `1.5px solid ${selectedPlatform === 'desktop' ? '#C18553' : '#C5B4A5'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
                       {selectedPlatform === 'desktop' && (
-                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#3B82F6' }} />
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#C18553' }} />
                       )}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #1E293B', paddingTop: '8px', fontSize: '0.75rem' }}>
-                    <span style={{ color: '#64748B' }}>Software License</span>
-                    <span style={{ color: '#CBD5E1', fontWeight: 700 }}>from ₹1,500/yr</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #EEDFCF', paddingTop: '8px', fontSize: '0.75rem' }}>
+                    <span style={{ color: '#7B6252' }}>Software License</span>
+                    <span style={{ color: '#332218', fontWeight: 700 }}>from ₹1,500/yr</span>
                   </div>
                 </div>
 
@@ -629,12 +644,12 @@ export const PricingPlansModule: React.FC = () => {
                 <div
                   onClick={() => setSelectedPlatform('both')}
                   style={{
-                    backgroundColor: selectedPlatform === 'both' ? '#14213D' : '#111A2E',
-                    border: `1.5px solid ${selectedPlatform === 'both' ? '#2563EB' : '#1E293B'}`,
+                    backgroundColor: selectedPlatform === 'both' ? '#FFF5EB' : '#FFFFFF',
+                    border: `1.5px solid ${selectedPlatform === 'both' ? '#C18553' : '#EEDFCF'}`,
                     borderRadius: '12px',
                     padding: '14px',
                     cursor: 'pointer',
-                    boxShadow: selectedPlatform === 'both' ? '0 0 15px rgba(37, 99, 235, 0.25)' : 'none',
+                    boxShadow: selectedPlatform === 'both' ? '0 4px 14px rgba(193, 133, 83, 0.2)' : 'none',
                     transition: 'all 0.2s ease',
                   }}
                 >
@@ -644,22 +659,22 @@ export const PricingPlansModule: React.FC = () => {
                         width: '40px',
                         height: '40px',
                         borderRadius: '10px',
-                        backgroundColor: '#1E3A8A',
+                        backgroundColor: '#FAF0E4',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
-                      <Laptop size={20} color="#60A5FA" />
+                      <Laptop size={20} color="#C18553" />
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                        <span style={{ color: '#FFFFFF', fontSize: '0.92rem', fontWeight: 700 }}>Mobile + Desktop</span>
-                        <span style={{ backgroundColor: '#B45309', color: '#FEF3C7', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
+                        <span style={{ color: '#332218', fontSize: '0.92rem', fontWeight: 700 }}>Mobile + Desktop</span>
+                        <span style={{ backgroundColor: '#C18553', color: '#FFFFFF', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
                           RECOMMENDED
                         </span>
                       </div>
-                      <p style={{ color: '#CBD5E1', fontSize: '0.78rem', margin: 0, lineHeight: 1.4 }}>
+                      <p style={{ color: '#7B6252', fontSize: '0.78rem', margin: 0, lineHeight: 1.4 }}>
                         Total solution: Run cashier counters on desktop while waitstaff take orders on mobile. Cloud-synced in real-time.
                       </p>
                     </div>
@@ -668,20 +683,20 @@ export const PricingPlansModule: React.FC = () => {
                         width: '18px',
                         height: '18px',
                         borderRadius: '50%',
-                        border: `1.5px solid ${selectedPlatform === 'both' ? '#3B82F6' : '#475569'}`,
+                        border: `1.5px solid ${selectedPlatform === 'both' ? '#C18553' : '#C5B4A5'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
                       {selectedPlatform === 'both' && (
-                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#3B82F6' }} />
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#C18553' }} />
                       )}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #1E293B', paddingTop: '8px', fontSize: '0.75rem' }}>
-                    <span style={{ color: '#64748B' }}>Software License</span>
-                    <span style={{ color: '#60A5FA', fontWeight: 700 }}>from ₹2,000/yr</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #EEDFCF', paddingTop: '8px', fontSize: '0.75rem' }}>
+                    <span style={{ color: '#7B6252' }}>Software License</span>
+                    <span style={{ color: '#C18553', fontWeight: 700 }}>from ₹2,000/yr</span>
                   </div>
                 </div>
               </div>
@@ -695,7 +710,7 @@ export const PricingPlansModule: React.FC = () => {
                     width: '24px',
                     height: '24px',
                     borderRadius: '50%',
-                    backgroundColor: '#2563EB',
+                    backgroundColor: '#C18553',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -707,10 +722,10 @@ export const PricingPlansModule: React.FC = () => {
                   2
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#F1F5F9', margin: 0 }}>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#332218', margin: 0 }}>
                     Choose Plan Type
                   </h3>
-                  <p style={{ color: '#64748B', fontSize: '0.75rem', margin: '2px 0 0' }}>
+                  <p style={{ color: '#7B6252', fontSize: '0.75rem', margin: '2px 0 0' }}>
                     Optionally add hardware with free shipping
                   </p>
                 </div>
@@ -721,8 +736,8 @@ export const PricingPlansModule: React.FC = () => {
                 <div
                   onClick={() => setSelectedPlanType('software')}
                   style={{
-                    backgroundColor: selectedPlanType === 'software' ? '#14213D' : '#111A2E',
-                    border: `1.5px solid ${selectedPlanType === 'software' ? '#3B82F6' : '#1E293B'}`,
+                    backgroundColor: selectedPlanType === 'software' ? '#FFF5EB' : '#FFFFFF',
+                    border: `1.5px solid ${selectedPlanType === 'software' ? '#C18553' : '#EEDFCF'}`,
                     borderRadius: '12px',
                     padding: '14px',
                     cursor: 'pointer',
@@ -734,50 +749,50 @@ export const PricingPlansModule: React.FC = () => {
                         width: '36px',
                         height: '36px',
                         borderRadius: '8px',
-                        backgroundColor: selectedPlanType === 'software' ? '#2563EB' : '#1E293B',
+                        backgroundColor: selectedPlanType === 'software' ? '#C18553' : '#FAF0E4',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
-                      <Code size={18} color="#FFFFFF" />
+                      <Code size={18} color={selectedPlanType === 'software' ? '#FFFFFF' : '#7B6252'} />
                     </div>
                     <div style={{ flex: 1 }}>
-                      <div style={{ color: '#F8FAFC', fontSize: '0.92rem', fontWeight: 700 }}>Software Only</div>
-                      <div style={{ color: '#94A3B8', fontSize: '0.75rem' }}>License key sent via email & WhatsApp</div>
+                      <div style={{ color: '#332218', fontSize: '0.92rem', fontWeight: 700 }}>Software Only</div>
+                      <div style={{ color: '#7B6252', fontSize: '0.75rem' }}>License key sent via email & WhatsApp</div>
                     </div>
                     <div
                       style={{
                         width: '18px',
                         height: '18px',
                         borderRadius: '50%',
-                        border: `1.5px solid ${selectedPlanType === 'software' ? '#3B82F6' : '#475569'}`,
+                        border: `1.5px solid ${selectedPlanType === 'software' ? '#C18553' : '#C5B4A5'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
                       {selectedPlanType === 'software' && (
-                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#3B82F6' }} />
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#C18553' }} />
                       )}
                     </div>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#CBD5E1' }}>
-                      <Check size={14} color="#10B981" /> Full AjalkarBill access for all chosen platforms
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#553E31' }}>
+                      <Check size={14} color="#218653" /> Full AjalkarBill access for all chosen platforms
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#CBD5E1' }}>
-                      <Check size={14} color="#10B981" /> All updates and new features during subscription period
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#553E31' }}>
+                      <Check size={14} color="#218653" /> All updates and new features during subscription period
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#CBD5E1' }}>
-                      <Check size={14} color="#10B981" /> Unlimited cloud sync and backup
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#553E31' }}>
+                      <Check size={14} color="#218653" /> Unlimited cloud sync and backup
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #1E293B', paddingTop: '8px', fontSize: '0.75rem' }}>
-                    <span style={{ color: '#64748B' }}>Hardware: Not included</span>
-                    <span style={{ color: '#10B981', fontWeight: 600 }}>Free WhatsApp / Call Support</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #EEDFCF', paddingTop: '8px', fontSize: '0.75rem' }}>
+                    <span style={{ color: '#7B6252' }}>Hardware: Not included</span>
+                    <span style={{ color: '#218653', fontWeight: 700 }}>Free WhatsApp / Call Support</span>
                   </div>
                 </div>
 
@@ -785,8 +800,8 @@ export const PricingPlansModule: React.FC = () => {
                 <div
                   onClick={() => setSelectedPlanType('printer')}
                   style={{
-                    backgroundColor: selectedPlanType === 'printer' ? '#14213D' : '#111A2E',
-                    border: `1.5px solid ${selectedPlanType === 'printer' ? '#3B82F6' : '#1E293B'}`,
+                    backgroundColor: selectedPlanType === 'printer' ? '#FFF5EB' : '#FFFFFF',
+                    border: `1.5px solid ${selectedPlanType === 'printer' ? '#C18553' : '#EEDFCF'}`,
                     borderRadius: '12px',
                     padding: '14px',
                     cursor: 'pointer',
@@ -798,55 +813,55 @@ export const PricingPlansModule: React.FC = () => {
                         width: '36px',
                         height: '36px',
                         borderRadius: '8px',
-                        backgroundColor: selectedPlanType === 'printer' ? '#2563EB' : '#1E293B',
+                        backgroundColor: selectedPlanType === 'printer' ? '#C18553' : '#FAF0E4',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
-                      <Printer size={18} color="#FFFFFF" />
+                      <Printer size={18} color={selectedPlanType === 'printer' ? '#FFFFFF' : '#7B6252'} />
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span style={{ color: '#F8FAFC', fontSize: '0.92rem', fontWeight: 700 }}>Software + Printer</span>
-                        <span style={{ backgroundColor: '#065F46', color: '#A7F3D0', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
+                        <span style={{ color: '#332218', fontSize: '0.92rem', fontWeight: 700 }}>Software + Printer</span>
+                        <span style={{ backgroundColor: '#EDF5EE', color: '#218653', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
                           RECOMMENDED BUNDLE
                         </span>
                       </div>
-                      <div style={{ color: '#94A3B8', fontSize: '0.75rem' }}>Includes 2-inch Bluetooth / USB Thermal Printer</div>
+                      <div style={{ color: '#7B6252', fontSize: '0.75rem' }}>Includes 2-inch Bluetooth / USB Thermal Printer</div>
                     </div>
                     <div
                       style={{
                         width: '18px',
                         height: '18px',
                         borderRadius: '50%',
-                        border: `1.5px solid ${selectedPlanType === 'printer' ? '#3B82F6' : '#475569'}`,
+                        border: `1.5px solid ${selectedPlanType === 'printer' ? '#C18553' : '#C5B4A5'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
                       {selectedPlanType === 'printer' && (
-                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#3B82F6' }} />
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#C18553' }} />
                       )}
                     </div>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#CBD5E1' }}>
-                      <Check size={14} color="#10B981" /> Full AjalkarBill software license for all platforms
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#553E31' }}>
+                      <Check size={14} color="#218653" /> Full AjalkarBill software license for all platforms
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#CBD5E1' }}>
-                      <Check size={14} color="#10B981" /> High-speed 58mm / 80mm Bluetooth Thermal Printer
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#553E31' }}>
+                      <Check size={14} color="#218653" /> High-speed 58mm / 80mm Bluetooth Thermal Printer
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#CBD5E1' }}>
-                      <Check size={14} color="#10B981" /> 3 thermal paper rolls + power adapter included
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', color: '#553E31' }}>
+                      <Check size={14} color="#218653" /> 3 thermal paper rolls + power adapter included
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #1E293B', paddingTop: '8px', fontSize: '0.75rem' }}>
-                    <span style={{ color: '#60A5FA' }}>Hardware: Printer Included</span>
-                    <span style={{ color: '#10B981', fontWeight: 600 }}>Free Home Delivery (India)</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #EEDFCF', paddingTop: '8px', fontSize: '0.75rem' }}>
+                    <span style={{ color: '#C18553' }}>Hardware: Printer Included</span>
+                    <span style={{ color: '#218653', fontWeight: 700 }}>Free Home Delivery (India)</span>
                   </div>
                 </div>
               </div>
@@ -860,7 +875,7 @@ export const PricingPlansModule: React.FC = () => {
                     width: '24px',
                     height: '24px',
                     borderRadius: '50%',
-                    backgroundColor: '#2563EB',
+                    backgroundColor: '#C18553',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -872,10 +887,10 @@ export const PricingPlansModule: React.FC = () => {
                   3
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#F1F5F9', margin: 0 }}>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#332218', margin: 0 }}>
                     Choose Subscription Duration
                   </h3>
-                  <p style={{ color: '#64748B', fontSize: '0.75rem', margin: '2px 0 0' }}>
+                  <p style={{ color: '#7B6252', fontSize: '0.75rem', margin: '2px 0 0' }}>
                     All plans include 24/7 support
                   </p>
                 </div>
@@ -889,8 +904,8 @@ export const PricingPlansModule: React.FC = () => {
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    backgroundColor: selectedDuration === '1year' ? '#14213D' : '#111A2E',
-                    border: `1.5px solid ${selectedDuration === '1year' ? '#3B82F6' : '#1E293B'}`,
+                    backgroundColor: selectedDuration === '1year' ? '#FFF5EB' : '#FFFFFF',
+                    border: `1.5px solid ${selectedDuration === '1year' ? '#C18553' : '#EEDFCF'}`,
                     borderRadius: '12px',
                     padding: '14px',
                     cursor: 'pointer',
@@ -898,15 +913,15 @@ export const PricingPlansModule: React.FC = () => {
                 >
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '3px' }}>
-                      <span style={{ color: '#FFFFFF', fontSize: '0.95rem', fontWeight: 700 }}>1 Year</span>
-                      <span style={{ backgroundColor: '#1E3A8A', color: '#93C5FD', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
+                      <span style={{ color: '#332218', fontSize: '0.95rem', fontWeight: 700 }}>1 Year</span>
+                      <span style={{ backgroundColor: '#FAF0E4', color: '#8C5B3D', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
                         POPULAR
                       </span>
                     </div>
-                    <div style={{ color: '#94A3B8', fontSize: '0.75rem' }}>Standard annual subscription</div>
+                    <div style={{ color: '#7B6252', fontSize: '0.75rem' }}>Standard annual subscription</div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ color: '#F8FAFC', fontSize: '1rem', fontWeight: 800 }}>
+                    <span style={{ color: '#332218', fontSize: '1rem', fontWeight: 800 }}>
                       ₹{basePrices['1year'][selectedPlanType].toLocaleString('en-IN')}/-
                     </span>
                     <div
@@ -914,14 +929,14 @@ export const PricingPlansModule: React.FC = () => {
                         width: '18px',
                         height: '18px',
                         borderRadius: '50%',
-                        border: `1.5px solid ${selectedDuration === '1year' ? '#3B82F6' : '#475569'}`,
+                        border: `1.5px solid ${selectedDuration === '1year' ? '#C18553' : '#C5B4A5'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
                       {selectedDuration === '1year' && (
-                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#3B82F6' }} />
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#C18553' }} />
                       )}
                     </div>
                   </div>
@@ -934,8 +949,8 @@ export const PricingPlansModule: React.FC = () => {
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    backgroundColor: selectedDuration === '3years' ? '#14213D' : '#111A2E',
-                    border: `1.5px solid ${selectedDuration === '3years' ? '#3B82F6' : '#1E293B'}`,
+                    backgroundColor: selectedDuration === '3years' ? '#FFF5EB' : '#FFFFFF',
+                    border: `1.5px solid ${selectedDuration === '3years' ? '#C18553' : '#EEDFCF'}`,
                     borderRadius: '12px',
                     padding: '14px',
                     cursor: 'pointer',
@@ -943,16 +958,16 @@ export const PricingPlansModule: React.FC = () => {
                 >
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '3px' }}>
-                      <span style={{ color: '#FFFFFF', fontSize: '0.95rem', fontWeight: 700 }}>3 Years</span>
-                      <span style={{ backgroundColor: '#065F46', color: '#A7F3D0', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
+                      <span style={{ color: '#332218', fontSize: '0.95rem', fontWeight: 700 }}>3 Years</span>
+                      <span style={{ backgroundColor: '#EDF5EE', color: '#218653', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
                         BEST VALUE
                       </span>
                     </div>
-                    <div style={{ color: '#10B981', fontSize: '0.75rem', fontWeight: 600 }}>Save ₹2,000/- vs 1 year renewal</div>
-                    <div style={{ color: '#94A3B8', fontSize: '0.72rem', marginTop: '2px' }}>Includes 1 Free Thermal Paper Roll Box</div>
+                    <div style={{ color: '#218653', fontSize: '0.75rem', fontWeight: 700 }}>Save ₹2,000/- vs 1 year renewal</div>
+                    <div style={{ color: '#7B6252', fontSize: '0.72rem', marginTop: '2px' }}>Includes 1 Free Thermal Paper Roll Box</div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ color: '#10B981', fontSize: '1.05rem', fontWeight: 800 }}>
+                    <span style={{ color: '#218653', fontSize: '1.05rem', fontWeight: 800 }}>
                       ₹{basePrices['3years'][selectedPlanType].toLocaleString('en-IN')}/-
                     </span>
                     <div
@@ -960,14 +975,14 @@ export const PricingPlansModule: React.FC = () => {
                         width: '18px',
                         height: '18px',
                         borderRadius: '50%',
-                        border: `1.5px solid ${selectedDuration === '3years' ? '#3B82F6' : '#475569'}`,
+                        border: `1.5px solid ${selectedDuration === '3years' ? '#C18553' : '#C5B4A5'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
                       {selectedDuration === '3years' && (
-                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#3B82F6' }} />
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#C18553' }} />
                       )}
                     </div>
                   </div>
@@ -980,8 +995,8 @@ export const PricingPlansModule: React.FC = () => {
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    backgroundColor: selectedDuration === 'lifetime' ? '#14213D' : '#111A2E',
-                    border: `1.5px solid ${selectedDuration === 'lifetime' ? '#3B82F6' : '#1E293B'}`,
+                    backgroundColor: selectedDuration === 'lifetime' ? '#FFF5EB' : '#FFFFFF',
+                    border: `1.5px solid ${selectedDuration === 'lifetime' ? '#C18553' : '#EEDFCF'}`,
                     borderRadius: '12px',
                     padding: '14px',
                     cursor: 'pointer',
@@ -989,15 +1004,15 @@ export const PricingPlansModule: React.FC = () => {
                 >
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '3px' }}>
-                      <span style={{ color: '#FFFFFF', fontSize: '0.95rem', fontWeight: 700 }}>Lifetime</span>
-                      <span style={{ backgroundColor: '#78350F', color: '#FDE68A', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
+                      <span style={{ color: '#332218', fontSize: '0.95rem', fontWeight: 700 }}>Lifetime</span>
+                      <span style={{ backgroundColor: '#FEF3C7', color: '#92400E', fontSize: '0.68rem', fontWeight: 800, padding: '2px 6px', borderRadius: '4px' }}>
                         ONE-TIME
                       </span>
                     </div>
-                    <div style={{ color: '#94A3B8', fontSize: '0.75rem' }}>Lifetime License • No Renewals</div>
+                    <div style={{ color: '#7B6252', fontSize: '0.75rem' }}>Lifetime License • No Renewals</div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ color: '#F59E0B', fontSize: '1rem', fontWeight: 800 }}>
+                    <span style={{ color: '#C18553', fontSize: '1rem', fontWeight: 800 }}>
                       ₹{basePrices['lifetime'][selectedPlanType].toLocaleString('en-IN')}/-
                     </span>
                     <div
@@ -1005,14 +1020,14 @@ export const PricingPlansModule: React.FC = () => {
                         width: '18px',
                         height: '18px',
                         borderRadius: '50%',
-                        border: `1.5px solid ${selectedDuration === 'lifetime' ? '#3B82F6' : '#475569'}`,
+                        border: `1.5px solid ${selectedDuration === 'lifetime' ? '#C18553' : '#C5B4A5'}`,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
                       {selectedDuration === 'lifetime' && (
-                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#3B82F6' }} />
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#C18553' }} />
                       )}
                     </div>
                   </div>
@@ -1027,19 +1042,20 @@ export const PricingPlansModule: React.FC = () => {
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                backgroundColor: '#111C30',
+                backgroundColor: '#FFFFFF',
                 borderRadius: '10px',
                 padding: '12px 16px',
-                border: '1px solid #1E293B',
+                border: '1px solid #EEDFCF',
                 cursor: 'pointer',
                 marginBottom: '16px',
+                boxShadow: '0 1px 3px rgba(51, 34, 24, 0.04)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Layers size={18} color="#60A5FA" />
-                <span style={{ color: '#E2E8F0', fontSize: '0.86rem', fontWeight: 600 }}>Compare All Platform Features</span>
+                <Layers size={18} color="#C18553" />
+                <span style={{ color: '#332218', fontSize: '0.86rem', fontWeight: 700 }}>Compare All Platform Features</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#94A3B8', fontSize: '0.78rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#7B6252', fontSize: '0.78rem' }}>
                 <span>{showComparison ? 'Hide' : 'View Comparison'}</span>
                 {showComparison ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
               </div>
@@ -1048,21 +1064,21 @@ export const PricingPlansModule: React.FC = () => {
             {showComparison && (
               <div
                 style={{
-                  backgroundColor: '#0F172A',
+                  backgroundColor: '#FFFFFF',
                   borderRadius: '10px',
                   padding: '12px',
-                  border: '1px solid #1E293B',
+                  border: '1px solid #EEDFCF',
                   marginBottom: '20px',
                   overflowX: 'auto',
                 }}
               >
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid #334155' }}>
-                      <th style={{ textAlign: 'left', padding: '8px', color: '#E2E8F0' }}>Feature</th>
-                      <th style={{ textAlign: 'center', padding: '8px', color: '#94A3B8' }}>Mobile</th>
-                      <th style={{ textAlign: 'center', padding: '8px', color: '#94A3B8' }}>Desktop</th>
-                      <th style={{ textAlign: 'center', padding: '8px', color: '#60A5FA' }}>Both</th>
+                    <tr style={{ borderBottom: '1px solid #EEDFCF' }}>
+                      <th style={{ textAlign: 'left', padding: '8px', color: '#332218' }}>Feature</th>
+                      <th style={{ textAlign: 'center', padding: '8px', color: '#7B6252' }}>Mobile</th>
+                      <th style={{ textAlign: 'center', padding: '8px', color: '#7B6252' }}>Desktop</th>
+                      <th style={{ textAlign: 'center', padding: '8px', color: '#C18553', fontWeight: 800 }}>Both</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1077,11 +1093,11 @@ export const PricingPlansModule: React.FC = () => {
                       ['GST Filing & Sales Reports', 'Basic', 'Full', 'Advanced'],
                       ['Priority 24/7 Support', '✓', '✓', 'VIP Dedicated'],
                     ].map(([feat, m, d, b], idx) => (
-                      <tr key={idx} style={{ backgroundColor: idx % 2 === 1 ? '#111D33' : 'transparent', borderBottom: '1px solid #1E293B' }}>
-                        <td style={{ padding: '8px', color: '#CBD5E1' }}>{feat}</td>
-                        <td style={{ textAlign: 'center', padding: '8px', color: '#94A3B8' }}>{m}</td>
-                        <td style={{ textAlign: 'center', padding: '8px', color: '#94A3B8' }}>{d}</td>
-                        <td style={{ textAlign: 'center', padding: '8px', color: '#60A5FA', fontWeight: 600 }}>{b}</td>
+                      <tr key={idx} style={{ backgroundColor: idx % 2 === 1 ? '#FAF0E4' : 'transparent', borderBottom: '1px solid #F6EDE2' }}>
+                        <td style={{ padding: '8px', color: '#332218' }}>{feat}</td>
+                        <td style={{ textAlign: 'center', padding: '8px', color: '#7B6252' }}>{m}</td>
+                        <td style={{ textAlign: 'center', padding: '8px', color: '#7B6252' }}>{d}</td>
+                        <td style={{ textAlign: 'center', padding: '8px', color: '#C18553', fontWeight: 700 }}>{b}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1092,10 +1108,11 @@ export const PricingPlansModule: React.FC = () => {
             {/* 4. Selected Plan Summary */}
             <div
               style={{
-                backgroundColor: '#111C30',
+                backgroundColor: '#FFFFFF',
                 borderRadius: '12px',
                 padding: '16px',
-                border: '1px solid #1E293B',
+                border: '1px solid #EEDFCF',
+                boxShadow: '0 2px 8px rgba(51, 34, 24, 0.04)',
                 marginBottom: '20px',
               }}
             >
@@ -1105,7 +1122,7 @@ export const PricingPlansModule: React.FC = () => {
                     width: '24px',
                     height: '24px',
                     borderRadius: '50%',
-                    backgroundColor: '#2563EB',
+                    backgroundColor: '#C18553',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -1116,7 +1133,7 @@ export const PricingPlansModule: React.FC = () => {
                 >
                   4
                 </div>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#F1F5F9', margin: 0 }}>
+                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#332218', margin: 0 }}>
                   Selected Plan Summary
                 </h3>
               </div>
@@ -1129,27 +1146,27 @@ export const PricingPlansModule: React.FC = () => {
                   marginBottom: '14px',
                 }}
               >
-                <div style={{ backgroundColor: '#0B1322', borderRadius: '8px', padding: '10px' }}>
-                  <div style={{ color: '#64748B', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase' }}>Platform</div>
-                  <div style={{ color: '#F8FAFC', fontSize: '0.85rem', fontWeight: 700, marginTop: '2px' }}>
+                <div style={{ backgroundColor: '#FAF0E4', borderRadius: '8px', padding: '10px' }}>
+                  <div style={{ color: '#7B6252', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase' }}>Platform</div>
+                  <div style={{ color: '#332218', fontSize: '0.85rem', fontWeight: 700, marginTop: '2px' }}>
                     {selectedPlatform === 'both' ? 'Mobile + Desktop' : selectedPlatform === 'desktop' ? 'Desktop Only' : 'Mobile Only'}
                   </div>
                 </div>
-                <div style={{ backgroundColor: '#0B1322', borderRadius: '8px', padding: '10px' }}>
-                  <div style={{ color: '#64748B', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase' }}>Plan Type</div>
-                  <div style={{ color: '#F8FAFC', fontSize: '0.85rem', fontWeight: 700, marginTop: '2px' }}>
+                <div style={{ backgroundColor: '#FAF0E4', borderRadius: '8px', padding: '10px' }}>
+                  <div style={{ color: '#7B6252', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase' }}>Plan Type</div>
+                  <div style={{ color: '#332218', fontSize: '0.85rem', fontWeight: 700, marginTop: '2px' }}>
                     {selectedPlanType === 'printer' ? 'Software + Printer' : 'Software Only'}
                   </div>
                 </div>
-                <div style={{ backgroundColor: '#0B1322', borderRadius: '8px', padding: '10px' }}>
-                  <div style={{ color: '#64748B', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase' }}>Duration</div>
-                  <div style={{ color: '#F8FAFC', fontSize: '0.85rem', fontWeight: 700, marginTop: '2px' }}>
+                <div style={{ backgroundColor: '#FAF0E4', borderRadius: '8px', padding: '10px' }}>
+                  <div style={{ color: '#7B6252', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase' }}>Duration</div>
+                  <div style={{ color: '#332218', fontSize: '0.85rem', fontWeight: 700, marginTop: '2px' }}>
                     {selectedDuration === '1year' ? '1 Year' : selectedDuration === '3years' ? '3 Years' : 'Lifetime'}
                   </div>
                 </div>
-                <div style={{ backgroundColor: '#0B1322', borderRadius: '8px', padding: '10px' }}>
-                  <div style={{ color: '#64748B', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase' }}>Hardware</div>
-                  <div style={{ color: '#F8FAFC', fontSize: '0.85rem', fontWeight: 700, marginTop: '2px' }}>
+                <div style={{ backgroundColor: '#FAF0E4', borderRadius: '8px', padding: '10px' }}>
+                  <div style={{ color: '#7B6252', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase' }}>Hardware</div>
+                  <div style={{ color: '#332218', fontSize: '0.85rem', fontWeight: 700, marginTop: '2px' }}>
                     {selectedPlanType === 'printer' ? 'Thermal Printer' : 'None'}
                   </div>
                 </div>
@@ -1160,30 +1177,31 @@ export const PricingPlansModule: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px',
-                  backgroundColor: '#0F172A',
+                  backgroundColor: '#FDF8F2',
                   padding: '10px 14px',
                   borderRadius: '8px',
+                  border: '1px solid #EEDFCF',
                   marginBottom: '14px',
                 }}
               >
-                <Calendar size={15} color="#38BDF8" />
-                <span style={{ color: '#94A3B8', fontSize: '0.78rem' }}>Projected Validity:</span>
-                <span style={{ color: '#38BDF8', fontSize: '0.82rem', fontWeight: 700 }}>{projectedValidity}</span>
+                <Calendar size={15} color="#C18553" />
+                <span style={{ color: '#7B6252', fontSize: '0.78rem' }}>Projected Validity:</span>
+                <span style={{ color: '#C18553', fontSize: '0.82rem', fontWeight: 800 }}>{projectedValidity}</span>
               </div>
 
-              <div style={{ borderTop: '1px solid #1E293B', paddingTop: '12px', marginBottom: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#94A3B8', marginBottom: '6px' }}>
+              <div style={{ borderTop: '1px solid #EEDFCF', paddingTop: '12px', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#7B6252', marginBottom: '6px' }}>
                   <span>Base Subscription</span>
-                  <span style={{ color: '#E2E8F0', fontWeight: 600 }}>₹{basePrice.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                  <span style={{ color: '#332218', fontWeight: 600 }}>₹{basePrice.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#94A3B8', marginBottom: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: '#7B6252', marginBottom: '8px' }}>
                   <span>+ 18% GST</span>
-                  <span style={{ color: '#E2E8F0', fontWeight: 600 }}>₹{gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                  <span style={{ color: '#332218', fontWeight: 600 }}>₹{gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
                 </div>
-                <div style={{ height: '1px', backgroundColor: '#334155', margin: '8px 0' }} />
+                <div style={{ height: '1px', backgroundColor: '#EEDFCF', margin: '8px 0' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ color: '#F1F5F9', fontSize: '0.92rem', fontWeight: 800, letterSpacing: '0.04em' }}>TOTAL AMOUNT</span>
-                  <span style={{ color: '#10B981', fontSize: '1.35rem', fontWeight: 800 }}>
+                  <span style={{ color: '#332218', fontSize: '0.92rem', fontWeight: 800, letterSpacing: '0.04em' }}>TOTAL AMOUNT</span>
+                  <span style={{ color: '#C18553', fontSize: '1.35rem', fontWeight: 800 }}>
                     ₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </span>
                 </div>
@@ -1197,7 +1215,7 @@ export const PricingPlansModule: React.FC = () => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px',
-                  backgroundColor: '#2563EB',
+                  backgroundColor: '#C18553',
                   color: '#FFFFFF',
                   padding: '14px',
                   borderRadius: '10px',
@@ -1205,7 +1223,7 @@ export const PricingPlansModule: React.FC = () => {
                   fontSize: '0.95rem',
                   fontWeight: 700,
                   cursor: 'pointer',
-                  boxShadow: '0 4px 14px rgba(37, 99, 235, 0.4)',
+                  boxShadow: '0 4px 14px rgba(193, 133, 83, 0.3)',
                 }}
               >
                 <span>Continue to Payment</span>
@@ -1219,8 +1237,8 @@ export const PricingPlansModule: React.FC = () => {
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: '12px',
-                backgroundColor: 'rgba(30, 27, 75, 0.4)',
-                border: '1px solid rgba(67, 56, 202, 0.4)',
+                backgroundColor: '#FAF0E4',
+                border: '1px solid #EEDFCF',
                 borderRadius: '12px',
                 padding: '14px',
                 marginBottom: '20px',
@@ -1231,25 +1249,26 @@ export const PricingPlansModule: React.FC = () => {
                   width: '36px',
                   height: '36px',
                   borderRadius: '10px',
-                  backgroundColor: '#312E81',
+                  backgroundColor: '#FFFFFF',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
+                  border: '1px solid #EEDFCF',
                 }}
               >
-                <Sparkles size={18} color="#C084FC" />
+                <Sparkles size={18} color="#C18553" />
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ color: '#E0E7FF', fontSize: '0.88rem', fontWeight: 700, marginBottom: '2px' }}>
+                <div style={{ color: '#332218', fontSize: '0.88rem', fontWeight: 700, marginBottom: '2px' }}>
                   Need Customised Software?
                 </div>
-                <div style={{ color: '#A5B4FC', fontSize: '0.78rem', lineHeight: 1.4 }}>
+                <div style={{ color: '#7B6252', fontSize: '0.78rem', lineHeight: 1.4 }}>
                   We build custom features, integrations, and reports tailored to your food business.
                 </div>
                 <div
                   onClick={handleWhatsApp}
-                  style={{ color: '#C084FC', fontSize: '0.82rem', fontWeight: 700, marginTop: '6px', cursor: 'pointer' }}
+                  style={{ color: '#C18553', fontSize: '0.82rem', fontWeight: 700, marginTop: '6px', cursor: 'pointer' }}
                 >
                   Contact Personalized Guide →
                 </div>
@@ -1264,10 +1283,10 @@ export const PricingPlansModule: React.FC = () => {
         {currentStep === 2 && (
           <div>
             <div style={{ marginBottom: '16px' }}>
-              <h1 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#F8FAFC', marginBottom: '6px' }}>
+              <h1 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#332218', marginBottom: '6px' }}>
                 Pay for Your Plan
               </h1>
-              <p style={{ color: '#94A3B8', fontSize: '0.86rem' }}>
+              <p style={{ color: '#7B6252', fontSize: '0.86rem' }}>
                 Complete payment using UPI QR or tap to open your preferred payment app
               </p>
             </div>
@@ -1275,26 +1294,27 @@ export const PricingPlansModule: React.FC = () => {
             {/* Locked Plan Details Header */}
             <div
               style={{
-                backgroundColor: '#111C30',
+                backgroundColor: '#FFFFFF',
                 borderRadius: '12px',
                 padding: '16px',
-                border: '1px solid #1E293B',
+                border: '1px solid #EEDFCF',
+                boxShadow: '0 2px 8px rgba(51, 34, 24, 0.04)',
                 marginBottom: '16px',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.82rem' }}>
-                <span style={{ color: '#94A3B8' }}>Selected Plan:</span>
-                <span style={{ color: '#F1F5F9', fontWeight: 700 }}>{selectedPlanTitle}</span>
+                <span style={{ color: '#7B6252' }}>Selected Plan:</span>
+                <span style={{ color: '#332218', fontWeight: 700 }}>{selectedPlanTitle}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.82rem' }}>
-                <span style={{ color: '#94A3B8' }}>Platform:</span>
-                <span style={{ color: '#F1F5F9' }}>
+                <span style={{ color: '#7B6252' }}>Platform:</span>
+                <span style={{ color: '#332218' }}>
                   {selectedPlatform === 'both' ? 'Mobile + Desktop' : selectedPlatform === 'desktop' ? 'Desktop' : 'Mobile'}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.82rem' }}>
-                <span style={{ color: '#94A3B8' }}>Duration:</span>
-                <span style={{ color: '#F1F5F9' }}>
+                <span style={{ color: '#7B6252' }}>Duration:</span>
+                <span style={{ color: '#332218' }}>
                   {selectedDuration === '1year' ? '1 Year' : selectedDuration === '3years' ? '3 Years' : 'Lifetime'}
                 </span>
               </div>
@@ -1305,11 +1325,11 @@ export const PricingPlansModule: React.FC = () => {
                   alignItems: 'center',
                   marginTop: '8px',
                   paddingTop: '10px',
-                  borderTop: '1px solid #334155',
+                  borderTop: '1px solid #EEDFCF',
                 }}
               >
-                <span style={{ color: '#94A3B8', fontSize: '0.85rem' }}>Amount (incl. 18% GST):</span>
-                <span style={{ color: '#10B981', fontSize: '1.35rem', fontWeight: 800 }}>
+                <span style={{ color: '#7B6252', fontSize: '0.85rem' }}>Amount (incl. 18% GST):</span>
+                <span style={{ color: '#C18553', fontSize: '1.35rem', fontWeight: 800 }}>
                   ₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}/-
                 </span>
               </div>
@@ -1318,10 +1338,11 @@ export const PricingPlansModule: React.FC = () => {
             {/* QR Code Card */}
             <div
               style={{
-                backgroundColor: '#111C30',
+                backgroundColor: '#FFFFFF',
                 borderRadius: '12px',
                 padding: '20px',
-                border: '1px solid #1E293B',
+                border: '1px solid #EEDFCF',
+                boxShadow: '0 2px 8px rgba(51, 34, 24, 0.04)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -1333,11 +1354,11 @@ export const PricingPlansModule: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  backgroundColor: 'rgba(6, 95, 70, 0.3)',
-                  border: '1px solid rgba(16, 185, 129, 0.4)',
+                  backgroundColor: '#EDF5EE',
+                  border: '1px solid rgba(33, 134, 83, 0.3)',
                   padding: '4px 12px',
                   borderRadius: '20px',
-                  color: '#10B981',
+                  color: '#218653',
                   fontSize: '0.78rem',
                   fontWeight: 700,
                   marginBottom: '14px',
@@ -1352,7 +1373,8 @@ export const PricingPlansModule: React.FC = () => {
                   padding: '12px',
                   borderRadius: '12px',
                   marginBottom: '14px',
-                  boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+                  border: '1px solid #EEDFCF',
+                  boxShadow: '0 4px 12px rgba(51, 34, 24, 0.08)',
                 }}
               >
                 <img
@@ -1368,11 +1390,11 @@ export const PricingPlansModule: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  backgroundColor: '#1E293B',
+                  backgroundColor: '#332218',
                   color: '#FFFFFF',
                   padding: '8px 16px',
                   borderRadius: '8px',
-                  border: '1px solid #334155',
+                  border: 'none',
                   fontSize: '0.82rem',
                   fontWeight: 600,
                   cursor: 'pointer',
@@ -1383,10 +1405,10 @@ export const PricingPlansModule: React.FC = () => {
                 <span>Download QR Code</span>
               </button>
 
-              <div style={{ color: '#CBD5E1', fontSize: '0.82rem', textAlign: 'center', marginBottom: '4px' }}>
+              <div style={{ color: '#332218', fontSize: '0.82rem', textAlign: 'center', marginBottom: '4px', fontWeight: 600 }}>
                 Scan this QR code using another phone or device.
               </div>
-              <div style={{ color: '#64748B', fontSize: '0.72rem', textAlign: 'center' }}>
+              <div style={{ color: '#7B6252', fontSize: '0.72rem', textAlign: 'center' }}>
                 Compatible with Google Pay, PhonePe, Paytm, BHIM, or any UPI app.
               </div>
             </div>
@@ -1397,18 +1419,19 @@ export const PricingPlansModule: React.FC = () => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                backgroundColor: '#111C30',
+                backgroundColor: '#FFFFFF',
                 borderRadius: '10px',
                 padding: '14px',
-                border: '1px solid #1E293B',
+                border: '1px solid #EEDFCF',
+                boxShadow: '0 1px 3px rgba(51, 34, 24, 0.04)',
                 marginBottom: '16px',
               }}
             >
               <div>
-                <div style={{ color: '#64748B', fontSize: '0.7rem', fontWeight: 800, letterSpacing: '0.05em' }}>
+                <div style={{ color: '#7B6252', fontSize: '0.7rem', fontWeight: 800, letterSpacing: '0.05em' }}>
                   MERCHANT UPI ID
                 </div>
-                <div style={{ color: '#F8FAFC', fontSize: '0.92rem', fontWeight: 700, fontFamily: 'monospace' }}>
+                <div style={{ color: '#332218', fontSize: '0.92rem', fontWeight: 700, fontFamily: 'monospace' }}>
                   {merchantUpi}
                 </div>
               </div>
@@ -1418,7 +1441,7 @@ export const PricingPlansModule: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  backgroundColor: copiedUpi ? '#10B981' : '#2563EB',
+                  backgroundColor: copiedUpi ? '#218653' : '#C18553',
                   color: '#FFFFFF',
                   padding: '8px 16px',
                   borderRadius: '6px',
@@ -1437,11 +1460,11 @@ export const PricingPlansModule: React.FC = () => {
             {/* OR PAY USING SECTION */}
             <div style={{ marginBottom: '20px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '14px 0' }}>
-                <div style={{ flex: 1, height: '1px', backgroundColor: '#1E293B' }} />
-                <span style={{ color: '#64748B', fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.08em' }}>
+                <div style={{ flex: 1, height: '1px', backgroundColor: '#EEDFCF' }} />
+                <span style={{ color: '#7B6252', fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.08em' }}>
                   OR PAY USING
                 </span>
-                <div style={{ flex: 1, height: '1px', backgroundColor: '#1E293B' }} />
+                <div style={{ flex: 1, height: '1px', backgroundColor: '#EEDFCF' }} />
               </div>
 
               {/* Exact Amount Notice */}
@@ -1450,22 +1473,22 @@ export const PricingPlansModule: React.FC = () => {
                   display: 'flex',
                   alignItems: 'flex-start',
                   gap: '10px',
-                  backgroundColor: 'rgba(120, 53, 15, 0.25)',
-                  border: '1px solid rgba(217, 119, 6, 0.4)',
+                  backgroundColor: '#FAF0E4',
+                  border: '1px solid #EEDFCF',
                   borderRadius: '10px',
                   padding: '12px 14px',
                   marginBottom: '14px',
                 }}
               >
-                <AlertCircle size={18} color="#F59E0B" style={{ marginTop: '2px', flexShrink: 0 }} />
+                <AlertCircle size={18} color="#8C5B3D" style={{ marginTop: '2px', flexShrink: 0 }} />
                 <div>
-                  <div style={{ color: '#FDE68A', fontSize: '0.82rem', fontWeight: 600 }}>
+                  <div style={{ color: '#8C5B3D', fontSize: '0.82rem', fontWeight: 700 }}>
                     Enter this exact amount in payment app:
                   </div>
-                  <div style={{ color: '#F59E0B', fontSize: '1.15rem', fontWeight: 800, margin: '2px 0' }}>
+                  <div style={{ color: '#C18553', fontSize: '1.15rem', fontWeight: 800, margin: '2px 0' }}>
                     ₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </div>
-                  <div style={{ color: '#CBD5E1', fontSize: '0.75rem' }}>
+                  <div style={{ color: '#7B6252', fontSize: '0.75rem' }}>
                     UPI ID and purpose name will be autofilled. You must verify the amount accurately.
                   </div>
                 </div>
@@ -1480,17 +1503,18 @@ export const PricingPlansModule: React.FC = () => {
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '8px',
-                    backgroundColor: '#1E293B',
-                    color: '#FFFFFF',
+                    backgroundColor: '#FFFFFF',
+                    color: '#332218',
                     padding: '12px',
                     borderRadius: '8px',
-                    border: '1px solid #334155',
+                    border: '1px solid #EEDFCF',
                     fontSize: '0.85rem',
                     fontWeight: 700,
                     cursor: 'pointer',
+                    boxShadow: '0 1px 3px rgba(51, 34, 24, 0.04)',
                   }}
                 >
-                  <span style={{ background: '#FFFFFF', color: '#4285F4', borderRadius: '50%', width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px' }}>
+                  <span style={{ background: '#FFFFFF', color: '#4285F4', borderRadius: '50%', width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', border: '1px solid #EEDFCF' }}>
                     G
                   </span>
                   <span>GPay</span>
@@ -1503,14 +1527,15 @@ export const PricingPlansModule: React.FC = () => {
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '8px',
-                    backgroundColor: '#1E293B',
-                    color: '#FFFFFF',
+                    backgroundColor: '#FFFFFF',
+                    color: '#332218',
                     padding: '12px',
                     borderRadius: '8px',
-                    border: '1px solid #334155',
+                    border: '1px solid #EEDFCF',
                     fontSize: '0.85rem',
                     fontWeight: 700,
                     cursor: 'pointer',
+                    boxShadow: '0 1px 3px rgba(51, 34, 24, 0.04)',
                   }}
                 >
                   <span style={{ background: '#5F259F', color: '#FFFFFF', borderRadius: '50%', width: '20px', height: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px' }}>
@@ -1526,14 +1551,15 @@ export const PricingPlansModule: React.FC = () => {
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '8px',
-                    backgroundColor: '#1E293B',
-                    color: '#FFFFFF',
+                    backgroundColor: '#FFFFFF',
+                    color: '#332218',
                     padding: '12px',
                     borderRadius: '8px',
-                    border: '1px solid #334155',
+                    border: '1px solid #EEDFCF',
                     fontSize: '0.85rem',
                     fontWeight: 700,
                     cursor: 'pointer',
+                    boxShadow: '0 1px 3px rgba(51, 34, 24, 0.04)',
                   }}
                 >
                   <span style={{ background: '#00BAF2', color: '#FFFFFF', borderRadius: '4px', padding: '1px 3px', fontSize: '10px' }}>
@@ -1547,50 +1573,51 @@ export const PricingPlansModule: React.FC = () => {
             {/* How to Complete Payment Instructions */}
             <div
               style={{
-                backgroundColor: '#0F172A',
+                backgroundColor: '#FFFFFF',
                 borderRadius: '10px',
                 padding: '16px',
-                border: '1px solid #1E293B',
+                border: '1px solid #EEDFCF',
+                boxShadow: '0 1px 3px rgba(51, 34, 24, 0.04)',
                 marginBottom: '16px',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-                <Clock size={16} color="#60A5FA" />
-                <span style={{ color: '#E2E8F0', fontSize: '0.88rem', fontWeight: 700 }}>How to Complete Your Payment</span>
+                <Clock size={16} color="#C18553" />
+                <span style={{ color: '#332218', fontSize: '0.88rem', fontWeight: 700 }}>How to Complete Your Payment</span>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                  <div style={{ width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#1E293B', color: '#60A5FA', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 800, marginTop: '2px' }}>
+                  <div style={{ width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#FAF0E4', color: '#C18553', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 800, marginTop: '2px' }}>
                     1
                   </div>
                   <div>
-                    <div style={{ color: '#F1F5F9', fontSize: '0.82rem', fontWeight: 600 }}>Scan & Pay</div>
-                    <div style={{ color: '#94A3B8', fontSize: '0.75rem', lineHeight: 1.4 }}>
+                    <div style={{ color: '#332218', fontSize: '0.82rem', fontWeight: 600 }}>Scan & Pay</div>
+                    <div style={{ color: '#7B6252', fontSize: '0.75rem', lineHeight: 1.4 }}>
                       Scan the QR code using another phone or device and pay using your preferred UPI app.
                     </div>
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                  <div style={{ width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#1E293B', color: '#60A5FA', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 800, marginTop: '2px' }}>
+                  <div style={{ width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#FAF0E4', color: '#C18553', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 800, marginTop: '2px' }}>
                     2
                   </div>
                   <div>
-                    <div style={{ color: '#F1F5F9', fontSize: '0.82rem', fontWeight: 600 }}>Pay Using UPI ID</div>
-                    <div style={{ color: '#94A3B8', fontSize: '0.75rem', lineHeight: 1.4 }}>
+                    <div style={{ color: '#332218', fontSize: '0.82rem', fontWeight: 600 }}>Pay Using UPI ID</div>
+                    <div style={{ color: '#7B6252', fontSize: '0.75rem', lineHeight: 1.4 }}>
                       Copy the Merchant UPI ID shown above and pay directly from any UPI app.
                     </div>
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                  <div style={{ width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#1E293B', color: '#60A5FA', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 800, marginTop: '2px' }}>
+                  <div style={{ width: '18px', height: '18px', borderRadius: '50%', backgroundColor: '#FAF0E4', color: '#C18553', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 800, marginTop: '2px' }}>
                     3
                   </div>
                   <div>
-                    <div style={{ color: '#F1F5F9', fontSize: '0.82rem', fontWeight: 600 }}>Pay Using GPay / PhonePe / Paytm</div>
-                    <div style={{ color: '#94A3B8', fontSize: '0.75rem', lineHeight: 1.4 }}>
+                    <div style={{ color: '#332218', fontSize: '0.82rem', fontWeight: 600 }}>Pay Using GPay / PhonePe / Paytm</div>
+                    <div style={{ color: '#7B6252', fontSize: '0.75rem', lineHeight: 1.4 }}>
                       Tap any payment app button above to open it directly on your phone.
                     </div>
                   </div>
@@ -1601,33 +1628,34 @@ export const PricingPlansModule: React.FC = () => {
             {/* Proof Required Notice */}
             <div
               style={{
-                backgroundColor: '#111C30',
+                backgroundColor: '#FFFFFF',
                 borderRadius: '10px',
                 padding: '16px',
-                border: '1px solid #1E293B',
+                border: '1px solid #EEDFCF',
+                boxShadow: '0 1px 3px rgba(51, 34, 24, 0.04)',
                 marginBottom: '16px',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#F59E0B', fontSize: '0.88rem', fontWeight: 700, marginBottom: '6px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#C18553', fontSize: '0.88rem', fontWeight: 700, marginBottom: '6px' }}>
                 <AlertTriangle size={16} />
                 <span>Important — Payment Proof Required</span>
               </div>
-              <div style={{ color: '#CBD5E1', fontSize: '0.78rem', marginBottom: '10px' }}>
+              <div style={{ color: '#7B6252', fontSize: '0.78rem', marginBottom: '10px' }}>
                 After completing your payment, please ensure the following:
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.78rem', color: '#94A3B8' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.78rem', color: '#553E31' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <CheckCircle size={14} color="#10B981" /> Save a screenshot of the successful payment.
+                  <CheckCircle size={14} color="#218653" /> Save a screenshot of the successful payment.
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <CheckCircle size={14} color="#10B981" /> Keep your UTR / Transaction reference Number.
+                  <CheckCircle size={14} color="#218653" /> Keep your UTR / Transaction reference Number.
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <CheckCircle size={14} color="#10B981" /> Both are required for payment verification.
+                  <CheckCircle size={14} color="#218653" /> Both are required for payment verification.
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <CheckCircle size={14} color="#10B981" /> Your subscription will be activated only after Admin verification.
+                  <CheckCircle size={14} color="#218653" /> Your subscription will be activated only after Admin verification.
                 </div>
               </div>
             </div>
@@ -1638,12 +1666,13 @@ export const PricingPlansModule: React.FC = () => {
                 <span
                   key={i}
                   style={{
-                    backgroundColor: '#1E293B',
-                    color: '#94A3B8',
+                    backgroundColor: '#FAF0E4',
+                    color: '#7B6252',
                     padding: '4px 10px',
                     borderRadius: '4px',
                     fontSize: '0.72rem',
                     fontWeight: 700,
+                    border: '1px solid #EEDFCF',
                   }}
                 >
                   {st}
@@ -1660,7 +1689,7 @@ export const PricingPlansModule: React.FC = () => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '8px',
-                backgroundColor: '#2563EB',
+                backgroundColor: '#C18553',
                 color: '#FFFFFF',
                 padding: '14px',
                 borderRadius: '10px',
@@ -1668,30 +1697,31 @@ export const PricingPlansModule: React.FC = () => {
                 fontSize: '0.95rem',
                 fontWeight: 700,
                 cursor: 'pointer',
-                boxShadow: '0 4px 14px rgba(37, 99, 235, 0.4)',
+                boxShadow: '0 4px 14px rgba(193, 133, 83, 0.3)',
               }}
             >
               <span>I Have Paid • Continue</span>
               <ArrowRight size={18} />
             </button>
-            <div style={{ color: '#64748B', fontSize: '0.75rem', textAlign: 'center', marginTop: '8px', marginBottom: '20px' }}>
+            <div style={{ color: '#7B6252', fontSize: '0.75rem', textAlign: 'center', marginTop: '8px', marginBottom: '20px' }}>
               Clicking Continue will move you to the payment verification form
             </div>
 
             {/* Need Help Footer */}
             <div
               style={{
-                backgroundColor: '#0F172A',
+                backgroundColor: '#FFFFFF',
                 borderRadius: '10px',
                 padding: '16px',
                 textAlign: 'center',
-                border: '1px solid #1E293B',
+                border: '1px solid #EEDFCF',
+                boxShadow: '0 1px 3px rgba(51, 34, 24, 0.04)',
               }}
             >
-              <div style={{ color: '#F1F5F9', fontSize: '0.88rem', fontWeight: 700, marginBottom: '2px' }}>
+              <div style={{ color: '#332218', fontSize: '0.88rem', fontWeight: 700, marginBottom: '2px' }}>
                 Need help with your payment?
               </div>
-              <div style={{ color: '#94A3B8', fontSize: '0.78rem', marginBottom: '14px' }}>
+              <div style={{ color: '#7B6252', fontSize: '0.78rem', marginBottom: '14px' }}>
                 Support phone: {supportPhone} • Ajalkar InfoTech
               </div>
               <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
@@ -1703,7 +1733,7 @@ export const PricingPlansModule: React.FC = () => {
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '8px',
-                    backgroundColor: '#065F46',
+                    backgroundColor: '#218653',
                     color: '#FFFFFF',
                     padding: '10px',
                     borderRadius: '8px',
@@ -1724,11 +1754,11 @@ export const PricingPlansModule: React.FC = () => {
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '8px',
-                    backgroundColor: '#1E293B',
+                    backgroundColor: '#C18553',
                     color: '#FFFFFF',
                     padding: '10px',
                     borderRadius: '8px',
-                    border: '1px solid #334155',
+                    border: 'none',
                     fontSize: '0.82rem',
                     fontWeight: 700,
                     cursor: 'pointer',
@@ -1748,10 +1778,10 @@ export const PricingPlansModule: React.FC = () => {
         {currentStep === 3 && (
           <div>
             <div style={{ marginBottom: '16px' }}>
-              <h1 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#F8FAFC', marginBottom: '6px' }}>
+              <h1 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#332218', marginBottom: '6px' }}>
                 Submit Payment Verification
               </h1>
-              <p style={{ color: '#94A3B8', fontSize: '0.86rem' }}>
+              <p style={{ color: '#7B6252', fontSize: '0.86rem' }}>
                 Confirm your plan details and provide your UTR reference & screenshot for Admin verification.
               </p>
             </div>
@@ -1759,50 +1789,51 @@ export const PricingPlansModule: React.FC = () => {
             {/* Locked Order Information Card */}
             <div
               style={{
-                backgroundColor: '#111C30',
+                backgroundColor: '#FFFFFF',
                 borderRadius: '12px',
                 padding: '16px',
-                border: '1px solid #1E293B',
+                border: '1px solid #EEDFCF',
+                boxShadow: '0 2px 8px rgba(51, 34, 24, 0.04)',
                 marginBottom: '20px',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Lock size={14} color="#F59E0B" />
-                  <span style={{ color: '#F8FAFC', fontSize: '0.78rem', fontWeight: 800, letterSpacing: '0.05em' }}>
+                  <Lock size={14} color="#C18553" />
+                  <span style={{ color: '#332218', fontSize: '0.78rem', fontWeight: 800, letterSpacing: '0.05em' }}>
                     LOCKED ORDER INFORMATION
                   </span>
                 </div>
-                <span style={{ backgroundColor: '#1E293B', color: '#94A3B8', fontSize: '0.68rem', fontWeight: 700, padding: '2px 8px', borderRadius: '4px' }}>
+                <span style={{ backgroundColor: '#FAF0E4', color: '#7B6252', fontSize: '0.68rem', fontWeight: 700, padding: '2px 8px', borderRadius: '4px' }}>
                   Read Only
                 </span>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.82rem' }}>
-                <span style={{ color: '#94A3B8' }}>Selected Plan:</span>
-                <span style={{ color: '#F1F5F9', fontWeight: 700 }}>{selectedPlanTitle}</span>
+                <span style={{ color: '#7B6252' }}>Selected Plan:</span>
+                <span style={{ color: '#332218', fontWeight: 700 }}>{selectedPlanTitle}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.82rem' }}>
-                <span style={{ color: '#94A3B8' }}>Platform:</span>
-                <span style={{ color: '#F1F5F9' }}>
+                <span style={{ color: '#7B6252' }}>Platform:</span>
+                <span style={{ color: '#332218' }}>
                   {selectedPlatform === 'both' ? 'Mobile + Desktop' : selectedPlatform === 'desktop' ? 'Desktop' : 'Mobile'}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.82rem' }}>
-                <span style={{ color: '#94A3B8' }}>Duration:</span>
-                <span style={{ color: '#F1F5F9' }}>
+                <span style={{ color: '#7B6252' }}>Duration:</span>
+                <span style={{ color: '#332218' }}>
                   {selectedDuration === '1year' ? '1 Year' : selectedDuration === '3years' ? '3 Years' : 'Lifetime'}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.82rem' }}>
-                <span style={{ color: '#94A3B8' }}>Payment Date:</span>
-                <span style={{ color: '#F1F5F9' }}>
+                <span style={{ color: '#7B6252' }}>Payment Date:</span>
+                <span style={{ color: '#332218' }}>
                   {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.82rem' }}>
-                <span style={{ color: '#94A3B8' }}>Payment Method:</span>
-                <span style={{ backgroundColor: '#1E3A8A', color: '#93C5FD', padding: '2px 8px', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 700 }}>
+                <span style={{ color: '#7B6252' }}>Payment Method:</span>
+                <span style={{ backgroundColor: '#FAF0E4', color: '#8C5B3D', border: '1px solid #EEDFCF', padding: '2px 8px', borderRadius: '4px', fontSize: '0.72rem', fontWeight: 700 }}>
                   QR
                 </span>
               </div>
@@ -1814,11 +1845,11 @@ export const PricingPlansModule: React.FC = () => {
                   alignItems: 'center',
                   marginTop: '10px',
                   paddingTop: '10px',
-                  borderTop: '1px solid #334155',
+                  borderTop: '1px solid #EEDFCF',
                 }}
               >
-                <span style={{ color: '#94A3B8', fontSize: '0.88rem', fontWeight: 700 }}>Amount:</span>
-                <span style={{ color: '#10B981', fontSize: '1.35rem', fontWeight: 800 }}>
+                <span style={{ color: '#7B6252', fontSize: '0.88rem', fontWeight: 700 }}>Amount:</span>
+                <span style={{ color: '#C18553', fontSize: '1.35rem', fontWeight: 800 }}>
                   ₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}/-
                 </span>
               </div>
@@ -1827,24 +1858,24 @@ export const PricingPlansModule: React.FC = () => {
             {/* Field: Transaction / UTR Number */}
             <div style={{ marginBottom: '20px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '8px' }}>
-                <label style={{ color: '#CBD5E1', fontSize: '0.78rem', fontWeight: 800, letterSpacing: '0.04em' }}>
+                <label style={{ color: '#332218', fontSize: '0.78rem', fontWeight: 800, letterSpacing: '0.04em' }}>
                   TRANSACTION / UTR NUMBER
                 </label>
-                <span style={{ color: '#EF4444', fontWeight: 800 }}>*</span>
+                <span style={{ color: '#C74646', fontWeight: 800 }}>*</span>
               </div>
 
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  backgroundColor: '#111C30',
-                  border: '1.5px solid #334155',
+                  backgroundColor: '#FFFFFF',
+                  border: '1.5px solid #EEDFCF',
                   borderRadius: '10px',
                   height: '46px',
                   padding: '0 14px',
                 }}
               >
-                <span style={{ color: '#64748B', fontSize: '1rem', fontWeight: 700, marginRight: '8px' }}>#</span>
+                <span style={{ color: '#9E8575', fontSize: '1rem', fontWeight: 700, marginRight: '8px' }}>#</span>
                 <input
                   type="text"
                   placeholder="ENTER 12-DIGIT UTR OR TRA"
@@ -1854,15 +1885,15 @@ export const PricingPlansModule: React.FC = () => {
                     flex: 1,
                     background: 'transparent',
                     border: 'none',
-                    color: '#F8FAFC',
+                    color: '#332218',
                     fontSize: '0.92rem',
                     fontWeight: 700,
                     outline: 'none',
                   }}
                 />
-                {isValidUtr && <CheckCircle size={18} color="#10B981" />}
+                {isValidUtr && <CheckCircle size={18} color="#218653" />}
               </div>
-              <div style={{ color: '#64748B', fontSize: '0.72rem', marginTop: '6px' }}>
+              <div style={{ color: '#7B6252', fontSize: '0.72rem', marginTop: '6px' }}>
                 Found in your GPay / PhonePe / Paytm payment receipt under "UPI Ref No" or "UTR".
               </div>
             </div>
@@ -1871,12 +1902,12 @@ export const PricingPlansModule: React.FC = () => {
             <div style={{ marginBottom: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <label style={{ color: '#CBD5E1', fontSize: '0.78rem', fontWeight: 800, letterSpacing: '0.04em' }}>
+                  <label style={{ color: '#332218', fontSize: '0.78rem', fontWeight: 800, letterSpacing: '0.04em' }}>
                     PAYMENT SCREENSHOT
                   </label>
-                  <span style={{ color: '#EF4444', fontWeight: 800 }}>*</span>
+                  <span style={{ color: '#C74646', fontWeight: 800 }}>*</span>
                 </div>
-                <span style={{ color: '#60A5FA', fontSize: '0.72rem' }}>Supports Drag & Drop / Click / Paste</span>
+                <span style={{ color: '#C18553', fontSize: '0.72rem', fontWeight: 600 }}>Supports Drag & Drop / Click / Paste</span>
               </div>
 
               {!screenshotUri ? (
@@ -1885,8 +1916,8 @@ export const PricingPlansModule: React.FC = () => {
                   onDrop={handleDrop}
                   onClick={() => document.getElementById('screenshot-upload-input')?.click()}
                   style={{
-                    backgroundColor: '#111C30',
-                    border: '1.5px dashed #334155',
+                    backgroundColor: '#FAF0E4',
+                    border: '1.5px dashed #C18553',
                     borderRadius: '12px',
                     padding: '28px 16px',
                     textAlign: 'center',
@@ -1906,19 +1937,20 @@ export const PricingPlansModule: React.FC = () => {
                       width: '46px',
                       height: '46px',
                       borderRadius: '50%',
-                      backgroundColor: '#1E293B',
+                      backgroundColor: '#FFFFFF',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       margin: '0 auto 10px',
+                      border: '1px solid #EEDFCF',
                     }}
                   >
-                    <UploadCloud size={24} color="#60A5FA" />
+                    <UploadCloud size={24} color="#C18553" />
                   </div>
-                  <div style={{ color: '#E2E8F0', fontSize: '0.88rem', fontWeight: 600, marginBottom: '4px' }}>
-                    Drag & Drop Screenshot here, or <span style={{ color: '#60A5FA', textDecoration: 'underline' }}>Upload Screenshot</span>
+                  <div style={{ color: '#332218', fontSize: '0.88rem', fontWeight: 600, marginBottom: '4px' }}>
+                    Drag & Drop Screenshot here, or <span style={{ color: '#C18553', textDecoration: 'underline' }}>Upload Screenshot</span>
                   </div>
-                  <div style={{ color: '#64748B', fontSize: '0.75rem' }}>
+                  <div style={{ color: '#7B6252', fontSize: '0.75rem' }}>
                     Supports PNG, JPG, JPEG, WEBP up to 10MB (or press Ctrl+V to paste)
                   </div>
                 </div>
@@ -1928,10 +1960,10 @@ export const PricingPlansModule: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     gap: '12px',
-                    backgroundColor: '#111C30',
+                    backgroundColor: '#FFFFFF',
                     borderRadius: '10px',
                     padding: '12px',
-                    border: '1px solid #2563EB',
+                    border: '1.5px solid #C18553',
                   }}
                 >
                   <img
@@ -1940,17 +1972,17 @@ export const PricingPlansModule: React.FC = () => {
                     style={{ width: '48px', height: '48px', borderRadius: '6px', objectFit: 'cover' }}
                   />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ color: '#F1F5F9', fontSize: '0.82rem', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div style={{ color: '#332218', fontSize: '0.82rem', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {screenshotName || 'payment_screenshot.jpg'}
                     </div>
-                    <div style={{ color: '#10B981', fontSize: '0.75rem' }}>✓ Attached & ready for verification</div>
+                    <div style={{ color: '#218653', fontSize: '0.75rem', fontWeight: 600 }}>✓ Attached & ready for verification</div>
                   </div>
                   <button
                     onClick={() => {
                       setScreenshotUri(null);
                       setScreenshotName('');
                     }}
-                    style={{ background: 'transparent', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '6px' }}
+                    style={{ background: 'transparent', border: 'none', color: '#C74646', cursor: 'pointer', padding: '6px' }}
                   >
                     <Trash2 size={18} />
                   </button>
@@ -1961,21 +1993,22 @@ export const PricingPlansModule: React.FC = () => {
             {/* Verification Requirements Checklist */}
             <div
               style={{
-                backgroundColor: '#111C30',
+                backgroundColor: '#FFFFFF',
                 borderRadius: '10px',
                 padding: '16px',
-                border: '1px solid #1E293B',
+                border: '1px solid #EEDFCF',
+                boxShadow: '0 1px 3px rgba(51, 34, 24, 0.04)',
                 marginBottom: '20px',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <span style={{ color: '#CBD5E1', fontSize: '0.78rem', fontWeight: 800, letterSpacing: '0.04em' }}>
+                <span style={{ color: '#332218', fontSize: '0.78rem', fontWeight: 800, letterSpacing: '0.04em' }}>
                   VERIFICATION REQUIREMENTS
                 </span>
                 <span
                   style={{
-                    backgroundColor: completedRequirementsCount === 2 ? '#065F46' : '#1E293B',
-                    color: completedRequirementsCount === 2 ? '#A7F3D0' : '#93C5FD',
+                    backgroundColor: completedRequirementsCount === 2 ? '#EDF5EE' : '#FAF0E4',
+                    color: completedRequirementsCount === 2 ? '#218653' : '#C18553',
                     padding: '2px 8px',
                     borderRadius: '4px',
                     fontSize: '0.7rem',
@@ -1988,14 +2021,14 @@ export const PricingPlansModule: React.FC = () => {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px', fontSize: '0.78rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  {isValidUtr ? <CheckCircle size={15} color="#10B981" /> : <AlertCircle size={15} color="#F59E0B" />}
-                  <span style={{ color: isValidUtr ? '#F1F5F9' : '#94A3B8' }}>
+                  {isValidUtr ? <CheckCircle size={15} color="#218653" /> : <AlertCircle size={15} color="#8C5B3D" />}
+                  <span style={{ color: isValidUtr ? '#332218' : '#7B6252', fontWeight: isValidUtr ? 600 : 400 }}>
                     Valid Transaction / UTR Number (Min. 6 characters)
                   </span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  {isScreenshotUploaded ? <CheckCircle size={15} color="#10B981" /> : <AlertCircle size={15} color="#F59E0B" />}
-                  <span style={{ color: isScreenshotUploaded ? '#F1F5F9' : '#94A3B8' }}>
+                  {isScreenshotUploaded ? <CheckCircle size={15} color="#218653" /> : <AlertCircle size={15} color="#8C5B3D" />}
+                  <span style={{ color: isScreenshotUploaded ? '#332218' : '#7B6252', fontWeight: isScreenshotUploaded ? 600 : 400 }}>
                     Payment Screenshot Attached (Slip / Transaction Screen)
                   </span>
                 </div>
@@ -2006,12 +2039,13 @@ export const PricingPlansModule: React.FC = () => {
                   display: 'flex',
                   alignItems: 'flex-start',
                   gap: '6px',
-                  backgroundColor: 'rgba(120, 53, 15, 0.25)',
+                  backgroundColor: '#FAF0E4',
                   padding: '8px 10px',
                   borderRadius: '6px',
                   fontSize: '0.72rem',
-                  color: '#FDE68A',
+                  color: '#8C5B3D',
                   lineHeight: 1.4,
+                  border: '1px solid #EEDFCF',
                 }}
               >
                 <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
@@ -2029,7 +2063,7 @@ export const PricingPlansModule: React.FC = () => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '8px',
-                backgroundColor: canSubmitVerification ? '#2563EB' : '#1E293B',
+                backgroundColor: canSubmitVerification ? '#C18553' : '#C5B4A5',
                 color: '#FFFFFF',
                 padding: '14px',
                 borderRadius: '10px',
@@ -2037,14 +2071,14 @@ export const PricingPlansModule: React.FC = () => {
                 fontSize: '0.95rem',
                 fontWeight: 700,
                 cursor: canSubmitVerification ? 'pointer' : 'not-allowed',
-                boxShadow: canSubmitVerification ? '0 4px 14px rgba(37, 99, 235, 0.4)' : 'none',
-                opacity: canSubmitVerification ? 1 : 0.6,
+                boxShadow: canSubmitVerification ? '0 4px 14px rgba(193, 133, 83, 0.3)' : 'none',
+                opacity: canSubmitVerification ? 1 : 0.7,
               }}
             >
               <span>Submit Verification</span>
             </button>
-            <div style={{ color: '#64748B', fontSize: '0.75rem', textAlign: 'center', lineHeight: 1.4, marginTop: '10px' }}>
-              After submission, your request status will become <strong style={{ color: '#F59E0B' }}>PENDING VERIFICATION</strong>. Admin will verify that your UTR and screenshot match before accepting the request.
+            <div style={{ color: '#7B6252', fontSize: '0.75rem', textAlign: 'center', lineHeight: 1.4, marginTop: '10px' }}>
+              After submission, your request status will become <strong style={{ color: '#8C5B3D' }}>PENDING VERIFICATION</strong>. Admin will verify that your UTR and screenshot match before accepting the request.
             </div>
           </div>
         )}
@@ -2059,7 +2093,7 @@ export const PricingPlansModule: React.FC = () => {
                 width: '64px',
                 height: '64px',
                 borderRadius: '50%',
-                backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                backgroundColor: '#EDF5EE',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -2071,7 +2105,7 @@ export const PricingPlansModule: React.FC = () => {
                   width: '46px',
                   height: '46px',
                   borderRadius: '50%',
-                  backgroundColor: '#10B981',
+                  backgroundColor: '#218653',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -2087,54 +2121,55 @@ export const PricingPlansModule: React.FC = () => {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                backgroundColor: 'rgba(217, 119, 6, 0.25)',
-                border: '1px solid #F59E0B',
+                backgroundColor: '#FAF0E4',
+                border: '1px solid #C18553',
                 padding: '4px 14px',
                 borderRadius: '20px',
-                color: '#FDE68A',
+                color: '#8C5B3D',
                 fontSize: '0.75rem',
                 fontWeight: 800,
                 letterSpacing: '0.05em',
                 marginBottom: '14px',
               }}
             >
-              <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#F59E0B' }} />
+              <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#C18553' }} />
               <span>PENDING VERIFICATION</span>
             </div>
 
-            <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#F8FAFC', marginBottom: '8px' }}>
+            <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#332218', marginBottom: '8px' }}>
               Verification Submitted Successfully!
             </h2>
-            <p style={{ color: '#94A3B8', fontSize: '0.86rem', maxWidth: '480px', margin: '0 auto 20px', lineHeight: 1.5 }}>
-              Your subscription renewal request has been registered under Order Reference <strong style={{ color: '#60A5FA' }}>{orderReference}</strong>.
+            <p style={{ color: '#7B6252', fontSize: '0.86rem', maxWidth: '480px', margin: '0 auto 20px', lineHeight: 1.5 }}>
+              Your subscription renewal request has been registered under Order Reference <strong style={{ color: '#C18553' }}>{orderReference}</strong>.
             </p>
 
             <div
               style={{
-                backgroundColor: '#111C30',
+                backgroundColor: '#FFFFFF',
                 borderRadius: '12px',
                 padding: '16px',
-                border: '1px solid #1E293B',
+                border: '1px solid #EEDFCF',
+                boxShadow: '0 2px 8px rgba(51, 34, 24, 0.04)',
                 maxWidth: '460px',
                 margin: '0 auto 20px',
                 textAlign: 'left',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: '0.82rem' }}>
-                <span style={{ color: '#94A3B8' }}>Selected Plan:</span>
-                <span style={{ color: '#F1F5F9', fontWeight: 700 }}>{selectedPlanTitle}</span>
+                <span style={{ color: '#7B6252' }}>Selected Plan:</span>
+                <span style={{ color: '#332218', fontWeight: 700 }}>{selectedPlanTitle}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: '0.82rem' }}>
-                <span style={{ color: '#94A3B8' }}>Amount Paid:</span>
-                <span style={{ color: '#10B981', fontWeight: 800 }}>₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                <span style={{ color: '#7B6252' }}>Amount Paid:</span>
+                <span style={{ color: '#218653', fontWeight: 800 }}>₹{totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: '0.82rem' }}>
-                <span style={{ color: '#94A3B8' }}>Submitted UTR:</span>
-                <span style={{ color: '#F1F5F9', fontFamily: 'monospace', fontWeight: 700 }}>{utrNumber}</span>
+                <span style={{ color: '#7B6252' }}>Submitted UTR:</span>
+                <span style={{ color: '#332218', fontFamily: 'monospace', fontWeight: 700 }}>{utrNumber}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: '0.82rem' }}>
-                <span style={{ color: '#94A3B8' }}>Projected Validity:</span>
-                <span style={{ color: '#38BDF8', fontWeight: 700 }}>{projectedValidity}</span>
+                <span style={{ color: '#7B6252' }}>Projected Validity:</span>
+                <span style={{ color: '#C18553', fontWeight: 700 }}>{projectedValidity}</span>
               </div>
             </div>
 
@@ -2143,19 +2178,19 @@ export const PricingPlansModule: React.FC = () => {
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: '8px',
-                backgroundColor: '#0F172A',
+                backgroundColor: '#FAF0E4',
                 borderRadius: '8px',
                 padding: '12px',
-                border: '1px solid #1E293B',
+                border: '1px solid #EEDFCF',
                 maxWidth: '460px',
                 margin: '0 auto 24px',
                 textAlign: 'left',
                 fontSize: '0.78rem',
-                color: '#94A3B8',
+                color: '#7B6252',
                 lineHeight: 1.4,
               }}
             >
-              <Clock size={16} color="#60A5FA" style={{ flexShrink: 0, marginTop: '2px' }} />
+              <Clock size={16} color="#C18553" style={{ flexShrink: 0, marginTop: '2px' }} />
               <span>
                 Our billing administration team usually verifies payments within 15-30 minutes during business hours. Your POS features remain active in the meantime.
               </span>
@@ -2164,7 +2199,7 @@ export const PricingPlansModule: React.FC = () => {
             <button
               onClick={() => navigate('/cafe/overview')}
               style={{
-                backgroundColor: '#2563EB',
+                backgroundColor: '#C18553',
                 color: '#FFFFFF',
                 padding: '12px 28px',
                 borderRadius: '8px',
@@ -2172,7 +2207,7 @@ export const PricingPlansModule: React.FC = () => {
                 fontSize: '0.92rem',
                 fontWeight: 700,
                 cursor: 'pointer',
-                boxShadow: '0 4px 14px rgba(37, 99, 235, 0.4)',
+                boxShadow: '0 4px 14px rgba(193, 133, 83, 0.3)',
                 marginRight: '10px',
               }}
             >
@@ -2182,11 +2217,11 @@ export const PricingPlansModule: React.FC = () => {
             <button
               onClick={handleWhatsApp}
               style={{
-                backgroundColor: '#1E293B',
-                color: '#10B981',
+                backgroundColor: '#FFFFFF',
+                color: '#218653',
                 padding: '12px 20px',
                 borderRadius: '8px',
-                border: '1px solid #334155',
+                border: '1px solid #EEDFCF',
                 fontSize: '0.88rem',
                 fontWeight: 700,
                 cursor: 'pointer',
