@@ -4,6 +4,8 @@ import { useIndustry } from '../context/IndustryContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { onboardingService, OnboardingPayload } from '../services/onboardingService';
+import { cafeService } from '../services/cafeService';
+import { isOwnerUser } from '../routes/OwnerGuard';
 import { sanitizeMobileInput, isValidMobile } from '../utils/phoneUtils';
 import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import { CafeLanguageSelector } from '../cafe/components/CafeLanguageSelector';
@@ -664,7 +666,12 @@ export const GetStartedPage: React.FC = () => {
       const targetIndustry = (res?.business?.industryType || selectedIndustryType || 'CAFE').toUpperCase();
       if (['HOTEL', 'MESS', 'CAFE'].includes(targetIndustry)) {
         localStorage.setItem('ajalkar_industry', targetIndustry);
-        navigate(`/${targetIndustry.toLowerCase()}/dashboard`, { replace: true });
+        const isOwner = isOwnerUser(res?.user);
+        if (isOwner) {
+          navigate('/owner/dashboard', { replace: true });
+        } else {
+          navigate(`/${targetIndustry.toLowerCase()}/dashboard`, { replace: true });
+        }
       } else {
         showToast('info', 'Authenticated! You can now configure your business.');
       }
@@ -821,8 +828,27 @@ export const GetStartedPage: React.FC = () => {
       localStorage.setItem('ajalkar_industry', selectedIndustryType);
       setIndustryCode(selectedIndustryType);
 
+      // Initialize clean workspace for the new user (no existing dummy data)
+      cafeService.initializeNewUserWorkspace({
+        businessName: payload.businessName,
+        ownerName: payload.ownerName,
+        mobile: payload.mobile,
+        email: payload.email,
+        address: payload.address,
+        city: payload.city,
+        state: payload.state,
+        gstin: payload.gstin,
+        businessType: payload.businessType,
+      });
+
       showToast('success', `🎉 Business "${result.business.name}" registered and activated successfully!`);
-      const targetRoute = `/${selectedIndustryType.toLowerCase()}/dashboard`;
+
+      // If user chose Admin / Owner or Multiple branches, open the Admin Panel!
+      // If user chose Single User, open the single-user operational application!
+      const isOwner = userRole === 'ADMIN_OWNER' || businessType === 'MULTIPLE';
+      const targetRoute = isOwner
+        ? '/owner/dashboard'
+        : `/${selectedIndustryType.toLowerCase()}/dashboard`;
       navigate(targetRoute, { replace: true });
     } catch (err: any) {
       console.error('Onboarding registration failed:', err);

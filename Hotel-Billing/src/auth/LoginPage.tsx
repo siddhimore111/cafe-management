@@ -4,6 +4,7 @@ import { useNavigate, Link, useSearchParams, useLocation } from 'react-router-do
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useCafeLanguage } from '../cafe/useCafeLanguage';
+import { isOwnerUser } from '../routes/OwnerGuard';
 import {
   Lock,
   Mail,
@@ -190,8 +191,12 @@ export const LoginPage: React.FC = () => {
 
       localStorage.setItem('ajalkar_industry', targetIndustry);
 
+      const isOwner = isOwnerUser(res?.user);
+
       if (redirectParam && redirectParam.startsWith(`/${targetIndustry.toLowerCase()}`)) {
         navigate(redirectParam, { replace: true });
+      } else if (isOwner) {
+        navigate('/owner/dashboard', { replace: true });
       } else {
         navigate(`/${targetIndustry.toLowerCase()}/dashboard`, { replace: true });
       }

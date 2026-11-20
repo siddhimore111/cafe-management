@@ -10,6 +10,14 @@ interface OwnerGuardProps {
 export const isOwnerUser = (user: any): boolean => {
   if (!user) return false;
 
+  const storedRole = typeof localStorage !== 'undefined' ? localStorage.getItem('ajalkar_user_role') : null;
+  const storedBusinessType = typeof localStorage !== 'undefined' ? localStorage.getItem('ajalkar_business_type') : null;
+
+  // If user explicitly chose SINGLE_USER or SINGLE business type, they are strictly NOT an admin/owner
+  if (user.userRole === 'SINGLE_USER' || storedRole === 'SINGLE_USER' || storedBusinessType === 'SINGLE') {
+    return false;
+  }
+
   const username = String(user.username || '').toLowerCase().trim();
   const roles: string[] = Array.isArray(user.roles) ? user.roles : (user.role ? [user.role] : []);
   const normalized = roles.map((r: string) => String(r).toUpperCase());
@@ -17,6 +25,11 @@ export const isOwnerUser = (user: any): boolean => {
   // Any role containing BRANCH (e.g. BRANCH_ADMIN, ROLE_BRANCH_ADMIN, BRANCH_USER) is strictly an outlet user
   if (normalized.some((r) => r.includes('BRANCH'))) {
     return false;
+  }
+
+  // Explicit ADMIN_OWNER or MULTIPLE business type
+  if (user.userRole === 'ADMIN_OWNER' || storedRole === 'ADMIN_OWNER' || storedBusinessType === 'MULTIPLE') {
+    return true;
   }
 
   // Central Owner / Super Admin usernames always have central owner privileges

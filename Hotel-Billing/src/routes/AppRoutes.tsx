@@ -62,14 +62,11 @@ const DynamicRootRedirect: React.FC = () => {
     user = rawUser ? JSON.parse(rawUser) : null;
   } catch {}
 
-  const isOwnerOrAdmin =
-    user?.username?.toLowerCase() === 'admin' ||
-    user?.username?.toLowerCase() === 'owner' ||
-    user?.roles?.some((r: string) => ['ROLE_OWNER', 'OWNER', 'ROLE_SUPER_ADMIN', 'ADMIN', 'ROLE_ADMIN', 'CAFE_ADMIN'].includes(r));
+  const isOwner = isOwnerUser(user);
 
   if (token) {
-    if (isOwnerOrAdmin && savedIndustry !== 'CAFE' && savedIndustry !== 'MESS') {
-      return <Navigate to="/cafe/dashboard" replace />;
+    if (isOwner) {
+      return <Navigate to="/owner/dashboard" replace />;
     }
     if (['HOTEL', 'MESS', 'CAFE'].includes(savedIndustry)) {
       return <Navigate to={`/${savedIndustry.toLowerCase()}/dashboard`} replace />;

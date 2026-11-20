@@ -20,6 +20,7 @@ import {
   Gstr1PreparationReport,
   Gstr2bReconciliationReport,
   Gstr3bSummaryReport,
+  CafeBranch,
 } from '../types';
 
 const STORAGE_KEY = 'AJALKAR_CAFE_SYSTEM_V4';
@@ -2267,6 +2268,92 @@ export const cafeService = {
     localStorage.removeItem(STORAGE_KEY);
     state = getInitialState();
     persistState();
+  },
+
+  initializeNewUserWorkspace: (payload: {
+    businessName: string;
+    ownerName: string;
+    mobile: string;
+    email: string;
+    address: string;
+    city: string;
+    state: string;
+    gstin?: string;
+    businessType?: string;
+  }) => {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem('ajalkar_cafe_settings');
+      localStorage.removeItem('ajalkar_cafe_deleted_branch_ids');
+      localStorage.removeItem('ajalkar_owner_profile');
+    } catch {}
+
+    const freshSettings: CafeSettingsConfig = {
+      ...DEFAULT_CAFE_SETTINGS,
+      restaurantName: payload.businessName || DEFAULT_CAFE_SETTINGS.restaurantName,
+      legalName: `${payload.businessName || 'Business'} Enterprises`,
+      tradeName: payload.businessName || DEFAULT_CAFE_SETTINGS.tradeName,
+      ownerName: payload.ownerName || DEFAULT_CAFE_SETTINGS.ownerName,
+      phone: payload.mobile || DEFAULT_CAFE_SETTINGS.phone,
+      email: payload.email || DEFAULT_CAFE_SETTINGS.email,
+      address: payload.address || DEFAULT_CAFE_SETTINGS.address,
+      city: payload.city || DEFAULT_CAFE_SETTINGS.city,
+      state: payload.state || DEFAULT_CAFE_SETTINGS.state,
+      gst: payload.gstin || '',
+      gstNumber: payload.gstin || '',
+      gstEnabled: Boolean(payload.gstin),
+    };
+
+    const freshState: CafeSystemState = {
+      tables: DEFAULT_TABLES.map((t) => ({
+        ...t,
+        status: 'AVAILABLE',
+        isOccupied: false,
+        currentOrderId: undefined,
+        guestCount: 0,
+      })),
+      menuItems: DEFAULT_MENU,
+      orders: [],
+      kots: [],
+      bills: [],
+      payments: [],
+      settings: freshSettings,
+      nextKotSeq: 101,
+      nextOrderSeq: 101,
+    };
+
+    state = freshState;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(freshState));
+      localStorage.setItem('ajalkar_cafe_settings', JSON.stringify(freshSettings));
+      localStorage.setItem('ajalkar_owner_profile', JSON.stringify({
+        brandName: payload.businessName,
+        ownerName: payload.ownerName,
+      }));
+    } catch {}
+
+    const initialBranches: CafeBranch[] = [
+      {
+        id: 1,
+        businessId: 1,
+        branchName: payload.businessType === 'MULTIPLE' ? `${payload.businessName} - Main Branch (HQ)` : payload.businessName,
+        branchCode: 'HQ-01',
+        address: payload.address || 'Primary Location',
+        city: payload.city || 'Pune',
+        state: payload.state || 'Maharashtra',
+        phone: payload.mobile || '9876543210',
+        managerName: payload.ownerName || 'Admin / Owner',
+        status: 'ACTIVE',
+        adminUsername: payload.email?.includes('@') ? payload.email.split('@')[0] : 'admin',
+      },
+    ];
+
+    try {
+      localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(initialBranches));
+      localStorage.setItem('ajalkar_selected_branch_id', '1');
+    } catch {}
+
+    persistState(true);
   },
 
   // 8. REPORTS & ANALYTICS
