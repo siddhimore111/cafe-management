@@ -16,12 +16,8 @@ import {
 } from 'react-native';
 import * as Print from 'expo-print';
 import { useAuth } from '../context/AuthContext';
-<<<<<<< HEAD
-import { billService, settingsService, tableService, orderService, paymentService, addSettingsChangeListener } from '../services/cafeApi';
-import { useRealTimeSync } from '../services/realTimeSyncService';
-=======
 import { billService, settingsService, tableService, orderService, paymentService, addSettingsChangeListener, clearCafeApiCache } from '../services/cafeApi';
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeBill, CafeSettingsConfig, CafeTable, CafeOrder } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { CafeRefreshButton } from '../components/CafeRefreshButton';
@@ -868,12 +864,8 @@ export const PaymentsScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <CafeHeader
-<<<<<<< HEAD
         title={tr('Payments')}
         subtitle={`${tr('Total')}: ₹${Math.round(metrics.totalCollected).toLocaleString()} • ${metrics.pendingCount} ${tr('Pending')}`}
-=======
-        title="Billing & Payments"
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
         showPaymentBtn={false}
         rightAction={
           <View style={styles.headerRightActions}>
@@ -898,7 +890,6 @@ export const PaymentsScreen: React.FC = () => {
         {/* KPI Stats Bar */}
         <View style={styles.kpiBar}>
           <View style={styles.kpiCard}>
-<<<<<<< HEAD
             <Text style={styles.kpiLabel}>{tr('Total')}</Text>
             <Text style={styles.kpiValue}>₹{Math.round(metrics.totalCollected)}</Text>
           </View>
@@ -908,17 +899,6 @@ export const PaymentsScreen: React.FC = () => {
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiLabel}>{tr('UPI')}</Text>
-=======
-            <Text style={styles.kpiLabel}>Collected</Text>
-            <Text style={styles.kpiValue}>₹{Math.round(metrics.totalCollected)}</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Cash</Text>
-            <Text style={[styles.kpiValue, { color: COLORS.success }]}>₹{Math.round(metrics.cashTotal)}</Text>
-          </View>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>UPI</Text>
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
             <Text style={[styles.kpiValue, { color: COLORS.info }]}>₹{Math.round(metrics.upiTotal)}</Text>
           </View>
           <View style={styles.kpiCard}>

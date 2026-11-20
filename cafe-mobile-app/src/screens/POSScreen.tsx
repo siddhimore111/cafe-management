@@ -15,12 +15,8 @@ import {
 } from 'react-native';
 import { getMenuItemImage } from '../utils/menuImageHelper';
 import { useAuth } from '../context/AuthContext';
-<<<<<<< HEAD
-import { menuService, tableService, orderService, kotService, billService, settingsService, addSettingsChangeListener } from '../services/cafeApi';
-import { useRealTimeSync } from '../services/realTimeSyncService';
-=======
 import { menuService, tableService, orderService, kotService, billService, settingsService, addSettingsChangeListener, clearCafeApiCache } from '../services/cafeApi';
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeMenuItem, CafeTable, CafeOrder, CafeBill, CafeSettingsConfig } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { CafeRefreshButton } from '../components/CafeRefreshButton';
@@ -823,15 +819,11 @@ export const POSScreen: React.FC = () => {
     if (shouldShowReceipt) {
       setReceiptModalVisible(true);
     } else {
-<<<<<<< HEAD
-      Alert.alert('Payment Successful ✅', `Bill #${settledBill.billNumber || settledBill.orderNumber} settled successfully.`);
-=======
       Alert.alert(
         'Payment Successful ✅',
         `Bill #${settledBill.billNumber || settledBill.orderNumber} settled successfully.`,
         [{ text: 'OK', onPress: handleResetNewOrder }]
       );
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
     }
   };
 
@@ -840,13 +832,9 @@ export const POSScreen: React.FC = () => {
     setPlacedOrder(null);
     setPlacedBill(null);
     setCartModalVisible(false);
-<<<<<<< HEAD
-    tableService.getTables(businessId, undefined, effectiveBranchId).then(setTables).catch(() => null);
-=======
     setSettleModalVisible(false);
     setReceiptModalVisible(false);
-    tableService.getTables(businessId).then(setTables).catch(() => null);
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
+    tableService.getTables(businessId, undefined, effectiveBranchId).then(setTables).catch(() => null);
   };
 
   return (
@@ -915,13 +903,7 @@ export const POSScreen: React.FC = () => {
               ) : null}
             </View>
           ) : orderType === 'TAKEAWAY' ? (
-<<<<<<< HEAD
             tr('Takeaway')
-          ) : orderType === 'DELIVERY' ? (
-            tr('Delivery')
-=======
-            'Takeaway Order'
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
           ) : (
             tr('New Order')
           )
@@ -990,14 +972,8 @@ export const POSScreen: React.FC = () => {
         {/* 2. Dining Mode Segmented Switcher (Below Search & Category) */}
         <View style={styles.segmentedContainer}>
           {[
-<<<<<<< HEAD
             { type: 'DINE_IN' as const, label: tr('Dine-In'), icon: 'coffee' as const },
             { type: 'TAKEAWAY' as const, label: tr('Takeaway'), icon: 'shopping-bag' as const },
-            { type: 'DELIVERY' as const, label: tr('Delivery'), icon: 'truck' as const },
-=======
-            { type: 'DINE_IN' as const, label: 'Dine-In', icon: 'coffee' as const },
-            { type: 'TAKEAWAY' as const, label: 'Takeaway', icon: 'shopping-bag' as const },
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
           ].map((item) => {
             const isActive = orderType === item.type;
             return (
@@ -1138,20 +1114,6 @@ export const POSScreen: React.FC = () => {
                   onPress={() => handleItemPress(item)}
                   scaleDown={0.97}
                 >
-<<<<<<< HEAD
-                  <View style={styles.cardHeaderRow}>
-                    <View style={styles.vegIndicator}>
-                      <View
-                        style={[
-                          styles.vegDot,
-                          { backgroundColor: item.vegetarian ? COLORS.success : COLORS.error },
-                        ]}
-                      />
-                    </View>
-                    {hasCustomizations && (
-                      <View style={styles.customBadge}>
-                        <Text style={styles.customBadgeText}>{tr('Options')}</Text>
-=======
                   {/* Compact Professional Food/Beverage Image Banner */}
                   <View style={styles.cardImageContainer}>
                     <Image
@@ -1167,7 +1129,6 @@ export const POSScreen: React.FC = () => {
                             { backgroundColor: item.vegetarian ? COLORS.success : COLORS.error },
                           ]}
                         />
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                       </View>
                       <View style={styles.priceBadgeFloating}>
                         <Text style={styles.priceBadgeTextFloating}>₹{item.price}</Text>
@@ -1175,18 +1136,11 @@ export const POSScreen: React.FC = () => {
                     </View>
                   </View>
 
-<<<<<<< HEAD
-                  <Text style={styles.menuName} numberOfLines={2}>
-                    {tDb(item.itemName)}
-                  </Text>
-                  <Text style={styles.menuPrice}>₹{item.price}</Text>
-=======
                   {/* Card Content Body */}
                   <View style={styles.cardBody}>
                     <Text style={styles.menuName} numberOfLines={2}>
-                      {item.itemName}
+                      {tDb(item.itemName)}
                     </Text>
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
 
                   <View style={styles.cardActionRow}>
                     {inCartQty > 0 ? (
@@ -1276,11 +1230,7 @@ export const POSScreen: React.FC = () => {
                 </Text>
                 {placedOrder && (
                   <Text style={styles.modalSubTitle}>
-<<<<<<< HEAD
                     {tr('Order')} #{placedOrder.orderNumber} • {tr(orderType)}
-=======
-                    Order #{placedOrder.orderNumber} • {orderType}
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                   </Text>
                 )}
               </View>
@@ -1294,18 +1244,13 @@ export const POSScreen: React.FC = () => {
             <ScrollView style={styles.cartItemsScroll}>
               {cart.map((c) => (
                 <View key={c.id} style={styles.cartRow}>
-<<<<<<< HEAD
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.cartItemName}>{tDb(c.item.itemName)}</Text>
-=======
                   <Image
                     source={{ uri: getMenuItemImage(c.item) }}
                     style={styles.cartItemThumb}
                     resizeMode="cover"
                   />
                   <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={styles.cartItemName}>{c.item.itemName}</Text>
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
+                    <Text style={styles.cartItemName}>{tDb(c.item.itemName)}</Text>
                     {c.customizations && c.customizations.length > 0 && (
                       <Text style={styles.cartCustomDesc}>
                         {c.customizations.map((x) => x.optionName).join(' • ')}
@@ -1392,11 +1337,7 @@ export const POSScreen: React.FC = () => {
                         color={COLORS.textOnPrimary}
                       />
                       <Text style={styles.btnActionSettleText}>
-<<<<<<< HEAD
                         {placedBill?.status === 'PAID' ? `${tr('Paid')} ✓` : tr('Settle Bill')}
-=======
-                        {placedBill?.status === 'PAID' ? 'Paid ✓' : 'Settle Bill'}
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                       </Text>
                     </TouchableOpacity>
                   </View>

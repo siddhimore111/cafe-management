@@ -28,12 +28,9 @@ import {
   addSettingsChangeListener,
   clearCafeApiCache,
 } from '../services/cafeApi';
-<<<<<<< HEAD
 import { useRealTimeSync } from '../services/realTimeSyncService';
-=======
 import { toast } from '../services/cafeToastService';
 import { CafeRefreshButton } from '../components/CafeRefreshButton';
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
 import {
   CafeTable,
   CafeOrder,
@@ -566,7 +563,6 @@ export const DashboardScreen: React.FC = () => {
     <View style={styles.container}>
       <CafeHeader
         title={`${greeting}, ${user?.fullName || 'Manager'}`}
-<<<<<<< HEAD
         subtitle={tr('Live Sales & Floor Overview')}
         rightAction={
           <View style={styles.headerRightActions}>
@@ -579,9 +575,7 @@ export const DashboardScreen: React.FC = () => {
             >
               <Feather name="calendar" size={16} color={COLORS.primary} />
             </TouchableOpacity>
-=======
-        rightAction={
-          <View style={styles.headerRightActions}>
+
             {/* Live Refresh Button */}
             <CafeRefreshButton
               refreshing={refreshing}
@@ -589,7 +583,6 @@ export const DashboardScreen: React.FC = () => {
               style={styles.headerIconBtn}
               accessibilityLabel="Refresh Dashboard Data"
             />
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
 
             {/* Day-End Settlement Z-Report Button */}
             <TouchableOpacity
@@ -613,13 +606,8 @@ export const DashboardScreen: React.FC = () => {
               accessibilityLabel={tr('Privacy Mode')}
             >
               <Feather
-<<<<<<< HEAD
                 name={isPrivacyMode ? 'eye-off' : 'eye'}
                 size={16}
-=======
-                name={isPrivacyMode ? 'eye' : 'eye-off'}
-                size={17}
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                 color={isPrivacyMode ? COLORS.textOnPrimary : COLORS.primary}
               />
             </TouchableOpacity>
@@ -737,7 +725,6 @@ export const DashboardScreen: React.FC = () => {
                       <Text style={styles.occupancyTagText}>{tr('Live Floor')}</Text>
                     </View>
 
-<<<<<<< HEAD
                     <Text style={styles.occupancyBannerTitle}>{tr('Table Occupancy')}</Text>
 
                     <View style={styles.occupancyStatsRow}>
@@ -749,9 +736,6 @@ export const DashboardScreen: React.FC = () => {
                         {availableTables} {tr('available')}
                       </Text>
                     </View>
-=======
-                    <Text style={styles.occupancyBannerTitle}>Table Occupancy</Text>
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                   </View>
 
                   {/* Right Column: Reference Thick Progress Ring with Inner White Circle */}

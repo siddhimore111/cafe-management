@@ -436,12 +436,8 @@ export const MenuManagementScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <CafeHeader
-<<<<<<< HEAD
         title={tr('Menu & Pricing')}
         subtitle={`${items.length} ${tr('Items')} • ${availableCount} ${tr('In Stock')}`}
-=======
-        title="Menu Management"
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
         rightAction={
           <CafeRefreshButton
             refreshing={refreshing}
@@ -537,41 +533,6 @@ export const MenuManagementScreen: React.FC = () => {
                       style={[styles.cardImage, !item.available && { opacity: 0.65 }]}
                       resizeMode="cover"
                     />
-<<<<<<< HEAD
-
-                    <View style={{ flex: 1, marginLeft: 8 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <Text style={styles.itemName}>{tDb(item.itemName)}</Text>
-                        {isCustomizable && (
-                          <View style={styles.customBadge}>
-                            <Feather name="sliders" size={10} color={COLORS.primary} />
-                            <Text style={styles.customBadgeText}>{tr('Custom')}</Text>
-                          </View>
-                        )}
-                      </View>
-                      <Text style={styles.itemMeta}>
-                        {tDb(item.categoryName)} • {item.preparationTimeMins || 5}m prep
-                      </Text>
-                      {item.description ? (
-                        <Text style={styles.itemDesc} numberOfLines={1}>
-                          {item.description}
-                        </Text>
-                      ) : null}
-                    </View>
-
-                    <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
-                      <Text style={styles.itemPrice}>₹{item.price}</Text>
-                      {/* Availability Toggle Switch */}
-                      <View style={styles.switchWrap}>
-                        <Text style={[styles.switchLabel, { color: item.available ? COLORS.success : COLORS.error }]}>
-                          {item.available ? tr('In Stock') : tr('Out of Stock')}
-                        </Text>
-                        <Switch
-                          value={item.available}
-                          onValueChange={() => handleToggleAvailability(item)}
-                          trackColor={{ false: '#E2E8F0', true: COLORS.successBg }}
-                          thumbColor={item.available ? COLORS.success : '#94A3B8'}
-=======
                     <View style={styles.cardImageOverlayTop}>
                       <View style={styles.vegIndicatorFloating}>
                         <View
@@ -579,7 +540,6 @@ export const MenuManagementScreen: React.FC = () => {
                             styles.vegDot,
                             { backgroundColor: item.vegetarian ? COLORS.success : COLORS.error },
                           ]}
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                         />
                       </View>
                       <View style={styles.priceBadgeFloating}>
@@ -589,47 +549,28 @@ export const MenuManagementScreen: React.FC = () => {
 
                     {isCustomizable && (
                       <View style={styles.customBadgeFloating}>
-                        <Text style={styles.customBadgeTextFloating}>Options</Text>
+                        <Text style={styles.customBadgeTextFloating}>{tr('Custom')}</Text>
                       </View>
                     )}
 
                     {!item.available && (
                       <View style={styles.soldOutOverlay}>
                         <View style={styles.soldOutBadge}>
-                          <Text style={styles.soldOutText}>SOLD OUT</Text>
+                          <Text style={styles.soldOutText}>{tr('Out of Stock')}</Text>
                         </View>
                       </View>
                     )}
                   </View>
 
-<<<<<<< HEAD
-                  {/* Action Buttons */}
-                  <View style={styles.itemActions}>
-                    <GsapPressable
-                      style={styles.actionBtnEdit}
-                      onPress={() => handleOpenEdit(item)}
-                    >
-                      <Feather name="edit-2" size={14} color={COLORS.primary} />
-                      <Text style={styles.actionBtnEditText}>{tr('Edit')}</Text>
-                    </GsapPressable>
-
-                    <GsapPressable
-                      style={styles.actionBtnDelete}
-                      onPress={() => handleDelete(item)}
-                    >
-                      <Feather name="trash-2" size={14} color={COLORS.error} />
-                      <Text style={styles.actionBtnDeleteText}>{tr('Delete')}</Text>
-                    </GsapPressable>
-=======
                   {/* Card Content Body */}
                   <View style={styles.cardBody}>
                     <Text style={styles.menuName} numberOfLines={2}>
-                      {item.itemName}
+                      {tDb(item.itemName)}
                     </Text>
 
                     <View style={styles.cardMetaRow}>
                       <Text style={styles.cardCategoryText} numberOfLines={1}>
-                        {item.categoryName}
+                        {tDb(item.categoryName)}
                       </Text>
                       <TouchableOpacity
                         activeOpacity={0.7}
@@ -652,7 +593,7 @@ export const MenuManagementScreen: React.FC = () => {
                             { color: item.available ? COLORS.success : COLORS.error },
                           ]}
                         >
-                          {item.available ? 'In Stock' : 'Sold Out'}
+                          {item.available ? tr('In Stock') : tr('Out of Stock')}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -665,7 +606,7 @@ export const MenuManagementScreen: React.FC = () => {
                         scaleDown={0.92}
                       >
                         <Feather name="edit-2" size={12} color={COLORS.textOnPrimary} />
-                        <Text style={styles.btnActionEditText}>Edit</Text>
+                        <Text style={styles.btnActionEditText}>{tr('Edit')}</Text>
                       </GsapPressable>
 
                       <GsapPressable
@@ -674,10 +615,9 @@ export const MenuManagementScreen: React.FC = () => {
                         scaleDown={0.92}
                       >
                         <Feather name="trash-2" size={12} color={COLORS.error} />
-                        <Text style={styles.btnActionDeleteText}>Delete</Text>
+                        <Text style={styles.btnActionDeleteText}>{tr('Delete')}</Text>
                       </GsapPressable>
                     </View>
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                   </View>
                 </View>
               </GsapAnimatedItem>

@@ -15,12 +15,8 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-<<<<<<< HEAD
-import { tableService, orderService, billService } from '../services/cafeApi';
+import { tableService, orderService, billService, clearCafeApiCache } from '../services/cafeApi';
 import { useRealTimeSync } from '../services/realTimeSyncService';
-=======
-import { tableService, orderService, clearCafeApiCache } from '../services/cafeApi';
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
 import { CafeTable, TableStatus } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { CafeRefreshButton } from '../components/CafeRefreshButton';
@@ -384,28 +380,14 @@ export const TablesScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <CafeHeader
-<<<<<<< HEAD
         title={tr('Tables')}
         subtitle={`${tables.length} ${tr('Tables')} • ${counts.occupied} ${tr('Occupied')} • ${counts.available} ${tr('Available')}`}
-        rightAction={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <TouchableOpacity onPress={handleOpenAddTable} style={styles.addTableBtn} activeOpacity={0.85}>
-              <Feather name="plus" size={15} color="#FFFFFF" />
-              <Text style={styles.addTableBtnText}>{tr('Add Table')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={onRefresh} style={styles.refreshBtn}>
-              <Feather name="refresh-cw" size={18} color={COLORS.primary} />
-            </TouchableOpacity>
-          </View>
-=======
-        title="Table Layout"
         rightAction={
           <CafeRefreshButton
             refreshing={refreshing}
             onRefresh={onRefresh}
-            accessibilityLabel="Refresh Table Layout"
+            accessibilityLabel="Refresh Table Floor"
           />
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
         }
       />
 
@@ -454,6 +436,8 @@ export const TablesScreen: React.FC = () => {
           }
           renderItem={({ item, index }) => {
             const isAvail = item.status === 'AVAILABLE';
+            const isOccupied = item.status === 'OCCUPIED' || item.status === 'BILLING';
+            const meta = TABLE_STATUS_COLOR[item.status] || TABLE_STATUS_COLOR.AVAILABLE;
             const statusDotColor = isAvail
               ? '#22C55E'
               : item.status === 'OCCUPIED'
@@ -473,57 +457,15 @@ export const TablesScreen: React.FC = () => {
                   onPress={() => handleTableTap(item)}
                   activeOpacity={0.85}
                 >
-<<<<<<< HEAD
                   <View style={styles.cardTopRow}>
                     <Text style={styles.tableNumText}>{item.tableNumber}</Text>
                     <GsapPulse active={isOccupied}>
                       <View style={[styles.badgePill, { backgroundColor: meta.bg }]}>
                         <Text style={[styles.badgePillText, { color: meta.text }]}>{tr(item.status)}</Text>
-=======
-                  <LinearGradient
-                    colors={['#FFFDFB', '#FDF2E8', '#F7DFCA']}
-                    start={{ x: 0.05, y: 0.0 }}
-                    end={{ x: 0.9, y: 1.0 }}
-                    style={styles.tableCardGradient}
-                  >
-                    {/* Decorative subtle curved light sheen across top-right matching reference design */}
-                    <View style={styles.cornerSheen} pointerEvents="none" />
-
-                    {/* Top Right Status Dot (e.g. green for Available) */}
-                    <View
-                      style={[
-                        styles.statusDot,
-                        { backgroundColor: statusDotColor },
-                      ]}
-                    />
-
-                    {/* Main Content: Left Details + Right Arrow Circle Button */}
-                    <View style={styles.cardMainRow}>
-                      {/* Left Column */}
-                      <View style={styles.cardLeftCol}>
-                        <Text style={styles.tableNumText} numberOfLines={1}>
-                          {item.tableNumber}
-                        </Text>
-
-                        {/* Capacity Row */}
-                        <View style={styles.metaRow}>
-                          <Feather name="user" size={13} color="#332218" style={styles.metaIcon} />
-                          <Text style={styles.metaText} numberOfLines={1}>
-                            {item.seatingCapacity} Seats
-                          </Text>
-                        </View>
-
-                        {/* Location / Section Row */}
-                        <View style={styles.metaRow}>
-                          <Feather name="map-pin" size={13} color="#332218" style={styles.metaIcon} />
-                          <Text style={styles.metaText} numberOfLines={1}>
-                            {item.section || 'Main Hall'}
-                          </Text>
-                        </View>
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                       </View>
+                    </GsapPulse>
+                  </View>
 
-<<<<<<< HEAD
                   <View style={styles.cardMidRow}>
                     <View style={styles.metaRow}>
                       <Feather name="users" size={13} color={COLORS.textSecondary} />
@@ -562,21 +504,6 @@ export const TablesScreen: React.FC = () => {
                       <Feather name="arrow-right" size={12} color={COLORS.primary} />
                     </TouchableOpacity>
                   )}
-=======
-                      {/* Right Arrow Button: Circle with existing dark color #332218 and white right arrow */}
-                      <TouchableOpacity
-                        style={styles.arrowCircleBtn}
-                        activeOpacity={0.75}
-                        onPress={(e) => {
-                          e.stopPropagation();
-                          navigation.navigate('POS', { selectedTable: item, tableId: item.id, timestamp: Date.now() });
-                        }}
-                      >
-                        <Feather name="arrow-right" size={17} color="#FFFFFF" strokeWidth={2.4} />
-                      </TouchableOpacity>
-                    </View>
-                  </LinearGradient>
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                 </GsapPressable>
               </GsapAnimatedItem>
             );

@@ -216,7 +216,6 @@ export const DEFAULT_CAFE_MENU_ITEMS: CafeMenuItem[] = [
   },
 ];
 
-<<<<<<< HEAD
 import { realTimeSyncService } from './realTimeSyncService';
 
 let _cachedTables: Record<string, CafeTable[]> = {};
@@ -231,22 +230,18 @@ const getCacheKey = (prefix: string, businessId = 1, branchId?: number | null) =
 
 const getMemKey = (businessId = 1, branchId?: number | null) => {
   return branchId ? `${businessId}_${branchId}` : `${businessId}`;
-=======
-let _cachedTables: Record<number, CafeTable[]> = {};
-let _cachedMenuItems: Record<number, CafeMenuItem[]> = {};
-let _cachedOrders: Record<number, CafeOrder[]> = {};
-let _cachedKOTs: Record<number, CafeKOT[]> = {};
-let _cachedBills: Record<number, CafeBill[]> = {};
+};
 
 export const clearCafeApiCache = (businessId?: number) => {
   if (businessId != null) {
-    delete _cachedTables[businessId];
-    delete _cachedMenuItems[businessId];
-    delete _cachedOrders[businessId];
-    delete _cachedKOTs[businessId];
-    delete _cachedBills[businessId];
+    const prefix = `${businessId}`;
+    Object.keys(_cachedTables).forEach(k => { if (k === prefix || k.startsWith(prefix + '_')) delete _cachedTables[k]; });
+    Object.keys(_cachedMenuItems).forEach(k => { if (k === prefix || k.startsWith(prefix + '_')) delete _cachedMenuItems[k]; });
+    Object.keys(_cachedOrders).forEach(k => { if (k === prefix || k.startsWith(prefix + '_')) delete _cachedOrders[k]; });
+    Object.keys(_cachedKOTs).forEach(k => { if (k === prefix || k.startsWith(prefix + '_')) delete _cachedKOTs[k]; });
+    Object.keys(_cachedBills).forEach(k => { if (k === prefix || k.startsWith(prefix + '_')) delete _cachedBills[k]; });
     if (typeof _cachedSettings !== 'undefined') {
-      delete _cachedSettings[businessId];
+      Object.keys(_cachedSettings).forEach(k => { if (k === prefix || k.startsWith(prefix + '_')) delete (_cachedSettings as any)[k]; });
     }
   } else {
     _cachedTables = {};
@@ -258,7 +253,6 @@ export const clearCafeApiCache = (businessId?: number) => {
       _cachedSettings = {};
     }
   }
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
 };
 
 export const tableService = {
@@ -269,21 +263,15 @@ export const tableService = {
     return DEFAULT_CAFE_TABLES;
   },
 
-<<<<<<< HEAD
-  getTables: async (businessId = 1, status?: string, branchId?: number): Promise<CafeTable[]> => {
+  getTables: async (businessId = 1, status?: string, branchId?: number, forceRefresh = false): Promise<CafeTable[]> => {
     const memKey = getMemKey(businessId, branchId);
     const storeKey = getCacheKey('tables', businessId, branchId);
 
-    // 1. Check memory or AsyncStorage cache
-    if (!_cachedTables[memKey]) {
-=======
-  getTables: async (businessId = 1, status?: string, branchId?: number, forceRefresh = false): Promise<CafeTable[]> => {
     if (forceRefresh) {
-      delete _cachedTables[businessId];
+      delete _cachedTables[memKey];
     }
     // 1. Check memory or AsyncStorage cache
-    if (!forceRefresh && !_cachedTables[businessId]) {
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
+    if (!forceRefresh && !_cachedTables[memKey]) {
       try {
         const stored = await AsyncStorage.getItem(storeKey);
         if (stored) {
@@ -665,14 +653,10 @@ export const menuService = {
       : DEFAULT_CAFE_MENU_ITEMS;
   },
 
-<<<<<<< HEAD
-  getMenuItems: async (businessId = 1, category?: string, branchId?: number): Promise<CafeMenuItem[]> => {
-=======
-  getMenuItems: async (businessId = 1, category?: string, forceRefresh = false): Promise<CafeMenuItem[]> => {
+  getMenuItems: async (businessId = 1, category?: string, branchId?: number, forceRefresh = false): Promise<CafeMenuItem[]> => {
     if (forceRefresh) {
       delete _cachedMenuItems[businessId];
     }
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
     // 1. Check memory or AsyncStorage cache
     if (!forceRefresh && !_cachedMenuItems[businessId]) {
       try {
@@ -814,13 +798,16 @@ export const menuService = {
 };
 
 export const orderService = {
-<<<<<<< HEAD
-  getOrders: async (businessId = 1, status?: string, tableId?: number, branchId?: number): Promise<CafeOrder[]> => {
+  getOrders: async (businessId = 1, status?: string, tableId?: number, branchId?: number, forceRefresh = false): Promise<CafeOrder[]> => {
     const memKey = getMemKey(businessId, branchId);
     const storeKey = getCacheKey('orders', businessId, branchId);
 
+    if (forceRefresh) {
+      delete _cachedOrders[memKey];
+    }
+
     // 1. Check memory or AsyncStorage cache
-    if (!_cachedOrders[memKey]) {
+    if (!forceRefresh && !_cachedOrders[memKey]) {
       try {
         const stored = await AsyncStorage.getItem(storeKey);
         if (stored) {
@@ -854,32 +841,6 @@ export const orderService = {
       result = result.filter((o) => o.tableId === tableId);
     }
     return result;
-=======
-  getOrders: async (businessId = 1, status?: string, tableId?: number, branchId?: number, forceRefresh = false): Promise<CafeOrder[]> => {
-    if (forceRefresh) {
-      delete _cachedOrders[businessId];
-    }
-    if (!forceRefresh && !_cachedOrders[businessId]) {
-      try {
-        const stored = await AsyncStorage.getItem(`@cafe_orders_${businessId}`);
-        if (stored) {
-          _cachedOrders[businessId] = JSON.parse(stored);
-        }
-      } catch {}
-    }
-    try {
-      const res = await apiClient.get('/cafe/orders', { params: { businessId, status, tableId, branchId } });
-      if (Array.isArray(res.data)) {
-        _cachedOrders[businessId] = res.data;
-        AsyncStorage.setItem(`@cafe_orders_${businessId}`, JSON.stringify(res.data)).catch(() => {});
-        return res.data;
-      }
-    } catch (e) {
-      console.warn('Backend getOrders failed, using offline cache:', e);
-    }
-    const fallback = _cachedOrders[businessId] || [];
-    return status ? fallback.filter((o) => o.status === status) : fallback;
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
   },
   placeOrder: async (payload: {
     businessId: number;
@@ -902,7 +863,6 @@ export const orderService = {
     }[];
   }): Promise<CafeOrder> => {
     const bId = payload.businessId || 1;
-<<<<<<< HEAD
     const memKey = getMemKey(bId, payload.branchId);
     const storeKey = getCacheKey('orders', bId, payload.branchId);
     try {
@@ -941,6 +901,7 @@ export const orderService = {
     const offlineOrder: CafeOrder = {
       id: fakeId,
       businessId: bId,
+      branchId: payload.branchId || 1,
       tableId: payload.tableId ?? undefined,
       tableNumber: payload.tableNumber ?? undefined,
       orderNumber: orderNum,
@@ -948,48 +909,15 @@ export const orderService = {
       status: 'OPEN',
       subtotal,
       taxAmount,
-=======
-    try {
-      const res = await apiClient.post('/cafe/orders', payload);
-      if (res.data) {
-        _cachedOrders[bId] = [res.data, ...(_cachedOrders[bId] || []).filter((o) => o.id !== res.data.id)];
-        AsyncStorage.setItem(`@cafe_orders_${bId}`, JSON.stringify(_cachedOrders[bId])).catch(() => {});
-        return res.data;
-      }
-    } catch (e: any) {
-      console.warn('[orderService.placeOrder] Backend unreachable, creating order in offline mode:', e?.message);
-    }
-
-    // Offline order creation fallback
-    const orderSeq = Date.now() % 100000;
-    const orderNumber = `ORD-${orderSeq}`;
-    const subtotal = (payload.items || []).reduce(
-      (s, it: any) => s + (it.totalPrice || (it.unitPrice || 0) * it.quantity),
-      0
-    );
-    const gstRate = 5;
-    const gstAmount = Number(((subtotal * gstRate) / 100).toFixed(2));
-    const totalAmount = Number((subtotal + gstAmount).toFixed(2));
-
-    const newOrder: CafeOrder = {
-      id: orderSeq,
-      businessId: bId,
-      branchId: payload.branchId || 1,
-      tableId: payload.tableId || null,
-      tableNumber: payload.tableNumber || null,
-      orderNumber,
-      orderType: (payload.orderType as any) || 'DINE_IN',
-      status: 'OPEN',
-      subtotal,
-      taxAmount: gstAmount,
       taxableAmount: subtotal,
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
       discountAmount: 0,
       serviceChargeAmount: 0,
       roundOffAmount: 0,
       totalAmount,
-<<<<<<< HEAD
       billId: `INV-${orderNum.replace(/^ORD-/, '')}`,
+      notes: payload.notes,
+      customerName: payload.customerName,
+      customerPhone: payload.customerPhone,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       items: payload.items.map((it, idx) => ({
@@ -1000,56 +928,16 @@ export const orderService = {
         unitPrice: (it as any).unitPrice || 0,
         totalPrice: ((it as any).unitPrice || 0) * (it.quantity || 1),
         status: 'PENDING',
-=======
-      notes: payload.notes || null,
-      customerName: payload.customerName || null,
-      customerPhone: payload.customerPhone || null,
-      items: (payload.items || []).map((it: any, idx: number) => ({
-        id: idx + 1,
-        menuItemId: it.menuItemId,
-        itemName: it.itemName,
-        quantity: it.quantity,
-        unitPrice: it.unitPrice || 0,
-        totalPrice: (it.unitPrice || 0) * it.quantity,
-        specialInstructions: it.specialInstructions || null,
-        notes: it.notes || null,
-        variant: it.variant || null,
-      })),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    _cachedOrders[bId] = [newOrder, ...(_cachedOrders[bId] || []).filter((o) => o.id !== newOrder.id)];
-    AsyncStorage.setItem(`@cafe_orders_${bId}`, JSON.stringify(_cachedOrders[bId])).catch(() => {});
-
-    // Create offline KOT as well
-    const kotId = `KOT-${Date.now() % 10000}`;
-    const newKot: CafeKOT = {
-      id: kotId,
-      businessId: bId,
-      orderId: newOrder.id,
-      orderNumber: newOrder.orderNumber,
-      kotNumber: `#K${Date.now() % 10000}`,
-      tableId: newOrder.tableId,
-      tableNumber: newOrder.tableNumber,
-      orderType: newOrder.orderType,
-      status: 'PENDING',
-      items: newOrder.items.map((it) => ({
-        menuItemId: it.menuItemId,
-        itemName: it.itemName,
-        quantity: it.quantity,
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
         specialInstructions: it.specialInstructions,
         notes: it.notes,
         variant: it.variant,
       })),
-<<<<<<< HEAD
     };
 
-    const current = _cachedOrders[bId] || [];
+    const current = _cachedOrders[memKey] || [];
     const updated = [offlineOrder, ...current.filter((o) => o.id !== offlineOrder.id)];
-    _cachedOrders[bId] = updated;
-    AsyncStorage.setItem(`@cafe_orders_${bId}`, JSON.stringify(updated)).catch(() => {});
+    _cachedOrders[memKey] = updated;
+    AsyncStorage.setItem(storeKey, JSON.stringify(updated)).catch(() => {});
 
     // Create matching local KOT for Kitchen view
     const offlineKot: CafeKOT = {
@@ -1077,15 +965,17 @@ export const orderService = {
     _cachedKOTs[bId] = [offlineKot, ...curKots.filter((k) => k.id !== offlineKot.id)];
     AsyncStorage.setItem(`@cafe_kots_${bId}`, JSON.stringify(_cachedKOTs[bId])).catch(() => {});
 
-    return offlineOrder;
-=======
-      createdAt: new Date().toISOString(),
-    };
-    _cachedKOTs[bId] = [newKot, ...(_cachedKOTs[bId] || []).filter((k) => k.id !== kotId)];
-    AsyncStorage.setItem(`@cafe_kots_${bId}`, JSON.stringify(_cachedKOTs[bId])).catch(() => {});
+    realTimeSyncService.dispatchLocal({
+      eventType: 'ORDER_CREATED',
+      businessId: bId,
+      branchId: payload.branchId,
+      entityId: String(offlineOrder.id),
+      action: 'CREATE',
+      timestamp: Date.now(),
+      payload: offlineOrder,
+    });
 
-    return newOrder;
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
+    return offlineOrder;
   },
   sendKOT: async (payload: {
     businessId: number;
@@ -1100,7 +990,6 @@ export const orderService = {
       specialInstructions?: string;
     }[];
   }) => {
-<<<<<<< HEAD
     try {
       const res = await apiClient.post('/cafe/orders/send-kot', payload, { timeout: 4000 });
       return res.data;
@@ -1142,97 +1031,10 @@ export const orderService = {
       if (existing) {
         const appended = items.map((it, idx) => ({
           id: Date.now() + idx,
-=======
-    const bId = payload.businessId || 1;
-    try {
-      const res = await apiClient.post('/cafe/orders/send-kot', payload);
-      if (res.data) return res.data;
-    } catch (e: any) {
-      console.warn('[orderService.sendKOT] Backend unreachable, creating KOT offline:', e?.message);
-    }
-    const kotId = `KOT-${Date.now() % 10000}`;
-    const newKot: CafeKOT = {
-      id: kotId,
-      businessId: bId,
-      orderId: payload.orderId || null,
-      orderNumber: payload.orderId ? `ORD-${payload.orderId}` : null,
-      kotNumber: `#K${Date.now() % 10000}`,
-      tableNumber: payload.tableNumber || null,
-      orderType: (payload.orderType as any) || 'DINE_IN',
-      status: 'PENDING',
-      items: (payload.items || []).map((it) => ({
-        menuItemId: it.menuItemId,
-        itemName: it.itemName,
-        quantity: it.quantity,
-        specialInstructions: it.specialInstructions,
-      })),
-      createdAt: new Date().toISOString(),
-    };
-    _cachedKOTs[bId] = [newKot, ...(_cachedKOTs[bId] || []).filter((k) => k.id !== kotId)];
-    AsyncStorage.setItem(`@cafe_kots_${bId}`, JSON.stringify(_cachedKOTs[bId])).catch(() => {});
-    return newKot;
-  },
-  updateStatus: async (orderId: number, status: string): Promise<CafeOrder> => {
-    try {
-      const res = await apiClient.put(`/cafe/orders/${orderId}/status`, { status });
-      if (res.data) return res.data;
-    } catch {}
-
-    for (const bId of Object.keys(_cachedOrders)) {
-      const list = _cachedOrders[Number(bId)];
-      const ord = list?.find((o) => o.id === orderId);
-      if (ord) {
-        ord.status = status as any;
-        ord.updatedAt = new Date().toISOString();
-        AsyncStorage.setItem(`@cafe_orders_${bId}`, JSON.stringify(list)).catch(() => {});
-        return ord;
-      }
-    }
-    throw new Error(`Order ${orderId} not found`);
-  },
-  getOrderByTable: async (tableId?: number, tableNumber?: string): Promise<CafeOrder | null> => {
-    try {
-      const res = await apiClient.get('/cafe/orders/by-table', { params: { tableId, tableNumber } });
-      if (res.data) return res.data;
-    } catch {}
-
-    for (const bId of Object.keys(_cachedOrders)) {
-      const list = _cachedOrders[Number(bId)];
-      if (list) {
-        const found = list.find(
-          (o) =>
-            (tableId && o.tableId === tableId) ||
-            (tableNumber && o.tableNumber && o.tableNumber.toUpperCase() === tableNumber.toUpperCase())
-        );
-        if (found && !['PAID', 'COMPLETED', 'CANCELLED'].includes(found.status)) {
-          return found;
-        }
-      }
-    }
-    return null;
-  },
-  addRound: async (orderId: number, items: any[]): Promise<CafeOrder> => {
-    try {
-      const res = await apiClient.post(`/cafe/orders/${orderId}/rounds`, { items });
-      if (res.data) {
-        return res.data;
-      }
-    } catch (e: any) {
-      console.warn('[orderService.addRound] Backend unreachable, updating round offline:', e?.message);
-    }
-
-    for (const bId of Object.keys(_cachedOrders)) {
-      const list = _cachedOrders[Number(bId)];
-      const ord = list?.find((o) => o.id === orderId);
-      if (ord) {
-        const addedItems = items.map((it: any, idx: number) => ({
-          id: ord.items.length + idx + 1,
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
           menuItemId: it.menuItemId,
           itemName: it.itemName,
           quantity: it.quantity,
           unitPrice: it.unitPrice || 0,
-<<<<<<< HEAD
           totalPrice: (it.unitPrice || 0) * (it.quantity || 1),
           status: 'PENDING' as const,
           specialInstructions: it.specialInstructions,
@@ -1252,48 +1054,15 @@ export const orderService = {
     } catch (e) {
       return { id: orderId, status: 'CANCELLED' } as any;
     }
-=======
-          totalPrice: (it.unitPrice || 0) * it.quantity,
-          specialInstructions: it.specialInstructions || null,
-          notes: it.notes || null,
-          variant: it.variant || null,
-        }));
-        ord.items = [...ord.items, ...addedItems];
-        ord.subtotal = ord.items.reduce((s, it) => s + (it.totalPrice || 0), 0);
-        ord.taxAmount = Number(((ord.subtotal * 5) / 100).toFixed(2));
-        ord.totalAmount = Number((ord.subtotal + ord.taxAmount).toFixed(2));
-        ord.updatedAt = new Date().toISOString();
-        AsyncStorage.setItem(`@cafe_orders_${bId}`, JSON.stringify(list)).catch(() => {});
-        return ord;
-      }
-    }
-    throw new Error('Order not found');
-  },
-  cancelOrder: async (orderId: number): Promise<CafeOrder> => {
-    try {
-      const res = await apiClient.put(`/cafe/orders/${orderId}/cancel`);
-      if (res.data) return res.data;
-    } catch {}
-
-    for (const bId of Object.keys(_cachedOrders)) {
-      const list = _cachedOrders[Number(bId)];
-      const ord = list?.find((o) => o.id === orderId);
-      if (ord) {
-        ord.status = 'CANCELLED' as any;
-        ord.updatedAt = new Date().toISOString();
-        AsyncStorage.setItem(`@cafe_orders_${bId}`, JSON.stringify(list)).catch(() => {});
-        return ord;
-      }
-    }
-    throw new Error(`Order ${orderId} not found`);
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
   },
 };
 
 export const kotService = {
-<<<<<<< HEAD
-  getKOTs: async (businessId = 1, station?: string, status?: string, branchId?: number): Promise<CafeKOT[]> => {
-    if (!_cachedKOTs[businessId]) {
+  getKOTs: async (businessId = 1, station?: string, status?: string, branchId?: number, forceRefresh = false): Promise<CafeKOT[]> => {
+    if (forceRefresh) {
+      delete _cachedKOTs[businessId];
+    }
+    if (!forceRefresh && !_cachedKOTs[businessId]) {
       try {
         const stored = await AsyncStorage.getItem(`@cafe_kots_${businessId}`);
         if (stored) {
@@ -1305,26 +1074,11 @@ export const kotService = {
 
     try {
       const res = await apiClient.get('/cafe/kots', { params: { businessId, station, status, branchId }, timeout: 4000 });
-=======
-  getKOTs: async (businessId = 1, station?: string, status?: string, branchId?: number, forceRefresh = false): Promise<CafeKOT[]> => {
-    if (forceRefresh) {
-      delete _cachedKOTs[businessId];
-    }
-    if (!forceRefresh && !_cachedKOTs[businessId]) {
-      try {
-        const stored = await AsyncStorage.getItem(`@cafe_kots_${businessId}`);
-        if (stored) _cachedKOTs[businessId] = JSON.parse(stored);
-      } catch {}
-    }
-    try {
-      const res = await apiClient.get('/cafe/kots', { params: { businessId, station, status, branchId } });
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
       if (Array.isArray(res.data)) {
         _cachedKOTs[businessId] = res.data;
         AsyncStorage.setItem(`@cafe_kots_${businessId}`, JSON.stringify(res.data)).catch(() => {});
         return res.data;
       }
-<<<<<<< HEAD
     } catch (e) {
       console.warn('Backend getKOTs failed, using cached KOTs:', e);
     }
@@ -1341,29 +1095,6 @@ export const kotService = {
     } catch (e) {
       return { id: kotId, status } as any;
     }
-=======
-    } catch {}
-    const list = _cachedKOTs[businessId] || [];
-    return status ? list.filter((k) => k.status === status) : list;
-  },
-  updateStatus: async (kotId: string, status: string): Promise<CafeKOT> => {
-    try {
-      const res = await apiClient.put(`/cafe/kots/${kotId}/status`, { status });
-      if (res.data) return res.data;
-    } catch {}
-
-    for (const bId of Object.keys(_cachedKOTs)) {
-      const list = _cachedKOTs[Number(bId)];
-      const kot = list?.find((k) => k.id === kotId);
-      if (kot) {
-        kot.status = status as any;
-        kot.updatedAt = new Date().toISOString();
-        AsyncStorage.setItem(`@cafe_kots_${bId}`, JSON.stringify(list)).catch(() => {});
-        return kot;
-      }
-    }
-    throw new Error(`KOT ${kotId} not found`);
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
   },
 };
 
@@ -1375,13 +1106,16 @@ export const dashboardService = {
 };
 
 export const billService = {
-<<<<<<< HEAD
-  getBills: async (businessId = 1, status?: string, branchId?: number): Promise<CafeBill[]> => {
+  getBills: async (businessId = 1, status?: string, branchId?: number, forceRefresh = false): Promise<CafeBill[]> => {
     const memKey = getMemKey(businessId, branchId);
     const storeKey = getCacheKey('bills', businessId, branchId);
 
+    if (forceRefresh) {
+      delete _cachedBills[memKey];
+    }
+
     // 1. Check memory or AsyncStorage cache
-    if (!_cachedBills[memKey]) {
+    if (!forceRefresh && !_cachedBills[memKey]) {
       try {
         const stored = await AsyncStorage.getItem(storeKey);
         if (stored) {
@@ -1411,28 +1145,6 @@ export const billService = {
       return fallback.filter((b) => b.status === status);
     }
     return fallback;
-=======
-  getBills: async (businessId = 1, status?: string, branchId?: number, forceRefresh = false): Promise<CafeBill[]> => {
-    if (forceRefresh) {
-      delete _cachedBills[businessId];
-    }
-    if (!forceRefresh && !_cachedBills[businessId]) {
-      try {
-        const stored = await AsyncStorage.getItem(`@cafe_bills_${businessId}`);
-        if (stored) _cachedBills[businessId] = JSON.parse(stored);
-      } catch {}
-    }
-    try {
-      const res = await apiClient.get('/cafe/bills', { params: { businessId, status, branchId } });
-      if (Array.isArray(res.data)) {
-        _cachedBills[businessId] = res.data;
-        AsyncStorage.setItem(`@cafe_bills_${businessId}`, JSON.stringify(res.data)).catch(() => {});
-        return res.data;
-      }
-    } catch {}
-    const list = _cachedBills[businessId] || [];
-    return status ? list.filter((b) => b.status === status) : list;
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
   },
   getBillById: async (id: string): Promise<CafeBill> => {
     try {
@@ -1441,7 +1153,7 @@ export const billService = {
     } catch {}
 
     for (const bId of Object.keys(_cachedBills)) {
-      const b = _cachedBills[Number(bId)]?.find((bill) => bill.id === id);
+      const b = _cachedBills[bId]?.find((bill) => bill.id === id);
       if (b) return b;
     }
     throw new Error(`Bill ${id} not found`);
@@ -1453,47 +1165,40 @@ export const billService = {
     } catch {}
 
     for (const bId of Object.keys(_cachedBills)) {
-      const b = _cachedBills[Number(bId)]?.find((bill) => bill.orderId === orderId);
+      const b = _cachedBills[bId]?.find((bill) => bill.orderId === orderId);
       if (b) return b;
     }
     return billService.generateBill(orderId);
   },
   generateBill: async (orderId: number): Promise<CafeBill> => {
-<<<<<<< HEAD
-    const res = await apiClient.post('/cafe/bills/generate', { orderId });
-    const bill = res.data;
-    if (bill && bill.id) {
-      const bId = bill.businessId || 1;
-      const memKey = getMemKey(bId, bill.branchId);
-      const storeKey = getCacheKey('bills', bId, bill.branchId);
-      const current = _cachedBills[memKey] || [];
-      const updated = [bill, ...current.filter((b) => b.id !== bill.id)];
-      _cachedBills[memKey] = updated;
-      AsyncStorage.setItem(storeKey, JSON.stringify(updated)).catch(() => {});
-      realTimeSyncService.dispatchLocal({
-        eventType: 'BILL_CREATED',
-        businessId: bId,
-        branchId: bill.branchId,
-        entityId: String(bill.id),
-        action: 'CREATE',
-        timestamp: Date.now(),
-        payload: bill,
-      });
-    }
-    return bill;
-=======
     try {
       const res = await apiClient.post('/cafe/bills/generate', { orderId });
-      if (res.data) {
-        const bId = res.data.businessId || 1;
-        _cachedBills[bId] = [res.data, ...(_cachedBills[bId] || []).filter((b) => b.id !== res.data.id)];
-        AsyncStorage.setItem(`@cafe_bills_${bId}`, JSON.stringify(_cachedBills[bId])).catch(() => {});
-        return res.data;
+      const bill = res.data;
+      if (bill && bill.id) {
+        const bId = bill.businessId || 1;
+        const memKey = getMemKey(bId, bill.branchId);
+        const storeKey = getCacheKey('bills', bId, bill.branchId);
+        const current = _cachedBills[memKey] || [];
+        const updated = [bill, ...current.filter((b) => b.id !== bill.id)];
+        _cachedBills[memKey] = updated;
+        AsyncStorage.setItem(storeKey, JSON.stringify(updated)).catch(() => {});
+        realTimeSyncService.dispatchLocal({
+          eventType: 'BILL_CREATED',
+          businessId: bId,
+          branchId: bill.branchId,
+          entityId: String(bill.id),
+          action: 'CREATE',
+          timestamp: Date.now(),
+          payload: bill,
+        });
+        return bill;
       }
-    } catch {}
+    } catch (e) {
+      console.warn('Backend generateBill failed, falling back to cached order bill:', e);
+    }
 
     for (const bId of Object.keys(_cachedOrders)) {
-      const ord = _cachedOrders[Number(bId)]?.find((o) => o.id === orderId);
+      const ord = _cachedOrders[bId]?.find((o) => o.id === orderId);
       if (ord) {
         const bill: CafeBill = {
           id: String(ord.id),
@@ -1523,13 +1228,12 @@ export const billService = {
             totalPrice: it.totalPrice,
           })),
         };
-        _cachedBills[Number(bId)] = [bill, ...(_cachedBills[Number(bId)] || []).filter((b) => b.id !== bill.id)];
-        AsyncStorage.setItem(`@cafe_bills_${bId}`, JSON.stringify(_cachedBills[Number(bId)])).catch(() => {});
+        const memKey = getMemKey(Number(bId));
+        _cachedBills[memKey] = [bill, ...(_cachedBills[memKey] || []).filter((b) => b.id !== bill.id)];
         return bill;
       }
     }
     throw new Error('Order not found to generate bill');
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
   },
   applyDiscount: async (billId: string, discountAmount: number, discountReason?: string): Promise<CafeBill> => {
     try {
@@ -1538,57 +1242,53 @@ export const billService = {
     } catch {}
 
     for (const bId of Object.keys(_cachedBills)) {
-      const b = _cachedBills[Number(bId)]?.find((bill) => bill.id === billId);
+      const b = _cachedBills[bId]?.find((bill) => bill.id === billId);
       if (b) {
         b.discountAmount = discountAmount;
         b.discountReason = discountReason;
         b.grandTotal = Math.max(0, b.subtotal + b.gstAmount - discountAmount);
-        AsyncStorage.setItem(`@cafe_bills_${bId}`, JSON.stringify(_cachedBills[Number(bId)])).catch(() => {});
+        AsyncStorage.setItem(`@cafe_bills_${bId}`, JSON.stringify(_cachedBills[bId])).catch(() => {});
         return b;
       }
     }
     throw new Error(`Bill ${billId} not found`);
   },
   payBill: async (billId: string, paymentMethod: string): Promise<CafeBill> => {
-<<<<<<< HEAD
-    const res = await apiClient.post(`/cafe/bills/${billId}/pay`, { paymentMethod });
-    const paid = res.data;
-    if (paid && paid.id) {
-      const bId = paid.businessId || 1;
-      const memKey = getMemKey(bId, paid.branchId);
-      const storeKey = getCacheKey('bills', bId, paid.branchId);
-      const current = _cachedBills[memKey] || [];
-      const updated = current.map((b) => (b.id === paid.id ? { ...b, ...paid, status: 'PAID' as const } : b));
-      _cachedBills[memKey] = updated;
-      AsyncStorage.setItem(storeKey, JSON.stringify(updated)).catch(() => {});
-      realTimeSyncService.dispatchLocal({
-        eventType: 'BILL_UPDATED',
-        businessId: bId,
-        branchId: paid.branchId,
-        entityId: String(paid.id),
-        action: 'UPDATE',
-        timestamp: Date.now(),
-        payload: paid,
-      });
-    }
-    return paid;
-=======
     try {
       const res = await apiClient.post(`/cafe/bills/${billId}/pay`, { paymentMethod });
-      if (res.data) return res.data;
-    } catch {}
+      const paid = res.data;
+      if (paid && paid.id) {
+        const bId = paid.businessId || 1;
+        const memKey = getMemKey(bId, paid.branchId);
+        const storeKey = getCacheKey('bills', bId, paid.branchId);
+        const current = _cachedBills[memKey] || [];
+        const updated = current.map((b) => (b.id === paid.id ? { ...b, ...paid, status: 'PAID' as const } : b));
+        _cachedBills[memKey] = updated;
+        AsyncStorage.setItem(storeKey, JSON.stringify(updated)).catch(() => {});
+        realTimeSyncService.dispatchLocal({
+          eventType: 'BILL_UPDATED',
+          businessId: bId,
+          branchId: paid.branchId,
+          entityId: String(paid.id),
+          action: 'UPDATE',
+          timestamp: Date.now(),
+          payload: paid,
+        });
+        return paid;
+      }
+    } catch (e) {
+      console.warn('Backend payBill failed, settling offline in cache:', e);
+    }
 
-    for (const bId of Object.keys(_cachedBills)) {
-      const b = _cachedBills[Number(bId)]?.find((bill) => bill.id === billId);
+    for (const bKey of Object.keys(_cachedBills)) {
+      const b = _cachedBills[bKey]?.find((bill) => bill.id === billId);
       if (b) {
         b.status = 'PAID';
         b.paymentMethod = paymentMethod;
-        AsyncStorage.setItem(`@cafe_bills_${bId}`, JSON.stringify(_cachedBills[Number(bId)])).catch(() => {});
         return b;
       }
     }
     throw new Error(`Bill ${billId} not found`);
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
   },
   getReceiptPreview: async (billId: string, paperWidth = '80mm') => {
     try {
@@ -1622,41 +1322,37 @@ export const paymentService = {
     discountReason?: string;
     autoFreeTable?: boolean;
   }) => {
-<<<<<<< HEAD
-    const res = await apiClient.post('/cafe/payments/process', payload);
-    const data = res.data;
-    const bId = payload.businessId || 1;
-    if (data && data.bill) {
-      const memKey = getMemKey(bId, payload.branchId);
-      const storeKey = getCacheKey('bills', bId, payload.branchId);
-      const current = _cachedBills[memKey] || [];
-      const updated = current.map((b) =>
-        b.id === data.bill.id || b.billNumber === data.bill.billNumber ? { ...b, ...data.bill, status: 'PAID' as const } : b
-      );
-      _cachedBills[memKey] = updated;
-      AsyncStorage.setItem(storeKey, JSON.stringify(updated)).catch(() => {});
-    }
-    realTimeSyncService.dispatchLocal({
-      eventType: 'PAYMENT_RECORDED',
-      businessId: bId,
-      branchId: payload.branchId,
-      entityId: String(payload.billId || payload.orderId || ''),
-      action: 'CREATE',
-      timestamp: Date.now(),
-      payload: data,
-    });
-    realTimeSyncService.dispatchLocal({
-      eventType: 'TABLE_UPDATED',
-      businessId: bId,
-      branchId: payload.branchId,
-      action: 'UPDATE',
-      timestamp: Date.now(),
-    });
-    return data;
-=======
     try {
       const res = await apiClient.post('/cafe/payments/process', payload);
-      if (res.data) return res.data;
+      const data = res.data;
+      const bId = payload.businessId || 1;
+      if (data && data.bill) {
+        const memKey = getMemKey(bId, payload.branchId);
+        const storeKey = getCacheKey('bills', bId, payload.branchId);
+        const current = _cachedBills[memKey] || [];
+        const updated = current.map((b) =>
+          b.id === data.bill.id || b.billNumber === data.bill.billNumber ? { ...b, ...data.bill, status: 'PAID' as const } : b
+        );
+        _cachedBills[memKey] = updated;
+        AsyncStorage.setItem(storeKey, JSON.stringify(updated)).catch(() => {});
+      }
+      realTimeSyncService.dispatchLocal({
+        eventType: 'PAYMENT_RECORDED',
+        businessId: bId,
+        branchId: payload.branchId,
+        entityId: String(payload.billId || payload.orderId || ''),
+        action: 'CREATE',
+        timestamp: Date.now(),
+        payload: data,
+      });
+      realTimeSyncService.dispatchLocal({
+        eventType: 'TABLE_UPDATED',
+        businessId: bId,
+        branchId: payload.branchId,
+        action: 'UPDATE',
+        timestamp: Date.now(),
+      });
+      return data;
     } catch (e: any) {
       console.warn('Backend payment process failed, finalizing payment offline:', e?.message);
     }
@@ -1675,7 +1371,6 @@ export const paymentService = {
       status: 'SUCCESS',
       createdAt: new Date().toISOString(),
     };
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
   },
 };
 

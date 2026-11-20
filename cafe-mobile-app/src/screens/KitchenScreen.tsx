@@ -13,17 +13,11 @@ import {
   ScrollView,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-<<<<<<< HEAD
-import { kotService, settingsService, addSettingsChangeListener } from '../services/cafeApi';
+import { kotService, settingsService, addSettingsChangeListener, clearCafeApiCache } from '../services/cafeApi';
 import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeKOT, CafeSettingsConfig } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
-=======
-import { kotService, settingsService, addSettingsChangeListener, clearCafeApiCache } from '../services/cafeApi';
-import { CafeKOT, CafeSettingsConfig } from '../types';
-import { CafeHeader } from '../components/CafeHeader';
 import { CafeRefreshButton } from '../components/CafeRefreshButton';
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
 import { toast } from '../services/cafeToastService';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
@@ -261,7 +255,6 @@ export const KitchenScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <CafeHeader
-<<<<<<< HEAD
         title="Kitchen Display System (KDS)"
         subtitle={`${filteredKots.length} active tickets • ${metrics.pending} pending prep`}
         rightAction={
@@ -276,19 +269,12 @@ export const KitchenScreen: React.FC = () => {
             >
               <Feather name={soundOn ? 'volume-2' : 'volume-x'} size={17} color={soundOn ? COLORS.primary : COLORS.textPlaceholder} />
             </TouchableOpacity>
-            <TouchableOpacity onPress={onRefresh} style={styles.headerIconBtn}>
-              <Feather name="refresh-cw" size={17} color={COLORS.primary} />
-            </TouchableOpacity>
+            <CafeRefreshButton
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              accessibilityLabel="Refresh Kitchen Orders"
+            />
           </View>
-=======
-        title="Kitchen Orders (KOT)"
-        rightAction={
-          <CafeRefreshButton
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            accessibilityLabel="Refresh Kitchen Orders"
-          />
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
         }
       />
 
@@ -511,37 +497,6 @@ export const KitchenScreen: React.FC = () => {
                               {elapsed.text}
                             </Text>
                           </View>
-<<<<<<< HEAD
-=======
-                        )}
-                      </View>
-                      <Text style={styles.kotMeta}>
-                        Station: {item.station || 'KITCHEN'} •{' '}
-                        {new Date(item.createdAt).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </Text>
-                    </View>
-
-                    <View style={styles.itemCountBadge}>
-                      <Text style={styles.itemCountText}>{itemCount} items</Text>
-                    </View>
-                  </View>
-
-                  {/* Items List */}
-                  <View style={styles.itemsList}>
-                    {item.items?.map((it, idx) => (
-                      <View key={idx} style={styles.itemRow}>
-                        <View style={styles.itemQtyBox}>
-                          <Text style={styles.itemQtyText}>{it.quantity}x</Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.itemName}>{it.itemName}</Text>
-                          {it.specialInstructions ? (
-                            <Text style={styles.itemNote}>Note: {it.specialInstructions}</Text>
-                          ) : null}
->>>>>>> 1a732d1a60104a2b1ebc50ad1e20c36d0db0ab69
                         </View>
                       </View>
 
