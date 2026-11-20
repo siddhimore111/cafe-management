@@ -557,7 +557,8 @@ export const POSScreen: React.FC = () => {
       // Run background refreshes and printing asynchronously without delaying UI confirmation
       tableService.getTables(businessId, undefined, effectiveBranchId).then(setTables).catch(() => null);
       if (autoSendKot) {
-        kotService.getKOTs(businessId, undefined, undefined, effectiveBranchId).catch(() => null);
+        clearCafeApiCache(businessId);
+        kotService.getKOTs(businessId, undefined, undefined, effectiveBranchId, true).catch(() => null);
       }
 
       // Auto-dispatch thermal KOT print if enabled in CafeSettings

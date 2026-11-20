@@ -66,7 +66,7 @@ export const KitchenScreen: React.FC = () => {
   const loadData = useCallback(async () => {
     try {
       const [kotData, settingsData] = await Promise.all([
-        kotService.getKOTs(businessId, undefined, undefined, effectiveBranchId),
+        kotService.getKOTs(businessId, undefined, undefined, effectiveBranchId, true),
         settingsService.getSettings(businessId).catch(() => null),
       ]);
       setKots(kotData.filter((k) => k.status !== 'CANCELLED'));
@@ -89,6 +89,10 @@ export const KitchenScreen: React.FC = () => {
 
   useEffect(() => {
     loadData();
+    const interval = setInterval(() => {
+      loadData();
+    }, 10000);
+    return () => clearInterval(interval);
   }, [loadData, token]);
 
   useFocusEffect(

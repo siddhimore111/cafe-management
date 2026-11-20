@@ -271,20 +271,9 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
     return set;
   }, [payments, bills, orders]);
 
-  // Map of table statuses by tableNumber and tableId
-  const tableStatusMap = useMemo(() => {
-    const map = new Map<string, string>();
-    tables.forEach((t) => {
-      if (t.id) map.set(String(t.id), t.status?.toUpperCase() || 'AVAILABLE');
-      if (t.tableNumber) map.set(t.tableNumber.toUpperCase(), t.status?.toUpperCase() || 'AVAILABLE');
-    });
-    return map;
-  }, [tables]);
-
   // Filter KOTs: only active kitchen tickets where:
   // 1. Not SERVED / CANCELLED
   // 2. Payment not collected
-  // 3. For DINE_IN, the table MUST be OCCUPIED (if AVAILABLE, CLEANING, etc., receipt is removed)
   const filteredKOTs = useMemo(() => {
     return kots.filter((kot) => {
       // 1. Exclude already SERVED or CANCELLED tickets
@@ -301,23 +290,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
         return false;
       }
 
-      // 3. For Dine-in orders: Table MUST be in OCCUPIED status!
-      // If table is AVAILABLE, CLEANING, or anything else, remove the receipt
       const normType = kot.orderType?.toUpperCase() || 'DINE_IN';
-      if (normType === 'DINE_IN') {
-        let currentTableStatus: string | undefined;
-        if (kot.tableNumber) {
-          currentTableStatus = tableStatusMap.get(kot.tableNumber.toUpperCase());
-        }
-        if (!currentTableStatus && kot.tableId) {
-          currentTableStatus = tableStatusMap.get(String(kot.tableId));
-        }
-
-        // If table is found and NOT OCCUPIED (e.g. AVAILABLE, CLEANING, etc.), remove receipt
-        if (currentTableStatus && currentTableStatus !== 'OCCUPIED') {
-          return false;
-        }
-      }
 
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
@@ -325,7 +298,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
         kot.kotNumber.toLowerCase().includes(q) ||
         kot.id.toLowerCase().includes(q) ||
         kot.orderNumber.toLowerCase().includes(q) ||
-        kot.tableNumber.toLowerCase().includes(q) ||
+        kot.tableNumber?.toLowerCase().includes(q) ||
         (kot.customerName && kot.customerName.toLowerCase().includes(q)) ||
         kot.items.some((i) => i.itemName.toLowerCase().includes(q));
 
@@ -336,7 +309,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
 
       return matchesSearch && matchesType;
     });
-  }, [kots, paidOrderIdentifiers, tableStatusMap, searchQuery, orderTypeFilter]);
+  }, [kots, paidOrderIdentifiers, searchQuery, orderTypeFilter]);
 
   // Updating KOT status (PREPARING -> READY -> SERVED)
   const [updatingKotId, setUpdatingKotId] = useState<string | null>(null);

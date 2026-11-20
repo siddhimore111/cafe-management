@@ -693,7 +693,8 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         }).collect(Collectors.toList());
         
         kot.setItems(kotItems);
-        kotRepository.save(kot);
+        CafeKOT savedKot = kotRepository.save(kot);
+        publishKotEvent(savedKot, "CREATE", "New KOT " + savedKot.getKotNumber() + " created for " + (savedKot.getTableNumber() != null ? "Table " + savedKot.getTableNumber() : savedKot.getOrderType()));
     }
 
     private CafeBill syncRunningBill(CafeOrder order, BillingCalculationResult calc, CafeSetting settings) {

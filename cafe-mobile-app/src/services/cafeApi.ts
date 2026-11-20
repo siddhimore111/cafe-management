@@ -869,12 +869,22 @@ export const orderService = {
       const res = await apiClient.post('/cafe/orders', payload, { timeout: 4000 });
       const newOrder = res.data;
       if (newOrder && newOrder.id) {
+        clearCafeApiCache(bId);
         const current = _cachedOrders[memKey] || [];
         const updated = [newOrder, ...current.filter((o) => o.id !== newOrder.id)];
         _cachedOrders[memKey] = updated;
         AsyncStorage.setItem(storeKey, JSON.stringify(updated)).catch(() => {});
         realTimeSyncService.dispatchLocal({
           eventType: 'ORDER_CREATED',
+          businessId: bId,
+          branchId: payload.branchId,
+          entityId: String(newOrder.id),
+          action: 'CREATE',
+          timestamp: Date.now(),
+          payload: newOrder,
+        });
+        realTimeSyncService.dispatchLocal({
+          eventType: 'KOT_CREATED',
           businessId: bId,
           branchId: payload.branchId,
           entityId: String(newOrder.id),
@@ -1023,6 +1033,16 @@ export const orderService = {
   addRound: async (orderId: number, items: any[]): Promise<CafeOrder> => {
     try {
       const res = await apiClient.post(`/cafe/orders/${orderId}/rounds`, { items }, { timeout: 4000 });
+      clearCafeApiCache();
+      realTimeSyncService.dispatchLocal({
+        eventType: 'KOT_CREATED',
+        businessId: res.data?.businessId || 1,
+        branchId: res.data?.branchId,
+        entityId: String(orderId),
+        action: 'CREATE',
+        timestamp: Date.now(),
+        payload: res.data,
+      });
       return res.data;
     } catch (e) {
       console.warn('Backend addRound failed, appending to local order:', e);
@@ -1091,6 +1111,16 @@ export const kotService = {
   updateStatus: async (kotId: string, status: string): Promise<CafeKOT> => {
     try {
       const res = await apiClient.put(`/cafe/kots/${kotId}/status`, { status }, { timeout: 4000 });
+      clearCafeApiCache();
+      realTimeSyncService.dispatchLocal({
+        eventType: 'KOT_UPDATED',
+        businessId: res.data?.businessId || 1,
+        branchId: res.data?.branchId,
+        entityId: String(kotId),
+        action: 'UPDATE',
+        timestamp: Date.now(),
+        payload: res.data,
+      });
       return res.data;
     } catch (e) {
       return { id: kotId, status } as any;
