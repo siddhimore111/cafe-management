@@ -178,7 +178,6 @@ export const PaymentModule: React.FC = () => {
                 <option value="UPI">UPI / GooglePay / PhonePe</option>
                 <option value="CASH">Cash</option>
                 <option value="CARD">Credit / Debit Card</option>
-                <option value="NET_BANKING">Net Banking / NEFT</option>
               </select>
             </div>
           </div>

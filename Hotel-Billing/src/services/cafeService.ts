@@ -46,34 +46,6 @@ export const DEFAULT_CAFE_PAYMENT_METHODS: CafePaymentMethodConfig[] = [
     enabled: true,
     description: 'Debit & Credit card payments via POS terminal',
   },
-  {
-    id: 'wallet',
-    name: 'Digital Wallet',
-    type: 'WALLET',
-    enabled: false,
-    description: 'Prepaid digital wallets (Paytm Wallet, Amazon Pay)',
-  },
-  {
-    id: 'due',
-    name: 'Khata / Due (Credit)',
-    type: 'CREDIT',
-    enabled: false,
-    description: 'Regular customer credit ledger tab or staff account',
-  },
-  {
-    id: 'aggregator',
-    name: 'Food Aggregator / Partner',
-    type: 'AGGREGATOR',
-    enabled: false,
-    description: 'Orders settled through Zomato, Swiggy, or Dineout',
-  },
-  {
-    id: 'net_banking',
-    name: 'Net Banking / Transfer',
-    type: 'BANK',
-    enabled: false,
-    description: 'Direct bank account transfer (NEFT, IMPS, RTGS)',
-  },
 ];
 
 export const DEFAULT_CAFE_SETTINGS: CafeSettingsConfig = {
@@ -155,7 +127,7 @@ export const DEFAULT_CAFE_SETTINGS: CafeSettingsConfig = {
   defaultOrderType: 'DINE_IN',
   dineInEnabled: true,
   takeawayEnabled: true,
-  deliveryEnabled: true,
+  deliveryEnabled: false,
   orderPrefix: 'ORD',
   hideOutOfStockInPos: false,
 };
@@ -2196,18 +2168,29 @@ export const cafeService = {
             currency = 'INR (₹)';
           }
 
-          // Preserve client-side rich payment method configuration
-          const paymentMethodItems =
+          // Preserve client-side rich payment method configuration (restricted strictly to Cash, UPI, Card)
+          const rawItems =
             state.settings?.paymentMethodItems && state.settings.paymentMethodItems.length > 0
               ? state.settings.paymentMethodItems
               : data.paymentMethodItems || DEFAULT_CAFE_SETTINGS.paymentMethodItems;
+
+          const isAllowedMethod = (n: string) => {
+            const l = (n || '').toLowerCase();
+            return l.includes('cash') || l.includes('upi') || l.includes('qr') || l.includes('card') || l.includes('pos');
+          };
+
+          const paymentMethodItems = (rawItems || []).filter((m: any) => isAllowedMethod(m.name || m.id));
 
           state.settings = {
             ...DEFAULT_CAFE_SETTINGS,
             ...state.settings,
             ...data,
             currency,
+            walletEnabled: false,
+            deliveryEnabled: false,
             paymentMethodItems,
+            paymentMethods: (data.paymentMethods || DEFAULT_CAFE_SETTINGS.paymentMethods || []).filter(isAllowedMethod),
+            onlinePaymentMethods: (data.onlinePaymentMethods || DEFAULT_CAFE_SETTINGS.onlinePaymentMethods || []).filter(isAllowedMethod),
           };
           persistState(false);
           return { ...state.settings };

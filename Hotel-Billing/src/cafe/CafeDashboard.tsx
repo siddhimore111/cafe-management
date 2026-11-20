@@ -597,14 +597,8 @@ export const CafeDashboard: React.FC = () => {
       .reduce((acc, p) => acc + (p.amount || 0), 0);
   }, [branchPayments]);
 
-  const walletTotal = useMemo(() => {
-    return branchPayments
-      .filter((p) => p.status === 'SUCCESS' && p.paymentMethod?.toUpperCase().includes('WALLET'))
-      .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [branchPayments]);
-
   const paymentBreakdown = useMemo(() => {
-    const total = upiTotal + cardTotal + cashTotal + walletTotal;
+    const total = upiTotal + cardTotal + cashTotal;
     const methods: {
       key: string;
       label: string;
@@ -639,19 +633,8 @@ export const CafeDashboard: React.FC = () => {
       },
     ];
 
-    if (walletTotal > 0) {
-      methods.push({
-        key: 'WALLET',
-        label: 'Digital Wallet',
-        amount: walletTotal,
-        percent: total > 0 ? (walletTotal / total) * 100 : 0,
-        color: '#8B5CF6',
-        icon: Wallet,
-      });
-    }
-
     return { methods, total };
-  }, [upiTotal, cardTotal, cashTotal, walletTotal]);
+  }, [upiTotal, cardTotal, cashTotal]);
 
   // Metric 7: Current Table Occupancy
   const totalTables = tables.length;
@@ -783,7 +766,6 @@ export const CafeDashboard: React.FC = () => {
           cashSales: cashTotal,
           upiSales: upiTotal,
           cardSales: cardTotal,
-          walletSales: walletTotal,
           ordersCount: completedOrders.length,
           openingCash: 2000,
           closingCashActual: 2000 + cashTotal,
@@ -1772,15 +1754,6 @@ export const CafeDashboard: React.FC = () => {
                   </span>
                   <strong>₹{cashTotal > 0 ? cashTotal.toLocaleString() : '0.00'}</strong>
                 </div>
-                {walletTotal > 0 && (
-                  <div className="cafe-zreport-row">
-                    <span style={{ color: 'var(--cafe-text-body)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <Wallet size={14} color="#7C3AED" />
-                      <span>Digital Wallet</span>
-                    </span>
-                    <strong>₹{walletTotal.toLocaleString()}</strong>
-                  </div>
-                )}
               </div>
             </div>
           </div>

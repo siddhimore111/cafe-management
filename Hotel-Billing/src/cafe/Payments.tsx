@@ -234,9 +234,8 @@ export const Payments: React.FC = () => {
     [effectiveBranchId]
   );
 
-  // Filter available payment method tags strictly based on Cafe Settings
+  // Filter available payment method tags strictly based on Cafe Settings (CASH, UPI, CARD only)
   const availablePaymentMethods = useMemo(() => {
-    // Check if settings has paymentMethods array
     const tagList = Array.isArray(settings?.paymentMethods) && settings?.paymentMethods.length > 0
       ? settings.paymentMethods
       : Array.isArray(settings?.onlinePaymentMethods) && settings?.onlinePaymentMethods.length > 0
@@ -244,39 +243,21 @@ export const Payments: React.FC = () => {
       : [];
 
     if (tagList.length > 0) {
-      return tagList.map((tag) => {
-        const t = tag.toUpperCase();
-        let icon: React.ReactNode = <Tag size={17} />;
-        let id = tag;
+      const filtered = tagList
+        .map((tag) => {
+          const t = tag.toUpperCase();
+          if (t.includes('CASH')) return { id: 'CASH', label: tag, icon: <Banknote size={17} /> };
+          if (t.includes('UPI') || t.includes('QR')) return { id: 'UPI', label: tag, icon: <QrCode size={17} /> };
+          if (t.includes('CARD') || t.includes('POS')) return { id: 'CARD', label: tag, icon: <CreditCard size={17} /> };
+          return null;
+        })
+        .filter((item): item is { id: string; label: string; icon: React.ReactNode } => item !== null);
 
-        if (t.includes('CASH')) {
-          icon = <Banknote size={17} />;
-          id = 'CASH';
-        } else if (t.includes('UPI') || t.includes('QR')) {
-          icon = <QrCode size={17} />;
-          id = 'UPI';
-        } else if (t.includes('CARD') || t.includes('POS')) {
-          icon = <CreditCard size={17} />;
-          id = 'CARD';
-        } else if (t.includes('WALLET')) {
-          icon = <Wallet size={17} />;
-          id = 'WALLET';
-        } else if (t.includes('BANK')) {
-          icon = <Building2 size={17} />;
-          id = 'NET_BANKING';
-        } else if (t.includes('DUE') || t.includes('CREDIT')) {
-          icon = <FileText size={17} />;
-          id = 'DUE';
-        } else if (t.includes('CHEQUE')) {
-          icon = <ReceiptIndianRupee size={17} />;
-          id = 'CHEQUE';
-        }
-
-        return { id, label: tag, icon };
-      });
+      if (filtered.length > 0) {
+        return filtered;
+      }
     }
 
-    // Fallback to legacy boolean flags
     const list: { id: string; label: string; icon: React.ReactNode }[] = [];
     if (settings?.cashEnabled ?? true) {
       list.push({ id: 'CASH', label: 'Cash', icon: <Banknote size={17} /> });
@@ -286,9 +267,6 @@ export const Payments: React.FC = () => {
     }
     if (settings?.cardEnabled ?? true) {
       list.push({ id: 'CARD', label: 'Card / POS', icon: <CreditCard size={17} /> });
-    }
-    if (settings?.walletEnabled ?? true) {
-      list.push({ id: 'WALLET', label: 'Digital Wallet', icon: <Wallet size={17} /> });
     }
     return list;
   }, [settings]);
@@ -600,12 +578,10 @@ export const Payments: React.FC = () => {
       const cashPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CASH') && p.status === 'SUCCESS');
       const upiPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('UPI') && p.status === 'SUCCESS');
       const cardPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CARD') && p.status === 'SUCCESS');
-      const walletPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('WALLET') && p.status === 'SUCCESS');
 
       const cashTotal = cashPayments.reduce((s, p) => s + (p.amount || 0), 0);
       const upiTotal = upiPayments.reduce((s, p) => s + (p.amount || 0), 0);
       const cardTotal = cardPayments.reduce((s, p) => s + (p.amount || 0), 0);
-      const walletTotal = walletPayments.reduce((s, p) => s + (p.amount || 0), 0);
 
       const rows: (string | number)[][] = [
         ['ALL OVER PAYMENTS & RECONCILIATION REPORT'],
@@ -626,7 +602,6 @@ export const Payments: React.FC = () => {
         ['Cash', cashPayments.length, cashTotal.toFixed(2)],
         ['UPI / QR Code', upiPayments.length, upiTotal.toFixed(2)],
         ['Card / POS', cardPayments.length, cardTotal.toFixed(2)],
-        ['Digital Wallet', walletPayments.length, walletTotal.toFixed(2)],
         [],
         ['3. DETAILED PAYMENT TRANSACTIONS LEDGER'],
         [
@@ -865,7 +840,7 @@ export const Payments: React.FC = () => {
       }
     } else {
       updated.push(id);
-      if (['UPI', 'CASH', 'CARD', 'WALLET'].every((m) => updated.includes(m))) {
+      if (['UPI', 'CASH', 'CARD'].every((m) => updated.includes(m))) {
         updated = ['ALL'];
       }
     }
@@ -879,7 +854,6 @@ export const Payments: React.FC = () => {
       if (m === 'UPI') return 'UPI / QR';
       if (m === 'CASH') return 'Cash';
       if (m === 'CARD') return 'Card / POS';
-      if (m === 'WALLET') return 'Wallet';
       return m;
     }
     return selectedPaymentMethods.map((m) => (m === 'UPI' ? 'UPI' : m === 'CASH' ? 'Cash' : m === 'CARD' ? 'Card' : m)).join(', ');
@@ -894,7 +868,7 @@ export const Payments: React.FC = () => {
   // Payment Filtering (Date Filter + Search + Payment Method Multi-Select + Discount)
   const filteredPayments = useMemo(() => {
     let list = dateFilteredPayments;
-    // Multi-Select Filter by Payment Method (UPI, Cash, Card, Wallet)
+    // Multi-Select Filter by Payment Method (UPI, Cash, Card only)
     if (isMethodFilterActive) {
       list = list.filter((p) => {
         const method = (p.paymentMethod || '').toUpperCase();
@@ -902,7 +876,6 @@ export const Payments: React.FC = () => {
           if (sm === 'UPI') return method.includes('UPI') || method.includes('QR');
           if (sm === 'CASH') return method.includes('CASH');
           if (sm === 'CARD') return method.includes('CARD') || method.includes('POS');
-          if (sm === 'WALLET') return method.includes('WALLET');
           return method.includes(sm);
         });
       });
@@ -1374,7 +1347,6 @@ export const Payments: React.FC = () => {
                     { id: 'UPI', label: 'UPI / QR' },
                     { id: 'CASH', label: 'Cash' },
                     { id: 'CARD', label: 'Card' },
-                    { id: 'WALLET', label: 'Digital Wallet' },
                   ].map((item) => {
                     const isSelected = selectedPaymentMethods.includes(item.id);
                     return (

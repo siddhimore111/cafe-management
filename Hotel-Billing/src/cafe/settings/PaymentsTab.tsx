@@ -25,8 +25,6 @@ const DEFAULT_METHODS: CafePaymentMethodConfig[] = [
   { id: 'cash', name: 'Cash', enabled: true, isCustom: false },
   { id: 'upi', name: 'UPI', enabled: true, isCustom: false },
   { id: 'card', name: 'Card', enabled: true, isCustom: false },
-  { id: 'wallet', name: 'Digital Wallet', enabled: false, isCustom: false },
-  { id: 'due', name: 'Khata / Due', enabled: false, isCustom: false },
 ];
 
 const getMethodIcon = (name: string) => {
@@ -34,8 +32,6 @@ const getMethodIcon = (name: string) => {
   if (lower.includes('cash')) return <Banknote size={17} color="#16A34A" />;
   if (lower.includes('upi') || lower.includes('qr')) return <QrCode size={17} color="#2563EB" />;
   if (lower.includes('card') || lower.includes('pos')) return <CreditCard size={17} color="#7C3AED" />;
-  if (lower.includes('wallet')) return <Wallet size={17} color="#D97706" />;
-  if (lower.includes('due') || lower.includes('khata')) return <FileText size={17} color="#C18553" />;
   return <Tag size={17} color="#64748B" />;
 };
 
@@ -48,24 +44,29 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
   const [newMethodName, setNewMethodName] = useState('');
   const [methodToDelete, setMethodToDelete] = useState<CafePaymentMethodConfig | null>(null);
 
-  // Structured list of payment methods
+  // Structured list of payment methods - only Cash, UPI, and Card
   const methodsList: CafePaymentMethodConfig[] = useMemo(() => {
+    const isAllowed = (n: string) => {
+      const l = n.toLowerCase();
+      return l.includes('cash') || l.includes('upi') || l.includes('qr') || l.includes('card') || l.includes('pos');
+    };
+
     if (Array.isArray(form.paymentMethodItems) && form.paymentMethodItems.length > 0) {
-      return form.paymentMethodItems;
+      const allowed = form.paymentMethodItems.filter((m) => isAllowed(m.name));
+      if (allowed.length > 0) return allowed;
     }
 
     const activeTags: string[] = (() => {
       if (Array.isArray(form.paymentMethods) && form.paymentMethods.length > 0) {
-        return form.paymentMethods;
+        return form.paymentMethods.filter(isAllowed);
       }
       if (Array.isArray(form.onlinePaymentMethods) && form.onlinePaymentMethods.length > 0) {
-        return form.onlinePaymentMethods;
+        return form.onlinePaymentMethods.filter(isAllowed);
       }
       const def: string[] = [];
       if (form.cashEnabled ?? true) def.push('Cash');
       if (form.upiEnabled ?? true) def.push('UPI');
       if (form.cardEnabled ?? true) def.push('Card');
-      if (form.walletEnabled ?? false) def.push('Digital Wallet');
       return def;
     })();
 
@@ -77,26 +78,11 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
         isEnabled = form.upiEnabled ?? activeTags.some((t) => t.toUpperCase().includes('UPI'));
       } else if (m.id === 'card') {
         isEnabled = form.cardEnabled ?? activeTags.some((t) => t.toUpperCase().includes('CARD'));
-      } else if (m.id === 'wallet') {
-        isEnabled = form.walletEnabled ?? activeTags.some((t) => t.toUpperCase().includes('WALLET'));
       } else {
         isEnabled = activeTags.some((t) => t.toLowerCase() === m.name.toLowerCase());
       }
       return { ...m, enabled: isEnabled };
     });
-
-    // Keep any existing custom tags
-    for (const tag of activeTags) {
-      const exists = list.some((item) => item.name.toLowerCase() === tag.toLowerCase());
-      if (!exists) {
-        list.push({
-          id: `custom_${tag.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
-          name: tag,
-          enabled: true,
-          isCustom: true,
-        });
-      }
-    }
 
     return list;
   }, [
@@ -106,7 +92,6 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
     form.cashEnabled,
     form.upiEnabled,
     form.cardEnabled,
-    form.walletEnabled,
   ]);
 
   // Check if any default methods are missing from methodsList
@@ -127,10 +112,6 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
     const hasCard = updated.some(
       (m) => m.enabled && (m.name.toLowerCase().includes('card') || m.name.toLowerCase().includes('pos'))
     );
-    const hasWallet = updated.some(
-      (m) => m.enabled && (m.name.toLowerCase().includes('wallet') || m.name.toLowerCase().includes('paytm'))
-    );
-
     onChange({
       paymentMethodItems: updated,
       paymentMethods: activeNames,
@@ -138,7 +119,7 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
       cashEnabled: hasCash,
       upiEnabled: hasUpi,
       cardEnabled: hasCard,
-      walletEnabled: hasWallet,
+      walletEnabled: false,
     });
 
     if (toastMsg) {

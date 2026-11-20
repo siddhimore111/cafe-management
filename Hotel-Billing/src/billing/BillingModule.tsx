@@ -281,7 +281,6 @@ export const BillingModule: React.FC = () => {
                 <option value="CASH">Cash</option>
                 <option value="UPI">UPI / QR Code</option>
                 <option value="CARD">Credit / Debit Card</option>
-                <option value="NET_BANKING">Net Banking</option>
               </select>
             </div>
           </div>

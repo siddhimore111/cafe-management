@@ -1430,8 +1430,12 @@ export const settingsService = {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          settings.paymentMethodItems = parsed;
-          const activeNames = parsed.filter((m: any) => m.enabled).map((m: any) => m.name);
+          const filtered = parsed.filter((m: any) => {
+            const lower = (m?.name || '').toLowerCase();
+            return lower.includes('cash') || lower.includes('upi') || lower.includes('qr') || lower.includes('card') || lower.includes('pos');
+          });
+          settings.paymentMethodItems = filtered;
+          const activeNames = filtered.filter((m: any) => m.enabled).map((m: any) => m.name);
           settings.paymentMethods = activeNames;
           settings.onlinePaymentMethods = activeNames;
         }
@@ -1442,13 +1446,16 @@ export const settingsService = {
 
     // 4. If still no paymentMethodItems but backend has string list, reconstruct items
     if (!settings.paymentMethodItems && (settings.paymentMethods || settings.onlinePaymentMethods)) {
-      const methods = settings.paymentMethods || settings.onlinePaymentMethods || [];
+      const methods = (settings.paymentMethods || settings.onlinePaymentMethods || []).filter((name: string) => {
+        const lower = (name || '').toLowerCase();
+        return lower.includes('cash') || lower.includes('upi') || lower.includes('qr') || lower.includes('card') || lower.includes('pos');
+      });
       if (Array.isArray(methods) && methods.length > 0) {
         settings.paymentMethodItems = methods.map((name: string) => ({
           id: name.toLowerCase().replace(/[^a-z0-9]/g, '_'),
           name,
           enabled: true,
-          isCustom: !['cash in till', 'cash', 'upi', 'upi / qr code', 'card', 'card (pos machine)', 'digital wallets', 'digital wallet', 'wallet'].includes(name.toLowerCase()),
+          isCustom: !['cash in till', 'cash', 'upi', 'upi / qr code', 'card', 'card (pos machine)'].includes(name.toLowerCase()),
         }));
       }
     }
@@ -1482,9 +1489,14 @@ export const settingsService = {
     }
 
     // 2. Prepare payload for Spring Boot backend
-    const activeNames = config.paymentMethodItems
+    const rawNames = config.paymentMethodItems
       ? config.paymentMethodItems.filter((m) => m.enabled).map((m) => m.name)
       : config.paymentMethods || config.onlinePaymentMethods || [];
+
+    const activeNames = rawNames.filter((name: string) => {
+      const lower = (name || '').toLowerCase();
+      return lower.includes('cash') || lower.includes('upi') || lower.includes('qr') || lower.includes('card') || lower.includes('pos');
+    });
 
     const hasCash = config.paymentMethodItems
       ? config.paymentMethodItems.some((m) => m.enabled && m.name.toLowerCase().includes('cash'))
@@ -1498,10 +1510,6 @@ export const settingsService = {
       ? config.paymentMethodItems.some((m) => m.enabled && (m.name.toUpperCase().includes('CARD') || m.name.toUpperCase().includes('POS')))
       : Boolean(config.enableCard);
 
-    const hasWallet = config.paymentMethodItems
-      ? config.paymentMethodItems.some((m) => m.enabled && m.name.toUpperCase().includes('WALLET'))
-      : Boolean(config.enableWallet);
-
     const backendPayload: any = {
       ...config,
       gstRate: config.gstRate ?? config.taxRate,
@@ -1513,7 +1521,8 @@ export const settingsService = {
       cashEnabled: hasCash,
       upiEnabled: hasUpi,
       cardEnabled: hasCard,
-      walletEnabled: hasWallet,
+      walletEnabled: false,
+      deliveryEnabled: false,
       paymentMethods: activeNames,
       onlinePaymentMethods: activeNames,
     };

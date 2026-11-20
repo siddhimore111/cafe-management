@@ -322,13 +322,13 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           id: 'Sales' as MainTab,
           label: dict.reports.tabChannels || 'Order Channels',
           icon: <TrendingUp size={15} />,
-          desc: 'Channel distribution: Dine-In, Takeaway, and Delivery orders',
+          desc: 'Channel distribution: Dine-In and Takeaway orders',
         },
         {
           id: 'Payments' as MainTab,
           label: dict.reports.tabTenders || 'Payment Tenders',
           icon: <CreditCard size={15} />,
-          desc: 'Tender mode breakdown: Cash, UPI, Cards, and Wallets',
+          desc: 'Tender mode breakdown: Cash, UPI, and Cards',
         },
       ],
     },
@@ -732,16 +732,17 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
       string,
       { amount: number; count: number; color: string; label: string }
     > = {
-      UPI: { amount: 0, count: 0, color: '#7C3AED', label: 'UPI' },
       CASH: { amount: 0, count: 0, color: '#16A34A', label: 'Cash' },
       CARD: { amount: 0, count: 0, color: '#2563EB', label: 'Card' },
-      WALLET: { amount: 0, count: 0, color: '#D97706', label: 'Wallet' },
-      OTHER: { amount: 0, count: 0, color: '#6B7280', label: 'Other' },
+      UPI: { amount: 0, count: 0, color: '#7C3AED', label: 'UPI' },
     };
 
     successfulPayments.forEach((p) => {
-      const m = (p.paymentMethod || 'OTHER').toUpperCase();
-      const target = methodMap[m] || methodMap.OTHER;
+      const m = (p.paymentMethod || 'CASH').toUpperCase();
+      let target = methodMap.CASH;
+      if (m.includes('UPI') || m.includes('QR')) target = methodMap.UPI;
+      else if (m.includes('CARD') || m.includes('POS')) target = methodMap.CARD;
+      else if (m.includes('CASH')) target = methodMap.CASH;
       target.amount += Number(p.amount) || 0;
       target.count += 1;
     });
@@ -749,7 +750,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
     const totalCollected = Object.values(methodMap).reduce((sum, item) => sum + item.amount, 0);
 
     const list: PaymentMethodSummary[] = (
-      Object.keys(methodMap) as Array<'CASH' | 'UPI' | 'CARD' | 'WALLET' | 'OTHER'>
+      Object.keys(methodMap) as Array<'CASH' | 'CARD' | 'UPI'>
     ).map((key) => ({
       method: key,
       label: methodMap[key].label,

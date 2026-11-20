@@ -181,12 +181,11 @@ public class CafeReportsServiceImpl implements CafeReportsService {
                 .collect(Collectors.groupingBy(CafePayment::getPaymentMethod));
 
         List<PaymentMethodBreakdownDto> methodBreakdown = new ArrayList<>();
-        PaymentMethod[] trackedMethods = {PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.CARD, PaymentMethod.WALLET};
+        PaymentMethod[] trackedMethods = {PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.CARD};
         Map<PaymentMethod, String> colors = Map.of(
                 PaymentMethod.CASH, "#10B981",
                 PaymentMethod.UPI, "#3B82F6",
-                PaymentMethod.CARD, "#8B5CF6",
-                PaymentMethod.WALLET, "#F59E0B"
+                PaymentMethod.CARD, "#8B5CF6"
         );
 
         for (PaymentMethod pm : trackedMethods) {
@@ -196,7 +195,7 @@ public class CafeReportsServiceImpl implements CafeReportsService {
                     ? mAmount.multiply(BigDecimal.valueOf(100)).divide(totalRevenue, 1, RoundingMode.HALF_UP).doubleValue()
                     : 0.0;
 
-            String label = pm == PaymentMethod.CASH ? "Cash" : pm == PaymentMethod.UPI ? "UPI / QR" : pm == PaymentMethod.CARD ? "Card / POS" : "Digital Wallet";
+            String label = pm == PaymentMethod.CASH ? "Cash" : pm == PaymentMethod.UPI ? "UPI / QR" : "Card / POS";
             methodBreakdown.add(PaymentMethodBreakdownDto.builder()
                     .method(pm.name())
                     .label(label)

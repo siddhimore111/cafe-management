@@ -150,8 +150,8 @@ type DateFilter = 'Today' | 'Yesterday' | 'Last 7 Days' | 'This Month' | 'Custom
 const REPORT_SECTIONS: { key: MainTab; label: string; icon: keyof typeof Feather.glyphMap; subtitle: string }[] = [
   { key: 'OVERVIEW', label: 'Overview', icon: 'bar-chart-2', subtitle: 'KPIs, Hourly Trends & Summary' },
   { key: 'EXPENSES', label: 'Expenses', icon: 'dollar-sign', subtitle: 'Daily & Monthly Expense History' },
-  { key: 'CHANNELS', label: 'Channels', icon: 'trending-up', subtitle: 'Dine-In, Takeaway, Delivery' },
-  { key: 'PAYMENTS', label: 'Payments', icon: 'credit-card', subtitle: 'Cash, UPI, Card, Splits' },
+  { key: 'CHANNELS', label: 'Channels', icon: 'trending-up', subtitle: 'Dine-In, Takeaway' },
+  { key: 'PAYMENTS', label: 'Payments', icon: 'credit-card', subtitle: 'Cash, UPI, Card' },
   { key: 'ITEMS', label: 'Menu Items', icon: 'coffee', subtitle: 'Best Sellers & Performance' },
   { key: 'GST', label: 'GST (GSTR-1)', icon: 'file-text', subtitle: 'B2B, B2CS, Tax Breakdown' },
 ];
@@ -571,7 +571,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
       }
     });
 
-    const totalAmt = dineInAmt + takeawayAmt + deliveryAmt || 1;
+    const totalAmt = dineInAmt + takeawayAmt || 1;
 
     return [
       {
@@ -592,41 +592,37 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
         color: COLORS.secondary,
         icon: 'shopping-bag' as const,
       },
-      {
-        type: 'Delivery',
-        label: 'Online / Home Delivery',
-        orders: deliveryCount,
-        amount: deliveryAmt,
-        percentage: Math.round((deliveryAmt / totalAmt) * 100),
-        color: '#D97706',
-        icon: 'truck' as const,
-      },
     ];
   }, [nonCancelledOrders]);
 
-  // Payment Breakdown (UPI, Cash, Card, Wallet)
+  // Payment Breakdown (UPI, Cash, Card)
   const paymentBreakdown = useMemo(() => {
     const map: Record<string, { amount: number; count: number; color: string; label: string; icon: keyof typeof Feather.glyphMap }> = {
       UPI: { amount: 0, count: 0, color: '#7C3AED', label: 'UPI / QR Scan', icon: 'smartphone' },
       CASH: { amount: 0, count: 0, color: '#16A34A', label: 'Cash Tender', icon: 'dollar-sign' },
       CARD: { amount: 0, count: 0, color: '#2563EB', label: 'Credit / Debit Card', icon: 'credit-card' },
-      WALLET: { amount: 0, count: 0, color: '#D97706', label: 'Mobile Wallet', icon: 'pocket' },
-      OTHER: { amount: 0, count: 0, color: '#6B7280', label: 'Due / Other', icon: 'file-text' },
+    };
+
+    const resolveMethod = (rawMethod: string) => {
+      const m = (rawMethod || '').toUpperCase();
+      if (m.includes('UPI') || m.includes('QR')) return 'UPI';
+      if (m.includes('CARD') || m.includes('POS')) return 'CARD';
+      return 'CASH';
     };
 
     // Primary: payments
     if (successfulPayments.length > 0) {
       successfulPayments.forEach((p) => {
-        const m = (p.paymentMethod || 'CASH').toUpperCase();
-        const target = map[m] || map.OTHER;
+        const key = resolveMethod(p.paymentMethod || 'CASH');
+        const target = map[key];
         target.amount += Number(p.amount) || 0;
         target.count += 1;
       });
     } else {
       // Fallback: derive from paid bills
       paidBills.forEach((b) => {
-        const m = (b.paymentMethod || 'CASH').toUpperCase();
-        const target = map[m] || map.OTHER;
+        const key = resolveMethod(b.paymentMethod || 'CASH');
+        const target = map[key];
         target.amount += Number(b.grandTotal) || 0;
         target.count += 1;
       });

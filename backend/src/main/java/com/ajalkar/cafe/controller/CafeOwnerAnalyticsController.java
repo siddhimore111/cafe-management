@@ -498,18 +498,16 @@ public class CafeOwnerAnalyticsController {
 
         List<CafeOwnerAnalyticsDto.ChannelDistributionItem> channels = Arrays.asList(
                 createChannelWithSales("Dine-in", dineInSales, dineInOrders, totalOrders > 0 ? ((double) dineInOrders / totalOrdersDouble) : 0.0),
-                createChannelWithSales("Takeaway / Counter", takeawaySales, takeawayOrders, totalOrders > 0 ? ((double) takeawayOrders / totalOrdersDouble) : 0.0),
-                createChannelWithSales("Online / Delivery", onlineSales, onlineOrders, totalOrders > 0 ? ((double) onlineOrders / totalOrdersDouble) : 0.0)
+                createChannelWithSales("Takeaway / Counter", takeawaySales, takeawayOrders, totalOrders > 0 ? ((double) takeawayOrders / totalOrdersDouble) : 0.0)
         );
 
         // REAL Payment tenders calculated from filteredBills
-        BigDecimal upiSales = BigDecimal.ZERO, cashSales = BigDecimal.ZERO, cardSales = BigDecimal.ZERO, otherSales = BigDecimal.ZERO;
+        BigDecimal upiSales = BigDecimal.ZERO, cashSales = BigDecimal.ZERO, cardSales = BigDecimal.ZERO;
         for (CafeBill b : filteredBills) {
             String pMethod = b.getPaymentMethod() != null ? b.getPaymentMethod().name().toUpperCase() : "CASH";
             BigDecimal amt = b.getGrandTotal() != null ? b.getGrandTotal() : BigDecimal.ZERO;
             if (pMethod.contains("UPI")) upiSales = upiSales.add(amt);
             else if (pMethod.contains("CARD")) cardSales = cardSales.add(amt);
-            else if (pMethod.contains("WALLET") || pMethod.contains("NET")) otherSales = otherSales.add(amt);
             else cashSales = cashSales.add(amt);
         }
 
@@ -526,11 +524,7 @@ public class CafeOwnerAnalyticsController {
                 CafeOwnerAnalyticsDto.PaymentTenderItem.builder()
                         .name("Card (Debit/Credit)").code("CARD")
                         .amount(cardSales)
-                        .share(totalGrossSales.compareTo(BigDecimal.ZERO) > 0 ? Math.round((cardSales.doubleValue() / totalSalesDbl) * 1000.0) / 10.0 : 0.0).color("#2563EB").build(),
-                CafeOwnerAnalyticsDto.PaymentTenderItem.builder()
-                        .name("Net Banking / Wallet").code("NET_BANKING")
-                        .amount(otherSales)
-                        .share(totalGrossSales.compareTo(BigDecimal.ZERO) > 0 ? Math.round((otherSales.doubleValue() / totalSalesDbl) * 1000.0) / 10.0 : 0.0).color("#D97706").build()
+                        .share(totalGrossSales.compareTo(BigDecimal.ZERO) > 0 ? Math.round((cardSales.doubleValue() / totalSalesDbl) * 1000.0) / 10.0 : 0.0).color("#2563EB").build()
         );
 
         // REAL Star menu items extracted from actual orders associated with filteredBills

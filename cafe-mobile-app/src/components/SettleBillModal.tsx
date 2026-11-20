@@ -240,7 +240,11 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 
   const availableMethods = useMemo(() => {
     if (effectiveMethodItems && effectiveMethodItems.length > 0) {
-      const active = effectiveMethodItems.filter((m) => m.enabled);
+      const active = effectiveMethodItems.filter((m) => {
+        if (!m.enabled) return false;
+        const lower = (m.name || '').toLowerCase();
+        return lower.includes('cash') || lower.includes('upi') || lower.includes('qr') || lower.includes('card') || lower.includes('pos');
+      });
       if (active.length > 0) {
         return active.map((m) => {
           const lower = m.name.toLowerCase();
@@ -252,16 +256,6 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
             icon = 'smartphone';
           } else if (lower.includes('card') || lower.includes('pos')) {
             icon = 'credit-card';
-          } else if (lower.includes('wallet')) {
-            icon = 'briefcase';
-          } else if (lower.includes('due') || lower.includes('khata')) {
-            icon = 'clock';
-          } else if (lower.includes('cheque') || lower.includes('check')) {
-            icon = 'file-text';
-          } else if (lower.includes('bank') || lower.includes('neft')) {
-            icon = 'home';
-          } else {
-            icon = 'tag';
           }
           return { id: methodId, label: m.name, icon };
         });
@@ -271,17 +265,21 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
     // Fallback 1: check settings.paymentMethods or settings.onlinePaymentMethods
     const legacy = settings?.paymentMethods || settings?.onlinePaymentMethods;
     if (Array.isArray(legacy) && legacy.length > 0) {
-      return legacy.map((name) => {
-        const lower = name.toLowerCase();
-        let icon: keyof typeof Feather.glyphMap = 'tag';
-        let methodId = name.toUpperCase().replace(/\s+/g, '_');
-        if (lower.includes('cash')) icon = 'dollar-sign';
-        else if (lower.includes('upi') || lower.includes('qr')) icon = 'smartphone';
-        else if (lower.includes('card') || lower.includes('pos')) icon = 'credit-card';
-        else if (lower.includes('wallet')) icon = 'briefcase';
-        else if (lower.includes('due') || lower.includes('khata')) icon = 'clock';
-        return { id: methodId, label: name, icon };
+      const filteredLegacy = legacy.filter((name) => {
+        const lower = (name || '').toLowerCase();
+        return lower.includes('cash') || lower.includes('upi') || lower.includes('qr') || lower.includes('card') || lower.includes('pos');
       });
+      if (filteredLegacy.length > 0) {
+        return filteredLegacy.map((name) => {
+          const lower = name.toLowerCase();
+          let icon: keyof typeof Feather.glyphMap = 'tag';
+          let methodId = name.toUpperCase().replace(/\s+/g, '_');
+          if (lower.includes('cash')) icon = 'dollar-sign';
+          else if (lower.includes('upi') || lower.includes('qr')) icon = 'smartphone';
+          else if (lower.includes('card') || lower.includes('pos')) icon = 'credit-card';
+          return { id: methodId, label: name, icon };
+        });
+      }
     }
 
     // Default fallback
@@ -289,8 +287,6 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
       { id: 'CASH', label: 'Cash in Till', icon: 'dollar-sign' as const },
       { id: 'UPI', label: 'UPI / QR Code', icon: 'smartphone' as const },
       { id: 'CARD', label: 'Card (POS Machine)', icon: 'credit-card' as const },
-      { id: 'WALLET', label: 'Digital Wallets', icon: 'briefcase' as const },
-      { id: 'DUE', label: 'Khata / Due', icon: 'clock' as const },
     ];
   }, [effectiveMethodItems, settings?.paymentMethods, settings?.onlinePaymentMethods]);
 

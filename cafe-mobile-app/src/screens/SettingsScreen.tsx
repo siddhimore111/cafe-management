@@ -161,8 +161,6 @@ const DEFAULT_PAYMENT_METHODS: CafePaymentMethodConfig[] = [
   { id: 'cash', name: 'Cash in Till', enabled: true, isCustom: false },
   { id: 'upi', name: 'UPI / QR Code', enabled: true, isCustom: false },
   { id: 'card', name: 'Card (POS Machine)', enabled: true, isCustom: false },
-  { id: 'wallet', name: 'Digital Wallets', enabled: false, isCustom: false },
-  { id: 'due', name: 'Khata / Customer Due', enabled: false, isCustom: false },
 ];
 
 const getPaymentMethodVisual = (name: string) => {
@@ -430,56 +428,78 @@ export const SettingsScreen: React.FC = () => {
 
   // Payment Methods Handling
   const paymentMethodsList = useMemo(() => {
+    let rawList: CafePaymentMethodConfig[] = [];
     if (form?.paymentMethodItems && form.paymentMethodItems.length > 0) {
-      return form.paymentMethodItems;
-    }
-    const legacy = form?.paymentMethods || form?.onlinePaymentMethods || ['Cash in Till', 'UPI / QR Code', 'Card (POS Machine)'];
-    const defaults = DEFAULT_PAYMENT_METHODS.map((d) => ({
-      ...d,
-      enabled: legacy.some(
-        (l) =>
-          l.toLowerCase().includes(d.id.toLowerCase()) ||
-          d.name.toLowerCase().includes(l.toLowerCase()) ||
-          (d.id === 'cash' && form?.enableCash) ||
-          (d.id === 'upi' && form?.enableUPI)
-      ),
-    }));
-
-    const extraCustom = legacy
-      .filter((legName) => !DEFAULT_PAYMENT_METHODS.some((d) => d.name.toLowerCase() === legName.toLowerCase()))
-      .map((legName) => ({
-        id: `custom_${legName.toLowerCase().replace(/\s+/g, '_')}`,
-        name: legName,
-        enabled: true,
-        isCustom: true,
+      rawList = form.paymentMethodItems;
+    } else {
+      const legacy = form?.paymentMethods || form?.onlinePaymentMethods || ['Cash in Till', 'UPI / QR Code', 'Card (POS Machine)'];
+      const defaults = DEFAULT_PAYMENT_METHODS.map((d) => ({
+        ...d,
+        enabled: legacy.some(
+          (l) =>
+            l.toLowerCase().includes(d.id.toLowerCase()) ||
+            d.name.toLowerCase().includes(l.toLowerCase()) ||
+            (d.id === 'cash' && form?.enableCash) ||
+            (d.id === 'upi' && form?.enableUPI)
+        ),
       }));
 
-    return [...defaults, ...extraCustom];
+      const extraCustom = legacy
+        .filter((legName) => !DEFAULT_PAYMENT_METHODS.some((d) => d.name.toLowerCase() === legName.toLowerCase()))
+        .map((legName) => ({
+          id: `custom_${legName.toLowerCase().replace(/\s+/g, '_')}`,
+          name: legName,
+          enabled: true,
+          isCustom: true,
+        }));
+
+      rawList = [...defaults, ...extraCustom];
+    }
+
+    // Filter strictly to Cash, UPI, and Card
+    return rawList.filter((m) => {
+      const lower = (m.name || '').toLowerCase();
+      return (
+        lower.includes('cash') ||
+        lower.includes('upi') ||
+        lower.includes('qr') ||
+        lower.includes('card') ||
+        lower.includes('pos')
+      );
+    });
   }, [form?.paymentMethodItems, form?.paymentMethods, form?.onlinePaymentMethods, form?.enableCash, form?.enableUPI]);
 
   const updatePaymentMethodsList = (newList: CafePaymentMethodConfig[]) => {
-    const activeNames = newList.filter((m) => m.enabled).map((m) => m.name);
-    const hasCash = newList.some((m) => m.enabled && m.name.toLowerCase().includes('cash'));
-    const hasUpi = newList.some((m) => m.enabled && (m.name.toUpperCase().includes('UPI') || m.name.toUpperCase().includes('QR')));
-    const hasCard = newList.some((m) => m.enabled && (m.name.toUpperCase().includes('CARD') || m.name.toUpperCase().includes('POS')));
-    const hasWallet = newList.some((m) => m.enabled && m.name.toUpperCase().includes('WALLET'));
-    const hasDue = newList.some((m) => m.enabled && (m.name.toUpperCase().includes('DUE') || m.name.toUpperCase().includes('KHATA')));
+    const filteredList = newList.filter((m) => {
+      const lower = (m.name || '').toLowerCase();
+      return (
+        lower.includes('cash') ||
+        lower.includes('upi') ||
+        lower.includes('qr') ||
+        lower.includes('card') ||
+        lower.includes('pos')
+      );
+    });
+    const activeNames = filteredList.filter((m) => m.enabled).map((m) => m.name);
+    const hasCash = filteredList.some((m) => m.enabled && m.name.toLowerCase().includes('cash'));
+    const hasUpi = filteredList.some((m) => m.enabled && (m.name.toUpperCase().includes('UPI') || m.name.toUpperCase().includes('QR')));
+    const hasCard = filteredList.some((m) => m.enabled && (m.name.toUpperCase().includes('CARD') || m.name.toUpperCase().includes('POS')));
 
     updateField({
-      paymentMethodItems: newList,
+      paymentMethodItems: filteredList,
       paymentMethods: activeNames,
       onlinePaymentMethods: activeNames,
       enableCash: hasCash,
       enableUPI: hasUpi,
       enableCard: hasCard,
-      enableWallet: hasWallet,
-      enableDue: hasDue,
+      enableWallet: false,
+      enableDue: false,
     });
 
     // Also persist immediately to AsyncStorage for instant synchronization across all app screens
     AsyncStorage.setItem(
       `@cafe_payment_methods_${businessId || 1}`,
-      JSON.stringify(newList)
+      JSON.stringify(filteredList)
     ).catch((err) => console.warn('Could not persist payment methods locally:', err));
   };
 
@@ -551,7 +571,7 @@ export const SettingsScreen: React.FC = () => {
   const handleRestoreDefaultMethods = () => {
     Alert.alert(
       'Restore Defaults',
-      'Reset payment methods to standard defaults (Cash, UPI, Card, Wallet, Due)?',
+      'Reset payment methods to standard defaults (Cash, UPI, Card)?',
       [
         { text: 'Cancel', style: 'cancel' },
         {

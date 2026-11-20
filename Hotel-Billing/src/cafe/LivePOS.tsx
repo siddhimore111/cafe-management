@@ -1086,41 +1086,25 @@ export const LivePOS: React.FC = () => {
 
   // Available payment methods from settings
   const availablePaymentMethods = useMemo(() => {
-    // 1. Prioritize active items from paymentMethodItems if configured
+    // Only CASH, UPI, and CARD are permitted
     const configuredItems = Array.isArray(settings?.paymentMethodItems) && settings.paymentMethodItems.length > 0
       ? settings.paymentMethodItems.filter((m) => m.enabled)
       : null;
 
     if (configuredItems && configuredItems.length > 0) {
-      return configuredItems.map((m) => {
-        const t = m.name.toUpperCase();
-        let icon: React.ReactNode = <Tag size={17} />;
-        let id = m.name;
+      const filtered = configuredItems
+        .map((m) => {
+          const t = m.name.toUpperCase();
+          if (t.includes('CASH')) return { id: 'CASH', label: m.name || 'Cash', icon: <Banknote size={17} /> };
+          if (t.includes('UPI') || t.includes('QR')) return { id: 'UPI', label: m.name || 'UPI QR', icon: <QrCode size={17} /> };
+          if (t.includes('CARD') || t.includes('POS')) return { id: 'CARD', label: m.name || 'Card / POS', icon: <CreditCard size={17} /> };
+          return null;
+        })
+        .filter((item): item is { id: string; label: string; icon: React.ReactNode } => item !== null);
 
-        if (t.includes('CASH')) {
-          icon = <Banknote size={17} />;
-          id = 'CASH';
-        } else if (t.includes('UPI') || t.includes('QR')) {
-          icon = <QrCode size={17} />;
-          id = 'UPI';
-        } else if (t.includes('CARD') || t.includes('POS')) {
-          icon = <CreditCard size={17} />;
-          id = 'CARD';
-        } else if (t.includes('WALLET') || t.includes('PAYTM')) {
-          icon = <Wallet size={17} />;
-          id = 'WALLET';
-        } else if (t.includes('BANK')) {
-          icon = <Building2 size={17} />;
-          id = 'NET_BANKING';
-        } else if (t.includes('DUE') || t.includes('CREDIT')) {
-          icon = <FileText size={17} />;
-          id = 'DUE';
-        } else if (t.includes('CHEQUE')) {
-          icon = <ReceiptIndianRupee size={17} />;
-          id = 'CHEQUE';
-        }
-        return { id, label: m.name, icon };
-      });
+      if (filtered.length > 0) {
+        return filtered;
+      }
     }
 
     const tagList = Array.isArray(settings?.paymentMethods) && settings.paymentMethods.length > 0
@@ -1130,42 +1114,25 @@ export const LivePOS: React.FC = () => {
       : [];
 
     if (tagList.length > 0) {
-      return tagList.map((tag) => {
-        const t = tag.toUpperCase();
-        let icon: React.ReactNode = <Tag size={17} />;
-        let id = tag;
+      const filtered = tagList
+        .map((tag) => {
+          const t = tag.toUpperCase();
+          if (t.includes('CASH')) return { id: 'CASH', label: tag, icon: <Banknote size={17} /> };
+          if (t.includes('UPI') || t.includes('QR')) return { id: 'UPI', label: tag, icon: <QrCode size={17} /> };
+          if (t.includes('CARD') || t.includes('POS')) return { id: 'CARD', label: tag, icon: <CreditCard size={17} /> };
+          return null;
+        })
+        .filter((item): item is { id: string; label: string; icon: React.ReactNode } => item !== null);
 
-        if (t.includes('CASH')) {
-          icon = <Banknote size={17} />;
-          id = 'CASH';
-        } else if (t.includes('UPI') || t.includes('QR')) {
-          icon = <QrCode size={17} />;
-          id = 'UPI';
-        } else if (t.includes('CARD') || t.includes('POS')) {
-          icon = <CreditCard size={17} />;
-          id = 'CARD';
-        } else if (t.includes('WALLET') || t.includes('PAYTM')) {
-          icon = <Wallet size={17} />;
-          id = 'WALLET';
-        } else if (t.includes('BANK')) {
-          icon = <Building2 size={17} />;
-          id = 'NET_BANKING';
-        } else if (t.includes('DUE') || t.includes('CREDIT')) {
-          icon = <FileText size={17} />;
-          id = 'DUE';
-        } else if (t.includes('CHEQUE')) {
-          icon = <ReceiptIndianRupee size={17} />;
-          id = 'CHEQUE';
-        }
-        return { id, label: tag, icon };
-      });
+      if (filtered.length > 0) {
+        return filtered;
+      }
     }
 
     const list: { id: string; label: string; icon: React.ReactNode }[] = [];
     if (settings?.cashEnabled ?? true) list.push({ id: 'CASH', label: 'Cash', icon: <Banknote size={17} /> });
     if (settings?.upiEnabled ?? true) list.push({ id: 'UPI', label: 'UPI QR Scanner', icon: <QrCode size={17} /> });
     if (settings?.cardEnabled ?? true) list.push({ id: 'CARD', label: 'Card / POS', icon: <CreditCard size={17} /> });
-    if (settings?.walletEnabled ?? true) list.push({ id: 'WALLET', label: 'Digital Wallet', icon: <Wallet size={17} /> });
     return list;
   }, [settings]);
 
@@ -2909,27 +2876,8 @@ const handleDirectHardwarePrint = async () => {
                       <div style={{ minHeight: '30px', marginBottom: 8 }} />
                     )}
 
-                    {/* Customizable Badge */}
-                    {hasCustomizations && (
-                      <div style={{ marginBottom: 8, textAlign: 'left' }}>
-                        <span
-                          style={{
-                            fontSize: '0.68rem',
-                            fontWeight: 600,
-                            padding: '2px 7px',
-                            borderRadius: 4,
-                            backgroundColor: '#FEF3C7',
-                            color: '#B45309',
-                            border: '1px solid #FDE68A',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                          }}
-                        >
-                          <Sparkles size={11} color="#B45309" /> {dict.pos.customizable || 'Customizable'}
-                        </span>
-                      </div>
-                    )}
+                   
+                    
                   </div>
 
                   {/* Bottom Area: Price & Action Buttons (Add before Customize) */}
