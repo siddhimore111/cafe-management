@@ -14,6 +14,8 @@ export interface OnboardingPayload {
   planId: string;
   billingCycle?: 'MONTHLY' | 'ANNUAL';
   adminPassword?: string;
+  businessType?: 'SINGLE' | 'MULTIPLE' | string;
+  userRole?: 'ADMIN_OWNER' | 'SINGLE_USER' | string;
 }
 
 export interface OnboardingResult {
@@ -44,6 +46,8 @@ export const onboardingService = {
       password: password,
       phone: cleanPhone,
       industryType: payload.industryType,
+      businessType: payload.businessType,
+      userRole: payload.userRole,
     };
 
     let token = '';
@@ -129,6 +133,8 @@ export const onboardingService = {
         throw err;
       }
 
+      const assignedRoles = payload.userRole === 'SINGLE_USER' ? ['USER', 'STAFF'] : ['ADMIN', 'OWNER'];
+
       user = {
         id: 1,
         businessId: 1,
@@ -136,7 +142,8 @@ export const onboardingService = {
         username: cleanEmail.split('@')[0] || 'admin',
         fullName: cleanName,
         email: cleanEmail,
-        roles: ['ADMIN'],
+        roles: assignedRoles,
+        userRole: payload.userRole || 'ADMIN_OWNER',
         active: true,
       };
 
@@ -145,6 +152,7 @@ export const onboardingService = {
         name: cleanBusiness,
         code: 'AJ-1',
         industryType: payload.industryType,
+        businessType: payload.businessType || 'SINGLE',
         contactEmail: cleanEmail,
         phone: cleanPhone,
         address: payload.address,

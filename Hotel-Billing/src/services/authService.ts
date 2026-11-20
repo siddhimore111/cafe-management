@@ -9,6 +9,8 @@ export interface RegisterPayload {
   password: string;
   phone?: string;
   industryType?: string;
+  businessType?: string;
+  userRole?: string;
 }
 
 const MOCK_USER: User = {

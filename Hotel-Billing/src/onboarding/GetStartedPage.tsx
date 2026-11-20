@@ -30,6 +30,9 @@ import {
   Sparkles,
   HelpCircle,
   X,
+  GitBranch,
+  Store,
+  Users,
 } from 'lucide-react';
 
 export type IndustryCode = 'HOTEL' | 'MESS' | 'CAFE';
@@ -318,6 +321,20 @@ const validateOwnerName = (raw: string): string => {
   return '';
 };
 
+const validateBusinessType = (raw: string): string => {
+  const v = raw.trim();
+  if (!v) return 'Business type is compulsory. Please select Single or Multiple.';
+  if (v !== 'SINGLE' && v !== 'MULTIPLE') return 'Invalid business type selected';
+  return '';
+};
+
+const validateUserRole = (raw: string): string => {
+  const v = raw.trim();
+  if (!v) return 'Role is compulsory. Please select Admin / Owner or Single User.';
+  if (v !== 'ADMIN_OWNER' && v !== 'SINGLE_USER') return 'Invalid role selected';
+  return '';
+};
+
 const validateMobile = (raw: string): string => {
   const v = raw.trim();
   if (!v) return 'Mobile number is required';
@@ -517,6 +534,8 @@ export const GetStartedPage: React.FC = () => {
   // Step 2: Business Setup Form
   const [businessName, setBusinessName] = useState<string>('');
   const [ownerName, setOwnerName] = useState<string>('');
+  const [businessType, setBusinessType] = useState<'SINGLE' | 'MULTIPLE' | ''>('');
+  const [userRole, setUserRole] = useState<'ADMIN_OWNER' | 'SINGLE_USER' | ''>('');
   const [mobile, setMobile] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [address, setAddress] = useState<string>('');
@@ -566,6 +585,8 @@ export const GetStartedPage: React.FC = () => {
     switch (name) {
       case 'businessName': return validateBusinessName(value);
       case 'ownerName': return validateOwnerName(value);
+      case 'businessType': return validateBusinessType(value);
+      case 'userRole': return validateUserRole(value);
       case 'mobile': return validateMobile(value);
       case 'email': return validateEmail(value);
       case 'address': return validateAddress(value);
@@ -723,11 +744,11 @@ export const GetStartedPage: React.FC = () => {
 
   /** Full re-validation for Step 2. Marks all fields touched so errors render. */
   const validateStep2 = () => {
-    const fields = ['businessName', 'ownerName', 'mobile', 'email', 'address', 'city', 'state', 'gstin'];
+    const fields = ['businessName', 'ownerName', 'businessType', 'userRole', 'mobile', 'email', 'address', 'city', 'state', 'gstin'];
     if (!isAuthenticated) fields.push('adminPassword', 'confirmPassword');
 
     const values: Record<string, string> = {
-      businessName, ownerName, mobile, email, address, city, state, gstin, adminPassword, confirmPassword,
+      businessName, ownerName, businessType, userRole, mobile, email, address, city, state, gstin, adminPassword, confirmPassword,
     };
 
     const errors: Record<string, string> = {};
@@ -784,9 +805,13 @@ export const GetStartedPage: React.FC = () => {
       planId: selectedPlanId,
       billingCycle: billingCycle,
       adminPassword: adminPassword || undefined,
+      businessType: businessType || 'SINGLE',
+      userRole: userRole || 'ADMIN_OWNER',
     };
 
     localStorage.setItem('ajalkar_industry', selectedIndustryType);
+    if (businessType) localStorage.setItem('ajalkar_business_type', businessType);
+    if (userRole) localStorage.setItem('ajalkar_user_role', userRole);
     setIndustryCode(selectedIndustryType);
 
     try {
@@ -1478,6 +1503,309 @@ export const GetStartedPage: React.FC = () => {
                       name="ownerName"
                       value={ownerName}
                       successText="Looks good"
+                    />
+                  </div>
+                </div>
+
+                {/* Business Type & Role Selection */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginTop: '20px' }}>
+                  {/* Business Type */}
+                  <div className="form-group">
+                    <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <span>Business Type <span style={{ color: '#DC2626' }}>*</span></span>
+                      <span style={{ fontSize: '0.74rem', color: '#78716C', fontWeight: 500 }}>Single vs Multiple Outlets</span>
+                    </label>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                      {/* Option: Single */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBusinessType('SINGLE');
+                          markTouched('businessType');
+                          validateAndSet('businessType', 'SINGLE');
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          padding: '12px 14px',
+                          borderRadius: '12px',
+                          border: businessType === 'SINGLE'
+                            ? `2px solid ${selectedBusinessOption?.themeColor || '#C18553'}`
+                            : shouldShow('businessType')
+                            ? '1.5px solid #EF4444'
+                            : '1.5px solid #E2E8F0',
+                          backgroundColor: businessType === 'SINGLE'
+                            ? (selectedBusinessOption?.lightBg || '#FFF8F0')
+                            : shouldShow('businessType')
+                            ? '#FEF2F2'
+                            : '#FFFFFF',
+                          cursor: 'pointer',
+                          transition: 'all 0.18s ease',
+                          boxShadow: businessType === 'SINGLE' ? `0 4px 12px ${selectedBusinessOption?.themeColor || '#C18553'}22` : 'none',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '34px',
+                            height: '34px',
+                            borderRadius: '8px',
+                            backgroundColor: businessType === 'SINGLE' ? (selectedBusinessOption?.themeColor || '#C18553') : '#F5F5F4',
+                            color: businessType === 'SINGLE' ? '#FFFFFF' : '#78716C',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Store size={18} />
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
+                            <span style={{ fontWeight: 700, fontSize: '0.88rem', color: businessType === 'SINGLE' ? (selectedBusinessOption?.themeColor || '#37352F') : '#37352F' }}>
+                              Single
+                            </span>
+                            <div
+                              style={{
+                                width: '16px',
+                                height: '16px',
+                                borderRadius: '50%',
+                                border: businessType === 'SINGLE' ? `5px solid ${selectedBusinessOption?.themeColor || '#C18553'}` : '2px solid #CBD5E1',
+                                backgroundColor: '#FFFFFF',
+                                flexShrink: 0,
+                              }}
+                            />
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#78716C', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            Single Outlet / Branch
+                          </div>
+                        </div>
+                      </button>
+
+                      {/* Option: Multiple */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBusinessType('MULTIPLE');
+                          markTouched('businessType');
+                          validateAndSet('businessType', 'MULTIPLE');
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          padding: '12px 14px',
+                          borderRadius: '12px',
+                          border: businessType === 'MULTIPLE'
+                            ? `2px solid ${selectedBusinessOption?.themeColor || '#C18553'}`
+                            : shouldShow('businessType')
+                            ? '1.5px solid #EF4444'
+                            : '1.5px solid #E2E8F0',
+                          backgroundColor: businessType === 'MULTIPLE'
+                            ? (selectedBusinessOption?.lightBg || '#FFF8F0')
+                            : shouldShow('businessType')
+                            ? '#FEF2F2'
+                            : '#FFFFFF',
+                          cursor: 'pointer',
+                          transition: 'all 0.18s ease',
+                          boxShadow: businessType === 'MULTIPLE' ? `0 4px 12px ${selectedBusinessOption?.themeColor || '#C18553'}22` : 'none',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '34px',
+                            height: '34px',
+                            borderRadius: '8px',
+                            backgroundColor: businessType === 'MULTIPLE' ? (selectedBusinessOption?.themeColor || '#C18553') : '#F5F5F4',
+                            color: businessType === 'MULTIPLE' ? '#FFFFFF' : '#78716C',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <GitBranch size={18} />
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
+                            <span style={{ fontWeight: 700, fontSize: '0.88rem', color: businessType === 'MULTIPLE' ? (selectedBusinessOption?.themeColor || '#37352F') : '#37352F' }}>
+                              Multiple
+                            </span>
+                            <div
+                              style={{
+                                width: '16px',
+                                height: '16px',
+                                borderRadius: '50%',
+                                border: businessType === 'MULTIPLE' ? `5px solid ${selectedBusinessOption?.themeColor || '#C18553'}` : '2px solid #CBD5E1',
+                                backgroundColor: '#FFFFFF',
+                                flexShrink: 0,
+                              }}
+                            />
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#78716C', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            Multi-Outlet Network
+                          </div>
+                        </div>
+                      </button>
+                    </div>
+
+                    <FieldFeedback
+                      name="businessType"
+                      value={businessType}
+                      successText={businessType === 'MULTIPLE' ? 'Multi-Outlet Model selected' : 'Single Outlet Model selected'}
+                    />
+                  </div>
+
+                  {/* Account Role */}
+                  <div className="form-group">
+                    <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <span>Role <span style={{ color: '#DC2626' }}>*</span></span>
+                      <span style={{ fontSize: '0.74rem', color: '#78716C', fontWeight: 500 }}>Admin vs Single User</span>
+                    </label>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                      {/* Option: Admin / Owner */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserRole('ADMIN_OWNER');
+                          markTouched('userRole');
+                          validateAndSet('userRole', 'ADMIN_OWNER');
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          padding: '12px 14px',
+                          borderRadius: '12px',
+                          border: userRole === 'ADMIN_OWNER'
+                            ? `2px solid ${selectedBusinessOption?.themeColor || '#C18553'}`
+                            : shouldShow('userRole')
+                            ? '1.5px solid #EF4444'
+                            : '1.5px solid #E2E8F0',
+                          backgroundColor: userRole === 'ADMIN_OWNER'
+                            ? (selectedBusinessOption?.lightBg || '#FFF8F0')
+                            : shouldShow('userRole')
+                            ? '#FEF2F2'
+                            : '#FFFFFF',
+                          cursor: 'pointer',
+                          transition: 'all 0.18s ease',
+                          boxShadow: userRole === 'ADMIN_OWNER' ? `0 4px 12px ${selectedBusinessOption?.themeColor || '#C18553'}22` : 'none',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '34px',
+                            height: '34px',
+                            borderRadius: '8px',
+                            backgroundColor: userRole === 'ADMIN_OWNER' ? (selectedBusinessOption?.themeColor || '#C18553') : '#F5F5F4',
+                            color: userRole === 'ADMIN_OWNER' ? '#FFFFFF' : '#78716C',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <ShieldCheck size={18} />
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
+                            <span style={{ fontWeight: 700, fontSize: '0.88rem', color: userRole === 'ADMIN_OWNER' ? (selectedBusinessOption?.themeColor || '#37352F') : '#37352F' }}>
+                              Admin / Owner
+                            </span>
+                            <div
+                              style={{
+                                width: '16px',
+                                height: '16px',
+                                borderRadius: '50%',
+                                border: userRole === 'ADMIN_OWNER' ? `5px solid ${selectedBusinessOption?.themeColor || '#C18553'}` : '2px solid #CBD5E1',
+                                backgroundColor: '#FFFFFF',
+                                flexShrink: 0,
+                              }}
+                            />
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#78716C', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            Full Centralized Control
+                          </div>
+                        </div>
+                      </button>
+
+                      {/* Option: Single User */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserRole('SINGLE_USER');
+                          markTouched('userRole');
+                          validateAndSet('userRole', 'SINGLE_USER');
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          padding: '12px 14px',
+                          borderRadius: '12px',
+                          border: userRole === 'SINGLE_USER'
+                            ? `2px solid ${selectedBusinessOption?.themeColor || '#C18553'}`
+                            : shouldShow('userRole')
+                            ? '1.5px solid #EF4444'
+                            : '1.5px solid #E2E8F0',
+                          backgroundColor: userRole === 'SINGLE_USER'
+                            ? (selectedBusinessOption?.lightBg || '#FFF8F0')
+                            : shouldShow('userRole')
+                            ? '#FEF2F2'
+                            : '#FFFFFF',
+                          cursor: 'pointer',
+                          transition: 'all 0.18s ease',
+                          boxShadow: userRole === 'SINGLE_USER' ? `0 4px 12px ${selectedBusinessOption?.themeColor || '#C18553'}22` : 'none',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '34px',
+                            height: '34px',
+                            borderRadius: '8px',
+                            backgroundColor: userRole === 'SINGLE_USER' ? (selectedBusinessOption?.themeColor || '#C18553') : '#F5F5F4',
+                            color: userRole === 'SINGLE_USER' ? '#FFFFFF' : '#78716C',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <User size={18} />
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
+                            <span style={{ fontWeight: 700, fontSize: '0.88rem', color: userRole === 'SINGLE_USER' ? (selectedBusinessOption?.themeColor || '#37352F') : '#37352F' }}>
+                              Single User
+                            </span>
+                            <div
+                              style={{
+                                width: '16px',
+                                height: '16px',
+                                borderRadius: '50%',
+                                border: userRole === 'SINGLE_USER' ? `5px solid ${selectedBusinessOption?.themeColor || '#C18553'}` : '2px solid #CBD5E1',
+                                backgroundColor: '#FFFFFF',
+                                flexShrink: 0,
+                              }}
+                            />
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#78716C', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            Counter / POS Operator
+                          </div>
+                        </div>
+                      </button>
+                    </div>
+
+                    <FieldFeedback
+                      name="userRole"
+                      value={userRole}
+                      successText={userRole === 'ADMIN_OWNER' ? 'Admin / Owner access assigned' : 'Single User operator assigned'}
                     />
                   </div>
                 </div>
@@ -2207,6 +2535,8 @@ export const GetStartedPage: React.FC = () => {
                   </h4>
                   <div style={{ fontSize: '0.86rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '5px' }}>
                     <div><strong>Owner:</strong> {ownerName}</div>
+                    <div><strong>Business Type:</strong> {businessType === 'MULTIPLE' ? 'Multi-Outlet / Multiple Branches' : 'Single Outlet / Single Branch'}</div>
+                    <div><strong>Account Role:</strong> {userRole === 'SINGLE_USER' ? 'Single User (Operator)' : 'Admin / Owner'}</div>
                     <div><strong>Mobile:</strong> {mobile}</div>
                     <div><strong>Email:</strong> {email}</div>
                     <div><strong>Location:</strong> {address}, {city}, {state}</div>
@@ -2254,8 +2584,8 @@ export const GetStartedPage: React.FC = () => {
                   </h4>
                   <div style={{ fontSize: '0.86rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '5px' }}>
                     <div><strong>Login Identifiers:</strong> Username, Email ({email || user?.email}), or Mobile ({mobile || user?.phone})</div>
-                    <div><strong>Access Level:</strong> Master Admin (ROLE_OWNER)</div>
-                    <div><strong>Data Mode:</strong> Single-Industry Isolated</div>
+                    <div><strong>Access Level:</strong> {userRole === 'SINGLE_USER' ? 'Single User Operator (ROLE_USER)' : 'Master Admin / Owner (ROLE_OWNER)'}</div>
+                    <div><strong>Branch Mode:</strong> {businessType === 'MULTIPLE' ? 'Multi-Branch Centralized Sync' : 'Single Standalone Branch'}</div>
                     <div><strong>Status:</strong> Ready to Launch</div>
                   </div>
                 </div>

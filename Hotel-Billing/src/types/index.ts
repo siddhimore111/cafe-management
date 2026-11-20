@@ -17,6 +17,7 @@ export interface User {
   roles: string[];
   branchId?: number;
   branchName?: string;
+  userRole?: 'ADMIN_OWNER' | 'SINGLE_USER' | string;
 }
 
 export interface CafeBranch {
@@ -61,6 +62,7 @@ export interface Business {
   name: string;
   code: string;
   industryType?: 'HOTEL' | 'MESS' | 'CAFE' | string;
+  businessType?: 'SINGLE' | 'MULTIPLE' | string;
   planId?: string;
   ownerName?: string;
   status?: string;
