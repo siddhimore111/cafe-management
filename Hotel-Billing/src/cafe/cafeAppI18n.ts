@@ -692,7 +692,7 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       reconnecting: 'Reconnecting...',
       overview: 'Overview',
       branchManagement: 'Branch Management',
-      chainIntelligence: 'Reports & Chain Intelligence',
+      chainIntelligence: 'Reports & Analytics',
       themeSettings: 'Settings & Theme',
       returnToPos: 'Return to Cafe POS',
       outlet: 'Outlet',

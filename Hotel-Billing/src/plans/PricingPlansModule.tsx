@@ -12,8 +12,12 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
+<<<<<<< Updated upstream
 import { useToast } from '../context/ToastContext';
 import { fetchServerEntitlements, ServerEntitlement } from '../utils/trialUtils';
+=======
+import { isOwnerUser, isSingleUserUser, isBranchUser } from '../routes/OwnerGuard';
+>>>>>>> Stashed changes
 
 declare global {
   interface Window {
@@ -64,6 +68,7 @@ export const PricingPlansModule: React.FC = () => {
   const { user, business, selectedBranchId } = useAuth();
   const { showToast } = useToast();
 
+<<<<<<< Updated upstream
   const [tab, setTab] = useState<'plans' | 'invoices' | 'support'>('plans');
   const [plans, setPlans] = useState<PlanDto[]>([]);
   const [branches, setBranches] = useState<BranchRow[]>([]);
@@ -75,6 +80,14 @@ export const PricingPlansModule: React.FC = () => {
   const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [processingPlanId, setProcessingPlanId] = useState<number | null>(null);
+=======
+  const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : (user?.branchId != null ? Number(user.branchId) : 1);
+  const isOwner = isOwnerUser(user);
+  const isSingle = isSingleUserUser(user);
+  const isBranch = isBranchUser(user);
+  const isMainBranchAdmin = isOwner && (effectiveBranchId === 1 || !user?.branchId);
+  const canAccessPlans = !isBranch && (isSingle || isMainBranchAdmin);
+>>>>>>> Stashed changes
 
   // Support ticket form
   const [ticketSubject, setTicketSubject] = useState('');
@@ -204,6 +217,7 @@ export const PricingPlansModule: React.FC = () => {
     }
   };
 
+<<<<<<< Updated upstream
   const handleDownloadInvoice = async (inv: any) => {
     try {
       const res = await api.get(`/owner/invoices/${inv.id}/pdf`, { responseType: 'blob' });
@@ -275,6 +289,42 @@ export const PricingPlansModule: React.FC = () => {
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: '13.5px', color: '#64748B' }}>
             Each branch maintains an independent Cafe subscription, GST tax invoice history, and support portal.
+=======
+  if (!canAccessPlans) {
+    return (
+      <div style={{ minHeight: '80vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px', backgroundColor: '#FFF8F0' }}>
+        <div
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderRadius: '12px',
+            padding: '36px 24px',
+            border: '1px solid #EEDFCF',
+            maxWidth: '460px',
+            textAlign: 'center',
+            boxShadow: '0 4px 14px rgba(51, 34, 24, 0.05)',
+          }}
+        >
+          <div
+            style={{
+              width: '56px',
+              height: '56px',
+              borderRadius: '50%',
+              backgroundColor: '#FAF0E4',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 16px',
+              border: '1px solid #EEDFCF',
+            }}
+          >
+            <Lock size={26} color="#C18553" />
+          </div>
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#332218', marginBottom: '8px' }}>
+            Main Branch Only Access
+          </h2>
+          <p style={{ color: '#7B6252', fontSize: '0.86rem', lineHeight: 1.5, marginBottom: '24px' }}>
+            Subscription plans and renewal options are exclusively available to the Central Main Branch (HQ) Administrator. Sub-branches cannot view or modify subscription plans.
+>>>>>>> Stashed changes
           </p>
         </div>
 

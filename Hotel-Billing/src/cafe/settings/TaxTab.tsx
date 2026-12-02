@@ -97,9 +97,6 @@ export const TaxTab: React.FC<TaxTabProps> = ({ form, onChange, t }) => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
       <div>
         <h3 className="settings-panel-title">{t.taxHeader || 'GST & Tax Configuration'}</h3>
-        <p className="settings-panel-subtitle">
-          {t.taxSubtitle || 'Configure GST registration, CGST/SGST splitting, inclusive pricing, and service charge.'}
-        </p>
       </div>
 
       {/* Master GST Switch Card */}

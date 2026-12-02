@@ -17,7 +17,7 @@
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   color: var(--apple-text-primary, #332218);
   font-variant-numeric: tabular-nums;
-  padding-bottom: 70px; /* Space for sticky unsaved footer if active */
+  padding-bottom: 24px;
 }
 
 /* 1. Header Panel */
@@ -45,82 +45,70 @@
   letter-spacing: -0.02em;
 }
 
-/* 2. Popup Navigation Menu (Dropdown) */
-.settings-nav-popup-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  width: 290px;
-  background: #FFFFFF;
-  border: 1px solid var(--apple-border, #EEDFCF);
-  border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12), 0 4px 10px rgba(0, 0, 0, 0.04);
-  padding: 8px;
-  z-index: 1000 !important;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  animation: popupFadeIn 0.16s ease-out forwards;
-}
-
-@keyframes popupFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.settings-nav-popup-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.settings-nav-popup-group-title {
-  font-size: 0.67rem;
-  font-weight: 750;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #9E8575;
-  padding: 4px 8px 2px;
-}
-
-.settings-nav-popup-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 7px 10px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: #7B6252;
-  font-size: 0.82rem;
-  cursor: pointer;
-  text-align: left;
-  transition: all 0.12s ease;
+/* 2. Segmented Navigation Tabs Bar (Synced with Reports UI Pattern) */
+.settings-segmented-tabs-wrapper {
   width: 100%;
 }
 
-.settings-nav-popup-item:hover {
-  background: #FAF0E4;
-  color: #332218;
-}
-
-.settings-nav-popup-item.active {
-  background: #FAF0E4;
-  color: #C18553;
-  font-weight: 650;
-}
-
-.settings-nav-popup-icon {
+.settings-segmented-tabs {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #FFFFFF;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--apple-border, #EEDFCF);
+  box-shadow: 0 1px 3px rgba(51, 34, 24, 0.04);
+}
+
+.settings-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--apple-text-secondary, #7B6252);
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  text-decoration: none;
+  user-select: none;
+}
+
+.settings-tab-btn:hover {
+  background: #FAF7F2;
+  color: var(--apple-text-primary, #332218);
+}
+
+.settings-tab-btn.active {
+  background: var(--apple-text-primary, #332218);
+  color: #FFFFFF;
+  border-color: var(--apple-text-primary, #332218);
+  box-shadow: 0 2px 8px rgba(51, 34, 24, 0.22);
+}
+
+.settings-tab-btn-icon {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  color: inherit;
+  transition: transform 0.18s ease;
+}
+
+.settings-tab-btn.active .settings-tab-btn-icon {
+  color: #FBBF24;
+}
+
+.settings-tab-btn:hover .settings-tab-btn-icon {
+  transform: translateY(-1px);
+}
+
+.settings-tab-btn-label {
+  letter-spacing: -0.01em;
 }
 
 /* 3. Side-Nav & Settings Split Layout */

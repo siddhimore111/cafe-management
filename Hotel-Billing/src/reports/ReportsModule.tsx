@@ -70,24 +70,24 @@ export const ReportsModule: React.FC = () => {
     switch (effectiveIndustry) {
       case 'HOTEL':
         return {
-          title: 'Hotel & Lodging Performance Analytics',
-          subtitle: 'Room revenue, occupancy metrics, guest check-ins, and tax summary for your hotel property',
-          badge: 'Hotel Management Sector',
+          title: 'Hotel & Lodging Reports',
+          subtitle: '',
+          badge: '',
           icon: <Building2 size={20} color="var(--primary, #3366CC)" />,
         };
       case 'CAFE':
         return {
-          title: 'Cafe & Bistro Sales Intelligence',
-          subtitle: 'POS counter volume, table orders, top-selling items, inventory consumption, and tax reports',
-          badge: 'Cafe & Table POS Sector',
+          title: 'Cafe Sales Reports',
+          subtitle: '',
+          badge: '',
           icon: <Coffee size={20} color="#A56F63" />,
         };
       case 'MESS':
       default:
         return {
-          title: 'Mess & Tiffin Subscription Analytics',
-          subtitle: 'Meal plan revenue, active dining subscribers, daily attendance logs, and tax statements',
-          badge: 'Mess & Meal Management Sector',
+          title: 'Mess & Tiffin Reports',
+          subtitle: '',
+          badge: '',
           icon: <UtensilsCrossed size={20} color="#047857" />,
         };
     }
@@ -187,31 +187,10 @@ export const ReportsModule: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
-      {/* Header with Industry Badge & Action Buttons */}
+      {/* Header & Action Buttons */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '4px 12px',
-              borderRadius: '9999px',
-              backgroundColor: '#F7FEE7',
-              border: '1px solid #D9F99D',
-              color: '#4D7C0F',
-              fontSize: '0.86rem',
-              fontWeight: 700,
-              marginBottom: '8px',
-            }}
-          >
-            {headerInfo.icon}
-            <span>{headerInfo.badge}</span>
-          </div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#1C1917' }}>{headerInfo.title}</h1>
-          <p style={{ color: 'var(--warm-slate)', fontSize: '0.9rem', marginTop: '2px' }}>
-            {headerInfo.subtitle}
-          </p>
         </div>
 
         <div style={{ display: 'flex', gap: '12px' }}>

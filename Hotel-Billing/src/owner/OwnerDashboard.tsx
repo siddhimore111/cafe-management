@@ -29,13 +29,14 @@ import {
   QrCode,
   Banknote,
   DollarSign,
-  Activity,
 } from 'lucide-react';
 import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import './ownerStyles.css';
 
 interface DailyTrend {
   day: string;
+  dateStr: string;
+  displayDate: string;
   sales: number;
   orders: number;
   heightPercent: number;
@@ -73,8 +74,8 @@ export const OwnerDashboard: React.FC = () => {
   const [branchSalesMap, setBranchSalesMap] = useState<Record<number, { sales: number; orders: number }>>({});
   const [weeklyTrends, setWeeklyTrends] = useState<DailyTrend[]>([]);
   const [weeklyPace, setWeeklyPace] = useState<number>(0);
+  const [selectedTrendIdx, setSelectedTrendIdx] = useState<number | null>(null);
   const [peakHours, setPeakHours] = useState<PeakHourItem[]>([]);
-  const [peakInsight, setPeakInsight] = useState<string>('Real-time footfall from customer bills');
   const [starItems, setStarItems] = useState<StarItemDisplay[]>([]);
   const [allRecentBills, setAllRecentBills] = useState<CafeBill[]>([]);
 
@@ -171,14 +172,18 @@ export const OwnerDashboard: React.FC = () => {
 
       // Compute 7-day velocity chart
       const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const pad2 = (n: number) => String(n).padStart(2, '0');
+      const toLocalYmd = (dt: Date) => `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
       const todayDate = new Date();
-      const dailyBuckets: { dateStr: string; dayLabel: string; isToday: boolean }[] = [];
+      const dailyBuckets: { dateStr: string; dayLabel: string; displayDate: string; isToday: boolean }[] = [];
       for (let i = 6; i >= 0; i--) {
         const d = new Date(todayDate);
         d.setDate(d.getDate() - i);
         dailyBuckets.push({
-          dateStr: d.toISOString().split('T')[0],
+          dateStr: toLocalYmd(d),
           dayLabel: days[d.getDay()],
+          displayDate: `${pad2(d.getDate())} ${months[d.getMonth()]}`,
           isToday: i === 0,
         });
       }
@@ -188,7 +193,7 @@ export const OwnerDashboard: React.FC = () => {
         let o = 0;
         realBills.forEach((b: any) => {
           if (b.status !== 'CANCELLED' && b.createdAt) {
-            const bDateStr = new Date(b.createdAt).toISOString().split('T')[0];
+            const bDateStr = toLocalYmd(new Date(b.createdAt));
             if (bDateStr === bkt.dateStr) {
               s += Number(b.grandTotal || b.totalAmount || 0);
               o += 1;
@@ -197,6 +202,8 @@ export const OwnerDashboard: React.FC = () => {
         });
         return {
           day: bkt.dayLabel,
+          dateStr: bkt.dateStr,
+          displayDate: bkt.displayDate,
           sales: s,
           orders: o,
           heightPercent: 4,
@@ -237,12 +244,6 @@ export const OwnerDashboard: React.FC = () => {
         { label: '5 PM - 8 PM', title: tr('Evening Bistro Snacks'), share: getShiftPct(eveningOrders), color: accentColor, cups: `${eveningOrders} ${tr('Orders')}` },
         { label: '8 PM - 11 PM', title: tr('Late Chill & Desserts'), share: getShiftPct(lateOrders), color: '#7C3AED', cups: `${lateOrders} ${tr('Orders')}` },
       ]);
-
-      if (totalShiftOrders > 0) {
-        setPeakInsight(`Active footfall recorded across outlets today (${totalShiftOrders} total orders).`);
-      } else {
-        setPeakInsight('Ready to log customer orders across all active branch POS terminals.');
-      }
 
       // 4. Fetch Star Menu Items
       try {
@@ -394,30 +395,9 @@ export const OwnerDashboard: React.FC = () => {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px', flexWrap: 'wrap' }}>
               <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 750, color: '#0F172A', letterSpacing: '-0.02em' }}>
-                {brandName ? `${brandName} Central Overview` : 'Multi-Branch Central Overview'}
+                {brandName ? `${brandName} Overview` : 'Multi-Branch Overview'}
               </h1>
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  fontSize: '0.70rem',
-                  color: '#10B981',
-                  fontWeight: 700,
-                  background: '#ECFDF5',
-                  padding: '2px 8px',
-                  borderRadius: '12px',
-                }}
-              >
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10B981' }} />
-                Live Sync Active
-              </span>
             </div>
-            <p style={{ margin: '3px 0 0', fontSize: '0.84rem', color: '#64748B' }}>
-              {tr(
-                'Consolidated operational pulse, two-way multi-branch management, and real-time transaction intelligence'
-              )}
-            </p>
           </div>
         </div>
 
@@ -474,10 +454,6 @@ export const OwnerDashboard: React.FC = () => {
             <ReceiptIndianRupee size={20} style={{ color: '#059669' }} />
           </div>
           <div className="owner-stat-value">{formatINR(scopedStats.sales)}</div>
-          <div className="owner-stat-footer">
-            <span style={{ color: '#059669', fontWeight: 700 }}>● {tr('Live Streamed')}</span>
-            <span className="stat-subtext">{scopedStats.orders} {tr('across customer orders')}</span>
-          </div>
         </div>
 
         <div className="owner-stat-card" style={{ borderLeft: '4px solid #2563EB' }}>
@@ -486,10 +462,6 @@ export const OwnerDashboard: React.FC = () => {
             <ShoppingBag size={20} style={{ color: '#2563EB' }} />
           </div>
           <div className="owner-stat-value">{scopedStats.orders}</div>
-          <div className="owner-stat-footer">
-            <span style={{ color: '#2563EB', fontWeight: 700 }}>AOV: {formatINR(scopedStats.aov)}</span>
-            <span className="stat-subtext">{tr('average ticket size')}</span>
-          </div>
         </div>
 
         <div className="owner-stat-card" style={{ borderLeft: '4px solid #D97706' }}>
@@ -500,25 +472,14 @@ export const OwnerDashboard: React.FC = () => {
           <div className="owner-stat-value">
             {activeBranchesCount} <span style={{ fontSize: '1rem', color: '#64748B', fontWeight: 500 }}>/ {branches.length}</span>
           </div>
-          <div className="owner-stat-footer">
-            <span style={{ color: '#059669', fontWeight: 700 }}>{branches.length - activeBranchesCount === 0 ? tr('100% Operational') : `${branches.length - activeBranchesCount} ${tr('Deactivated')}`}</span>
-            <span className="stat-subtext">{tr('Central Master')}</span>
-          </div>
         </div>
 
         <div className="owner-stat-card" style={{ borderLeft: '4px solid #7C3AED' }}>
           <div className="owner-stat-header">
-            <span className="owner-stat-label">{tr('Multi-Branch Real-Time Sync')}</span>
-            <Activity size={20} style={{ color: '#7C3AED' }} />
+            <span className="owner-stat-label">{tr('Average Order Value')}</span>
+            <TrendingUp size={20} style={{ color: '#7C3AED' }} />
           </div>
-          <div className="owner-stat-value" style={{ fontSize: '1.25rem', color: '#059669', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#10B981', boxShadow: '0 0 10px #10B981' }} />
-            <span>{tr('Connected')}</span>
-          </div>
-          <div className="owner-stat-footer">
-            <span style={{ color: '#7C3AED', fontWeight: 700 }}>Bidirectional</span>
-            <span className="stat-subtext">SSE + Central SQL DB</span>
-          </div>
+          <div className="owner-stat-value">{formatINR(scopedStats.aov)}</div>
         </div>
       </div>
 
@@ -526,13 +487,13 @@ export const OwnerDashboard: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '20px', marginBottom: '24px' }}>
         {/* Chart 1: Revenue Velocity */}
         <div className="owner-panel" style={{ padding: '22px', margin: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', gap: '8px', flexWrap: 'wrap' }}>
             <div>
               <h3 className="owner-panel-title" style={{ fontSize: '0.96rem', margin: 0 }}>
                 {tr('7-Day Multi-Branch Revenue Velocity')}
               </h3>
               <p style={{ fontSize: '0.76rem', color: '#64748B', margin: '2px 0 0' }}>
-                {tr('Daily sales trajectory across all cafe outlets (Mon to Sun)')}
+                {tr('Click any day bar to inspect sales & orders (Mon to Sun)')}
               </p>
             </div>
             <span style={{ fontSize: '0.80rem', fontWeight: 700, color: '#059669', background: '#ECFDF5', padding: '3px 8px', borderRadius: '6px' }}>
@@ -543,14 +504,30 @@ export const OwnerDashboard: React.FC = () => {
           <div style={{ height: '180px', display: 'flex', alignItems: 'flex-end', gap: '12px', paddingTop: '10px' }}>
             {weeklyTrends.map((t, idx) => {
               const isToday = idx === weeklyTrends.length - 1;
+              const isSelected = selectedTrendIdx !== null ? selectedTrendIdx === idx : isToday;
               return (
-                <div
-                  key={t.day}
-                  style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}
-                  tabIndex={0}
-                  aria-label={`${t.day}: ${formatINR(t.sales)} across ${t.orders} orders`}
+                <button
+                  key={t.day + idx}
+                  type="button"
+                  onClick={() => setSelectedTrendIdx((prev) => (prev === idx ? null : idx))}
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    height: '100%',
+                    justifyContent: 'flex-end',
+                    background: isSelected ? `${accentColor}0E` : 'transparent',
+                    border: isSelected ? `1px solid ${accentColor}33` : '1px solid transparent',
+                    borderRadius: '10px',
+                    padding: '6px 4px',
+                    cursor: 'pointer',
+                    transition: 'all 0.18s ease',
+                  }}
+                  aria-pressed={selectedTrendIdx === idx}
+                  aria-label={`${t.day} (${t.displayDate}): ${formatINR(t.sales)} across ${t.orders} orders`}
                 >
-                  <div style={{ fontSize: '0.70rem', fontWeight: 700, color: isToday ? accentColor : '#64748B', marginBottom: '6px' }}>
+                  <div style={{ fontSize: '0.70rem', fontWeight: 700, color: isSelected ? accentColor : '#64748B', marginBottom: '6px' }}>
                     {formatINR(t.sales)}
                   </div>
                   <div
@@ -558,21 +535,63 @@ export const OwnerDashboard: React.FC = () => {
                       width: '100%',
                       maxWidth: '38px',
                       height: `${t.heightPercent}%`,
-                      background: isToday
+                      background: isSelected
                         ? `linear-gradient(180deg, ${accentColor} 0%, #18181B 100%)`
                         : 'linear-gradient(180deg, #E2E8F0 0%, #CBD5E1 100%)',
                       borderRadius: '6px 6px 2px 2px',
                       transition: 'all 0.2s ease',
-                      boxShadow: isToday ? `0 4px 12px ${accentColor}44` : 'none',
+                      boxShadow: isSelected ? `0 4px 12px ${accentColor}44` : 'none',
                     }}
                   />
-                  <div style={{ fontSize: '0.74rem', fontWeight: isToday ? 750 : 500, color: isToday ? '#0F172A' : '#64748B', marginTop: '8px' }}>
+                  <div style={{ fontSize: '0.74rem', fontWeight: isSelected ? 750 : 500, color: isSelected ? '#0F172A' : '#64748B', marginTop: '8px' }}>
                     {t.day}
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
+
+          {(() => {
+            const activeIdx = selectedTrendIdx !== null ? selectedTrendIdx : weeklyTrends.length - 1;
+            const activeTrend = weeklyTrends[activeIdx];
+            if (!activeTrend) return null;
+            const dayAov = activeTrend.orders > 0 ? activeTrend.sales / activeTrend.orders : 0;
+            return (
+              <div
+                style={{
+                  marginTop: '14px',
+                  padding: '10px 12px',
+                  borderRadius: '9px',
+                  background: '#F8FAFC',
+                  border: `1px solid ${accentColor}33`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  flexWrap: 'wrap',
+                  fontSize: '0.78rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', color: '#334155' }}>
+                  <strong style={{ color: '#0F172A' }}>
+                    {activeTrend.day} ({activeTrend.displayDate})
+                  </strong>
+                  <span>•</span>
+                  <span>
+                    Revenue: <strong style={{ color: '#059669' }}>{formatINR(activeTrend.sales)}</strong>
+                  </span>
+                  <span>•</span>
+                  <span>
+                    Orders: <strong style={{ color: '#0F172A' }}>{activeTrend.orders}</strong>
+                  </span>
+                  <span>•</span>
+                  <span>
+                    Avg: <strong style={{ color: '#0F172A' }}>{formatINR(dayAov)}</strong>
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Chart 2: Peak Hours Rush Heatmap */}
@@ -602,10 +621,6 @@ export const OwnerDashboard: React.FC = () => {
               </div>
             ))}
           </div>
-
-          <div style={{ marginTop: '16px', padding: '10px 12px', borderRadius: '8px', background: '#F8FAFC', border: '1px solid #E2E8F0', fontSize: '0.76rem', color: '#64748B' }}>
-            <strong>{tr('Staffing Insight')}:</strong> {peakInsight}
-          </div>
         </div>
       </div>
 
@@ -614,14 +629,8 @@ export const OwnerDashboard: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
           <div>
             <h3 className="owner-panel-title" style={{ fontSize: '1rem', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span>{tr('Centralized Branch Control')}</span>
-              <span style={{ fontSize: '0.74rem', padding: '2px 8px', borderRadius: '12px', background: '#ECFDF5', color: '#065F46', fontWeight: 700 }}>
-                {branches.length} {tr('Connected Outlets')}
-              </span>
+              <span>{tr('Branch Outlets')}</span>
             </h3>
-            <p style={{ fontSize: '0.76rem', color: '#64748B', margin: '2px 0 0' }}>
-              {tr('Real-time monitoring and 1-click administrative control over branch operations')}
-            </p>
           </div>
 
           <button
@@ -774,12 +783,8 @@ export const OwnerDashboard: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
             <div>
               <h3 className="owner-panel-title" style={{ fontSize: '0.96rem', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10B981', display: 'inline-block' }} />
-                <span>{tr('Live Chain Activity Stream')}</span>
+                <span>{tr('Recent Invoices')}</span>
               </h3>
-              <p style={{ fontSize: '0.76rem', color: '#64748B', margin: '2px 0 0' }}>
-                {tr('Real-time invoices created across all branches')}
-              </p>
             </div>
 
             <button
@@ -897,7 +902,6 @@ export const OwnerDashboard: React.FC = () => {
               <div style={{ textAlign: 'center', padding: '28px 10px', color: '#94A3B8' }}>
                 <Coffee size={28} style={{ margin: '0 auto 6px', opacity: 0.4 }} />
                 <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#64748B' }}>{tr('No Menu Items Sold Yet Today')}</div>
-                <div style={{ fontSize: '0.72rem' }}>{tr('Punched items will dynamically appear here in real-time.')}</div>
               </div>
             ) : (
               starItems.map((item, idx) => (

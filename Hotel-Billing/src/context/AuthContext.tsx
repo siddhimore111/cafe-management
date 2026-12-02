@@ -4,7 +4,10 @@ import { authService, RegisterPayload } from '../services/authService';
 import { branchService } from '../services/branchService';
 import { cafeService, getActiveBusinessId } from '../services/cafeService';
 import { realTimeSyncService } from '../services/realTimeSyncService';
+<<<<<<< Updated upstream
 import { fetchServerEntitlements, clearCachedServerEntitlement } from '../utils/trialUtils';
+=======
+>>>>>>> Stashed changes
 
 interface AuthContextType {
   user: User | null;
@@ -266,6 +269,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (usernameOrEmailOrPhone: string, password: string, rememberMe = false, totpCode?: string): Promise<AuthResponse> => {
     try {
+<<<<<<< Updated upstream
       const res = await authService.login(usernameOrEmailOrPhone, password, totpCode);
       if (res.requiresTwoFactor || res.user?.userScope === 'PLATFORM') {
         if (rememberMe) {
@@ -275,6 +279,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         return res;
       }
+=======
+      const res = await authService.login(usernameOrEmailOrPhone, password);
+>>>>>>> Stashed changes
       const storedRole = localStorage.getItem('ajalkar_user_role');
       const storedBizType = localStorage.getItem('ajalkar_business_type');
       const enrichedUser: User = {

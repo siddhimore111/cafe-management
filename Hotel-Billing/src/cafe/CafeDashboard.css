@@ -2126,6 +2126,8 @@ input[type="number"].form-control {
 }
 
 .cafe-table-ref-code {
+    display: inline-block;
+    white-space: nowrap;
     font-size: 1.02rem;
     font-weight: 800;
     color: var(--text-primary, #332218);

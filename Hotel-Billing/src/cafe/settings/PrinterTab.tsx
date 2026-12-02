@@ -388,9 +388,12 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
           <h3 className="settings-panel-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
             <span>{t.tabPrinter || 'Hardware & Printer Configuration'}</span>
           </h3>
+<<<<<<< Updated upstream
           <p className="settings-panel-subtitle" style={{ margin: '4px 0 0 0' }}>
             {t.printerSubtitle || 'Configure thermal receipt & KOT printers, roll width and auto-cut triggers.'}
           </p>
+=======
+>>>>>>> Stashed changes
         </div>
 
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>

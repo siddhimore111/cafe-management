@@ -29,6 +29,7 @@ import {
 import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeOrder, CafeBill, CafeMenuItem, CafePayment, CafeSettingsConfig } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
+import { MobileGstReportsSection } from '../components/MobileGstReportsSection';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -46,7 +47,7 @@ export interface CafeExpense {
   name: string;
   description?: string;
   amount: number;
-  paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Bank Transfer';
+  paymentMethod: 'Cash' | 'UPI' | 'Card';
   paidTo?: string;
   notes?: string;
   createdAt?: string;
@@ -64,11 +65,10 @@ export const EXPENSE_CATEGORIES = [
   'Miscellaneous',
 ] as const;
 
-export const EXPENSE_PAYMENT_METHODS: ('Cash' | 'UPI' | 'Card' | 'Bank Transfer')[] = [
+export const EXPENSE_PAYMENT_METHODS: ('Cash' | 'UPI' | 'Card')[] = [
   'Cash',
   'UPI',
   'Card',
-  'Bank Transfer',
 ];
 
 export const INITIAL_EXPENSES: CafeExpense[] = [
@@ -114,7 +114,7 @@ export const INITIAL_EXPENSES: CafeExpense[] = [
     category: 'Internet',
     name: 'Broadband Bill',
     amount: 1499,
-    paymentMethod: 'Bank Transfer',
+    paymentMethod: 'UPI',
     paidTo: 'Airtel Fiber',
     description: 'Cafe optical fiber wifi plan',
     notes: 'Autopay debit',
@@ -158,7 +158,7 @@ const REPORT_SECTIONS: { key: MainTab; label: string; icon: keyof typeof Feather
   { key: 'CHANNELS', label: 'Channels', icon: 'trending-up', subtitle: 'Dine-In, Takeaway' },
   { key: 'PAYMENTS', label: 'Payments', icon: 'credit-card', subtitle: 'Cash, UPI, Card' },
   { key: 'ITEMS', label: 'Menu Items', icon: 'coffee', subtitle: 'Best Sellers & Performance' },
-  { key: 'GST', label: 'GST (GSTR-1)', icon: 'file-text', subtitle: 'B2B, B2CS, Tax Breakdown' },
+  { key: 'GST', label: 'GST Reports', icon: 'file-text', subtitle: 'Sales, Purchase, HSN, GSTR-1/2B/3B' },
 ];
 
 const DATE_FILTER_OPTIONS: { key: DateFilter; label: string; subtitle: string; icon: keyof typeof Feather.glyphMap }[] = [
@@ -279,6 +279,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [gstRefreshSignal, setGstRefreshSignal] = useState(0);
 
   // Active Filters & Tabs
   const [activeTab, setActiveTab] = useState<MainTab>('OVERVIEW');
@@ -289,8 +290,6 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
       setDateFilter(initialDateFilter);
     }
   }, [initialDateFilter]);
-  const [itemSearchQuery, setItemSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
 
   // Dropdown States
   const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
@@ -335,10 +334,9 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
   const [formExpenseCustomCategory, setFormExpenseCustomCategory] = useState('');
   const [formExpenseName, setFormExpenseName] = useState('');
   const [formExpenseAmount, setFormExpenseAmount] = useState('');
-  const [formExpensePaymentMethod, setFormExpensePaymentMethod] = useState<'Cash' | 'UPI' | 'Card' | 'Bank Transfer'>('Cash');
+  const [formExpensePaymentMethod, setFormExpensePaymentMethod] = useState<'Cash' | 'UPI' | 'Card'>('Cash');
   const [formExpensePaidTo, setFormExpensePaidTo] = useState('');
   const [formExpenseDescription, setFormExpenseDescription] = useState('');
-  const [formExpenseNotes, setFormExpenseNotes] = useState('');
 
   // View Expense Modal State
   const [viewExpenseModalVisible, setViewExpenseModalVisible] = useState(false);
@@ -362,7 +360,11 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
           amount: Number(e.amount) || 0,
           paymentMethod: (e.paymentMode as any) || 'Cash',
           paidTo: e.vendor,
+<<<<<<< Updated upstream
           notes: e.notes,
+=======
+          description: e.notes || undefined,
+>>>>>>> Stashed changes
           createdAt: e.expenseDate,
         }));
         setExpenses(mapped);
@@ -439,6 +441,10 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
       'BRANCH_UPDATED',
     ],
     () => {
+<<<<<<< Updated upstream
+=======
+      setGstRefreshSignal((prev) => prev + 1);
+>>>>>>> Stashed changes
       loadData();
     },
     [loadData]
@@ -459,6 +465,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
 
   const onRefresh = () => {
     setRefreshing(true);
+    setGstRefreshSignal((prev) => prev + 1);
     loadData();
   };
 
@@ -512,6 +519,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
       if (!dateStr) return false;
       if (dateFilter === 'Today') {
         return isTodaySafe(dateStr);
+<<<<<<< Updated upstream
       }
       return isDateInRangeSafe(dateStr, filterRange.start, filterRange.end);
     },
@@ -524,14 +532,13 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
       if (branchId && branchId !== 'ALL') {
         const oBranch = (o as any).branchId != null ? Number((o as any).branchId) : 1;
         if (oBranch !== Number(branchId)) return false;
+=======
+>>>>>>> Stashed changes
       }
-      return isDateInRange(o.createdAt || o.updatedAt);
-    });
-  }, [orders, isDateInRange, branchId]);
-
-  const nonCancelledOrders = useMemo(() => {
-    return filteredOrders.filter((o) => o.status !== 'CANCELLED');
-  }, [filteredOrders]);
+      return isDateInRangeSafe(dateStr, filterRange.start, filterRange.end);
+    },
+    [dateFilter, filterRange]
+  );
 
   const filteredBills = useMemo(() => {
     return bills.filter((b) => {
@@ -544,7 +551,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
   }, [bills, isDateInRange, branchId]);
 
   const paidBills = useMemo(() => {
-    return filteredBills.filter((b) => b.status === 'PAID');
+    return filteredBills.filter((b) => String(b.status).toUpperCase() === 'PAID');
   }, [filteredBills]);
 
   const filteredPayments = useMemo(() => {
@@ -558,40 +565,148 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
   }, [payments, isDateInRange, branchId]);
 
   const successfulPayments = useMemo(() => {
-    return filteredPayments.filter((p) => p.status === 'SUCCESS');
+    return filteredPayments.filter((p) => String(p.status).toUpperCase() === 'SUCCESS');
   }, [filteredPayments]);
 
-  // Financial Metrics Calculation
+  const { paidOrderIds, paidOrderNumbers, paidTimestampByOrderId, allPaidTimestampByOrderId } = useMemo(() => {
+    const ids = new Set<number>();
+    const numbers = new Set<string>();
+    const tsInRange = new Map<number, string>();
+    const allTs = new Map<number, string>();
+
+    payments.forEach((p) => {
+      if (String(p.status).toUpperCase() !== 'SUCCESS') return;
+      if (p.orderId) {
+        const ts = p.completedAt || p.createdAt;
+        if (ts) allTs.set(Number(p.orderId), ts);
+      }
+    });
+    bills.forEach((b) => {
+      if (String(b.status).toUpperCase() !== 'PAID') return;
+      if (b.orderId) {
+        const ts = b.paidAt || b.createdAt;
+        if (ts && !allTs.has(Number(b.orderId))) allTs.set(Number(b.orderId), ts);
+      }
+    });
+
+    successfulPayments.forEach((p) => {
+      if (p.orderId) {
+        const oid = Number(p.orderId);
+        ids.add(oid);
+        const ts = p.completedAt || p.createdAt;
+        if (ts) tsInRange.set(oid, ts);
+      }
+      if (p.orderNumber) numbers.add(p.orderNumber);
+    });
+    paidBills.forEach((b) => {
+      if (b.orderId) {
+        const oid = Number(b.orderId);
+        ids.add(oid);
+        const ts = b.paidAt || b.createdAt;
+        if (ts && !tsInRange.has(oid)) tsInRange.set(oid, ts);
+      }
+      if (b.orderNumber) numbers.add(b.orderNumber);
+    });
+
+    return {
+      paidOrderIds: ids,
+      paidOrderNumbers: numbers,
+      paidTimestampByOrderId: tsInRange,
+      allPaidTimestampByOrderId: allTs,
+    };
+  }, [payments, bills, successfulPayments, paidBills]);
+
+  // Filtered Orders aligned with settlement/payment timestamps
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o) => {
+      if (branchId && branchId !== 'ALL') {
+        const oBranch = (o as any).branchId != null ? Number((o as any).branchId) : 1;
+        if (oBranch !== Number(branchId)) return false;
+      }
+      const oid = Number(o.id);
+      if (paidOrderIds.has(oid) || (o.orderNumber && paidOrderNumbers.has(o.orderNumber))) {
+        return true;
+      }
+      const knownPaidTs = allPaidTimestampByOrderId.get(oid);
+      if (knownPaidTs) {
+        return isDateInRange(knownPaidTs);
+      }
+      const isSettledStatus = ['COMPLETED', 'PAID'].includes(o.status);
+      return isSettledStatus
+        ? isDateInRange(o.updatedAt || o.createdAt)
+        : isDateInRange(o.createdAt || o.updatedAt);
+    });
+  }, [orders, isDateInRange, branchId, paidOrderIds, paidOrderNumbers, allPaidTimestampByOrderId]);
+
+  const nonCancelledOrders = useMemo(() => {
+    return filteredOrders.filter((o) => o.status !== 'CANCELLED');
+  }, [filteredOrders]);
+
+  // Financial Metrics Calculation (Synced 1:1 with Web CafeReports)
   const metrics = useMemo(() => {
-    const totalOrders = nonCancelledOrders.length;
+    const uniquePaidKeys = new Set<string>();
+    successfulPayments.forEach((p) => {
+      if (p.orderId) uniquePaidKeys.add(`ord-${p.orderId}`);
+      else if (p.billId) uniquePaidKeys.add(`bill-${p.billId}`);
+      else if (p.id) uniquePaidKeys.add(`pay-${p.id}`);
+    });
+    paidBills.forEach((b) => {
+      if (b.orderId) uniquePaidKeys.add(`ord-${b.orderId}`);
+      else uniquePaidKeys.add(`bill-${b.billNumber || b.id}`);
+    });
+    const paidCount = uniquePaidKeys.size;
 
-    // Revenue backed by paid bills or payments
-    let revenue = paidBills.reduce((acc, b) => acc + (b.grandTotal || 0), 0);
-    if (revenue === 0 && successfulPayments.length > 0) {
-      revenue = successfulPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
-    }
-    if (revenue === 0 && nonCancelledOrders.length > 0) {
-      revenue = nonCancelledOrders.reduce((acc, o) => acc + (o.totalAmount || 0), 0);
-    }
+    const totalOrders = Math.max(nonCancelledOrders.length, paidCount);
+    const completedOrders = Math.max(
+      nonCancelledOrders.filter(
+        (o) => ['COMPLETED', 'PAID'].includes(o.status) || paidOrderIds.has(Number(o.id))
+      ).length,
+      paidCount
+    );
 
-    // Taxable & GST
-    const taxableSales = paidBills.reduce((acc, b) => acc + (b.subtotal || 0), 0) || Math.round(revenue / 1.05);
-    const totalGst = paidBills.reduce((acc, b) => acc + (b.gstAmount || 0), 0) || Math.round(revenue - taxableSales);
+    // Revenue backed by successful payments (matching Web CafeReports), falling back to paid bills
+    const revenue =
+      successfulPayments.length > 0
+        ? successfulPayments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0)
+        : paidBills.reduce((acc, b) => acc + (Number(b.grandTotal) || 0), 0);
+
+    // Taxable & GST from paid bills and settled orders (never fabricating GST on 0%-tax bills)
+    const taxableSales = paidBills.reduce((acc, b) => acc + (Number(b.subtotal) || 0), 0);
+    const taxFromPaidBills = paidBills.reduce((acc, b) => acc + (Number(b.gstAmount) || 0), 0);
+    const billedOrderIds = new Set(paidBills.map((b) => Number(b.orderId)).filter(Boolean));
+    const billedOrderNumbers = new Set(paidBills.map((b) => b.orderNumber).filter(Boolean));
+    const taxFromUnbilledPaidOrders = orders
+      .filter((ord) => {
+        if (ord.status === 'CANCELLED') return false;
+        const oid = Number(ord.id);
+        const isPaidInPeriod =
+          paidOrderIds.has(oid) || (ord.orderNumber && paidOrderNumbers.has(ord.orderNumber));
+        if (!isPaidInPeriod) return false;
+        const alreadyInBills =
+          billedOrderIds.has(oid) || (ord.orderNumber && billedOrderNumbers.has(ord.orderNumber));
+        return !alreadyInBills;
+      })
+      .reduce((acc, ord) => acc + (Number(ord.taxAmount) || 0), 0);
+
+    const totalGst = Math.round((taxFromPaidBills + taxFromUnbilledPaidOrders) * 100) / 100;
     const cgst = Number((totalGst / 2).toFixed(2));
     const sgst = Number((totalGst / 2).toFixed(2));
 
-    const aov = totalOrders > 0 ? Math.round(revenue / totalOrders) : 0;
+    const aovDenominator =
+      paidCount > 0 ? paidCount : completedOrders > 0 ? completedOrders : totalOrders;
+    const aov = aovDenominator > 0 ? Math.round(revenue / aovDenominator) : 0;
 
     return {
       revenue,
       totalOrders,
+      completedOrders,
       taxableSales,
       totalGst,
       cgst,
       sgst,
       aov,
     };
-  }, [nonCancelledOrders, paidBills, successfulPayments]);
+  }, [nonCancelledOrders, paidBills, successfulPayments, orders, paidOrderIds, paidOrderNumbers]);
 
   // Order Channels (Dine-In, Takeaway)
   const channelData = useMemo(() => {
@@ -729,25 +844,6 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
     return itemsSoldSummary.slice(0, 5);
   }, [itemsSoldSummary]);
 
-  // Categories list for Items Tab
-  const itemCategories = useMemo(() => {
-    const set = new Set<string>();
-    itemsSoldSummary.forEach((it) => set.add(it.category));
-    return ['ALL', ...Array.from(set)];
-  }, [itemsSoldSummary]);
-
-  // Filtered Item Rows based on search query & category
-  const filteredItemRows = useMemo(() => {
-    return itemsSoldSummary.filter((it) => {
-      const matchCat = selectedCategory === 'ALL' || it.category.toUpperCase() === selectedCategory.toUpperCase();
-      const matchSearch =
-        !itemSearchQuery.trim() ||
-        it.name.toLowerCase().includes(itemSearchQuery.toLowerCase()) ||
-        it.category.toLowerCase().includes(itemSearchQuery.toLowerCase());
-      return matchCat && matchSearch;
-    });
-  }, [itemsSoldSummary, selectedCategory, itemSearchQuery]);
-
   // Visual Sales Trend Bars (Hour-wise for Today/Yesterday, Day-wise for 7 Days/Month)
   const salesTrendData = useMemo((): TrendBar[] => {
     const bars: TrendBar[] = [];
@@ -766,7 +862,12 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
         let takeaway = 0;
 
         nonCancelledOrders.forEach((o) => {
+<<<<<<< Updated upstream
           const d = parseSafeDate(o.createdAt) || new Date();
+=======
+          const ts = paidTimestampByOrderId.get(Number(o.id)) || (['COMPLETED', 'PAID'].includes(o.status) ? (o.updatedAt || o.createdAt) : o.createdAt);
+          const d = parseSafeDate(ts) || new Date();
+>>>>>>> Stashed changes
           const h = d.getHours();
           if (h >= slot.startH && h < slot.endH) {
             const amt = Number(o.totalAmount) || 0;
@@ -809,7 +910,12 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
         let takeaway = 0;
 
         nonCancelledOrders.forEach((o) => {
+<<<<<<< Updated upstream
           const oDate = parseSafeDate(o.createdAt) || new Date();
+=======
+          const ts = paidTimestampByOrderId.get(Number(o.id)) || (['COMPLETED', 'PAID'].includes(o.status) ? (o.updatedAt || o.createdAt) : o.createdAt);
+          const oDate = parseSafeDate(ts) || new Date();
+>>>>>>> Stashed changes
           if (oDate.toDateString() === targetDate.toDateString()) {
             const amt = Number(o.totalAmount) || 0;
             if (o.orderType === 'TAKEAWAY') takeaway += amt;
@@ -828,7 +934,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
     }
 
     return bars;
-  }, [dateFilter, nonCancelledOrders, filterRange]);
+  }, [dateFilter, nonCancelledOrders, filterRange, paidTimestampByOrderId]);
 
   const maxTrendValue = useMemo(() => {
     return Math.max(...salesTrendData.map((b) => b.total), 1);
@@ -944,7 +1050,6 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
     setFormExpensePaymentMethod('Cash');
     setFormExpensePaidTo('');
     setFormExpenseDescription('');
-    setFormExpenseNotes('');
     setExpenseModalVisible(true);
   };
 
@@ -962,10 +1067,12 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
     }
     setFormExpenseName(exp.name);
     setFormExpenseAmount(String(exp.amount));
-    setFormExpensePaymentMethod(exp.paymentMethod || 'Cash');
+    const validMethod = (EXPENSE_PAYMENT_METHODS as readonly string[]).includes(exp.paymentMethod)
+      ? (exp.paymentMethod as 'Cash' | 'UPI' | 'Card')
+      : 'Cash';
+    setFormExpensePaymentMethod(validMethod);
     setFormExpensePaidTo(exp.paidTo || '');
-    setFormExpenseDescription(exp.description || '');
-    setFormExpenseNotes(exp.notes || '');
+    setFormExpenseDescription(exp.description || exp.notes || '');
     setViewExpenseModalVisible(false);
     setExpenseModalVisible(true);
   };
@@ -1000,7 +1107,6 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
         paymentMethod: formExpensePaymentMethod,
         paidTo: formExpensePaidTo.trim() || undefined,
         description: formExpenseDescription.trim() || undefined,
-        notes: formExpenseNotes.trim() || undefined,
         createdAt: new Date().toISOString(),
       };
       const bParam = branchId && branchId !== 'ALL' ? Number(branchId) : undefined;
@@ -1015,7 +1121,11 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
             vendor: formExpensePaidTo.trim() || undefined,
             paymentMode: formExpensePaymentMethod,
             amount: Math.round(amt),
+<<<<<<< Updated upstream
             notes: formExpenseNotes.trim() || formExpenseDescription.trim() || undefined,
+=======
+            notes: formExpenseDescription.trim() || undefined,
+>>>>>>> Stashed changes
           },
           businessId
         );
@@ -1040,7 +1150,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
             paymentMethod: formExpensePaymentMethod,
             paidTo: formExpensePaidTo.trim() || undefined,
             description: formExpenseDescription.trim() || undefined,
-            notes: formExpenseNotes.trim() || undefined,
+            notes: undefined,
           };
         }
         return exp;
@@ -1449,8 +1559,8 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
         </table>
 
         <div class="footer">
-          <div>Verified Date-Wise POS Record • Confidential & Proprietary</div>
-          <div>Bistro POS Pro System • ${cafeName}</div>
+          <div>Date-Wise POS Report</div>
+          <div>${cafeName}</div>
         </div>
       </body>
       </html>
@@ -1530,13 +1640,13 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
     const expenseLines = [
       '',
       '--- CAFE OPERATING EXPENSES REGISTER ---',
-      'Expense ID,Date,Category,Expense Name,Payment Method,Paid To,Description,Notes,Amount (INR)',
+      'Expense ID,Date,Category,Expense Name,Payment Method,Paid To,Description,Amount (INR)',
       ...dateFilteredExpenses.map(
         (e) =>
-          `"${e.id}","${e.date}","${e.category}","${(e.name || '').replace(/"/g, '""')}","${e.paymentMethod}","${(e.paidTo || '').replace(/"/g, '""')}","${(e.description || '').replace(/"/g, '""')}","${(e.notes || '').replace(/"/g, '""')}",${e.amount}`
+          `"${e.id}","${e.date}","${e.category}","${(e.name || '').replace(/"/g, '""')}","${e.paymentMethod}","${(e.paidTo || '').replace(/"/g, '""')}","${(e.description || e.notes || '').replace(/"/g, '""')}",${e.amount}`
       ),
-      `Total Operating Expenses,-,-,-,-,-,-,-,${Math.round(totalPeriodExpenses)}`,
-      `Net Operating Balance (Revenue - Expenses),-,-,-,-,-,-,-,${netOperatingSurplus}`,
+      `Total Operating Expenses,-,-,-,-,-,-,${Math.round(totalPeriodExpenses)}`,
+      `Net Operating Balance (Revenue - Expenses),-,-,-,-,-,-,${netOperatingSurplus}`,
     ];
 
     return headerMeta + [...summaryLines, ...invoiceLines, totalInvoiceLine, ...expenseLines].join('\n');
@@ -1814,42 +1924,38 @@ Good Food, Better Mood • Bistro POS Pro`;
             refreshControl={!embedded ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} /> : undefined}
             showsVerticalScrollIndicator={false}
           >
-            {/* Top KPI Cards Grid */}
+            {/* Top KPI Cards Grid (Aligned 1:1 with Web CafeReports) */}
             <View style={styles.kpiGrid}>
               <View style={[styles.kpiCard, SHADOWS.card]}>
                 <View style={styles.kpiHeaderRow}>
-                  <Text style={styles.kpiLabel}>{tr('Revenue')}</Text>
-                  <Feather name="trending-up" size={15} color={COLORS.primary} />
+                  <Text style={styles.kpiLabel}>{t.reports.totalNetRevenue}</Text>
+                  <Feather name="trending-up" size={15} color="#16A34A" />
                 </View>
                 <Text style={styles.kpiVal}>₹{Math.round(metrics.revenue).toLocaleString()}</Text>
-                <Text style={styles.kpiSub}>{tr('Settled bills')}</Text>
               </View>
 
               <View style={[styles.kpiCard, SHADOWS.card]}>
                 <View style={styles.kpiHeaderRow}>
-                  <Text style={styles.kpiLabel}>{tr('Orders')}</Text>
-                  <Feather name="shopping-bag" size={15} color="#2563EB" />
+                  <Text style={styles.kpiLabel}>{t.reports.totalBillsCount}</Text>
+                  <Feather name="file-text" size={15} color={COLORS.primary} />
                 </View>
                 <Text style={styles.kpiVal}>{metrics.totalOrders}</Text>
-                <Text style={styles.kpiSub}>{tr('All')}</Text>
               </View>
 
               <View style={[styles.kpiCard, SHADOWS.card]}>
                 <View style={styles.kpiHeaderRow}>
-                  <Text style={styles.kpiLabel}>{tr('Avg. Bill')}</Text>
-                  <Feather name="target" size={15} color="#16A34A" />
+                  <Text style={styles.kpiLabel}>{t.reports.avgOrderValue}</Text>
+                  <Feather name="target" size={15} color="#D97706" />
                 </View>
                 <Text style={styles.kpiVal}>₹{metrics.aov}</Text>
-                <Text style={styles.kpiSub}>{tr('/ ticket')}</Text>
               </View>
 
               <View style={[styles.kpiCard, SHADOWS.card]}>
                 <View style={styles.kpiHeaderRow}>
-                  <Text style={styles.kpiLabel}>{tr('Tax')}</Text>
-                  <Feather name="shield" size={15} color="#D97706" />
+                  <Text style={styles.kpiLabel}>{t.reports.taxCollected}</Text>
+                  <Feather name="shield" size={15} color="#DC2626" />
                 </View>
                 <Text style={[styles.kpiVal, { color: COLORS.primary }]}>₹{Math.round(metrics.totalGst).toLocaleString()}</Text>
-                <Text style={styles.kpiSub}>5% GST</Text>
               </View>
             </View>
 
@@ -1959,7 +2065,6 @@ Good Food, Better Mood • Bistro POS Pro`;
                     <Text style={[styles.kpiVal, { color: '#DC2626' }]}>
                       ₹{Math.round(expenseMetrics.todayTotal).toLocaleString('en-IN')}
                     </Text>
-                    <Text style={styles.kpiSub}>{"Recorded for today"}</Text>
                   </View>
 
                   <View style={[styles.kpiCard, SHADOWS.card]}>
@@ -1970,7 +2075,6 @@ Good Food, Better Mood • Bistro POS Pro`;
                     <Text style={[styles.kpiVal, { color: '#D97706' }]}>
                       ₹{Math.round(expenseMetrics.monthlyTotal).toLocaleString('en-IN')}
                     </Text>
-                    <Text style={styles.kpiSub}>{"Current month total"}</Text>
                   </View>
                 </View>
 
@@ -2125,36 +2229,36 @@ Good Food, Better Mood • Bistro POS Pro`;
                         {/* Info Column */}
                         <View style={styles.menuPerfInfo}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                            <Text style={styles.menuPerfName} numberOfLines={1}>{item.name}</Text>
+                            <Text style={[styles.menuPerfName, { fontSize: FONT_SIZES.sm + 1.5 }]} numberOfLines={1}>{item.name}</Text>
                             <View style={styles.menuPerfTag}>
-                              <Text style={styles.menuPerfTagText}>{item.id}</Text>
+                              <Text style={[styles.menuPerfTagText, { fontSize: 10.5 }]}>{item.id}</Text>
                             </View>
                           </View>
 
                           <View style={styles.menuPerfMetaRow}>
-                            <View style={[styles.channelSharePill, { backgroundColor: `${getCategoryColor(item.category)}15`, paddingHorizontal: 6, paddingVertical: 1 }]}>
-                              <Text style={{ fontSize: 9.5, fontWeight: '700', color: getCategoryColor(item.category) }}>
+                            <View style={[styles.channelSharePill, { backgroundColor: `${getCategoryColor(item.category)}15`, paddingHorizontal: 7, paddingVertical: 2 }]}>
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: getCategoryColor(item.category) }}>
                                 {item.category}
                               </Text>
                             </View>
-                            <Text style={styles.itemRowSub}>•</Text>
-                            <Text style={styles.itemRowSub}>{item.date}</Text>
+                            <Text style={[styles.itemRowSub, { fontSize: 11.5 }]}>•</Text>
+                            <Text style={[styles.itemRowSub, { fontSize: 11.5 }]}>{item.date}</Text>
                             {item.paidTo ? (
                               <>
-                                <Text style={styles.itemRowSub}>•</Text>
-                                <Text style={styles.itemRowSub} numberOfLines={1}>{item.paidTo}</Text>
+                                <Text style={[styles.itemRowSub, { fontSize: 11.5 }]}>•</Text>
+                                <Text style={[styles.itemRowSub, { fontSize: 11.5 }]} numberOfLines={1}>{item.paidTo}</Text>
                               </>
                             ) : null}
-                            <Text style={styles.itemRowSub}>•</Text>
-                            <View style={[styles.channelSharePill, { backgroundColor: '#E0E7FF', paddingHorizontal: 6, paddingVertical: 1 }]}>
-                              <Text style={{ fontSize: 9.5, fontWeight: '700', color: '#4338CA' }}>{item.paymentMethod}</Text>
+                            <Text style={[styles.itemRowSub, { fontSize: 11.5 }]}>•</Text>
+                            <View style={[styles.channelSharePill, { backgroundColor: '#E0E7FF', paddingHorizontal: 7, paddingVertical: 2 }]}>
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: '#4338CA' }}>{item.paymentMethod}</Text>
                             </View>
                           </View>
                         </View>
 
                         {/* Revenue & Action Column */}
                         <View style={{ alignItems: 'flex-end', justifyContent: 'center' }}>
-                          <Text style={[styles.menuPerfRev, { color: COLORS.textPrimary }]}>
+                          <Text style={[styles.menuPerfRev, { fontSize: FONT_SIZES.base, color: COLORS.textPrimary }]}>
                             ₹{Number(item.amount).toLocaleString('en-IN')}
                           </Text>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 }}>
@@ -2226,18 +2330,11 @@ Good Food, Better Mood • Bistro POS Pro`;
                       ₹{Math.round(totalPeriodExpenses).toLocaleString()}
                     </Text>
                   </View>
-                  <View style={styles.reconRow}>
+                  <View style={[styles.reconRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
                     <Text style={styles.reconLabel}>{"Net Operating Balance (Revenue - Expenses):"}</Text>
                     <Text style={[styles.reconVal, { color: netOperatingSurplus >= 0 ? '#16A34A' : '#DC2626' }]}>
                       ₹{netOperatingSurplus.toLocaleString()}
                     </Text>
-                  </View>
-                  <View style={styles.reconRow}>
-                    <Text style={styles.reconLabel}>{"Status:"}</Text>
-                    <View style={styles.statusPillGreen}>
-                      <Feather name="check-circle" size={12} color="#16A34A" />
-                      <Text style={styles.statusPillText}>{"Recorded & Logged"}</Text>
-                    </View>
                   </View>
                 </View>
               </View>
@@ -2305,16 +2402,9 @@ Good Food, Better Mood • Bistro POS Pro`;
                 {/* Reconciliation Summary Card */}
                 <View style={[styles.sectionCard, SHADOWS.card]}>
                   <Text style={styles.sectionTitle}>{"Tender Reconciliation"}</Text>
-                  <View style={styles.reconRow}>
+                  <View style={[styles.reconRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
                     <Text style={styles.reconLabel}>{"Total Collections Recorded:"}</Text>
                     <Text style={styles.reconVal}>₹{Math.round(paymentBreakdown.totalCollected).toLocaleString()}</Text>
-                  </View>
-                  <View style={styles.reconRow}>
-                    <Text style={styles.reconLabel}>{"Status:"}</Text>
-                    <View style={styles.statusPillGreen}>
-                      <Feather name="check-circle" size={12} color="#16A34A" />
-                      <Text style={styles.statusPillText}>{"Settled & Verified"}</Text>
-                    </View>
                   </View>
                 </View>
               </View>
@@ -2323,50 +2413,17 @@ Good Food, Better Mood • Bistro POS Pro`;
             {/* TAB 4: MENU PERFORMANCE */}
             {activeTab === 'ITEMS' && (
               <View style={styles.tabContent}>
-                {/* Search & Category Filter */}
-                <View style={[styles.searchBarWrap, SHADOWS.card]}>
-                  <Feather name="search" size={17} color={COLORS.textPlaceholder} style={{ marginRight: 8 }} />
-                  <TextInput
-                    style={styles.searchInput}
-                    placeholder="Search dishes or categories..."
-                    placeholderTextColor={COLORS.textPlaceholder}
-                    value={itemSearchQuery}
-                    onChangeText={setItemSearchQuery}
-                  />
-                  {itemSearchQuery.length > 0 && (
-                    <TouchableOpacity onPress={() => setItemSearchQuery('')}>
-                      <Feather name="x" size={16} color={COLORS.textPlaceholder} />
-                    </TouchableOpacity>
-                  )}
-                </View>
-
-                {/* Categories Selector */}
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll}>
-                  {itemCategories.map((cat) => {
-                    const active = selectedCategory === cat;
-                    return (
-                      <TouchableOpacity
-                        key={cat}
-                        onPress={() => setSelectedCategory(cat)}
-                        style={[styles.catPill, active && styles.catPillActive]}
-                      >
-                        <Text style={[styles.catPillText, active && styles.catPillTextActive]}>{cat}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-
                 {/* Menu Performance Table */}
                 <View style={[styles.sectionCard, SHADOWS.card]}>
                   <View style={styles.cardTitleRow}>
                     <Text style={styles.sectionTitle}>{"Dishes Velocity & Revenue"}</Text>
-                    <Text style={styles.itemCountText}>{filteredItemRows.length} items</Text>
+                    <Text style={styles.itemCountText}>{itemsSoldSummary.length} items</Text>
                   </View>
 
-                  {filteredItemRows.length === 0 ? (
-                    <Text style={styles.emptyText}>{"No menu items found for this query."}</Text>
+                  {itemsSoldSummary.length === 0 ? (
+                    <Text style={styles.emptyText}>{"No items sold during this period."}</Text>
                   ) : (
-                    filteredItemRows.map((it, idx) => {
+                    itemsSoldSummary.map((it, idx) => {
                       const sharePct = metrics.revenue > 0 ? Math.round((it.revenue / metrics.revenue) * 100) : 0;
                       return (
                         <View key={idx} style={styles.menuPerfRow}>
@@ -2394,67 +2451,17 @@ Good Food, Better Mood • Bistro POS Pro`;
               </View>
             )}
 
-            {/* TAB 5: GST COMPLIANCE (GSTR-1 & 3B) */}
+            {/* TAB 5: GST COMPLIANCE REPORTS */}
             {activeTab === 'GST' && (
               <View style={styles.tabContent}>
-                {/* Restaurant GST Profile Header */}
-                <View style={[styles.gstProfileCard, SHADOWS.card]}>
-                  <View style={styles.gstProfileHeader}>
-                    <Feather name="file-text" size={20} color={COLORS.primary} />
-                    <View style={{ marginLeft: 8 }}>
-                      <Text style={styles.gstProfileName}>{settings?.restaurantName || 'Ajalkar Boutique Café'}</Text>
-                      <Text style={styles.gstProfileNumber}>GSTIN: {settings?.gstin || '27AADCB2230M1ZP'}</Text>
-                    </View>
-                  </View>
-                  <View style={styles.gstPeriodBadge}>
-                    <Text style={styles.gstPeriodText}>Filing Period: {dateFilter}</Text>
-                  </View>
-                </View>
-
-                {/* GSTR-1 Restaurant Sales (B2CS Table) */}
-                <View style={[styles.sectionCard, SHADOWS.card]}>
-                  <Text style={styles.sectionTitle}>{"GSTR-1 Tax Reconciliation (Table 7 B2CS)"}</Text>
-
-                  <View style={styles.gstGridTable}>
-                    <View style={styles.gstTableRow}>
-                      <Text style={styles.gstRowLabel}>{"Gross Sales Value:"}</Text>
-                      <Text style={styles.gstRowVal}>₹{Math.round(metrics.revenue).toLocaleString()}</Text>
-                    </View>
-                    <View style={styles.gstTableRow}>
-                      <Text style={styles.gstRowLabel}>{"Net Taxable Value:"}</Text>
-                      <Text style={styles.gstRowVal}>₹{Math.round(metrics.taxableSales).toLocaleString()}</Text>
-                    </View>
-                    <View style={styles.gstTableRow}>
-                      <Text style={styles.gstRowLabel}>Central GST (CGST @ 2.5%):</Text>
-                      <Text style={styles.gstRowVal}>₹{Math.round(metrics.cgst).toLocaleString()}</Text>
-                    </View>
-                    <View style={styles.gstTableRow}>
-                      <Text style={styles.gstRowLabel}>State GST (SGST @ 2.5%):</Text>
-                      <Text style={styles.gstRowVal}>₹{Math.round(metrics.sgst).toLocaleString()}</Text>
-                    </View>
-                    <View style={[styles.gstTableRow, styles.gstTotalRow]}>
-                      <Text style={styles.gstTotalLabel}>Total GST Payable (5%):</Text>
-                      <Text style={styles.gstTotalVal}>₹{Math.round(metrics.totalGst).toLocaleString()}</Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Table 12 HSN Summary */}
-                <View style={[styles.sectionCard, SHADOWS.card]}>
-                  <Text style={styles.sectionTitle}>{"Table 12: HSN-wise Summary"}</Text>
-                  <View style={styles.hsnBox}>
-                    <View style={styles.hsnLeft}>
-                      <View style={styles.hsnBadge}>
-                        <Text style={styles.hsnBadgeText}>{"HSN 996331"}</Text>
-                      </View>
-                      <Text style={styles.hsnQty}>{totalItemsSold} portions dispensed</Text>
-                    </View>
-                    <View style={styles.hsnRight}>
-                      <Text style={styles.hsnTaxable}>Taxable: ₹{Math.round(metrics.taxableSales).toLocaleString()}</Text>
-                      <Text style={styles.hsnTaxAmt}>Tax (5%): ₹{Math.round(metrics.totalGst).toLocaleString()}</Text>
-                    </View>
-                  </View>
-                </View>
+                <MobileGstReportsSection
+                  businessId={businessId || 1}
+                  dateFilter={dateFilter}
+                  periodLabel={filterRange.label}
+                  customStartDate={customStartDate}
+                  customEndDate={customEndDate}
+                  refreshSignal={gstRefreshSignal}
+                />
               </View>
             )}
           </ScrollView>
@@ -3133,21 +3140,6 @@ Good Food, Better Mood • Bistro POS Pro`;
                   />
                 </View>
               </View>
-
-              {/* Notes */}
-              <View style={styles.formFieldGroup}>
-                <Text style={styles.formLabel}>{"Notes (optional)"}</Text>
-                <View style={[styles.formInputBox, { height: 50, alignItems: 'flex-start', paddingTop: 6 }]}>
-                  <TextInput
-                    style={[styles.formTextInput, { height: 38, textAlignVertical: 'top' }]}
-                    placeholder="Internal remarks or receipt info..."
-                    placeholderTextColor={COLORS.textPlaceholder}
-                    value={formExpenseNotes}
-                    onChangeText={setFormExpenseNotes}
-                    multiline
-                  />
-                </View>
-              </View>
             </ScrollView>
 
             {/* Modal Actions */}
@@ -3231,16 +3223,10 @@ Good Food, Better Mood • Bistro POS Pro`;
                       <Text style={styles.viewExpenseVal}>{selectedExpense.paidTo}</Text>
                     </View>
                   ) : null}
-                  {selectedExpense.description ? (
+                  {(selectedExpense.description || selectedExpense.notes) ? (
                     <View style={[styles.viewExpenseRow, { flexDirection: 'column', alignItems: 'flex-start', gap: 2 }]}>
                       <Text style={styles.viewExpenseLabel}>{"Description:"}</Text>
-                      <Text style={styles.viewExpenseTextDesc}>{selectedExpense.description}</Text>
-                    </View>
-                  ) : null}
-                  {selectedExpense.notes ? (
-                    <View style={[styles.viewExpenseRow, { flexDirection: 'column', alignItems: 'flex-start', gap: 2 }]}>
-                      <Text style={styles.viewExpenseLabel}>{"Notes:"}</Text>
-                      <Text style={styles.viewExpenseTextDesc}>{selectedExpense.notes}</Text>
+                      <Text style={styles.viewExpenseTextDesc}>{selectedExpense.description || selectedExpense.notes}</Text>
                     </View>
                   ) : null}
                 </View>
@@ -3381,10 +3367,6 @@ Good Food, Better Mood • Bistro POS Pro`;
                     ? 'dollar-sign'
                     : pm === 'UPI'
                     ? 'smartphone'
-                    : pm === 'Card'
-                    ? 'credit-card'
-                    : pm === 'Bank Transfer'
-                    ? 'send'
                     : 'credit-card';
 
                 return (
@@ -3619,14 +3601,18 @@ const styles = StyleSheet.create({
   },
   kpiHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     marginBottom: 4,
+    gap: 6,
   },
   kpiLabel: {
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '600',
+    flex: 1,
+    fontSize: 10.5,
+    fontWeight: '700',
     color: COLORS.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
   },
   kpiVal: {
     fontSize: FONT_SIZES.lg,
@@ -3962,45 +3948,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#16A34A',
-  },
-  searchBarWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.md,
-    height: 44,
-    borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: FONT_SIZES.sm,
-    color: COLORS.textPrimary,
-  },
-  catScroll: {
-    marginVertical: SPACING.xs,
-  },
-  catPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    marginRight: 6,
-    borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
-  },
-  catPillActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  catPillText: {
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '700',
-    color: COLORS.textSecondary,
-  },
-  catPillTextActive: {
-    color: COLORS.textOnPrimary,
   },
   itemCountText: {
     fontSize: 11,
@@ -5120,7 +5067,7 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingVertical: 9,
     borderRadius: RADIUS.md,
-    backgroundColor: COLORS.info,
+    backgroundColor: COLORS.primary,
   },
   viewExpenseEditBtnText: {
     fontSize: 11.5,

@@ -13,6 +13,12 @@ import {
   DashboardOverview,
   ProfitAnalysisResponse,
   BranchSalesSummary,
+  SalesGstReport,
+  PurchaseGstReport,
+  HsnSummaryReport,
+  Gstr1PreparationReport,
+  Gstr2bReconciliationReport,
+  Gstr3bSummaryReport,
 } from '../types';
 
 export const authService = {
@@ -223,6 +229,31 @@ let _cachedMenuItems: Record<string, CafeMenuItem[]> = {};
 let _cachedOrders: Record<string, CafeOrder[]> = {};
 let _cachedBills: Record<string, CafeBill[]> = {};
 let _cachedKOTs: Record<string, CafeKOT[]> = {};
+let _cachedSettings: Record<number, CafeSettingsConfig> = {};
+let _lastOfflineWarnAt = 0;
+
+const logBackendFallback = (label: string, error: any) => {
+  const msg = String(error?.message || '');
+  const isNetworkOffline =
+    msg.includes('Network connection unavailable') ||
+    msg.includes('offline/cached mode') ||
+    msg === 'Network Error' ||
+    error?.code === 'ERR_NETWORK' ||
+    error?.code === 'ECONNABORTED';
+
+  if (isNetworkOffline) {
+    const now = Date.now();
+    if (now - _lastOfflineWarnAt >= 30000) {
+      _lastOfflineWarnAt = now;
+      console.warn(
+        '[Offline/Cached Mode] Backend API unreachable — using cached data. Connect phone & PC to same Wi-Fi (or check Server IP in Settings).'
+      );
+    }
+    return;
+  }
+
+  console.warn(`Backend ${label} failed, using cached data:`, error);
+};
 
 const getCacheKey = (prefix: string, businessId = 1, branchId?: number | null) => {
   return branchId ? `@cafe_${prefix}_${businessId}_br${branchId}` : `@cafe_${prefix}_${businessId}`;
@@ -291,6 +322,133 @@ export const clearCafeApiCache = (businessId?: number) => {
   }).catch(() => {});
 };
 
+<<<<<<< Updated upstream
+=======
+export interface CachedDashboardSnapshot {
+  tables: CafeTable[];
+  orders: CafeOrder[];
+  kots: CafeKOT[];
+  bills: CafeBill[];
+  menuItems: CafeMenuItem[];
+  settings: CafeSettingsConfig | null;
+  hasAnyCache: boolean;
+}
+
+export const preloadDashboardCache = async (
+  businessId = 1,
+  branchId?: number | null
+): Promise<CachedDashboardSnapshot> => {
+  const memKey = getMemKey(businessId, branchId);
+  const tablesKey = getCacheKey('tables', businessId, branchId);
+  const ordersKey = getCacheKey('orders', businessId, branchId);
+  const kotsKey = getCacheKey('kots', businessId, branchId);
+  const billsKey = getCacheKey('bills', businessId, branchId);
+  const menuKey = getCacheKey('menu_items', businessId, branchId);
+  const fullSettingsKey = `@cafe_full_settings_${businessId}`;
+
+  let tables = _cachedTables[memKey] || _cachedTables[`${businessId}`] || null;
+  let orders = _cachedOrders[memKey] || _cachedOrders[`${businessId}`] || null;
+  let kots = _cachedKOTs[memKey] || _cachedKOTs[`${businessId}`] || null;
+  let bills = _cachedBills[memKey] || _cachedBills[`${businessId}`] || null;
+  let menuItems = _cachedMenuItems[memKey] || _cachedMenuItems[`${businessId}`] || null;
+  let settings = _cachedSettings[businessId] || null;
+
+  let hasAnyCache = Boolean(
+    (tables && tables.length > 0) ||
+      (orders && orders.length > 0) ||
+      (kots && kots.length > 0) ||
+      (bills && bills.length > 0) ||
+      (menuItems && menuItems.length > 0) ||
+      settings
+  );
+
+  if (!tables || !orders || !kots || !bills || !menuItems || !settings) {
+    try {
+      const entries = await AsyncStorage.multiGet([
+        tablesKey,
+        ordersKey,
+        kotsKey,
+        billsKey,
+        menuKey,
+        fullSettingsKey,
+      ]);
+      const map: Record<string, string | null> = Object.fromEntries(entries);
+      const safeParse = <T,>(raw: string | null): T | null => {
+        if (!raw) return null;
+        try {
+          return JSON.parse(raw) as T;
+        } catch {
+          return null;
+        }
+      };
+
+      if (!tables) {
+        const parsed = safeParse<CafeTable[]>(map[tablesKey]);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          tables = parsed.map((t) =>
+            t.status === 'CLEANING'
+              ? { ...t, status: 'AVAILABLE' as const, currentOrderId: undefined, currentOrderNumber: undefined, note: undefined }
+              : t
+          );
+          _cachedTables[memKey] = tables;
+          hasAnyCache = true;
+        }
+      }
+      if (!orders) {
+        const parsed = safeParse<CafeOrder[]>(map[ordersKey]);
+        if (Array.isArray(parsed)) {
+          orders = parsed;
+          _cachedOrders[memKey] = parsed;
+          if (parsed.length > 0) hasAnyCache = true;
+        }
+      }
+      if (!kots) {
+        const parsed = safeParse<CafeKOT[]>(map[kotsKey]);
+        if (Array.isArray(parsed)) {
+          kots = parsed;
+          _cachedKOTs[memKey] = parsed;
+          if (parsed.length > 0) hasAnyCache = true;
+        }
+      }
+      if (!bills) {
+        const parsed = safeParse<CafeBill[]>(map[billsKey]);
+        if (Array.isArray(parsed)) {
+          bills = parsed;
+          _cachedBills[memKey] = parsed;
+          if (parsed.length > 0) hasAnyCache = true;
+        }
+      }
+      if (!menuItems) {
+        const parsed = safeParse<CafeMenuItem[]>(map[menuKey]);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          menuItems = parsed;
+          _cachedMenuItems[memKey] = parsed;
+          hasAnyCache = true;
+        }
+      }
+      if (!settings) {
+        const parsed = safeParse<CafeSettingsConfig>(map[fullSettingsKey]);
+        if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+          settings = parsed;
+          _cachedSettings[businessId] = parsed;
+          hasAnyCache = true;
+        }
+      }
+    } catch {}
+  }
+
+  return {
+    tables: tables || DEFAULT_CAFE_TABLES,
+    orders: orders || [],
+    kots: kots || [],
+    bills: bills || [],
+    menuItems: menuItems || DEFAULT_CAFE_MENU_ITEMS,
+    settings,
+    hasAnyCache,
+  };
+};
+
+>>>>>>> Stashed changes
 export const tableService = {
   getInstantTables: (businessId = 1, branchId?: number): CafeTable[] => {
     const memKey = getMemKey(businessId, branchId);
@@ -316,7 +474,11 @@ export const tableService = {
         return data;
       }
     } catch (e) {
+<<<<<<< Updated upstream
       console.warn('Backend getTables failed, using cached/seeded tables:', e);
+=======
+      logBackendFallback('getTables', e);
+>>>>>>> Stashed changes
     }
 
     if (!_cachedTables[memKey]) {
@@ -639,7 +801,7 @@ export const menuService = {
         return data;
       }
     } catch (e) {
-      console.warn('Backend getMenuItems failed, using cached/seeded menu:', e);
+      logBackendFallback('getMenuItems', e);
     }
 
     if (!_cachedMenuItems[memKey]) {
@@ -712,6 +874,7 @@ export const menuService = {
         });
       }
       return created;
+<<<<<<< Updated upstream
     } catch (e) {
       console.warn('Backend createMenuItem failed, saving locally to cache:', e);
       const bId = Number(data.businessId) || 1;
@@ -737,6 +900,11 @@ export const menuService = {
       _cachedMenuItems[memKey] = [localItem, ...currentList.filter((m) => m.id !== localId)];
       AsyncStorage.setItem(storeKey, JSON.stringify(_cachedMenuItems[memKey])).catch(() => {});
       return localItem;
+=======
+    } catch (e: any) {
+      console.warn('Backend createMenuItem failed:', e?.message || e);
+      throw e;
+>>>>>>> Stashed changes
     }
   },
 
@@ -753,6 +921,7 @@ export const menuService = {
         action: 'UPDATE',
         timestamp: Date.now(),
         payload: updated,
+<<<<<<< Updated upstream
       });
       return updated;
     } catch (e) {
@@ -763,8 +932,13 @@ export const menuService = {
             m.id === id ? ({ ...m, ...data } as CafeMenuItem) : m
           );
         }
+=======
+>>>>>>> Stashed changes
       });
-      return { id, ...data } as any;
+      return updated;
+    } catch (e: any) {
+      console.warn('Backend updateMenuItem failed:', e?.message || e);
+      throw e;
     }
   },
 
@@ -809,7 +983,11 @@ export const orderService = {
         return data;
       }
     } catch (e) {
+<<<<<<< Updated upstream
       console.warn('Backend getOrders failed, using cached orders:', e);
+=======
+      logBackendFallback('getOrders', e);
+>>>>>>> Stashed changes
     }
 
     if (!_cachedOrders[memKey] || _cachedOrders[memKey].length === 0) {
@@ -1120,7 +1298,7 @@ export const kotService = {
         return data;
       }
     } catch (e) {
-      console.warn('Backend getKOTs failed, using cached KOTs:', e);
+      logBackendFallback('getKOTs', e);
     }
 
     if (!_cachedKOTs[memKey]) {
@@ -1137,6 +1315,24 @@ export const kotService = {
     if (station && station !== 'ALL') {
       fallback = fallback.filter((k) => (k as any).kitchenStation === station);
     }
+<<<<<<< Updated upstream
+
+    if (!_cachedKOTs[memKey]) {
+      try {
+        const stored = await AsyncStorage.getItem(storeKey);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) _cachedKOTs[memKey] = parsed;
+        }
+      } catch {}
+    }
+
+    let fallback = _cachedKOTs[memKey] || [];
+    if (station && station !== 'ALL') {
+      fallback = fallback.filter((k) => (k as any).kitchenStation === station);
+    }
+=======
+>>>>>>> Stashed changes
     if (status && status !== 'ALL') {
       return fallback.filter((k) => k.status === status);
     }
@@ -1191,7 +1387,11 @@ export const billService = {
         return data;
       }
     } catch (e) {
+<<<<<<< Updated upstream
       console.warn('Backend getBills failed, using cached bills:', e);
+=======
+      logBackendFallback('getBills', e);
+>>>>>>> Stashed changes
     }
 
     if (!_cachedBills[memKey] || _cachedBills[memKey].length === 0) {
@@ -1496,7 +1696,6 @@ export const paymentService = {
 };
 
 const _settingsListeners = new Set<(s: CafeSettingsConfig) => void>();
-let _cachedSettings: Record<number, CafeSettingsConfig> = {};
 
 export const addSettingsChangeListener = (listener: (s: CafeSettingsConfig) => void) => {
   _settingsListeners.add(listener);
@@ -1535,7 +1734,11 @@ export const settingsService = {
         loadedFromBackend = true;
       }
     } catch (e) {
+<<<<<<< Updated upstream
       console.warn('Backend getSettings failed, using cached settings:', e);
+=======
+      logBackendFallback('getSettings', e);
+>>>>>>> Stashed changes
     }
 
     // 2. Always check stored paymentMethodItems (preserves disabled & custom methods across refreshes)
@@ -1882,25 +2085,75 @@ export const reportsService = {
     const res = await apiClient.get('/cafe/reports/z-report', { params: { businessId, date } });
     return res.data;
   },
-  getSalesGstReport: async (businessId = 1, dateFilter = 'Today', startDate?: string, endDate?: string) => {
-    const res = await apiClient.get('/cafe/reports/gst/sales', { params: { businessId, dateFilter, startDate, endDate } });
-    return res.data;
+  getSalesGstReport: async (
+    businessId = 1,
+    dateFilter = 'Today',
+    startDate?: string,
+    endDate?: string
+  ): Promise<SalesGstReport> => {
+    const res = await apiClient.get('/cafe/reports/gst/sales', {
+      params: { businessId, dateFilter, startDate, endDate },
+    });
+    return (res.data?.data ?? res.data) as SalesGstReport;
   },
-  getPurchaseGstReport: async (businessId = 1, dateFilter = 'Today', startDate?: string, endDate?: string) => {
-    const res = await apiClient.get('/cafe/reports/gst/purchases', { params: { businessId, dateFilter, startDate, endDate } });
-    return res.data;
+  getPurchaseGstReport: async (
+    businessId = 1,
+    dateFilter = 'Today',
+    startDate?: string,
+    endDate?: string
+  ): Promise<PurchaseGstReport> => {
+    const res = await apiClient.get('/cafe/reports/gst/purchases', {
+      params: { businessId, dateFilter, startDate, endDate },
+    });
+    return (res.data?.data ?? res.data) as PurchaseGstReport;
   },
-  getHsnSummary: async (businessId = 1, dateFilter = 'Today', startDate?: string, endDate?: string) => {
-    const res = await apiClient.get('/cafe/reports/gst/hsn-summary', { params: { businessId, dateFilter, startDate, endDate } });
-    return res.data;
+  getHsnSummary: async (
+    businessId = 1,
+    dateFilter = 'Today',
+    startDate?: string,
+    endDate?: string
+  ): Promise<HsnSummaryReport> => {
+    const res = await apiClient.get('/cafe/reports/gst/hsn-summary', {
+      params: { businessId, dateFilter, startDate, endDate },
+    });
+    return (res.data?.data ?? res.data) as HsnSummaryReport;
   },
-  getGstr1: async (businessId = 1, dateFilter = 'Today', startDate?: string, endDate?: string) => {
-    const res = await apiClient.get('/cafe/reports/gst/gstr1', { params: { businessId, dateFilter, startDate, endDate } });
-    return res.data;
+  getGstr1: async (
+    businessId = 1,
+    dateFilter = 'Today',
+    startDate?: string,
+    endDate?: string
+  ): Promise<Gstr1PreparationReport> => {
+    const res = await apiClient.get('/cafe/reports/gst/gstr1', {
+      params: { businessId, dateFilter, startDate, endDate },
+    });
+    return (res.data?.data ?? res.data) as Gstr1PreparationReport;
   },
-  getGstr3b: async (businessId = 1, dateFilter = 'Today', startDate?: string, endDate?: string) => {
-    const res = await apiClient.get('/cafe/reports/gst/gstr3b', { params: { businessId, dateFilter, startDate, endDate } });
-    return res.data;
+  getGstr2bReconciliation: async (
+    businessId = 1,
+    dateFilter = 'Today',
+    startDate?: string,
+    endDate?: string
+  ): Promise<Gstr2bReconciliationReport> => {
+    const res = await apiClient.get('/cafe/reports/gst/gstr2b-reconciliation', {
+      params: { businessId, dateFilter, startDate, endDate },
+    });
+    return (res.data?.data ?? res.data) as Gstr2bReconciliationReport;
+  },
+  getGstr3b: async (
+    businessId = 1,
+    dateFilter = 'Today',
+    startDate?: string,
+    endDate?: string
+  ): Promise<Gstr3bSummaryReport> => {
+    const res = await apiClient.get('/cafe/reports/gst/gstr3b', {
+      params: { businessId, dateFilter, startDate, endDate },
+    });
+    return (res.data?.data ?? res.data) as Gstr3bSummaryReport;
+  },
+  triggerDailyBackupEmail: async (): Promise<{ successfulEmails?: number; [key: string]: any }> => {
+    const res = await apiClient.post('/cafe/reports/daily-backup/trigger');
+    return res.data?.data ?? res.data ?? {};
   },
 };
 

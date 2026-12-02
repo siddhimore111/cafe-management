@@ -9,4 +9,5 @@ export * from './CafeAlertBanner';
 export * from './CafeEmptyState';
 export * from './CafeCard';
 export * from './CafeLanguageSelector';
+export * from './CafeMenuItemThumb';
 export { useToast, useCafeToast } from '../../context/ToastContext';

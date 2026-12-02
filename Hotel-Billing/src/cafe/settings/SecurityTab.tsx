@@ -53,9 +53,6 @@ export const SecurityTab: React.FC<SecurityTabProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
       <div>
         <h3 className="settings-panel-title">{t.tabAccount || 'Security & Data Management'}</h3>
-        <p className="settings-panel-subtitle">
-          {t.securitySubtitle || 'Terminal authorization passwords, data export backups, and factory reset utilities.'}
-        </p>
       </div>
 
       {/* Terminal Password */}

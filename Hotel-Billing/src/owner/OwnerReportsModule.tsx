@@ -24,7 +24,6 @@ import {
   Coffee,
   Check,
   RefreshCw,
-  ChevronDown,
   Eye,
 } from 'lucide-react';
 import { useCafeLanguage } from '../cafe/useCafeLanguage';
@@ -525,10 +524,10 @@ export const OwnerReportsModule: React.FC = () => {
         periodLabel: getPeriodLabel(),
         reportData,
         branchName: 'All_Branches',
+        branchExpenseBreakdown,
       });
       setIsExportingAll(false);
       setExportAllSuccess(true);
-      showToast('success', `📥 Consolidated Multi-Branch Report CSV downloaded successfully! (${filename})`);
       setTimeout(() => setExportAllSuccess(false), 2500);
       showToast('success', `📥 Consolidated Multi-Branch Report PDF downloaded successfully! (${filename})`);
     } catch (err: any) {
@@ -650,20 +649,25 @@ export const OwnerReportsModule: React.FC = () => {
       const branchExpenses = reportData.expensesList.filter((e: any) =>
         e.branchId ? String(e.branchId) === String(targetBranchId) : (e.branch || '').toLowerCase() === branchObj.branchName.toLowerCase()
       );
+      const branchTotalExpenses = branchExpenses.reduce((sum: number, e: any) => sum + (e.amt || 0), 0);
+      const branchNetSurplus = Math.max(0, reportData.totalGrossSales - branchTotalExpenses);
 
       const filename = exportOwnerReportPdf({
         scopeLabel: `${branchObj.branchName} (${branchObj.branchCode || 'BR-01'})`,
         periodLabel: getPeriodLabel(),
         reportData: {
           ...reportData,
+          totalOperatingExpenses: branchTotalExpenses,
+          netOperatingSurplus: branchNetSurplus,
           expensesList: branchExpenses,
         },
         branchName: branchObj.branchName,
+        branchInfo: branchObj,
+        branchExpenseBreakdown: branchExpenseBreakdown.filter((b) => String(b.branchId) === String(branchObj.id)),
       });
 
       setIsExportingBranch(false);
       setExportBranchSuccess(true);
-      showToast('success', `📥 Branch Report CSV downloaded successfully! (${filename})`);
       setTimeout(() => setExportBranchSuccess(false), 2500);
       showToast('success', `📥 Branch Report PDF downloaded successfully! (${filename})`);
     } catch (err: any) {
@@ -681,11 +685,12 @@ export const OwnerReportsModule: React.FC = () => {
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          flexWrap: 'nowrap',
-          gap: '16px',
+          flexWrap: 'wrap',
+          rowGap: '12px',
+          columnGap: '16px',
         }}
       >
-        <div className="owner-title-group" style={{ flex: '1 1 auto', minWidth: 0 }}>
+        <div className="owner-title-group" style={{ flex: '1 1 300px', minWidth: 0 }}>
           <div
             className="owner-icon-badge"
             style={{
@@ -697,11 +702,10 @@ export const OwnerReportsModule: React.FC = () => {
           >
             <BarChart3 size={22} />
           </div>
-          <div style={{ minWidth: 0 }}>
-            <h1 style={{ fontSize: '1.45rem', whiteSpace: 'nowrap' }}>{tr('Multi-Branch Reports & Analytics')}</h1>
-            <p style={{ fontSize: '0.82rem', color: '#64748B', margin: '3px 0 0', lineHeight: 1.35 }}>
-              {tr('Unified financial velocity, payment reconciliation, and comparative sales across your cafe chain')}
-            </p>
+          <div style={{ minWidth: 0, overflow: 'hidden' }}>
+            <h1 style={{ fontSize: '1.45rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {tr('Multi-Branch Reports & Analytics')}
+            </h1>
           </div>
         </div>
 
@@ -711,19 +715,20 @@ export const OwnerReportsModule: React.FC = () => {
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '10px',
-            flexShrink: 0,
-            flexWrap: 'nowrap',
+            gap: '8px',
+            flexWrap: 'wrap',
+            maxWidth: '100%',
+            justifyContent: 'flex-end',
           }}
         >
           {/* Branch Filter Dropdown */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Building2 size={16} style={{ color: accentColor }} />
+            <Building2 size={16} style={{ color: accentColor, flexShrink: 0 }} />
             <select
               value={selectedBranch}
               onChange={(e) => setSelectedBranch(e.target.value)}
               className="owner-filter-select"
-              style={{ minWidth: '160px', padding: '6px 10px', fontSize: '0.82rem' }}
+              style={{ minWidth: '145px', padding: '6px 10px', fontSize: '0.82rem' }}
             >
               <option value="ALL">{tr('All Branches (Consolidated View)')}</option>
               {branches.map((b) => (
@@ -735,13 +740,13 @@ export const OwnerReportsModule: React.FC = () => {
           </div>
 
           {/* Time Period Filter Dropdown */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Calendar size={16} style={{ color: accentColor }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <Calendar size={16} style={{ color: accentColor, flexShrink: 0 }} />
             <select
               value={timeframe}
               onChange={(e) => setTimeframe(e.target.value as TimeframeType)}
               className="owner-filter-select"
-              style={{ minWidth: '115px', padding: '6px 10px', fontSize: '0.82rem' }}
+              style={{ minWidth: '110px', padding: '6px 10px', fontSize: '0.82rem' }}
             >
               <option value="today">{tr('Today')}</option>
               <option value="yesterday">{tr('Yesterday')}</option>
@@ -814,36 +819,30 @@ export const OwnerReportsModule: React.FC = () => {
             <RefreshCw size={16} className={isLoadingApi ? 'animate-spin' : ''} />
           </button>
 
-          {/* Single Top Download Button with Dropdown (PDF and Excel) */}
+          {/* Single Top Download Icon Button with Dropdown (PDF and Excel) */}
           <div style={{ position: 'relative' }} ref={downloadMenuRef}>
             <button
               type="button"
               onClick={() => setShowDownloadMenu((prev) => !prev)}
+              title={selectedBranch === 'ALL' ? 'Download Report' : `Download ${currentBranchName}`}
+              aria-label={selectedBranch === 'ALL' ? 'Download Report' : `Download ${currentBranchName}`}
               className="btn-download-action btn-excel"
               style={{
-                padding: '9px 16px',
-                fontSize: '0.84rem',
-                fontWeight: 700,
-                gap: '8px',
-                borderRadius: '8px',
+                width: '38px',
+                height: '38px',
+                padding: 0,
+                borderRadius: '9px',
                 background: accentColor,
                 color: '#FFFFFF',
                 border: 'none',
                 cursor: 'pointer',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
               }}
             >
-              <Download size={15} />
-              <span>{selectedBranch === 'ALL' ? 'Download Report' : `Download ${currentBranchName}`}</span>
-              <ChevronDown
-                size={14}
-                style={{
-                  transform: showDownloadMenu ? 'rotate(180deg)' : 'none',
-                  transition: 'transform 0.15s ease',
-                }}
-              />
+              <Download size={16} />
             </button>
 
             {showDownloadMenu && (
@@ -1048,7 +1047,6 @@ export const OwnerReportsModule: React.FC = () => {
                     <span style={{ backgroundColor: '#ECFDF5', color: '#059669', padding: '2px 8px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 800 }}>↗</span>
                   </div>
                   <div style={{ fontSize: '1.55rem', fontWeight: 850, color: '#0F172A', letterSpacing: '-0.5px' }}>{formatINR(reportData.totalGrossSales)}</div>
-                  <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '4px' }}>From completed bills &amp; orders</div>
                 </div>
 
                 {/* Card 2: Total Orders / Bills */}
@@ -1060,7 +1058,6 @@ export const OwnerReportsModule: React.FC = () => {
                     </div>
                   </div>
                   <div style={{ fontSize: '1.55rem', fontWeight: 850, color: '#0F172A', letterSpacing: '-0.5px' }}>{reportData.totalOrders.toLocaleString('en-IN')}</div>
-                  <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '4px' }}>Settled across all channels</div>
                 </div>
 
                 {/* Card 3: Average Order Value */}
@@ -1072,22 +1069,9 @@ export const OwnerReportsModule: React.FC = () => {
                     </div>
                   </div>
                   <div style={{ fontSize: '1.55rem', fontWeight: 850, color: '#0F172A', letterSpacing: '-0.5px' }}>{formatINR(reportData.avgOrderValue)}</div>
-                  <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '4px' }}>Revenue per completed order</div>
                 </div>
 
-                {/* Card 4: Total Items Dispensed */}
-                <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '18px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '0.80rem', fontWeight: 800, color: '#475569', letterSpacing: '0.4px', textTransform: 'uppercase' }}>{tr('Total Items Dispensed')}</span>
-                    <div style={{ width: '28px', height: '28px', borderRadius: '6px', backgroundColor: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Coffee size={15} color="#92400E" />
-                    </div>
-                  </div>
-                  <div style={{ fontSize: '1.55rem', fontWeight: 850, color: '#0F172A', letterSpacing: '-0.5px' }}>{(reportData.totalItemsDispensed || reportData.totalOrders).toLocaleString('en-IN')}</div>
-                  <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '4px' }}>Portions dispensed from kitchen</div>
-                </div>
-
-                {/* Card 5: GST / Tax Collected */}
+                {/* Card 4: GST / Tax Collected */}
                 <div style={{ backgroundColor: '#FFFFFF', borderRadius: '12px', padding: '18px', border: '1px solid #E2E8F0', boxShadow: '0 2px 6px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                     <span style={{ fontSize: '0.80rem', fontWeight: 800, color: '#475569', letterSpacing: '0.4px', textTransform: 'uppercase' }}>{tr('GST / Tax Collected')}</span>
@@ -1096,7 +1080,6 @@ export const OwnerReportsModule: React.FC = () => {
                     </div>
                   </div>
                   <div style={{ fontSize: '1.55rem', fontWeight: 850, color: '#0F172A', letterSpacing: '-0.5px' }}>{formatINR(reportData.totalTax)}</div>
-                  <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '4px' }}>From completed paid orders</div>
                 </div>
               </div>
 
@@ -1107,9 +1090,6 @@ export const OwnerReportsModule: React.FC = () => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
                     <div>
                       <h3 style={{ fontSize: '1rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>Sales Velocity &amp; Rush Distribution</h3>
-                      <p style={{ fontSize: '0.76rem', color: '#64748B', margin: '3px 0 0 0' }}>
-                        Distributed hourly order turnover across {branches.length} branches
-                      </p>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '0.74rem', color: '#4B5563', flexWrap: 'wrap' }}>
                       {reportData.channels.map((ch, idx) => (
@@ -1166,7 +1146,6 @@ export const OwnerReportsModule: React.FC = () => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px' }}>
                     <div>
                       <h3 style={{ fontSize: '1rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>Payment Reconciliation</h3>
-                      <p style={{ fontSize: '0.76rem', color: '#64748B', margin: '3px 0 0 0' }}>Actual collected tenders across outlets</p>
                     </div>
                     <span style={{ backgroundColor: '#ECFDF5', color: '#059669', padding: '3px 9px', borderRadius: '12px', fontSize: '0.74rem', fontWeight: 700 }}>
                       {reportData.totalOrders} {reportData.totalOrders === 1 ? 'Payment' : 'Payments'}
@@ -1235,7 +1214,6 @@ export const OwnerReportsModule: React.FC = () => {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                   <div>
                     <h3 style={{ fontSize: '1rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>Multi-Branch Performance Ranking</h3>
-                    <p style={{ fontSize: '0.76rem', color: '#64748B', margin: '2px 0 0 0' }}>Real-time turnover contribution across all {branches.length} outlets</p>
                   </div>
                   <button
                     onClick={() => setActiveTab('branches')}
@@ -1351,7 +1329,6 @@ export const OwnerReportsModule: React.FC = () => {
                   <div>
                     <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#DC2626', textTransform: 'uppercase' }}>Period Operating Expenses</span>
                     <div style={{ fontSize: '1.40rem', fontWeight: 800, color: '#DC2626', marginTop: '4px' }}>{formatINR(reportData.totalOperatingExpenses)}</div>
-                    <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '3px' }}>Rent, salaries &amp; utilities</div>
                   </div>
                   <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: '#FEF2F2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Receipt size={20} color="#DC2626" />
@@ -1362,7 +1339,6 @@ export const OwnerReportsModule: React.FC = () => {
                   <div>
                     <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#059669', textTransform: 'uppercase' }}>Net Operating Surplus</span>
                     <div style={{ fontSize: '1.40rem', fontWeight: 800, color: '#059669', marginTop: '4px' }}>{formatINR(reportData.netOperatingSurplus)}</div>
-                    <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '3px' }}>Gross Revenue - Total Expenses</div>
                   </div>
                   <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: '#ECFDF5', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <TrendingUp size={20} color="#059669" />
@@ -1375,7 +1351,6 @@ export const OwnerReportsModule: React.FC = () => {
                     <div style={{ fontSize: '1.40rem', fontWeight: 800, color: '#0F172A', marginTop: '4px' }}>
                       {Math.round((reportData.totalOperatingExpenses / (reportData.totalGrossSales || 1)) * 100)}%
                     </div>
-                    <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '3px' }}>of gross turnover</div>
                   </div>
                   <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <BarChart3 size={20} color="#475569" />
@@ -1388,14 +1363,9 @@ export const OwnerReportsModule: React.FC = () => {
                 <div>
                   <h3 className="owner-panel-title">
                     {selectedBranch === 'ALL'
-                      ? 'Consolidated Multi-Branch Operating Expenses'
+                      ? 'Operating Expenses'
                       : `${currentBranchName} Operating Expenses`}
                   </h3>
-                  <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '2px 0 0 0' }}>
-                    {selectedBranch === 'ALL'
-                      ? `Consolidated utilities, salaries, supplies & maintenance across all ${branches.length} branches`
-                      : `Operational expenses logged for ${currentBranchName}`}
-                  </p>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <span style={{ fontSize: '0.80rem', color: '#64748B' }}>Total Expenses:</span>
@@ -1424,36 +1394,50 @@ export const OwnerReportsModule: React.FC = () => {
                   backgroundColor: '#F8FAFC',
                   border: '1px solid #E2E8F0',
                   borderRadius: '10px',
-                  padding: '16px 20px',
-                  margin: '16px 20px',
+                  padding: '12px 16px',
+                  margin: '12px 20px',
                 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                    <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
                       Branch-wise Operating Expense Breakdown ({branches.length} Outlets)
                     </span>
-                    <span style={{ fontSize: '0.84rem', color: '#64748B' }}>
-                      Chain Total: <strong style={{ color: '#DC2626', fontSize: '0.96rem' }}>{formatINR(reportData.totalOperatingExpenses)}</strong>
+                    <span style={{ fontSize: '0.80rem', color: '#64748B' }}>
+                      Chain Total: <strong style={{ color: '#DC2626', fontSize: '0.90rem' }}>{formatINR(reportData.totalOperatingExpenses)}</strong>
                     </span>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: `repeat(${Math.max(1, branchExpenseBreakdown.length)}, minmax(145px, 1fr))`,
+                      gap: '8px',
+                      overflowX: 'auto',
+                    }}
+                  >
                     {branchExpenseBreakdown.map((b) => (
                       <div
                         key={b.branchId}
+                        title={b.branchName}
                         style={{
                           backgroundColor: '#FFFFFF',
                           border: '1px solid #E2E8F0',
-                          borderRadius: '8px',
-                          padding: '12px 16px',
+                          borderRadius: '7px',
+                          padding: '8px 11px',
                           display: 'flex',
                           justifyContent: 'space-between',
-                          alignItems: 'center'
+                          alignItems: 'center',
+                          gap: '8px',
+                          minWidth: 0,
                         }}
                       >
-                        <div>
-                          <div style={{ fontSize: '0.94rem', fontWeight: 750, color: '#0F172A' }}>{b.branchName}</div>
-                          <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '2px' }}>{b.city} &bull; {b.count} voucher{b.count === 1 ? '' : 's'}</div>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {b.branchName}
+                          </div>
+                          <div style={{ fontSize: '0.70rem', color: '#64748B', marginTop: '1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {b.city} &bull; {b.count} voucher{b.count === 1 ? '' : 's'}
+                          </div>
                         </div>
-                        <div style={{ fontSize: '1.05rem', fontWeight: 800, color: b.total > 0 ? '#DC2626' : '#64748B' }}>
+                        <div style={{ fontSize: '0.90rem', fontWeight: 800, flexShrink: 0, whiteSpace: 'nowrap', color: b.total > 0 ? '#DC2626' : '#64748B' }}>
                           {formatINR(b.total)}
                         </div>
                       </div>

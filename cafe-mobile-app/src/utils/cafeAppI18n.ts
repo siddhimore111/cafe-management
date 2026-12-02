@@ -506,7 +506,7 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       refreshing: 'Refreshing...',
     },
     reports: {
-      title: 'Cafe Reports & Business Intelligence',
+      title: 'Cafe Reports & Analytics',
       subtitle: 'Detailed revenue analytics, order volume, tender split and tax audits',
       filterToday: 'Today',
       filterYesterday: 'Yesterday',
@@ -517,7 +517,7 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       totalNetRevenue: 'Total Net Revenue',
       totalBillsCount: 'Total Orders / Bills',
       avgOrderValue: 'Average Order Value (AOV)',
-      taxCollected: 'Total GST Collected',
+      taxCollected: 'GST / Tax Collected',
       itemsSold: 'Total Items Sold',
       exportPdfBtn: 'Export PDF Report',
       exportCsvBtn: 'Download CSV',

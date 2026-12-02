@@ -7,8 +7,6 @@ import {
   Printer,
   Grid,
   Globe,
-  Shield,
-  Sparkles,
 } from 'lucide-react';
 
 export type SettingsTab =
@@ -18,9 +16,13 @@ export type SettingsTab =
   | 'receipt'
   | 'printer'
   | 'tables'
+<<<<<<< Updated upstream
   | 'language'
   | 'account'
   | 'plans';
+=======
+  | 'language';
+>>>>>>> Stashed changes
 
 export interface IndianState {
   name: string;
@@ -80,7 +82,6 @@ export const getCategorizedTabItems = (t: any, tr?: (text: string) => string): S
     groupName: tr ? tr('Store Profile & Identity') : 'Store Profile & Identity',
     items: [
       { id: 'business', label: t.tabBusiness || 'Business Profile', icon: React.createElement(Building2, { size: 15 }) },
-      { id: 'plans', label: t.tabPlans || (tr ? tr('Upgrade Plan & Subscription') : 'Upgrade Plan & Subscription'), icon: React.createElement(Sparkles, { size: 15 }), badge: 'PRO' },
       { id: 'language', label: t.tabLanguage || 'Language & Regional', icon: React.createElement(Globe, { size: 15 }) },
     ],
   },
@@ -89,7 +90,7 @@ export const getCategorizedTabItems = (t: any, tr?: (text: string) => string): S
     items: [
       { id: 'tax', label: t.tabTax || 'Tax & GST Schemes', icon: React.createElement(Percent, { size: 15 }) },
       { id: 'payments', label: t.tabPayments || 'Payment Gateways & Modes', icon: React.createElement(CreditCard, { size: 15 }) },
-      { id: 'receipt', label: t.tabReceipt || 'Receipt & Bill Design', icon: React.createElement(ReceiptIndianRupee, { size: 15 }), badge: 'Live' },
+      { id: 'receipt', label: t.tabReceipt || 'Receipt & Bill Design', icon: React.createElement(ReceiptIndianRupee, { size: 15 }) },
     ],
   },
   {
@@ -97,7 +98,10 @@ export const getCategorizedTabItems = (t: any, tr?: (text: string) => string): S
     items: [
       { id: 'printer', label: t.tabPrinter || 'Hardware & Thermal Printer', icon: React.createElement(Printer, { size: 15 }) },
       { id: 'tables', label: t.tabTables || 'Tables & Floor Layout', icon: React.createElement(Grid, { size: 15 }) },
+<<<<<<< Updated upstream
       { id: 'account', label: t.tabAccount || 'Security & Data Reset', icon: React.createElement(Shield, { size: 15 }) },
+=======
+>>>>>>> Stashed changes
     ],
   },
 ];

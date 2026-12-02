@@ -682,22 +682,22 @@ button {
   overflow: hidden;
 }
 
-.table-wrapper {
+.expense-page .table-wrapper {
   width: 100%;
   overflow-x: auto;
 }
 
-table {
+.expense-page table {
   width: 100%;
   border-collapse: collapse;
   min-width: 900px;
 }
 
-thead {
+.expense-page thead {
   background: #fffdfb;
 }
 
-th {
+.expense-page th {
   text-align: left;
   padding: 10px 11px;
   border-top: 1px solid #f0ebe7;
@@ -708,7 +708,7 @@ th {
   white-space: nowrap;
 }
 
-td {
+.expense-page td {
   padding: 11px;
   border-bottom: 1px solid #f1ece8;
   color: #615a55;

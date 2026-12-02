@@ -402,7 +402,6 @@ export const TableLayout: React.FC = () => {
       {/* 1. Page Header Box */}
       <CafePageHeader
         title={dict.tables?.title || 'Table Floor & Seating Layout'}
-        subtitle={`${tables.length} Tables • ${counts.occupied} Occupied • ${counts.available} Available`}
         actions={
           <>
             <button

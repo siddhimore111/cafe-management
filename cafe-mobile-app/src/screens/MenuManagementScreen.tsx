@@ -15,6 +15,7 @@ import {
   ScrollView,
   Image,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../context/AuthContext';
 import { menuService, clearCafeApiCache } from '../services/cafeApi';
 import { useRealTimeSync } from '../services/realTimeSyncService';
@@ -22,7 +23,7 @@ import { CafeMenuItem } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { CafeRefreshButton } from '../components/CafeRefreshButton';
 import { toast } from '../services/cafeToastService';
-import { getMenuItemImage } from '../utils/menuImageHelper';
+import { CafeMenuItemImage } from '../components/CafeMenuLogo';
 import {
   isNonEmpty,
   isPositiveNumber,
@@ -82,6 +83,8 @@ export const MenuManagementScreen: React.FC = () => {
   // Form Fields
   const [formName, setFormName] = useState('');
   const [formCategory, setFormCategory] = useState('Coffee');
+  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const [isCustomCategory, setIsCustomCategory] = useState(false);
   const [formPrice, setFormPrice] = useState('');
   const [formVeg, setFormVeg] = useState(true);
   const [formHsn, setFormHsn] = useState('996331');
@@ -181,6 +184,8 @@ export const MenuManagementScreen: React.FC = () => {
     setNewGroupName('');
     setNewGroupType('single');
     setNewOptionInputs({});
+    setShowCategoryDropdown(false);
+    setIsCustomCategory(false);
     setModalVisible(true);
   };
 
@@ -213,13 +218,66 @@ export const MenuManagementScreen: React.FC = () => {
     setNewGroupName('');
     setNewGroupType('single');
     setNewOptionInputs({});
+    setShowCategoryDropdown(false);
+    setIsCustomCategory(false);
     setModalVisible(true);
   };
 
+  const availableCategories = useMemo(() => {
+    const base = STANDARD_CATEGORIES.filter((c) => c !== 'ALL');
+    const fromItems = Array.from(
+      new Set(items.map((it) => (it.categoryName || '').trim()).filter(Boolean))
+    );
+    return Array.from(new Set([...base, ...fromItems]));
+  }, [items]);
+
+  const filterCategories = useMemo(() => ['ALL', ...availableCategories], [availableCategories]);
+
   const handleCategorySelect = (cat: string) => {
     setFormCategory(cat);
+    setIsCustomCategory(false);
+    setShowCategoryDropdown(false);
     if (formHasCustomizations && customizationGroups.length === 0) {
       setCustomizationGroups(getDefaultPresetsForCategory(cat));
+    }
+  };
+
+  const handleSelectCustomCategory = () => {
+    setIsCustomCategory(true);
+    setShowCategoryDropdown(false);
+    if (availableCategories.includes(formCategory)) {
+      setFormCategory('');
+    }
+  };
+
+  const handlePickImageFromGallery = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Permission Needed',
+          'Please allow Photo Library / Gallery permission to pick a menu item photo.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.65,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets?.[0]) {
+        const asset = result.assets[0];
+        const mime = asset.mimeType || 'image/jpeg';
+        const dataUri = asset.base64 ? `data:${mime};base64,${asset.base64}` : asset.uri;
+        setFormImage(dataUri);
+        toast.saved('Gallery photo selected');
+      }
+    } catch (e: any) {
+      toast.error(e?.message || 'Could not pick image from gallery');
     }
   };
 
@@ -354,6 +412,10 @@ export const MenuManagementScreen: React.FC = () => {
       toast.warning('Item name must be at least 2 characters.');
       return;
     }
+    if (!isNonEmpty(formCategory, 2)) {
+      toast.warning('Please select or enter a category name (min 2 characters).');
+      return;
+    }
     if (!isPositiveNumber(formPrice)) {
       toast.warning('Please enter a valid price greater than 0.');
       return;
@@ -373,6 +435,19 @@ export const MenuManagementScreen: React.FC = () => {
       return;
     }
 
+    const trimmedImg = formImage.trim();
+    if (
+      trimmedImg.length > 0 &&
+      !/^https?:\/\/.+/i.test(trimmedImg) &&
+      !trimmedImg.startsWith('data:image/') &&
+      !trimmedImg.startsWith('file://') &&
+      !trimmedImg.startsWith('content://') &&
+      !trimmedImg.startsWith('/')
+    ) {
+      toast.warning('Enter a valid image URL (http:// or https://) or upload from gallery.');
+      return;
+    }
+
     setSaving(true);
     try {
       const serializedCustomizations = formHasCustomizations ? JSON.stringify(customizationGroups) : '[]';
@@ -381,14 +456,14 @@ export const MenuManagementScreen: React.FC = () => {
         businessId,
         branchId: effectiveBranchId || 1,
         itemName: formName.trim(),
-        categoryName: formCategory,
+        categoryName: formCategory.trim(),
         price: priceNum,
         vegetarian: formVeg,
         hsnCode: formHsn,
         taxRate: parseFloat(formTaxRate) || 5,
         preparationTimeMins: parseInt(formPrepTime) || 5,
         description: formDesc.trim(),
-        image: formImage.trim() || null,
+        image: trimmedImg.length > 0 ? trimmedImg : null,
         available: editingItem ? editingItem.available : true,
         customizations: serializedCustomizations,
       };
@@ -482,7 +557,7 @@ export const MenuManagementScreen: React.FC = () => {
           style={styles.categoryScroll}
           contentContainerStyle={{ alignItems: 'center' }}
         >
-          {STANDARD_CATEGORIES.map((cat) => (
+          {filterCategories.map((cat) => (
             <TouchableOpacity
               key={cat}
               style={[
@@ -536,12 +611,11 @@ export const MenuManagementScreen: React.FC = () => {
             return (
               <GsapAnimatedItem index={index} style={{ flex: 1 }}>
                 <View style={[styles.menuCard, SHADOWS.card, !item.available && styles.cardUnavailable]}>
-                  {/* Food / Beverage Image Banner (Exact Live POS 135px Height) */}
+                  {/* Food / Beverage Image Banner or Cafe Logo Placeholder */}
                   <View style={styles.cardImageContainer}>
-                    <Image
-                      source={{ uri: getMenuItemImage(item) }}
+                    <CafeMenuItemImage
+                      item={item}
                       style={[styles.cardImage, !item.available && { opacity: 0.65 }]}
-                      resizeMode="cover"
                     />
                     <View style={styles.cardImageOverlayTop}>
                       <View style={styles.vegIndicatorFloating}>
@@ -669,35 +743,108 @@ export const MenuManagementScreen: React.FC = () => {
                 leftIcon="coffee"
               />
 
-              <Text style={styles.fieldLabel}>Category</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
-                {STANDARD_CATEGORIES.filter((c) => c !== 'ALL').map((cat) => (
+              <Text style={styles.fieldLabel}>Category *</Text>
+              <TouchableOpacity
+                style={[
+                  styles.catDropdownTrigger,
+                  showCategoryDropdown && styles.catDropdownTriggerOpen,
+                ]}
+                onPress={() => setShowCategoryDropdown((prev) => !prev)}
+                activeOpacity={0.75}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                  <Feather name="tag" size={15} color={COLORS.textSecondary} />
+                  <Text style={styles.catDropdownTriggerText} numberOfLines={1}>
+                    {isCustomCategory
+                      ? formCategory.trim()
+                        ? `Custom: ${formCategory}`
+                        : 'Custom Category'
+                      : formCategory || 'Select Category'}
+                  </Text>
+                </View>
+                <Feather
+                  name={showCategoryDropdown ? 'chevron-up' : 'chevron-down'}
+                  size={16}
+                  color={COLORS.textSecondary}
+                />
+              </TouchableOpacity>
+
+              {showCategoryDropdown && (
+                <View style={styles.catDropdownMenu}>
+                  {availableCategories.map((cat) => {
+                    const isActive = !isCustomCategory && formCategory === cat;
+                    return (
+                      <TouchableOpacity
+                        key={cat}
+                        style={[
+                          styles.catDropdownOption,
+                          isActive && styles.catDropdownOptionActive,
+                        ]}
+                        onPress={() => handleCategorySelect(cat)}
+                      >
+                        <Text
+                          style={[
+                            styles.catDropdownOptionText,
+                            isActive && styles.catDropdownOptionTextActive,
+                          ]}
+                        >
+                          {cat}
+                        </Text>
+                        {isActive && <Feather name="check" size={14} color={COLORS.primary} />}
+                      </TouchableOpacity>
+                    );
+                  })}
+                  <View style={styles.catDropdownDivider} />
                   <TouchableOpacity
-                    key={cat}
-                    style={[
-                      styles.catSelectPill,
-                      formCategory === cat && styles.catSelectPillActive,
-                    ]}
-                    onPress={() => handleCategorySelect(cat)}
+                    style={styles.catDropdownCustomBtn}
+                    onPress={handleSelectCustomCategory}
                   >
-                    <Text
-                      style={[
-                        styles.catSelectText,
-                        formCategory === cat && styles.catSelectTextActive,
-                      ]}
-                    >
-                      {cat === 'ALL' ? 'All' : cat}
-                    </Text>
+                    <Feather name="plus-circle" size={14} color={COLORS.primary} />
+                    <Text style={styles.catDropdownCustomText}>+ Custom Category...</Text>
                   </TouchableOpacity>
-                ))}
-              </ScrollView>
+                </View>
+              )}
+
+              {isCustomCategory && (
+                <ThemedValidatedInput
+                  label="Custom Category *"
+                  placeholder="e.g. Mocktails, Smoothies, Combos"
+                  value={formCategory}
+                  onChangeText={setFormCategory}
+                  error={!formCategory.trim() ? 'Custom category name is required' : null}
+                  isValid={Boolean(formCategory.trim().length >= 2)}
+                  required
+                  leftIcon="plus-circle"
+                />
+              )}
+
+              <Text style={styles.fieldLabel}>Item Photo (Optional)</Text>
+              <View style={styles.imagePickerRow}>
+                <TouchableOpacity
+                  style={styles.galleryPickerBtn}
+                  onPress={handlePickImageFromGallery}
+                  activeOpacity={0.8}
+                >
+                  <Feather name="image" size={15} color={COLORS.primary} />
+                  <Text style={styles.galleryPickerBtnText}>Upload from Gallery</Text>
+                </TouchableOpacity>
+                {formImage.trim().length > 0 && (
+                  <TouchableOpacity
+                    style={styles.clearImageActionBtn}
+                    onPress={() => setFormImage('')}
+                  >
+                    <Feather name="trash-2" size={14} color={COLORS.error} />
+                    <Text style={styles.clearImageActionText}>Remove</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
 
               <ThemedValidatedInput
-                label="Image URL (Optional)"
-                placeholder="https://example.com/dish.jpg or Unsplash link"
-                value={formImage}
+                label="Or Paste Online Image URL (Optional)"
+                placeholder="https://example.com/dish.jpg"
+                value={formImage.startsWith('data:image/') ? '' : formImage}
                 onChangeText={setFormImage}
-                leftIcon="image"
+                leftIcon="link"
                 autoCapitalize="none"
                 autoCorrect={false}
               />
@@ -711,7 +858,11 @@ export const MenuManagementScreen: React.FC = () => {
                   <View style={{ flex: 1, marginLeft: 10 }}>
                     <Text style={styles.imagePreviewLabel}>Photo Preview</Text>
                     <Text style={styles.imagePreviewHint} numberOfLines={1}>
-                      {formImage.trim()}
+                      {formImage.startsWith('data:image/') ||
+                      formImage.startsWith('file://') ||
+                      formImage.startsWith('content://')
+                        ? 'Gallery photo selected'
+                        : formImage.trim()}
                     </Text>
                   </View>
                   <TouchableOpacity
@@ -1696,23 +1847,113 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.canvas,
     marginBottom: 10,
   },
-  catSelectPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.pill,
+  catDropdownTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.canvas,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 11,
+    marginBottom: 10,
+  },
+  catDropdownTriggerOpen: {
+    borderColor: COLORS.primary,
+  },
+  catDropdownTriggerText: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+    flex: 1,
+  },
+  catDropdownMenu: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: 6,
+    marginBottom: 12,
+    ...SHADOWS.card,
+  },
+  catDropdownOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 9,
+    borderRadius: RADIUS.sm,
+  },
+  catDropdownOptionActive: {
     backgroundColor: COLORS.subtle,
-    marginRight: 6,
   },
-  catSelectPillActive: {
-    backgroundColor: COLORS.primary,
+  catDropdownOptionText: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: '500',
+    color: COLORS.textPrimary,
   },
-  catSelectText: {
-    fontSize: 11,
+  catDropdownOptionTextActive: {
     fontWeight: '700',
-    color: COLORS.textSecondary,
+    color: COLORS.primary,
   },
-  catSelectTextActive: {
-    color: COLORS.textOnPrimary,
+  catDropdownDivider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginVertical: 4,
+  },
+  catDropdownCustomBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 10,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.canvas,
+  },
+  catDropdownCustomText: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  imagePickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  galleryPickerBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.subtle,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    borderStyle: 'dashed',
+    borderRadius: RADIUS.md,
+    paddingVertical: 11,
+    paddingHorizontal: SPACING.md,
+  },
+  galleryPickerBtnText: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  clearImageActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 11,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.errorBg,
+  },
+  clearImageActionText: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: '700',
+    color: COLORS.error,
   },
   vegToggleRow: {
     flexDirection: 'row',

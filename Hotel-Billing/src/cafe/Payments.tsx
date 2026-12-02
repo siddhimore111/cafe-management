@@ -36,9 +36,20 @@ import {
   Share2,
   UtensilsCrossed,
   Maximize2,
+<<<<<<< Updated upstream
+=======
+  Copy,
+  MessageCircle,
+  Phone,
+>>>>>>> Stashed changes
 } from 'lucide-react';
 import { translateDbText } from './dbTranslate';
-import { shareBillReceiptPdf } from './sharePdf';
+import {
+  buildReceiptShareMessage,
+  downloadBillReceiptPdf,
+  shareBillReceiptPdf,
+  shareBillReceiptWhatsApp,
+} from './sharePdf';
 import { exportPaymentsReportPdf } from '../utils/exportDownloadService';
 import { useCafeLanguage } from './useCafeLanguage';
 import { printBillHardware } from '../services/hardwarePrintService';
@@ -120,6 +131,11 @@ export const Payments: React.FC = () => {
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [activeReceiptBill, setActiveReceiptBill] = useState<CafeBill | null>(null);
   const [activeReceiptPayment, setActiveReceiptPayment] = useState<CafePayment | null>(null);
+
+  // Share Invoice Modal
+  const [shareModalTarget, setShareModalTarget] = useState<{ bill: CafeBill; payment?: CafePayment | null } | null>(null);
+  const [sharePhoneInput, setSharePhoneInput] = useState('');
+  const [isSharingPdf, setIsSharingPdf] = useState(false);
 
   // Discount States for Settlement
   const [discountType, setDiscountType] = useState<'PERCENT' | 'FLAT'>('PERCENT');
@@ -474,10 +490,51 @@ export const Payments: React.FC = () => {
       // 3. Invalidate in-flight dedupe cache so fresh data is fetched
       cafeService.clearCache();
 
+<<<<<<< Updated upstream
       // Do NOT open receipt preview modal or trigger auto-print/PDF after settlement
       setActiveReceiptBill(res.bill);
       setActiveReceiptPayment(res.payment);
       setIsReceiptModalOpen(false);
+=======
+      // Do NOT open receipt preview modal after settlement
+      setActiveReceiptBill(res.bill);
+      setActiveReceiptPayment(res.payment);
+      setIsReceiptModalOpen(false);
+
+      // Directly auto-print bill to connected printer (Bluetooth or hardware thermal printer)
+      const triggerAutoDirectPrint = async (bill: CafeBill, payment: any) => {
+        if (!bill?.id) return;
+        // 1. Try Bluetooth Thermal Printer if connected
+        if (bluetoothPrinterService.isSupported() && bluetoothPrinterService.isConnected()) {
+          try {
+            const btPrinter = await printBillViaBluetooth(bill, payment, settings);
+            showToast('success', `Bill #${bill.billNumber} printed via Bluetooth (${btPrinter})!`);
+            return;
+          } catch (btErr) {
+            console.warn('Bluetooth auto-print failed:', btErr);
+          }
+        }
+        // 2. Hardware thermal printer spooler via backend
+        try {
+          const paperWidth = (settings?.paperWidth as any) || (settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm');
+          const copies = settings?.receiptCopies ? parseInt(settings.receiptCopies.replace(/\D/g, '')) || 1 : 1;
+          const printRes = await printBillHardware(bill.id, {
+            printerName: settings?.receiptPrinter,
+            paperWidth,
+            copies,
+            cutPaper: settings?.cutPaper ?? true,
+            openCashDrawer: selectedMethod === 'CASH' && (settings?.openCashDrawer ?? false),
+          });
+          if (printRes?.success) {
+            showToast('success', `Bill #${bill.billNumber} sent to printer (${printRes.printerUsed || 'thermal printer'})!`);
+          }
+        } catch (hwErr) {
+          console.warn('Payments auto-print error:', hwErr);
+        }
+      };
+
+      triggerAutoDirectPrint(res.bill, res.payment);
+>>>>>>> Stashed changes
 
       // Dispatch global event so LivePOS and Kitchen KOT immediately clear this settled order
       window.dispatchEvent(new Event('cafe_data_updated'));
@@ -577,22 +634,77 @@ export const Payments: React.FC = () => {
     }
   };
 
-  const handleShareReceiptPdf = async () => {
-    if (!activeReceiptBill) return;
+  const openShareInvoiceModal = (bill: CafeBill, payment?: CafePayment | null) => {
+    setSharePhoneInput(bill.customerPhone || '');
+    setShareModalTarget({ bill, payment });
+  };
+
+  const handleNativeShareInvoice = async () => {
+    if (!shareModalTarget || isSharingPdf) return;
+    setIsSharingPdf(true);
     try {
-      showToast('info', 'Generating Tax Invoice & Receipt PDF...');
-      const res = await shareBillReceiptPdf(activeReceiptBill, activeReceiptPayment, settings);
-      if (res.success) {
-        if (res.method === 'web-share') {
-          showToast('success', 'Receipt PDF shared successfully!');
-        } else if (res.method === 'download-and-whatsapp') {
-          showToast('success', 'Receipt PDF downloaded & WhatsApp opened!');
-        } else {
-          showToast('success', 'Receipt PDF downloaded!');
-        }
+      const billWithPhone: CafeBill = {
+        ...shareModalTarget.bill,
+        customerPhone: sharePhoneInput.trim() || shareModalTarget.bill.customerPhone,
+      };
+      const res = await shareBillReceiptPdf(billWithPhone, shareModalTarget.payment, settings, {
+        forceNativeShare: true,
+        noAutoDownload: true,
+        phone: sharePhoneInput.trim(),
+      });
+      if (res.success && res.method === 'web-share') {
+        showToast('success', 'Invoice shared successfully!');
+        setShareModalTarget(null);
+      } else if (res.method === 'unavailable') {
+        showToast('info', 'Browser share menu is unavailable here — use WhatsApp or Copy below.');
       }
     } catch (err: any) {
-      showToast('error', `Failed to share receipt: ${err?.message || 'Error'}`);
+      showToast('error', `Failed to share invoice: ${err?.message || 'Error'}`);
+    } finally {
+      setIsSharingPdf(false);
+    }
+  };
+
+  const handleShareWhatsAppInvoice = () => {
+    if (!shareModalTarget) return;
+    const ok = shareBillReceiptWhatsApp(
+      shareModalTarget.bill,
+      shareModalTarget.payment,
+      settings,
+      sharePhoneInput.trim()
+    );
+    if (ok) {
+      showToast('success', 'WhatsApp share opened with invoice details!');
+      setShareModalTarget(null);
+    }
+  };
+
+  const handleCopyInvoiceSummary = async () => {
+    if (!shareModalTarget) return;
+    const text = buildReceiptShareMessage(shareModalTarget.bill, shareModalTarget.payment, settings);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        showToast('success', 'Invoice details copied to clipboard!');
+      } else {
+        showToast('error', 'Clipboard copy is not available in this browser');
+      }
+    } catch {
+      showToast('error', 'Could not copy invoice text');
+    }
+  };
+
+  const handleDownloadInvoicePdf = () => {
+    if (!shareModalTarget) return;
+    try {
+      const filename = downloadBillReceiptPdf(
+        shareModalTarget.bill,
+        shareModalTarget.payment,
+        settings
+      );
+      showToast('success', `Invoice PDF downloaded (${filename})`);
+    } catch (err: any) {
+      showToast('error', `Failed to generate PDF: ${err?.message || 'Error'}`);
     }
   };
 
@@ -1005,7 +1117,6 @@ export const Payments: React.FC = () => {
       {/* 1. Executive Header */}
       <CafePageHeader
         title={dict.payments.title}
-        subtitle={dict.payments.subtitle}
         actions={
           <>
 
@@ -1175,14 +1286,6 @@ export const Payments: React.FC = () => {
           value={`₹${animatedTotalCollected.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           variant="green"
           icon={<TrendingUp size={16} />}
-          subtext={
-            <>
-              <CheckCircle size={13} color="#218653" />
-              <span style={{ color: '#218653', fontWeight: 600 }}>
-                {todaySuccessfulPayments.length} {dict.dashboard.settledTxns}
-              </span>
-            </>
-          }
         />
 
         <CafeStatCard
@@ -1195,11 +1298,6 @@ export const Payments: React.FC = () => {
           value={`₹${animatedPendingAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           variant="amber"
           icon={<Clock size={16} />}
-          subtext={
-            <span style={{ color: '#9B620C', fontWeight: 600 }}>
-              {pendingBills.length} unpaid bills awaiting settlement
-            </span>
-          }
         />
 
         <CafeStatCard
@@ -1207,9 +1305,6 @@ export const Payments: React.FC = () => {
           value={`${availablePaymentMethods.length} Methods`}
           variant="blue"
           icon={<CreditCard size={16} />}
-          subtext={
-            <span>{availablePaymentMethods.map((m) => m.label).join(' · ')}</span>
-          }
         />
       </CafeStatGrid>
 
@@ -1319,16 +1414,6 @@ export const Payments: React.FC = () => {
                       title="Preview Invoice"
                     >
                       <FileText size={14} />
-                    </button>
-                    <button
-                      onClick={async () => {
-                        showToast('info', `Generating PDF for ${b.billNumber}...`);
-                        await shareBillReceiptPdf(b, null, settings);
-                      }}
-                      className="cafe-btn cafe-btn--outline cafe-btn--sm"
-                      title="Share Invoice (PDF)"
-                    >
-                      <Share2 size={14} />
                     </button>
                   </div>
                 </div>
@@ -1509,7 +1594,7 @@ export const Payments: React.FC = () => {
         {/* Payments Table */}
         <CafeTable<CafePayment>
           data={filteredPayments}
-          minWidth="980px"
+          minWidth="1120px"
           emptyState={{
             icon: <ReceiptIndianRupee size={24} />,
             title: 'No payments recorded yet',
@@ -1526,13 +1611,13 @@ export const Payments: React.FC = () => {
             {
               id: 'receiptNo',
               header: dict.payments.receiptNo,
-              width: '150px',
+              width: '190px',
               sortable: true,
               sortKey: 'paymentId',
               render: (p) => (
                 <div>
                   <span className="cafe-table-ref-code">{p.paymentId}</span>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary)', fontWeight: 500, marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary)', fontWeight: 500, marginTop: '4px', whiteSpace: 'nowrap' }}>
                     {new Date(p.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </div>
                 </div>
@@ -1541,13 +1626,13 @@ export const Payments: React.FC = () => {
             {
               id: 'orderRef',
               header: dict.payments.orderRef,
-              width: '140px',
+              width: '185px',
               sortable: true,
               sortKey: 'billNumber',
               render: (p) => (
                 <div>
-                  <div style={{ fontWeight: 700, color: 'var(--apple-text-primary)', fontSize: '0.90rem' }}>{p.billNumber}</div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary)', fontWeight: 500 }}>
+                  <div style={{ fontWeight: 700, color: 'var(--apple-text-primary)', fontSize: '0.90rem', whiteSpace: 'nowrap' }}>{p.billNumber}</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary)', fontWeight: 500, whiteSpace: 'nowrap' }}>
                     Order #{p.orderNumber}
                   </div>
                 </div>
@@ -1556,7 +1641,7 @@ export const Payments: React.FC = () => {
             {
               id: 'customerTable',
               header: dict.payments.customerTable,
-              width: '180px',
+              width: '155px',
               render: (p) => (
                 <div>
                   <span style={{ fontWeight: 700, color: 'var(--apple-text-primary)', fontSize: '0.90rem' }}>
@@ -1616,7 +1701,7 @@ export const Payments: React.FC = () => {
             {
               id: 'actions',
               header: dict.common.actions,
-              width: '135px',
+              width: '90px',
               align: 'right',
               render: (p) => (
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -1628,23 +1713,6 @@ export const Payments: React.FC = () => {
                     aria-label="View Receipt"
                   >
                     <Printer size={14} />
-                  </button>
-                  <button
-                    onClick={async () => {
-                      const linkedBill = bills.find((b) => b.id === p.billId || b.billNumber === p.billNumber);
-                      if (linkedBill) {
-                        showToast('info', `Generating PDF for ${linkedBill.billNumber}...`);
-                        await shareBillReceiptPdf(linkedBill, p, settings);
-                      } else {
-                        viewReceiptForPayment(p);
-                      }
-                    }}
-                    className="cafe-btn cafe-btn--outline cafe-btn--sm"
-                    style={{ width: '32px', height: '32px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                    title="Share Receipt (PDF)"
-                    aria-label="Share Receipt"
-                  >
-                    <Share2 size={14} />
                   </button>
                 </div>
               ),
@@ -2780,13 +2848,13 @@ export const Payments: React.FC = () => {
             <div className="modal-footer" style={{ position: 'sticky', bottom: '-20px', margin: '16px -20px -20px -20px', padding: '14px 20px', backgroundColor: 'var(--apple-surface-secondary)', borderTop: '1px solid var(--apple-border)', zIndex: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
               <button
                 type="button"
-                onClick={handleShareReceiptPdf}
+                onClick={() => activeReceiptBill && openShareInvoiceModal(activeReceiptBill, activeReceiptPayment)}
                 className="cafe-btn cafe-btn--outline"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                title="Share Receipt as PDF via WhatsApp / System Share"
+                title="Share Invoice Options"
               >
                 <Share2 size={15} />
-                <span>Share Receipt (PDF)</span>
+                <span>Share Invoice</span>
               </button>
               <button
                 type="button"
@@ -2826,6 +2894,192 @@ export const Payments: React.FC = () => {
                   <span>
                     {isPrintingDirect ? 'Printing...' : `Direct Thermal Print ${settings?.receiptCopies === '2' ? '(2 Copies)' : ''}`}
                   </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* SHARE INVOICE MODAL */}
+      <Modal
+        isOpen={Boolean(shareModalTarget)}
+        onClose={() => setShareModalTarget(null)}
+        title={`Share Invoice ${shareModalTarget?.bill?.billNumber ? `· ${shareModalTarget.bill.billNumber}` : ''}`}
+        maxWidth="440px"
+      >
+        {shareModalTarget && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '4px 0' }}>
+            {/* Invoice Summary Card */}
+            <div
+              style={{
+                background: '#FAF0E4',
+                border: '1px solid #EEDFCF',
+                borderRadius: '12px',
+                padding: '12px 14px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '12px',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '0.78rem', color: '#7B6252', fontWeight: 700 }}>
+                  {shareModalTarget.bill.customerName || 'Walk-in Guest'}
+                </div>
+                <div style={{ fontSize: '0.96rem', fontWeight: 800, color: '#332218', marginTop: '2px' }}>
+                  {shareModalTarget.bill.billNumber}
+                </div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: '0.74rem', color: '#7B6252', fontWeight: 600 }}>Total Amount</div>
+                <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#C18553' }}>
+                  ₹{Number(shareModalTarget.bill.grandTotal || 0).toFixed(2)}
+                </div>
+              </div>
+            </div>
+
+            {/* Optional Customer Mobile / WhatsApp Input */}
+            <div>
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  color: '#332218',
+                  marginBottom: '6px',
+                }}
+              >
+                <Phone size={13} color="#C18553" />
+                <span>Customer WhatsApp Number (optional)</span>
+              </label>
+              <input
+                type="tel"
+                value={sharePhoneInput}
+                onChange={(e) => setSharePhoneInput(e.target.value)}
+                placeholder="Enter 10-digit number or leave blank"
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  border: '1.5px solid #EEDFCF',
+                  background: '#FFFFFF',
+                  color: '#332218',
+                  fontSize: '0.9rem',
+                  outline: 'none',
+                }}
+              />
+            </div>
+
+            {/* Share Options List */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={handleNativeShareInvoice}
+                disabled={isSharingPdf}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  width: '100%',
+                  padding: '12px 14px',
+                  borderRadius: '10px',
+                  border: '1.5px solid #C18553',
+                  background: '#FAF0E4',
+                  color: '#332218',
+                  cursor: isSharingPdf ? 'not-allowed' : 'pointer',
+                  textAlign: 'left',
+                  fontWeight: 700,
+                  fontSize: '0.9rem',
+                }}
+              >
+                <div
+                  style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '50%',
+                    background: '#C18553',
+                    color: '#FFFFFF',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Share2 size={16} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div>{isSharingPdf ? 'Opening Share Sheet...' : 'Share Invoice'}</div>
+                  <div style={{ fontSize: '0.75rem', color: '#7B6252', fontWeight: 500 }}>
+                    Share PDF or receipt via system apps
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleShareWhatsAppInvoice}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  width: '100%',
+                  padding: '12px 14px',
+                  borderRadius: '10px',
+                  border: '1.5px solid #CCE6D1',
+                  background: '#EDF5EE',
+                  color: '#218653',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  fontWeight: 700,
+                  fontSize: '0.9rem',
+                }}
+              >
+                <div
+                  style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '50%',
+                    background: '#218653',
+                    color: '#FFFFFF',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <MessageCircle size={16} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div>Share on WhatsApp</div>
+                  <div style={{ fontSize: '0.75rem', color: '#2A6836', fontWeight: 500 }}>
+                    {sharePhoneInput.trim() ? `Send bill to ${sharePhoneInput.trim()}` : 'Open WhatsApp & select contact'}
+                  </div>
+                </div>
+              </button>
+
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={handleCopyInvoiceSummary}
+                  className="cafe-btn cafe-btn--outline"
+                  style={{ flex: 1, justifyContent: 'center', gap: '6px' }}
+                >
+                  <Copy size={15} />
+                  <span>Copy Bill Text</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadInvoicePdf}
+                  className="cafe-btn cafe-btn--outline"
+                  style={{ flex: 1, justifyContent: 'center', gap: '6px' }}
+                >
+                  <Download size={15} />
+                  <span>Download PDF</span>
                 </button>
               </div>
             </div>

@@ -47,7 +47,7 @@ public class CafeMenuItem {
     @Builder.Default
     private Boolean available = true;
 
-    @Column(length = 1000)
+    @Column(columnDefinition = "NVARCHAR(MAX)")
     private String image;
 
     @Column(length = 20)

@@ -49,7 +49,6 @@ export const ProfitAnalysisModule: React.FC = () => {
           </div>
           <div>
             <h1>{tr('Profit & Loss Analysis')}</h1>
-            <p>{tr('Defensible gross profit estimation comparing billed revenues against recorded material purchases')}</p>
           </div>
         </div>
       </div>

@@ -67,9 +67,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     role = "ROLE_" + role;
                 }
 
+<<<<<<< Updated upstream
                 // If user is tied to a specific branch and not super admin/owner/platform, check if branch is still ACTIVE
                 if (branchId != null
                         && !"PLATFORM".equalsIgnoreCase(userScope)
+=======
+                // If user is tied to a specific branch and not super admin/owner, check if branch is still ACTIVE
+                if (branchId != null
+>>>>>>> Stashed changes
                         && !"ROLE_ADMIN".equalsIgnoreCase(role)
                         && !"ROLE_OWNER".equalsIgnoreCase(role)
                         && !"ROLE_ADMIN_OWNER".equalsIgnoreCase(role)

@@ -48,7 +48,6 @@ export const BillingPerformanceModule: React.FC = () => {
           </div>
           <div>
             <h1>{tr('Billing & Operational Performance')}</h1>
-            <p>{tr('Read-only consolidated analytics tracking table turnarounds, ticket sizes, and fulfillment rates')}</p>
           </div>
         </div>
       </div>

@@ -7,7 +7,10 @@ import { useCafeLanguage, setStoredCafeLanguage } from './useCafeLanguage';
 import { useToast } from '../context/ToastContext';
 import { useTenant } from '../hooks/useTenant';
 import { useAuth } from '../context/AuthContext';
+<<<<<<< Updated upstream
 import { isOwnerUser, isSingleUserUser, isBranchUser } from '../routes/OwnerGuard';
+=======
+>>>>>>> Stashed changes
 import './CafeSettings.css';
 
 // Modular Settings Subcomponents
@@ -19,24 +22,24 @@ import { ReceiptTab } from './settings/ReceiptTab';
 import { PrinterTab } from './settings/PrinterTab';
 import { TablesTab } from './settings/TablesTab';
 import { LanguageTab } from './settings/LanguageTab';
-import { SecurityTab } from './settings/SecurityTab';
 import { PasswordModal } from './settings/PasswordModal';
-import { ResetModal } from './settings/ResetModal';
 import { PrinterTestModal } from './settings/PrinterTestModal';
-import { PricingPlansModule } from '../plans/PricingPlansModule';
 
-import { Save, RotateCcw, RefreshCw, Check, AlertCircle, ChevronDown, Menu, Sparkles } from 'lucide-react';
+import { Save, RotateCcw, RefreshCw, AlertCircle } from 'lucide-react';
 
 export const CafeSettings: React.FC = () => {
   const businessId = useTenant();
   const { user, selectedBranchId } = useAuth();
   const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : (user?.branchId != null ? Number(user.branchId) : 1);
+<<<<<<< Updated upstream
   const isOwner = isOwnerUser(user);
   const isSingle = isSingleUserUser(user);
   const isBranch = isBranchUser(user);
   // Single users and Central Admin / Owner can upgrade plans and manage bank details.
   // Branch accounts and outlet staff are strictly forbidden.
   const canAccessPlansAndBank = !isBranch;
+=======
+>>>>>>> Stashed changes
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('business');
@@ -46,19 +49,22 @@ export const CafeSettings: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+<<<<<<< Updated upstream
   const [showNavDropdown, setShowNavDropdown] = useState<boolean>(false);
   const navDropdownRef = useRef<HTMLDivElement>(null);
+=======
+>>>>>>> Stashed changes
   const lastLocalSaveAtRef = useRef<number>(0);
 
   // Modals
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
-  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isPrinterTestModalOpen, setIsPrinterTestModalOpen] = useState(false);
 
   // Active Language State (English, Hindi, Marathi) synced with central bus
   const { language: currentLang, changeLanguage, tr } = useCafeLanguage();
 
   const t = cafeSettingsI18n[currentLang] || cafeSettingsI18n.English;
+<<<<<<< Updated upstream
   const categorizedTabs = useMemo(() => {
     const all = getCategorizedTabItems(t, tr);
     if (canAccessPlansAndBank) return all;
@@ -67,25 +73,14 @@ export const CafeSettings: React.FC = () => {
       items: group.items.filter((item) => item.id !== 'plans'),
     }));
   }, [t, tr, canAccessPlansAndBank]);
+=======
+  const categorizedTabs = useMemo(() => getCategorizedTabItems(t, tr), [t, tr]);
+>>>>>>> Stashed changes
 
-  // Click outside to close nav popup menu
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (navDropdownRef.current && !navDropdownRef.current.contains(event.target as Node)) {
-        setShowNavDropdown(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const activeTabMeta = useMemo(() => {
-    for (const group of categorizedTabs) {
-      const found = group.items.find((item) => item.id === activeTab);
-      if (found) return { ...found, groupName: group.groupName };
-    }
-    return { id: activeTab, label: 'Settings', icon: null, groupName: '' };
-  }, [categorizedTabs, activeTab]);
+  const settingsTabs = useMemo(
+    () => categorizedTabs.flatMap((group) => group.items),
+    [categorizedTabs]
+  );
 
   // Load Initial Settings & Tables
   const loadData = useCallback(async (silent = false) => {
@@ -363,17 +358,6 @@ export const CafeSettings: React.FC = () => {
     }
   };
 
-  // Factory Reset Handler
-  const handleResetData = async () => {
-    try {
-      await cafeService.resetAllData();
-      showToast('success', 'Cafe system reset to factory defaults.');
-      await loadData();
-    } catch (err: any) {
-      showToast('error', err?.message || 'Failed to reset system data');
-    }
-  };
-
   if (loading) {
     return (
       <div className="settings-container" style={{ padding: '40px', alignItems: 'center', justifyContent: 'center' }}>
@@ -417,8 +401,9 @@ export const CafeSettings: React.FC = () => {
           </p>
         </div>
 
-        {/* Global Save / Discard Actions & Navigation Popup Trigger */}
+        {/* Global Save / Discard Actions */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+<<<<<<< Updated upstream
           {/* Navigation Popup Menu Button */}
           <div style={{ position: 'relative', zIndex: 60 }} ref={navDropdownRef}>
             <button
@@ -512,6 +497,8 @@ export const CafeSettings: React.FC = () => {
             </button>
           )}
 
+=======
+>>>>>>> Stashed changes
           {isDirty && (
             <button
               type="button"
@@ -543,7 +530,28 @@ export const CafeSettings: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. Content Area (Full Width, Navigation controlled by Header Popup Menu) */}
+      {/* 2. Segmented Navigation Tabs Bar (Matched with Reports UI) */}
+      <div className="settings-segmented-tabs-wrapper no-print">
+        <div className="settings-segmented-tabs">
+          {settingsTabs.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`settings-tab-btn ${active ? 'active' : ''}`}
+              >
+                <span className="settings-tab-btn-icon">{tab.icon}</span>
+                <span className="settings-tab-btn-label">{tab.label}</span>
+                {tab.badge && <span className="settings-nav-pill-badge">{tab.badge}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3. Content Area */}
       <div className="settings-content-card">
           {activeTab === 'business' && (
             <BusinessTab
@@ -551,8 +559,13 @@ export const CafeSettings: React.FC = () => {
               onChange={handleFormChange}
               t={t}
               fieldErrors={fieldErrors}
+<<<<<<< Updated upstream
               onSave={handleSave}
               isSaving={isSaving}
+=======
+              onOpenPasswordModal={() => setIsPasswordModalOpen(true)}
+              showToast={showToast}
+>>>>>>> Stashed changes
             />
           )}
 
@@ -602,12 +615,15 @@ export const CafeSettings: React.FC = () => {
             />
           )}
 
+<<<<<<< Updated upstream
           {activeTab === 'plans' && canAccessPlansAndBank && (
             <div style={{ padding: '4px' }}>
               <PricingPlansModule />
             </div>
           )}
 
+=======
+>>>>>>> Stashed changes
           {activeTab === 'language' && (
             <LanguageTab
               currentLang={currentLang}
@@ -615,81 +631,13 @@ export const CafeSettings: React.FC = () => {
               t={t}
             />
           )}
-
-          {activeTab === 'account' && (
-            <SecurityTab
-              form={form}
-              t={t}
-              onOpenPasswordModal={() => setIsPasswordModalOpen(true)}
-              onOpenResetModal={() => setIsResetModalOpen(true)}
-              showToast={showToast}
-            />
-          )}
         </div>
-
-      {/* 3. Floating Bottom Unsaved Changes Bar */}
-      {isDirty && (
-        <div className="settings-floating-save-bar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#F59E0B' }} />
-            <span style={{ fontSize: '0.86rem', fontWeight: 600 }}>You have unsaved changes in settings</span>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <button
-              type="button"
-              onClick={handleDiscard}
-              className="btn btn-secondary btn-sm"
-              style={{
-                background: '#334155',
-                color: '#F8FAFC',
-                border: '1px solid #475569',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '6px 12px',
-                fontSize: '0.8rem',
-              }}
-            >
-              <RotateCcw size={13} />
-              <span>Discard</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSave()}
-              disabled={isSaving}
-              className="btn btn-cafe btn-sm"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontWeight: 700,
-                padding: '7px 16px',
-                fontSize: '0.8rem',
-                background: '#22C55E',
-                color: '#052E16',
-                border: 'none',
-              }}
-            >
-              {isSaving ? <RefreshCw size={13} className="animate-spin" /> : <Save size={13} />}
-              <span>{isSaving ? 'Saving...' : 'Save Settings'}</span>
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Global Modals */}
       <PasswordModal
         isOpen={isPasswordModalOpen}
         onClose={() => setIsPasswordModalOpen(false)}
         onSubmit={handlePasswordSubmit}
-      />
-
-      <ResetModal
-        isOpen={isResetModalOpen}
-        onClose={() => setIsResetModalOpen(false)}
-        onConfirmReset={handleResetData}
       />
 
       <PrinterTestModal

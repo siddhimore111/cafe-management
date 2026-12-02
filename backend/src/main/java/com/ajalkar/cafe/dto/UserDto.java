@@ -24,6 +24,9 @@ public class UserDto {
     private Boolean active;
     private List<String> roles;
     private String userRole;
+<<<<<<< Updated upstream
     private String userScope;
     private List<String> permissions;
+=======
+>>>>>>> Stashed changes
 }

@@ -132,6 +132,7 @@ public class CafeRealTimeSyncService {
         List<ClientSubscriber> deadEmitters = new java.util.ArrayList<>();
 
         for (ClientSubscriber sub : subscribers) {
+<<<<<<< Updated upstream
             boolean isPlatform = isPlatformRole(sub.role());
             if (!isPlatform && !eventBizId.equals(sub.businessId())) {
                 continue;
@@ -139,11 +140,24 @@ public class CafeRealTimeSyncService {
 
             boolean isOwnerOrAdmin = isPlatform
                     || "ADMIN".equalsIgnoreCase(sub.role())
+=======
+            if (!eventBizId.equals(sub.businessId())) {
+                continue;
+            }
+
+            boolean isOwnerOrAdmin = "ADMIN".equalsIgnoreCase(sub.role())
+>>>>>>> Stashed changes
                     || "OWNER".equalsIgnoreCase(sub.role())
                     || "ADMIN_OWNER".equalsIgnoreCase(sub.role())
                     || "ROLE_ADMIN".equalsIgnoreCase(sub.role())
                     || "ROLE_OWNER".equalsIgnoreCase(sub.role())
+<<<<<<< Updated upstream
                     || "ROLE_ADMIN_OWNER".equalsIgnoreCase(sub.role());
+=======
+                    || "ROLE_ADMIN_OWNER".equalsIgnoreCase(sub.role())
+                    || "SUPER_ADMIN".equalsIgnoreCase(sub.role())
+                    || "ROLE_SUPER_ADMIN".equalsIgnoreCase(sub.role());
+>>>>>>> Stashed changes
 
             boolean shouldReceive = isOwnerOrAdmin
                     || (sub.branchId() == null)
@@ -195,8 +209,12 @@ public class CafeRealTimeSyncService {
 
     public List<RealTimeEventDto> getEventsSince(Long businessId, Long branchId, long sinceTimestamp) {
         Long bizId = businessId != null ? businessId : 1L;
+<<<<<<< Updated upstream
         boolean isPlatformUser = com.ajalkar.cafe.security.SecurityUtils.isPlatformUser();
         boolean isAdminOrOwner = isPlatformUser || com.ajalkar.cafe.security.SecurityUtils.isCurrentUserAdminOrOwner();
+=======
+        boolean isAdminOrOwner = com.ajalkar.cafe.security.SecurityUtils.isCurrentUserAdminOrOwner();
+>>>>>>> Stashed changes
         return eventHistory.stream()
                 .filter(e -> {
                     if (e.getTimestamp() == null || e.getTimestamp() <= sinceTimestamp) return false;

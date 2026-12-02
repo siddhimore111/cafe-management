@@ -34,9 +34,6 @@ export const OrdersKitchenTab: React.FC<OrdersKitchenTabProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
       <div>
         <h3 className="settings-panel-title">{t.tabOrders || 'Order Types & Kitchen Workflow'}</h3>
-        <p className="settings-panel-subtitle">
-          {t.orderPreferencesDesc || 'Configure enabled order types, default checkout channels, and kitchen alert timers.'}
-        </p>
       </div>
 
       {/* Order Channels & Prefixes Card */}

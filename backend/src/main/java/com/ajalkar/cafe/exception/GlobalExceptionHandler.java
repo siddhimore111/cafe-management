@@ -163,6 +163,7 @@ public class GlobalExceptionHandler {
         log.debug("Client connection closed cleanly at {}: {}", request.getRequestURI(), ex.getMessage());
     }
 
+<<<<<<< Updated upstream
     // --- RESPONSE STATUS EXCEPTIONS (e.g., 429 Rate Limit) ---
     @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
     public ResponseEntity<Map<String, Object>> handleResponseStatus(org.springframework.web.server.ResponseStatusException ex, HttpServletRequest request) {
@@ -172,6 +173,8 @@ public class GlobalExceptionHandler {
                 .body(createBaseResponse(status, ex.getReason() != null ? ex.getReason() : status.getReasonPhrase(), request.getRequestURI()));
     }
 
+=======
+>>>>>>> Stashed changes
     // --- 500 INTERNAL SERVER ERROR ---
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGenericException(Exception ex, HttpServletRequest request) {

@@ -6,6 +6,9 @@ import { sanitizePayload } from '../utils/sanitizeEncoding';
 let memToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
 let authInFlight: Promise<string | null> | null = null;
+let lastAutoAuthWarnAt = 0;
+let lastAutoAuthFailAt = 0;
+const AUTO_AUTH_COOLDOWN_MS = 8000;
 
 export const setCachedToken = (token: string | null) => {
   memToken = token;
@@ -67,7 +70,11 @@ export const isTokenValid = (token: string | null | undefined): boolean => {
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
+<<<<<<< Updated upstream
   timeout: 12000,
+=======
+  timeout: 4500,
+>>>>>>> Stashed changes
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -82,6 +89,9 @@ export const ensureAuthToken = async (targetBaseUrl?: string, forceRefresh = fal
   if (!forceRefresh) {
     if (memToken && isTokenValid(memToken)) {
       return memToken;
+    }
+    if (Date.now() - lastAutoAuthFailAt < AUTO_AUTH_COOLDOWN_MS) {
+      return null;
     }
     try {
       const existingToken = await AsyncStorage.getItem(APP_STORAGE_KEYS.TOKEN);
@@ -105,10 +115,11 @@ export const ensureAuthToken = async (targetBaseUrl?: string, forceRefresh = fal
           username: 'admin',
           password: 'admin',
         },
-        { timeout: 6000 }
+        { timeout: 3000 }
       );
       const token = res.data?.token || res.data?.data?.token;
       if (token) {
+        lastAutoAuthFailAt = 0;
         memToken = token;
         await AsyncStorage.setItem(APP_STORAGE_KEYS.TOKEN, token);
         const resolvedRole = (res.data?.user as any)?.role || 'ADMIN';
@@ -125,7 +136,11 @@ export const ensureAuthToken = async (targetBaseUrl?: string, forceRefresh = fal
         return token;
       }
     } catch (e) {
-      console.warn('[apiClient] Auto-auth attempt failed:', e);
+      lastAutoAuthFailAt = Date.now();
+      if (lastAutoAuthFailAt - lastAutoAuthWarnAt >= 30000) {
+        lastAutoAuthWarnAt = lastAutoAuthFailAt;
+        console.warn('[apiClient] Auto-auth attempt failed:', (e as any)?.message || e);
+      }
     } finally {
       authInFlight = null;
     }

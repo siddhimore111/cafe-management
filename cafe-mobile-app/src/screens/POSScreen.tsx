@@ -11,9 +11,8 @@ import {
   Modal,
   Alert,
   Platform,
-  Image,
 } from 'react-native';
-import { getMenuItemImage } from '../utils/menuImageHelper';
+import { CafeMenuItemImage } from '../components/CafeMenuLogo';
 import { useAuth } from '../context/AuthContext';
 import { menuService, tableService, orderService, kotService, billService, settingsService, addSettingsChangeListener, clearCafeApiCache } from '../services/cafeApi';
 import { useRealTimeSync } from '../services/realTimeSyncService';
@@ -1238,10 +1237,9 @@ export const POSScreen: React.FC = () => {
                 >
                   {/* Compact Professional Food/Beverage Image Banner */}
                   <View style={styles.cardImageContainer}>
-                    <Image
-                      source={{ uri: getMenuItemImage(item) }}
+                    <CafeMenuItemImage
+                      item={item}
                       style={styles.cardImage}
-                      resizeMode="cover"
                     />
                     <View style={styles.cardImageOverlayTop}>
                       <View style={styles.vegIndicatorFloating}>
@@ -1366,10 +1364,10 @@ export const POSScreen: React.FC = () => {
             <ScrollView style={styles.cartItemsScroll}>
               {cart.map((c) => (
                 <View key={c.id} style={styles.cartRow}>
-                  <Image
-                    source={{ uri: getMenuItemImage(c.item) }}
+                  <CafeMenuItemImage
+                    item={c.item}
+                    compact
                     style={styles.cartItemThumb}
-                    resizeMode="cover"
                   />
                   <View style={{ flex: 1, marginLeft: 10 }}>
                     <Text style={styles.cartItemName}>{tDb(c.item.itemName)}</Text>

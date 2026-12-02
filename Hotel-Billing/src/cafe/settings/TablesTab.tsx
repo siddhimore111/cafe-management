@@ -49,9 +49,6 @@ export const TablesTab: React.FC<TablesTabProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
       <div>
         <h3 className="settings-panel-title">{t.tabTables || 'Floor, Zones & Table Layout'}</h3>
-        <p className="settings-panel-subtitle">
-          {t.tablesSubtitle || 'Configure table numbering format, floor sections, default seating capacities, and table master data.'}
-        </p>
       </div>
 
       {/* Preferences Grid */}

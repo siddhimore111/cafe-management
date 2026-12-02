@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 import { shareBillReceiptPdf } from './sharePdf';
 import { ItemCustomizationModal } from './ItemCustomizationModal';
+import { CafeMenuItemThumb } from './components';
 import { getItemCustomizations, SelectedCustomization } from './customizationConfig';
 import { useCafeLanguage } from './useCafeLanguage';
 import { translateDbText } from './dbTranslate';
@@ -144,25 +145,6 @@ const FoodTypeIndicator: React.FC<{ isVeg?: boolean }> = ({ isVeg }) => {
   );
 };
 
-const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
-  'Coffee': 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80',
-  'Tea & Beverages': 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=500&q=80',
-  'Sandwiches & Burgers': 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500&q=80',
-  'Sides & Snacks': 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&q=80',
-  'Pizzas & Pastas': 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&q=80',
-  'Bakery & Pastries': 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500&q=80',
-  'Desserts': 'https://images.unsplash.com/photo-1564355808539-22fda35bed7e?w=500&q=80',
-  'Hot Coffee': 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80',
-  'Cold Coffee': 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=500&q=80',
-  'Tea': 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=500&q=80',
-  'Sides': 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&q=80',
-  'Sandwich': 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500&q=80',
-  'Bakery': 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500&q=80',
-  'Pizza': 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&q=80',
-  'Main Course': 'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=500&q=80',
-  'Beverage': 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&q=80',
-};
-
 const normalizeCategory = (categoryName?: string): string => {
   if (!categoryName) return 'Coffee';
   const trimmed = categoryName.trim();
@@ -175,216 +157,6 @@ const normalizeCategory = (categoryName?: string): string => {
   if (lower === 'bakery' || lower === 'pastry' || lower === 'pastries' || lower === 'bakery & pastries') return 'Bakery & Pastries';
   if (lower === 'dessert' || lower === 'desserts') return 'Desserts';
   return trimmed;
-};
-// Item-name-level image mapping — keys are lowercase; matched via .includes()
-// Ordered from most-specific to least-specific within each category
-const ITEM_NAME_IMAGES: [string, string][] = [
-  // ── Hot Coffee ──────────────────────────────────────────────
-  ['south indian coffee',  'https://images.unsplash.com/photo-1610889556528-9a770e32642f?w=500&q=80'],
-  ['filter coffee',        'https://images.unsplash.com/photo-1595981234058-a9302fb97229?w=500&q=80'],
-  ['caramel latte',        'https://images.unsplash.com/photo-1599398054066-846f28917ce0?w=500&q=80'],
-  ['vanilla latte',        'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=500&q=80'],
-  ['hazelnut coffee',      'https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=500&q=80'],
-  ['irish coffee',         'https://images.unsplash.com/photo-1534687941688-651ccaafbff8?w=500&q=80'],
-  ['hot chocolate',        'https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?w=500&q=80'],
-  ['cappuccino',           'https://images.unsplash.com/photo-1572442388796-11668a67e53d?w=500&q=80'],
-  ['americano',            'https://images.unsplash.com/photo-1551030173-122aabc4489c?w=500&q=80'],
-  ['espresso',             'https://images.unsplash.com/photo-1510707577719-ae7c14805e3a?w=500&q=80'],
-  ['macchiato',            'https://images.unsplash.com/photo-1485808191679-5f86510681a2?w=500&q=80'],
-  ['mocha',                'https://images.unsplash.com/photo-1578314675249-a6910f80cc4e?w=500&q=80'],
-  ['latte',                'https://images.unsplash.com/photo-1570968915860-54d5c301fa9f?w=500&q=80'],
-  ['black coffee',         'https://images.unsplash.com/photo-1494314671902-399b18174975?w=500&q=80'],
-
-  // ── Cold Coffee ─────────────────────────────────────────────
-  ['cold brew',            'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?w=500&q=80'],
-  ['iced cappuccino',      'https://images.unsplash.com/photo-1553909489-ec8e68e5c9be?w=500&q=80'],
-  ['iced americano',       'https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=500&q=80'],
-  ['iced mocha',           'https://images.unsplash.com/photo-1592318951566-30f1f7e69e44?w=500&q=80'],
-  ['iced latte',           'https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=500&q=80'],
-  ['coffee shake',         'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=500&q=80'],
-  ['cold coffee',          'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=500&q=80'],
-  ['frappe',               'https://images.unsplash.com/photo-1620360289812-0ab191bbd22e?w=500&q=80'],
-  ['affogato',             'https://images.unsplash.com/photo-1594631252845-29fc4cc8cde9?w=500&q=80'],
-
-  // ── Tea ─────────────────────────────────────────────────────
-  ['kashmiri kahwa',       'https://images.unsplash.com/photo-1571934811356-5cc061b6821f?w=500&q=80'],
-  ['masala chai',          'https://images.unsplash.com/photo-1563639234920-3c4eea0d0be4?w=500&q=80'],
-  ['chamomile tea',        'https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=500&q=80'],
-  ['peppermint tea',       'https://images.unsplash.com/photo-1587118029776-77cf010e34c0?w=500&q=80'],
-  ['matcha latte',         'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?w=500&q=80'],
-  ['green tea',            'https://images.unsplash.com/photo-1556881286-fc6915169721?w=500&q=80'],
-  ['lemon tea',            'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80'],
-  ['ginger tea',           'https://images.unsplash.com/photo-1585600736861-ac1b4f946d80?w=500&q=80'],
-  ['herbal tea',           'https://images.unsplash.com/photo-1597318181409-cf64d0b5d8a2?w=500&q=80'],
-  ['iced tea',             'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500&q=80'],
-  ['black tea',            'https://images.unsplash.com/photo-1594631252845-29fc4cc8cde9?w=500&q=80'],
-  ['chai',                 'https://images.unsplash.com/photo-1563639234920-3c4eea0d0be4?w=500&q=80'],
-  ['tea',                  'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=500&q=80'],
-
-  // ── Beverages / Drinks ──────────────────────────────────────
-  ['fresh lime soda',      'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=500&q=80'],
-  ['mango lassi',          'https://images.unsplash.com/photo-1527661591475-527312dd65f5?w=500&q=80'],
-  ['strawberry shake',     'https://images.unsplash.com/photo-1579954115545-a95591f28bfc?w=500&q=80'],
-  ['chocolate shake',      'https://images.unsplash.com/photo-1572490122747-3968b75cc699?w=500&q=80'],
-  ['sugarcane juice',      'https://images.unsplash.com/photo-1625865797095-25deef973afe?w=500&q=80'],
-  ['watermelon juice',     'https://images.unsplash.com/photo-1534353473418-4cfa6c56fd38?w=500&q=80'],
-  ['orange juice',         'https://images.unsplash.com/photo-1621506289937-a8e4df240d0b?w=500&q=80'],
-  ['fresh juice',          'https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=500&q=80'],
-  ['coconut water',        'https://images.unsplash.com/photo-1536657464919-892534f60d6e?w=500&q=80'],
-  ['virgin mojito',        'https://images.unsplash.com/photo-1546171753-97d7676e4602?w=500&q=80'],
-  ['badam milk',           'https://images.unsplash.com/photo-1626078436829-8dc4aba81be3?w=500&q=80'],
-  ['aam panna',            'https://images.unsplash.com/photo-1546173159-315724a31696?w=500&q=80'],
-  ['buttermilk',           'https://images.unsplash.com/photo-1587049352851-8d4e89133924?w=500&q=80'],
-  ['thandai',              'https://images.unsplash.com/photo-1626200925544-8b16f1bf1f4a?w=500&q=80'],
-  ['jaljeera',             'https://images.unsplash.com/photo-1573865526739-10659fec78a5?w=500&q=80'],
-  ['milkshake',            'https://images.unsplash.com/photo-1568901839119-631418a3910d?w=500&q=80'],
-  ['smoothie',             'https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=500&q=80'],
-  ['lemonade',             'https://images.unsplash.com/photo-1621263764928-df1444c5e859?w=500&q=80'],
-  ['mojito',               'https://images.unsplash.com/photo-1551538827-9c037cb4f32a?w=500&q=80'],
-  ['lassi',                'https://images.unsplash.com/photo-1587049352851-8d4e89133924?w=500&q=80'],
-  ['chaas',                'https://images.unsplash.com/photo-1587049352851-8d4e89133924?w=500&q=80'],
-  ['juice',                'https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=500&q=80'],
-  ['shake',                'https://images.unsplash.com/photo-1568901839119-631418a3910d?w=500&q=80'],
-  ['soda',                 'https://images.unsplash.com/photo-1527960471264-932f39eb5846?w=500&q=80'],
-
-  // ── Sandwich ────────────────────────────────────────────────
-  ['bombay sandwich',      'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500&q=80'],
-  ['club sandwich',        'https://images.unsplash.com/photo-1567234669003-dce7a7a88821?w=500&q=80'],
-  ['grilled sandwich',     'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500&q=80'],
-  ['paneer sandwich',      'https://images.unsplash.com/photo-1521390188846-e2a3a97453a0?w=500&q=80'],
-  ['cheese sandwich',      'https://images.unsplash.com/photo-1475090169767-40ed8d18f67d?w=500&q=80'],
-  ['chicken sandwich',     'https://images.unsplash.com/photo-1553909489-cd47e0907980?w=500&q=80'],
-  ['veg sandwich',         'https://images.unsplash.com/photo-1554433607-66b5efe9d304?w=500&q=80'],
-  ['sandwich',             'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=500&q=80'],
-
-  // ── Burger ──────────────────────────────────────────────────
-  ['aloo tikki burger',    'https://images.unsplash.com/photo-1572802419224-296b0aeee0d9?w=500&q=80'],
-  ['chicken burger',       'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&q=80'],
-  ['cheese burger',        'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=500&q=80'],
-  ['paneer burger',        'https://images.unsplash.com/photo-1572802419224-296b0aeee0d9?w=500&q=80'],
-  ['veg burger',           'https://images.unsplash.com/photo-1525059696034-4967a8e1dca2?w=500&q=80'],
-  ['burger',               'https://images.unsplash.com/photo-1550547660-d9450f859349?w=500&q=80'],
-
-  // ── Pizza ───────────────────────────────────────────────────
-  ['margherita',           'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=500&q=80'],
-  ['pepperoni',            'https://images.unsplash.com/photo-1628840042765-356cda07504e?w=500&q=80'],
-  ['farmhouse',            'https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?w=500&q=80'],
-  ['paneer pizza',         'https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?w=500&q=80'],
-  ['cheese pizza',         'https://images.unsplash.com/photo-1571407970349-bc81e7e96d47?w=500&q=80'],
-  ['veggie pizza',         'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=500&q=80'],
-  ['pizza',                'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=500&q=80'],
-
-  // ── Indian Main Course ──────────────────────────────────────
-  ['paneer butter masala', 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=500&q=80'],
-  ['butter chicken',       'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?w=500&q=80'],
-  ['chicken curry',        'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=500&q=80'],
-  ['palak paneer',         'https://images.unsplash.com/photo-1645177628172-a94c1f96e6db?w=500&q=80'],
-  ['kadai paneer',         'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=500&q=80'],
-  ['malai kofta',          'https://images.unsplash.com/photo-1574484284002-952d92456975?w=500&q=80'],
-  ['dal makhani',          'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&q=80'],
-  ['chole',                'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=500&q=80'],
-  ['rajma',                'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=500&q=80'],
-  ['biryani',              'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=500&q=80'],
-  ['pulao',                'https://images.unsplash.com/photo-1596097635121-14b63a7a0c19?w=500&q=80'],
-  ['fried rice',           'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=500&q=80'],
-  ['jeera rice',           'https://images.unsplash.com/photo-1596097635121-14b63a7a0c19?w=500&q=80'],
-  ['noodles',              'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500&q=80'],
-  ['paratha',              'https://images.unsplash.com/photo-1626074353765-517a681e40be?w=500&q=80'],
-  ['naan',                 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=500&q=80'],
-  ['roti',                 'https://images.unsplash.com/photo-1626074353765-517a681e40be?w=500&q=80'],
-  ['dosa',                 'https://images.unsplash.com/photo-1668236543090-82eb5eadfeec?w=500&q=80'],
-  ['idli',                 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=500&q=80'],
-  ['vada',                 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=500&q=80'],
-  ['upma',                 'https://images.unsplash.com/photo-1630383249896-424e482df921?w=500&q=80'],
-  ['poha',                 'https://images.unsplash.com/photo-1613292443284-8d10ef9383fe?w=500&q=80'],
-  ['thali',                'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&q=80'],
-  ['paneer',               'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=500&q=80'],
-  ['dal',                  'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&q=80'],
-  ['curry',                'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=500&q=80'],
-  ['rice',                 'https://images.unsplash.com/photo-1596097635121-14b63a7a0c19?w=500&q=80'],
-
-  // ── Rice & Noodle Specials ──────────────────────────────────
-  ['hakka noodles',        'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500&q=80'],
-  ['schezwan noodles',     'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=500&q=80'],
-  ['chow mein',            'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=500&q=80'],
-
-  // ── Wraps & Rolls ──────────────────────────────────────────
-  ['kathi roll',           'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500&q=80'],
-  ['shawarma',             'https://images.unsplash.com/photo-1529006557810-274b9b2fc783?w=500&q=80'],
-  ['burrito',              'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500&q=80'],
-  ['frankie',              'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500&q=80'],
-  ['wrap',                 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500&q=80'],
-  ['roll',                 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?w=500&q=80'],
-
-  // ── Snacks / Sides ─────────────────────────────────────────
-  ['french fries',         'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&q=80'],
-  ['garlic bread',         'https://images.unsplash.com/photo-1619535860434-ba1d8fa12536?w=500&q=80'],
-  ['spring roll',          'https://images.unsplash.com/photo-1548507200-e4f1e8307b5d?w=500&q=80'],
-  ['pav bhaji',            'https://images.unsplash.com/photo-1626132647523-66f5bf380027?w=500&q=80'],
-  ['vada pav',             'https://images.unsplash.com/photo-1606491956689-2ea866880049?w=500&q=80'],
-  ['pani puri',            'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=500&q=80'],
-  ['bhel puri',            'https://images.unsplash.com/photo-1606491956689-2ea866880049?w=500&q=80'],
-  ['sev puri',             'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=500&q=80'],
-  ['aloo tikki',           'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=500&q=80'],
-  ['bruschetta',           'https://images.unsplash.com/photo-1572695157366-5e585ab2b69f?w=500&q=80'],
-  ['tandoori',             'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?w=500&q=80'],
-  ['samosa',               'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=500&q=80'],
-  ['pakora',               'https://images.unsplash.com/photo-1626132647523-66f5bf380027?w=500&q=80'],
-  ['bhajia',               'https://images.unsplash.com/photo-1626132647523-66f5bf380027?w=500&q=80'],
-  ['cutlet',               'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=500&q=80'],
-  ['kebab',                'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?w=500&q=80'],
-  ['momos',                'https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?w=500&q=80'],
-  ['nachos',               'https://images.unsplash.com/photo-1513456852971-30c0b8199d4d?w=500&q=80'],
-  ['pasta',                'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=500&q=80'],
-  ['maggi',                'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=500&q=80'],
-  ['chaat',                'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=500&q=80'],
-  ['fries',                'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=500&q=80'],
-
-  // ── Bakery & Desserts ───────────────────────────────────────
-  ['gulab jamun',          'https://images.unsplash.com/photo-1666190053674-8e5a7e5e1f36?w=500&q=80'],
-  ['french toast',         'https://images.unsplash.com/photo-1484723091739-30a097e8f929?w=500&q=80'],
-  ['ice cream',            'https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?w=500&q=80'],
-  ['cheesecake',           'https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=500&q=80'],
-  ['croissant',            'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500&q=80'],
-  ['rasgulla',             'https://images.unsplash.com/photo-1645177628172-a94c1f96e6db?w=500&q=80'],
-  ['tiramisu',             'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?w=500&q=80'],
-  ['brownie',              'https://images.unsplash.com/photo-1564355808539-22fda35bed7e?w=500&q=80'],
-  ['pancake',              'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=500&q=80'],
-  ['cupcake',              'https://images.unsplash.com/photo-1587668178277-295251f900ce?w=500&q=80'],
-  ['muffin',               'https://images.unsplash.com/photo-1607958996333-41aef7caefaa?w=500&q=80'],
-  ['cookie',               'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=500&q=80'],
-  ['pastry',               'https://images.unsplash.com/photo-1555507036-ab1f4038808a?w=500&q=80'],
-  ['donut',                'https://images.unsplash.com/photo-1551024601-bec78aea704b?w=500&q=80'],
-  ['waffle',               'https://images.unsplash.com/photo-1562376552-0d160a2f238d?w=500&q=80'],
-  ['jalebi',               'https://images.unsplash.com/photo-1666190053674-8e5a7e5e1f36?w=500&q=80'],
-  ['kheer',                'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?w=500&q=80'],
-  ['kulfi',                'https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?w=500&q=80'],
-  ['halwa',                'https://images.unsplash.com/photo-1666190053674-8e5a7e5e1f36?w=500&q=80'],
-  ['ladoo',                'https://images.unsplash.com/photo-1666190053674-8e5a7e5e1f36?w=500&q=80'],
-  ['barfi',                'https://images.unsplash.com/photo-1666190053674-8e5a7e5e1f36?w=500&q=80'],
-  ['cake',                 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=500&q=80'],
-
-  // ── Breakfast ───────────────────────────────────────────────
-  ['scrambled eggs',       'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=500&q=80'],
-  ['omelette',             'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=500&q=80'],
-  ['toast',                'https://images.unsplash.com/photo-1484723091739-30a097e8f929?w=500&q=80'],
-  ['cereal',               'https://images.unsplash.com/photo-1517456793572-1d8efd6dc135?w=500&q=80'],
-  ['oats',                 'https://images.unsplash.com/photo-1517456793572-1d8efd6dc135?w=500&q=80'],
-];
-
-const getItemImage = (item: { image?: string; categoryName: string; itemName?: string }) => {
-  if (item.image && item.image.trim()) return item.image;
-
-  // Try matching item name keywords (most-specific first)
-  if (item.itemName) {
-    const lowerName = item.itemName.toLowerCase();
-    for (const [keyword, url] of ITEM_NAME_IMAGES) {
-      if (lowerName.includes(keyword)) return url;
-    }
-  }
-
-  const normCat = normalizeCategory(item.categoryName);
-  return CATEGORY_FALLBACK_IMAGES[normCat] || CATEGORY_FALLBACK_IMAGES[item.categoryName] || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=500&q=80';
 };
 
 export const LivePOS: React.FC = () => {
@@ -437,7 +209,6 @@ export const LivePOS: React.FC = () => {
   }>({});
 
   const [busy, setBusy] = useState<boolean>(false);
-  const [lastKot, setLastKot] = useState<CafeKOT | null>(null);
 
   // Takeaway & Delivery state tracking
   const hasInitializedType = useRef(false);
@@ -584,8 +355,13 @@ export const LivePOS: React.FC = () => {
       'BRANCH_UPDATED',
     ],
     (event) => {
+<<<<<<< Updated upstream
       // If event applies to this branch or is global (branchId null/undefined)
       if (!event.branchId || Number(event.branchId) === Number(effectiveBranchId)) {
+=======
+      // If event applies to this branch or is global (branchId null/undefined) or viewing all branches
+      if (!event.branchId || !effectiveBranchId || Number(event.branchId) === Number(effectiveBranchId)) {
+>>>>>>> Stashed changes
         load(event.eventType === 'SETTINGS_UPDATED');
         if (event.eventType === 'BRANCH_STATUS_CHANGED') {
           showToast('warning', `Branch status updated: ${event.message || 'Status modified by Admin'}`);
@@ -663,7 +439,10 @@ export const LivePOS: React.FC = () => {
   const handleSelectTable = (newTableId: number | '') => {
     setTableId(newTableId);
     setCart([]);
+<<<<<<< Updated upstream
     setLastKot(null);
+=======
+>>>>>>> Stashed changes
     setNotes('');
     setCustomerName('');
     setCustomerPhone('');
@@ -685,7 +464,10 @@ export const LivePOS: React.FC = () => {
     if (prevTableIdRef.current !== tableId) {
       prevTableIdRef.current = tableId;
       setCart([]);
+<<<<<<< Updated upstream
       setLastKot(null);
+=======
+>>>>>>> Stashed changes
       setNotes('');
       setCustomerName('');
       setCustomerPhone('');
@@ -1041,7 +823,6 @@ export const LivePOS: React.FC = () => {
     hasInitializedType.current = true;
     setType(newType);
     setCart([]);
-    setLastKot(null);
     if (newType === 'DINE_IN') {
       setActiveOrderId(null);
     } else {
@@ -1134,11 +915,16 @@ export const LivePOS: React.FC = () => {
           )
         );
       }
-      setLastKot(res.kot);
       if (settings?.kotSoundAlert !== false) { playAudioFeedback('kot'); }
       setCart([]);
       setNotes('');
 
+<<<<<<< Updated upstream
+=======
+      // Always directly auto-dispatch thermal KOT print to connected printer
+      handlePrintKotThermal(res.kot);
+
+>>>>>>> Stashed changes
       // Immediately update local orders list so UI renders instantly
       setOrders((prev) => {
         const orderWithBranch = { ...res.order, branchId: (res.order as any).branchId || effectiveBranchId || 1 };
@@ -1373,10 +1159,51 @@ export const LivePOS: React.FC = () => {
       setIsSettleModalOpen(false);
       setSettleBill(null);
 
+<<<<<<< Updated upstream
       // Do NOT open receipt preview modal or trigger auto-print/PDF after settlement
       setSettledBill(res.bill);
       setSettledPayment(res.payment);
       setIsReceiptModalOpen(false);
+=======
+      // Do NOT open receipt preview modal after settlement
+      setSettledBill(res.bill);
+      setSettledPayment(res.payment);
+      setIsReceiptModalOpen(false);
+
+      // Directly auto-print bill to connected printer (Bluetooth or hardware thermal printer)
+      const triggerAutoDirectPrint = async (bill: CafeBill, payment: any) => {
+        if (!bill?.id) return;
+        // 1. Try Bluetooth Thermal Printer if connected
+        if (bluetoothPrinterService.isSupported() && bluetoothPrinterService.isConnected()) {
+          try {
+            const btPrinter = await printBillViaBluetooth(bill, payment, settings);
+            showToast('success', `Bill #${bill.billNumber} printed via Bluetooth (${btPrinter})!`);
+            return;
+          } catch (btErr) {
+            console.warn('Bluetooth auto-print failed:', btErr);
+          }
+        }
+        // 2. Hardware thermal printer spooler via backend
+        try {
+          const paperWidth = (settings?.paperWidth as any) || (settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm');
+          const copies = settings?.receiptCopies === '2' ? 2 : 1;
+          const printRes = await printBillHardware(bill.id, {
+            printerName: settings?.receiptPrinter,
+            paperWidth,
+            copies,
+            cutPaper: settings?.cutPaper ?? true,
+            openCashDrawer: payment?.paymentMethod === 'CASH' && (settings?.openCashDrawer ?? false),
+          });
+          if (printRes?.success) {
+            showToast('success', `Bill #${bill.billNumber} sent to printer (${printRes.printerUsed || 'thermal printer'})!`);
+          }
+        } catch (hwErr) {
+          console.warn('Hardware auto-print error:', hwErr);
+        }
+      };
+
+      triggerAutoDirectPrint(res.bill, res.payment);
+>>>>>>> Stashed changes
 
       // Clear active cart & refresh
       setCart([]);
@@ -1561,7 +1388,6 @@ const handleDirectHardwarePrint = async () => {
                   onClick={() => {
                     setActiveOrderId(-1);
                     setCart([]);
-                    setLastKot(null);
                     setNotes('');
                     setCustomerName('');
                     setCustomerPhone('');
@@ -1594,7 +1420,6 @@ const handleDirectHardwarePrint = async () => {
                 onClick={() => {
                   setActiveOrderId(-1);
                   setCart([]);
-                  setLastKot(null);
                   setNotes('');
                   setCustomerName('');
                   setCustomerPhone('');
@@ -1877,91 +1702,6 @@ const handleDirectHardwarePrint = async () => {
                 <ReceiptIndianRupee size={15} /> {dict.pos.settleBillBtn}
               </button>
             </div>
-
-            {/* Dispatched KOT Banner */}
-            {lastKot && (
-              <div
-                style={{
-                  marginTop: 10,
-                  padding: '10px 14px',
-                  borderRadius: 9,
-                  background: '#F0FDF4',
-                  border: '1px solid #BBF7D0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                  fontSize: 13,
-                  color: '#166534',
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Check size={14} color="#16A34A" />
-                    <span>{lastKot.kotNumber} Dispatched to Kitchen</span>
-                  </div>
-                  <div style={{ fontSize: 11, color: '#15803D', marginTop: 2 }}>
-                    Linked to Order #{lastKot.orderNumber} ({type === 'DINE_IN' ? `Table ${selectedTable?.tableNumber || ''}` : type})
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedKotForPreview(lastKot)}
-                    className="btn btn-sm btn-secondary"
-                    style={{
-                      fontSize: 11,
-                      padding: '3px 8px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                    title="View KOT thermal slip preview"
-                  >
-                    <FileText size={12} />
-                    <span>Slip</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePrintKotThermal(lastKot)}
-                    disabled={isPrintingKotHardware}
-                    className="btn btn-sm"
-                    style={{
-                      fontSize: 11,
-                      padding: '3px 8px',
-                      background: '#DCFCE7',
-                      color: '#166534',
-                      border: '1px solid #86EFAC',
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                    title="Print ticket on thermal printer"
-                  >
-                    <Printer size={12} />
-                    <span>Print</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/cafe/kitchen')}
-                    className="btn btn-sm"
-                    style={{
-                      fontSize: 11,
-                      padding: '3px 8px',
-                      background: '#FFFFFF',
-                      color: '#166534',
-                      border: '1px solid #BBF7D0',
-                      fontWeight: 700,
-                    }}
-                    title="Open Kitchen Display System"
-                  >
-                    Kitchen KDS
-                  </button>
-                </div>
-              </div>
-            )}
       </div>
     );
   };
@@ -1981,7 +1721,6 @@ const handleDirectHardwarePrint = async () => {
       {/* 1. Page Header Box */}
       <CafePageHeader
         title={dict.pos.liveCafePos || dict.pos.posTerminal || 'Live Cafe POS'}
-        subtitle={dict.pos.livePosSubtitle || dict.pos.subtitle || 'One running order can receive multiple KOTs and one shared bill.'}
         actions={
           <button
             type="button"
@@ -2525,18 +2264,7 @@ const handleDirectHardwarePrint = async () => {
                         border: '1px solid #EEDFCF',
                       }}
                     >
-                      <img
-                        src={getItemImage(item)}
-                        alt={item.itemName}
-                        loading="lazy"
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          objectFit: 'cover',
-                          filter: !item.available ? 'grayscale(85%) opacity(0.65)' : 'none',
-                          transition: 'transform 0.2s ease',
-                        }}
-                      />
+                      <CafeMenuItemThumb item={item} size="card" dimmed={!item.available} />
                       {/* Stock Pill Badge */}
                       <span
                         style={{

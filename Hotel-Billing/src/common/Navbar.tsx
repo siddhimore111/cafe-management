@@ -334,7 +334,11 @@ export const Navbar: React.FC = () => {
           : `Your 28-day free trial will expire in ${trial.daysRemaining} day${trial.daysRemaining === 1 ? '' : 's'}. Upgrade now to ensure uninterrupted operations.`,
         time: language === 'mr' ? 'दैनिक सूचना (Daily Alert)' : 'Daily Reminder',
         type: trial.daysRemaining <= 3 ? 'urgent' : 'warning',
+<<<<<<< Updated upstream
         route: '/cafe/plans',
+=======
+        route: activeIndustryCode === 'HOTEL' ? '/hotel/plans' : activeIndustryCode === 'MESS' ? '/mess/plans-pricing' : '/cafe/plans',
+>>>>>>> Stashed changes
       });
     }
     defaultItems.push({
@@ -343,7 +347,11 @@ export const Navbar: React.FC = () => {
       description: `Logged in as ${roleTitle} (${displayName})`,
       time: 'Active',
       type: 'info',
+<<<<<<< Updated upstream
       route: '/cafe/dashboard',
+=======
+      route: activeIndustryCode === 'HOTEL' ? '/hotel/dashboard' : '/mess/dashboard',
+>>>>>>> Stashed changes
     });
     return defaultItems;
   }, [activeIndustryCode, tables, orders, menuItems, bills, roleTitle, displayName, user, language]);

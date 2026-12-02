@@ -28,9 +28,6 @@ export const ReceiptTab: React.FC<ReceiptTabProps> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
         <div>
           <h3 className="settings-panel-title">{t.tabReceipt || 'Receipt & Bill Design'}</h3>
-          <p className="settings-panel-subtitle">
-            {t.receiptSubtitle || 'Customize thermal paper format, invoice numbering, header/footer text, and inspect live preview.'}
-          </p>
         </div>
 
         <button

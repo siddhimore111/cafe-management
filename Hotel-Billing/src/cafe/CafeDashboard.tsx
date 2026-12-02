@@ -910,29 +910,7 @@ export const CafeDashboard: React.FC = () => {
       {/* 1. EXECUTIVE HEADER & ACTIONS                                              */}
       {/* ========================================================================= */}
       <CafePageHeader
-        eyebrow="CAFE & BISTRO MANAGEMENT • LIVE SYNC"
-        badge={
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              padding: '3px 9px',
-              borderRadius: '20px',
-              background: '#EDF3EC',
-              color: '#059669',
-              border: '1px solid #D3E5D2',
-              letterSpacing: '0.02em',
-            }}
-          >
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#059669' }} />
-            Live Sync
-          </span>
-        }
         title={`${greeting}, ${displayName}`}
-        subtitle="Monitor live dining floor seating, kitchen queue pace, sales trends, and payment settlements."
         actions={
           <>
             <button
@@ -1041,13 +1019,10 @@ export const CafeDashboard: React.FC = () => {
           onClick={() => setIsShiftReportOpen(true)}
           title="Click to inspect day-end Z-Report settlement"
           footer={
-            <>
-              <span>{todayPayments.length} {dict.dashboard.settledPayments || 'Settled Payments'}</span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#C18553', fontWeight: 650 }}>
-                <span>{dict.dashboard.viewZReport || 'View Z-Report'}</span>
-                <ArrowRight size={12} />
-              </span>
-            </>
+            <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#C18553', fontWeight: 650 }}>
+              <span>{dict.dashboard.viewZReport || 'View Z-Report'}</span>
+              <ArrowRight size={12} />
+            </span>
           }
         />
 
@@ -1061,13 +1036,10 @@ export const CafeDashboard: React.FC = () => {
           onClick={() => navigate('/cafe/pos')}
           title="Click to launch Live POS"
           footer={
-            <>
-              <span>{todayCompletedOrdersCount} {dict.dashboard.completedCount || 'Completed'} • {todayActiveOrdersCount} {dict.dashboard.activeCount || 'Active'}</span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#059669', fontWeight: 650 }}>
-                <span>{dict.dashboard.openLivePosBtn || 'Open POS'}</span>
-                <ArrowRight size={12} />
-              </span>
-            </>
+            <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#059669', fontWeight: 650 }}>
+              <span>{dict.dashboard.openLivePosBtn || 'Open POS'}</span>
+              <ArrowRight size={12} />
+            </span>
           }
         />
 
@@ -1077,12 +1049,6 @@ export const CafeDashboard: React.FC = () => {
           value={`₹${animatedAvgBill.toLocaleString()}`}
           variant="purple"
           icon={<ReceiptIndianRupee size={20} />}
-          footer={
-            <>
-              <span>Today's Sales ÷ Today's Orders</span>
-              <span style={{ color: 'var(--apple-text-secondary)', fontSize: '11px', fontWeight: 600 }}>{dict.dashboard.avgPerOrder || 'Avg / Order'}</span>
-            </>
-          }
         />
 
         {/* KPI 4: Pending KOTs */}
@@ -1095,13 +1061,10 @@ export const CafeDashboard: React.FC = () => {
           onClick={() => navigate('/cafe/kitchen')}
           title="Click to inspect kitchen tickets queue"
           footer={
-            <>
-              <span>{activeKOTCount} {dict.dashboard.activeKitchenTicket || 'Active Kitchen Tickets'}</span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#D97706', fontWeight: 650 }}>
-                <span>{dict.dashboard.viewAllKotsLink || 'Kitchen Queue'}</span>
-                <ArrowRight size={12} />
-              </span>
-            </>
+            <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#D97706', fontWeight: 650 }}>
+              <span>{dict.dashboard.viewAllKotsLink || 'Kitchen Queue'}</span>
+              <ArrowRight size={12} />
+            </span>
           }
         />
       </CafeStatGrid>

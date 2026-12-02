@@ -8,9 +8,8 @@ import {
   ScrollView,
   TextInput,
   Platform,
-  Image,
 } from 'react-native';
-import { getMenuItemImage } from '../utils/menuImageHelper';
+import { CafeMenuItemImage } from './CafeMenuLogo';
 import { CafeMenuItem } from '../types';
 import {
   CustomizationGroup,
@@ -147,10 +146,10 @@ export const ItemCustomizationModal: React.FC<Props> = ({
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <Image
-                source={{ uri: getMenuItemImage(item) }}
+              <CafeMenuItemImage
+                item={item}
+                compact
                 style={styles.modalItemThumb}
-                resizeMode="cover"
               />
               <View style={{ flex: 1 }}>
                 <View style={styles.titleRow}>

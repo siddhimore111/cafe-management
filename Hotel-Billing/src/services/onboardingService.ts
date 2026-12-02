@@ -1,7 +1,10 @@
 import { authService, RegisterPayload } from './authService';
 import { User, Business, Industry } from '../types';
 import { getActiveBusinessId } from './cafeService';
+<<<<<<< Updated upstream
 import { notifySuperAdminSync } from './superAdminSync';
+=======
+>>>>>>> Stashed changes
 
 export interface OnboardingPayload {
   industryType: 'CAFE';

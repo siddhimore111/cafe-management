@@ -390,7 +390,11 @@ export const GetStartedPage: React.FC = () => {
 
   // Wizard Step State (1 = Business Registration Setup, 2 = Select Plan, 3 = Confirmation)
   const [currentStep, setCurrentStep] = useState<number>(() => {
+<<<<<<< Updated upstream
     if (queryStep >= 1 && queryStep <= 3) return queryStep;
+=======
+    if (queryStep >= 1 && queryStep <= 4) return queryStep;
+>>>>>>> Stashed changes
     return 1;
   });
 
@@ -500,6 +504,14 @@ export const GetStartedPage: React.FC = () => {
     if (!searchParams.get('step')) {
       navigate('/get-started?step=1', { replace: true });
       return;
+<<<<<<< Updated upstream
+=======
+    }
+    if (queryIndustry && ['HOTEL', 'MESS', 'CAFE'].includes(queryIndustry)) {
+      setSelectedIndustryType(queryIndustry);
+      localStorage.setItem('ajalkar_industry', queryIndustry);
+      setIndustryCode(queryIndustry);
+>>>>>>> Stashed changes
     }
     setSelectedIndustryType('CAFE');
     localStorage.setItem('ajalkar_industry', 'CAFE');
@@ -528,9 +540,18 @@ export const GetStartedPage: React.FC = () => {
       const res = await login(loginIdentifier.trim(), loginPassword, loginRemember);
       showToast('success', 'Logged in successfully!');
       setShowLoginModal(false);
+<<<<<<< Updated upstream
       if (res?.user?.userScope === 'PLATFORM') {
         navigate('/superadmin/dashboard', { replace: true });
         return;
+=======
+      const targetIndustry = (res?.business?.industryType || selectedIndustryType || 'CAFE').toUpperCase();
+      if (['HOTEL', 'MESS', 'CAFE'].includes(targetIndustry)) {
+        localStorage.setItem('ajalkar_industry', targetIndustry);
+        navigate(`/${targetIndustry.toLowerCase()}/dashboard`, { replace: true });
+      } else {
+        showToast('info', 'Authenticated! You can now configure your business.');
+>>>>>>> Stashed changes
       }
       localStorage.setItem('ajalkar_industry', 'CAFE');
       navigate('/cafe/dashboard', { replace: true });

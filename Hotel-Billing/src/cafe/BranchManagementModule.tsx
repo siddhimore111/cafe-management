@@ -211,12 +211,6 @@ export const BranchManagementModule: React.FC = () => {
               <span>Cafe Outlets & Branch Management</span>
             </div>
           }
-          subtitle="Multi-outlet operations, physical locations and assigned branch credentials"
-          badge={
-            <span style={{ background: '#FAF0E4', border: '1px solid #EEDFCF', padding: '4px 12px', borderRadius: '20px', fontSize: '0.78rem', fontWeight: 600, color: '#8C5B3D' }}>
-              Plan Limit: {branches.length} / 10 Outlets Active
-            </span>
-          }
           actions={
             <button
               type="button"

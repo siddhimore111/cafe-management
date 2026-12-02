@@ -16,11 +16,15 @@ import {
   Trash2,
   RotateCcw,
   Store,
-  ShieldCheck,
   Sun,
   Moon,
+  Landmark,
 } from 'lucide-react';
 import { useCafeLanguage } from '../cafe/useCafeLanguage';
+import { PricingPlansModule } from '../plans/PricingPlansModule';
+import { BankDetailsSection } from '../cafe/settings/BankDetailsSection';
+import { cafeService, DEFAULT_CAFE_SETTINGS } from '../services/cafeService';
+import type { CafeSettingsConfig } from '../types';
 import './ownerStyles.css';
 
 export type ThemeMode = 'light' | 'dark';
@@ -44,6 +48,9 @@ const BRAND_THEME: BrandTheme = {
 export const OwnerSettingsModule: React.FC = () => {
   const { business, user } = useAuth();
   const { tr } = useCafeLanguage();
+  const [activeSection, setActiveSection] = useState<'general' | 'bank' | 'plans'>('general');
+  const [bankSettingsForm, setBankSettingsForm] = useState<CafeSettingsConfig>(DEFAULT_CAFE_SETTINGS);
+  const [isSavingBank, setIsSavingBank] = useState(false);
 
   // Profile Details State
   const [profile, setProfile] = useState(() => ({
@@ -122,6 +129,49 @@ export const OwnerSettingsModule: React.FC = () => {
       console.error('Failed to load owner settings from storage', e);
     }
   }, [business, user]);
+
+  useEffect(() => {
+    let mounted = true;
+    cafeService
+      .getSettings()
+      .then((cfg) => {
+        if (mounted && cfg) {
+          setBankSettingsForm(cfg);
+        }
+      })
+      .catch(() => {});
+
+    const handleSettingsUpdated = (e: any) => {
+      if (mounted && e?.detail) {
+        setBankSettingsForm(e.detail);
+      }
+    };
+    window.addEventListener('cafe_settings_updated', handleSettingsUpdated);
+    return () => {
+      mounted = false;
+      window.removeEventListener('cafe_settings_updated', handleSettingsUpdated);
+    };
+  }, []);
+
+  const handleSaveBankSettings = async (customForm?: CafeSettingsConfig) => {
+    const targetForm = customForm || bankSettingsForm;
+    setIsSavingBank(true);
+    try {
+      const bankPatch: Partial<CafeSettingsConfig> = {
+        bankName: targetForm.bankName || '',
+        accountHolderName: targetForm.accountHolderName || '',
+        accountNumber: targetForm.accountNumber || '',
+        ifscCode: targetForm.ifscCode || '',
+        upiId: targetForm.upiId || '',
+        bankPhoneNumber: targetForm.bankPhoneNumber || '',
+      };
+      const updated = await cafeService.saveSettings(targetForm, bankPatch);
+      setBankSettingsForm(updated);
+      window.dispatchEvent(new CustomEvent('cafe_settings_updated', { detail: updated }));
+    } finally {
+      setIsSavingBank(false);
+    }
+  };
 
   // Handle Logo Image Upload
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -210,37 +260,134 @@ export const OwnerSettingsModule: React.FC = () => {
           </div>
           <div>
             <h1>{tr('Appearance & Theme')}</h1>
-            <p>Customize central cafe branding, appearance mode (Dark/Light/System), and color palette</p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {isDirty && (
+        {activeSection === 'general' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            {isDirty && (
+              <button
+                type="button"
+                onClick={handleReset}
+                className="btn-owner-secondary"
+                title="Discard unsaved changes"
+              >
+                <RotateCcw size={15} />
+                <span>{tr('Reset')}</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={handleReset}
-              className="btn-owner-secondary"
-              title="Discard unsaved changes"
+              onClick={() => handleSubmit()}
+              className="btn-owner-primary"
+              style={{
+                background: `linear-gradient(135deg, ${customAccent} 0%, #18181B 100%)`,
+                boxShadow: `0 3px 10px ${customAccent}40`,
+              }}
             >
-              <RotateCcw size={15} />
-              <span>{tr('Reset')}</span>
+              <Save size={16} />
+              <span>{tr('Save Changes')}</span>
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => handleSubmit()}
-            className="btn-owner-primary"
-            style={{
-              background: `linear-gradient(135deg, ${customAccent} 0%, #18181B 100%)`,
-              boxShadow: `0 3px 10px ${customAccent}40`,
-            }}
-          >
-            <Save size={16} />
-            <span>{tr('Save Changes')}</span>
-          </button>
-        </div>
+          </div>
+        )}
       </div>
+
+      {/* Section Segmented Navigation Bar */}
+      <div
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '6px',
+          background: '#FFFFFF',
+          padding: '6px',
+          borderRadius: '12px',
+          border: '1px solid #EEDFCF',
+          boxShadow: '0 1px 3px rgba(51, 34, 24, 0.04)',
+          marginBottom: '20px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setActiveSection('general')}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '9px 16px',
+            borderRadius: '8px',
+            border: '1px solid transparent',
+            background: activeSection === 'general' ? '#332218' : 'transparent',
+            color: activeSection === 'general' ? '#FFFFFF' : '#7B6252',
+            fontSize: '0.85rem',
+            fontWeight: 650,
+            cursor: 'pointer',
+          }}
+        >
+          <Palette size={15} color={activeSection === 'general' ? '#FBBF24' : '#7B6252'} />
+          <span>{tr('Profile & Appearance')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSection('bank')}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '9px 16px',
+            borderRadius: '8px',
+            border: '1px solid transparent',
+            background: activeSection === 'bank' ? '#332218' : 'transparent',
+            color: activeSection === 'bank' ? '#FFFFFF' : '#7B6252',
+            fontSize: '0.85rem',
+            fontWeight: 650,
+            cursor: 'pointer',
+          }}
+        >
+          <Landmark size={15} color={activeSection === 'bank' ? '#FBBF24' : '#7B6252'} />
+          <span>{tr('Bank Details')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSection('plans')}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '9px 16px',
+            borderRadius: '8px',
+            border: '1px solid transparent',
+            background: activeSection === 'plans' ? '#332218' : 'transparent',
+            color: activeSection === 'plans' ? '#FFFFFF' : '#7B6252',
+            fontSize: '0.85rem',
+            fontWeight: 650,
+            cursor: 'pointer',
+          }}
+        >
+          <Sparkles size={15} color={activeSection === 'plans' ? '#FBBF24' : '#7B6252'} />
+          <span>{tr('Upgrade Plan & Subscription')}</span>
+        </button>
+      </div>
+
+      {activeSection === 'plans' ? (
+        <div className="settings-card" style={{ padding: '20px' }}>
+          <PricingPlansModule />
+        </div>
+      ) : activeSection === 'bank' ? (
+        <BankDetailsSection
+          form={bankSettingsForm}
+          onChange={(patch) => setBankSettingsForm((prev) => ({ ...prev, ...patch }))}
+          onSave={handleSaveBankSettings}
+          isSaving={isSavingBank}
+          canManage={true}
+          isMultiUserNonAdmin={false}
+          compactTop={true}
+        />
+      ) : (
+        <>
 
       {/* Success Banner */}
       {saved && (
@@ -288,21 +435,8 @@ export const OwnerSettingsModule: React.FC = () => {
               </div>
               <div>
                 <h3 className="settings-card-title">{tr('Cafe Profile Details')}</h3>
-                <p className="settings-card-subtitle">{tr('Official brand identity, location, and owner contacts')}</p>
               </div>
             </div>
-            <span
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                color: 'var(--owner-text-secondary)',
-                background: 'var(--owner-bg-subtle)',
-                padding: '4px 10px',
-                borderRadius: '6px',
-              }}
-            >
-              Central Master
-            </span>
           </div>
 
           <div className="settings-card-body">
@@ -494,27 +628,6 @@ export const OwnerSettingsModule: React.FC = () => {
                   />
                 </div>
               </div>
-
-              {/* Informational Footer Note */}
-              <div
-                style={{
-                  marginTop: '22px',
-                  padding: '12px 14px',
-                  borderRadius: '10px',
-                  background: 'var(--owner-bg-subtle)',
-                  border: '1px solid var(--owner-border-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  fontSize: '0.78rem',
-                  color: 'var(--owner-text-secondary)',
-                }}
-              >
-                <ShieldCheck size={18} style={{ color: customAccent, flexShrink: 0 }} />
-                <span>
-                  These details represent the top-level parent entity across branch reports, invoices, and executive audits.
-                </span>
-              </div>
             </form>
           </div>
         </div>
@@ -534,22 +647,8 @@ export const OwnerSettingsModule: React.FC = () => {
               </div>
               <div>
                 <h3 className="settings-card-title">Theme &amp; Appearance</h3>
-                <p className="settings-card-subtitle">Set Dark/Light mode and administrative accent palette</p>
               </div>
             </div>
-            <span
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                color: customAccent,
-                background: `${customAccent}15`,
-                padding: '4px 10px',
-                borderRadius: '6px',
-                letterSpacing: '0.02em',
-              }}
-            >
-              Live Sync
-            </span>
           </div>
 
           <div className="settings-card-body">
@@ -693,6 +792,8 @@ export const OwnerSettingsModule: React.FC = () => {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

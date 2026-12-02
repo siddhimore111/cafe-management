@@ -557,13 +557,17 @@
    5. TABLE CELL STYLES & PILLS
    ========================================================================== */
 .cafe-table-ref-code {
+  display: inline-block;
+  white-space: nowrap;
+  line-height: 1.35;
+  vertical-align: middle;
   font-family: var(--font-mono, monospace);
   font-size: 0.82rem;
   font-weight: 700;
   color: var(--cafe-primary, #C18553);
   background: var(--cafe-primary-subtle, #FAF0E4);
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
   border: 1px solid var(--cafe-primary-border, #E8CFB8);
 }
 

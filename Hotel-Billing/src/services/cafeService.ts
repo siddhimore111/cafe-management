@@ -944,6 +944,7 @@ export const cafeService = {
         });
         const data = unwrapData<CafeMenuItem[]>(res);
         if (Array.isArray(data)) {
+<<<<<<< Updated upstream
           // Normalize categories and preserve any locally-created items so user NEVER loses their added items
           const existingLocalCreated = (state.menuItems || []).filter(
             (local) => ((local as any).businessId != null ? Number((local as any).businessId) === _businessId : _businessId === 1) &&
@@ -951,6 +952,10 @@ export const cafeService = {
           );
           const combined = [...data, ...existingLocalCreated];
           const sanitized = combined.map((item) => {
+=======
+          // Backend response is the single source of truth (syncs creates, updates, and deletes across devices)
+          const sanitized = data.map((item) => {
+>>>>>>> Stashed changes
             let cat = item.categoryName || 'Coffee';
             const catLower = cat.toLowerCase().trim();
             if (catLower === 'hot coffee' || catLower === 'cold coffee') cat = 'Coffee';
@@ -1029,7 +1034,7 @@ export const cafeService = {
       vegetarian: item.vegetarian ?? true,
       preparationTimeMins: item.preparationTimeMins || 5,
       available: item.available ?? true,
-      image: item.image || 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=700&q=85',
+      image: item.image || null,
       hsnCode: item.hsnCode,
       hsnDescription: item.hsnDescription,
       taxRate: item.taxRate,
@@ -1054,31 +1059,9 @@ export const cafeService = {
       }
       throw new Error('Incomplete response received from menu service');
     } catch (err: any) {
-      console.warn('Backend createMenuItem failed, saving permanently to local state:', err);
-      const newId = Date.now();
-      const fallbackItem: CafeMenuItem = {
-        id: newId,
-        businessId: payload.businessId,
-        branchId: payload.branchId || 1,
-        categoryName: payload.categoryName,
-        itemName: payload.itemName,
-        description: payload.description,
-        price: payload.price,
-        vegetarian: payload.vegetarian,
-        preparationTimeMins: payload.preparationTimeMins,
-        available: payload.available,
-        image: payload.image,
-        hsnCode: payload.hsnCode,
-        hsnDescription: payload.hsnDescription,
-        taxRate: payload.taxRate,
-        taxPreference: payload.taxPreference,
-        taxInclusive: payload.taxInclusive,
-        customizations: Array.isArray(rawCustomizations) ? rawCustomizations : [],
-      };
-      inFlightRequests.clear();
-      state.menuItems = [fallbackItem, ...(state.menuItems || []).filter((m) => m.id !== fallbackItem.id)];
-      persistState();
-      return fallbackItem;
+      const serverMsg = err?.response?.data?.message || err?.response?.data?.error || err?.message;
+      console.error('Backend createMenuItem failed:', serverMsg, err);
+      throw new Error(serverMsg || 'Failed to save menu item to backend database.');
     }
   },
 
@@ -1133,35 +1116,10 @@ export const cafeService = {
       }
       throw new Error('Incomplete response received from menu service');
     } catch (err: any) {
-      console.warn('Backend updateMenuItem failed, applying update locally:', err);
+      const serverMsg = err?.response?.data?.message || err?.response?.data?.error || err?.message;
+      console.error('Backend updateMenuItem failed:', serverMsg, err);
+      throw new Error(serverMsg || 'Failed to update menu item on backend database.');
     }
-    inFlightRequests.clear();
-    const index = state.menuItems.findIndex((i) => i.id === id);
-    if (index === -1) throw new Error(`Menu item ${id} not found`);
-
-    const current = state.menuItems[index];
-    const updated: CafeMenuItem = {
-      ...current,
-      ...updates,
-      id: current.id,
-      businessId: current.businessId,
-      branchId: updates.branchId ?? current.branchId ?? 1,
-      itemName: String(updates.itemName ?? current.itemName).trim(),
-      categoryName: String(updates.categoryName ?? current.categoryName).trim(),
-      price: Number(updates.price ?? current.price),
-      preparationTimeMins: Number(updates.preparationTimeMins ?? current.preparationTimeMins),
-      customizations: Array.isArray(rawCustomizations) ? rawCustomizations : (current.customizations || []),
-    };
-
-    if (!updated.itemName) throw new Error('Menu item name is required');
-    if (!Number.isFinite(updated.price) || updated.price < 0) throw new Error('Menu item price must be 0 or greater');
-    if (!Number.isFinite(updated.preparationTimeMins) || updated.preparationTimeMins < 0) {
-      throw new Error('Preparation time must be 0 or greater');
-    }
-
-    state.menuItems[index] = updated;
-    persistState();
-    return { ...updated };
   },
 
   updateAvailability: async (id: number, available: boolean): Promise<CafeMenuItem> => {

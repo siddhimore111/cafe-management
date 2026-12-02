@@ -156,6 +156,141 @@ export const AppRoutes: React.FC = () => {
       {/* Application Operational Protected Layout */}
       <Route element={<MainLayout />}>
 
+<<<<<<< Updated upstream
+=======
+        {/* ================= HOTEL STRICT 10 OPERATIONAL MODULES ================= */}
+        {/* 1. Hotel Dashboard */}
+        <Route
+          path="/hotel/dashboard"
+          element={
+            <IndustryGuard requiredIndustry="HOTEL">
+              <HotelDashboard />
+            </IndustryGuard>
+          }
+        />
+        {/* 2. KOT Management */}
+        <Route
+          path="/hotel/kot"
+          element={
+            <IndustryGuard requiredIndustry="HOTEL">
+              <KitchenKOT />
+            </IndustryGuard>
+          }
+        />
+        {/* 4. Tables Management */}
+        <Route
+          path="/hotel/Tables"
+          element={
+            <IndustryGuard requiredIndustry="HOTEL">
+              <Tables />
+            </IndustryGuard>
+          }
+        />
+        {/* 10. GST Reports */}
+        <Route
+          path="/hotel/gst-reports"
+          element={
+            <IndustryGuard requiredIndustry="HOTEL">
+              <CafeGstReportsSection />
+            </IndustryGuard>
+          }
+        />
+        {/* Hotel Settings */}
+        <Route
+          path="/hotel/settings"
+          element={
+            <SharedModuleGuard>
+              <CafeSettings />
+            </SharedModuleGuard>
+          }
+        />
+        <Route path="/hotel/Settings" element={<Navigate to="/hotel/settings" replace />} />
+
+        {/* Existing hotel operational subroutes preserved for compatibility */}
+        <Route
+          path="/hotel/bookings"
+          element={
+            <IndustryGuard requiredIndustry="HOTEL">
+              <BookingManagement />
+            </IndustryGuard>
+          }
+        />
+        <Route
+          path="/hotel/guests"
+          element={
+            <IndustryGuard requiredIndustry="HOTEL">
+              <GuestDirectory />
+            </IndustryGuard>
+          }
+        />
+        <Route
+          path="/hotel/plans"
+          element={
+            <IndustryGuard requiredIndustry="HOTEL">
+              <PricingPlansModule />
+            </IndustryGuard>
+          }
+        />
+        <Route
+          path="/purchase/purchasedashboard"
+          element={
+            <IndustryGuard requiredIndustry="HOTEL">
+              <PurchaseDashboard />
+            </IndustryGuard>
+          }
+        />
+
+        {/* ================= MESS MODULE (Strictly Isolated) ================= */}
+        <Route
+          path="/mess/dashboard"
+          element={
+            <IndustryGuard requiredIndustry="MESS">
+              <MessDashboard />
+            </IndustryGuard>
+          }
+        />
+        <Route
+          path="/mess/plans"
+          element={
+            <IndustryGuard requiredIndustry="MESS">
+              <MealPlans />
+            </IndustryGuard>
+          }
+        />
+        <Route
+          path="/mess/attendance"
+          element={
+            <IndustryGuard requiredIndustry="MESS">
+              <DailyAttendance />
+            </IndustryGuard>
+          }
+        />
+        <Route
+          path="/mess/tiffin"
+          element={
+            <IndustryGuard requiredIndustry="MESS">
+              <TiffinDispatch />
+            </IndustryGuard>
+          }
+        />
+        <Route
+          path="/mess/menu"
+          element={
+            <IndustryGuard requiredIndustry="MESS">
+              <WeeklyMenu />
+            </IndustryGuard>
+          }
+        />
+        <Route
+          path="/mess/plans-pricing"
+          element={
+            <IndustryGuard requiredIndustry="MESS">
+              <PricingPlansModule />
+            </IndustryGuard>
+          }
+        />
+
+>>>>>>> Stashed changes
         {/* ================= CAFE MODULE ================= */}
         <Route
           path="/cafe/dashboard"
@@ -323,7 +458,11 @@ export const AppRoutes: React.FC = () => {
         <Route path="/cafe" element={<Navigate to="/cafe/dashboard" replace />} />
       </Route>
 
+<<<<<<< Updated upstream
       {/* Default landing page: Business Registration Setup (Get Started Step 1) */}
+=======
+      {/* Default landing page: Choose Your Business (Get Started Step 1) */}
+>>>>>>> Stashed changes
       <Route index element={<Navigate to="/get-started?step=1" replace />} />
       <Route path="/" element={<Navigate to="/get-started?step=1" replace />} />
       <Route path="*" element={<Navigate to="/get-started?step=1" replace />} />

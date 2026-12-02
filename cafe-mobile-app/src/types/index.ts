@@ -238,6 +238,8 @@ export interface CafeSettingsConfig {
   gstin?: string;
   gstNumber?: string;
   gst?: string;
+  legalName?: string;
+  tradeName?: string;
   gstRegistered: boolean;
   gstEnabled?: boolean;
   taxRate: number;
@@ -429,6 +431,237 @@ export interface PerformanceMetrics {
     revenue: number;
     avgTicketSize: number;
   }[];
+}
+
+/* --- GST Reports Types --- */
+export interface SalesGstInvoiceItem {
+  id?: string;
+  invoiceNumber: string;
+  orderNumber?: string;
+  invoiceDate: string;
+  customerName?: string;
+  customerGstin?: string;
+  placeOfSupply?: string;
+  registrationType?: string;
+  invoiceType?: string;
+  orderType?: string;
+  status: string;
+  taxableValue: number;
+  taxableAmount?: number;
+  gstRate?: number;
+  cgst: number;
+  cgstAmount?: number;
+  sgst: number;
+  sgstAmount?: number;
+  igst: number;
+  igstAmount?: number;
+  totalGst: number;
+  totalTax?: number;
+  invoiceTotal: number;
+  discountAmount?: number;
+  roundOff?: number;
+  grandTotal?: number;
+  paymentMethod?: string;
+}
+
+export interface SalesGstReport {
+  period?: string;
+  totalInvoices: number;
+  totalTaxableValue: number;
+  totalTaxableAmount?: number;
+  totalCgst: number;
+  totalSgst: number;
+  totalIgst: number;
+  totalGst: number;
+  totalInvoiceValue: number;
+  totalInvoiceAmount?: number;
+  invoices: SalesGstInvoiceItem[];
+}
+
+export interface PurchaseGstInvoiceItem {
+  id?: number;
+  invoiceNumber: string;
+  supplierName: string;
+  supplierGstin?: string;
+  invoiceDate: string;
+  placeOfSupply?: string;
+  taxableValue: number;
+  taxableAmount?: number;
+  taxRate: number;
+  cgst: number;
+  cgstAmount?: number;
+  sgst: number;
+  sgstAmount?: number;
+  igst: number;
+  igstAmount?: number;
+  totalGst: number;
+  totalTax?: number;
+  invoiceTotal: number;
+  totalAmount?: number;
+  itcEligibility: string;
+  itcStatus: string;
+  gstr2bMatchStatus: string;
+  paymentStatus?: string;
+}
+
+export interface PurchaseGstReport {
+  period?: string;
+  totalInvoices: number;
+  totalTaxableValue: number;
+  totalTaxableAmount?: number;
+  totalCgst: number;
+  totalSgst: number;
+  totalIgst: number;
+  totalGst: number;
+  totalTax?: number;
+  totalPurchaseValue: number;
+  totalPurchaseAmount?: number;
+  totalEligibleItc: number;
+  totalIneligibleItc: number;
+  invoices: PurchaseGstInvoiceItem[];
+}
+
+export interface HsnSummaryItem {
+  hsnCode: string;
+  description: string;
+  uqc?: string;
+  categoryType?: string;
+  totalQuantity: number;
+  totalValue: number;
+  taxableValue: number;
+  taxRate: number;
+  cgstAmount: number;
+  sgstAmount: number;
+  igstAmount: number;
+  totalTaxAmount: number;
+}
+
+export interface HsnSummaryReport {
+  period?: string;
+  totalHsnCodes?: number;
+  totalTaxableValue: number;
+  totalTaxableAmount?: number;
+  totalCgst: number;
+  totalSgst: number;
+  totalIgst: number;
+  totalTax: number;
+  totalQuantity: number;
+  totalValue?: number;
+  rows: HsnSummaryItem[];
+  items?: HsnSummaryItem[];
+}
+
+export interface Gstr1PreparationReport {
+  gstin?: string;
+  legalName?: string;
+  tradeName?: string;
+  returnPeriod?: string;
+  b2bInvoiceCount: number;
+  b2bInvoicesCount?: number;
+  b2bTaxableValue: number;
+  b2bCgst?: number;
+  b2bSgst?: number;
+  b2bIgst?: number;
+  b2bTotalTax: number;
+  b2csInvoiceCount: number;
+  b2csInvoicesCount?: number;
+  b2csTaxableValue: number;
+  b2csCgst?: number;
+  b2csSgst?: number;
+  b2csIgst?: number;
+  b2csTotalTax: number;
+  hsnSummaryCount?: number;
+  totalTaxableValue?: number;
+  totalCgst?: number;
+  totalSgst?: number;
+  totalIgst?: number;
+  totalTax?: number;
+  totalInvoiceValue?: number;
+  b2bInvoices?: any[];
+  b2csInvoices?: any[];
+  hsnSummary?: HsnSummaryItem[];
+  hsnItems?: HsnSummaryItem[];
+  documentPrefix?: string;
+  fromSerial?: string;
+  toSerial?: string;
+  totalIssued?: number;
+  cancelledCount?: number;
+  netIssued?: number;
+}
+
+export interface Gstr2bReconciliationRow {
+  invoiceNumber: string;
+  invoiceDate: string;
+  supplierName: string;
+  supplierGstin?: string;
+  booksTaxable: number;
+  booksTotalTax: number;
+  gstr2bTaxable: number;
+  gstr2bTotalTax: number;
+  matchStatus: string;
+  itcAction: string;
+  remarks?: string;
+}
+
+export interface Gstr2bReconciliationReport {
+  period?: string;
+  totalRecordsInBooks?: number;
+  totalRecordsIn2B?: number;
+  totalBooksInvoices?: number;
+  totalBooksTaxableAmount?: number;
+  totalBooksTax?: number;
+  matchedCount: number;
+  matchedTax?: number;
+  mismatchCount: number;
+  mismatchedCount?: number;
+  mismatchedTax?: number;
+  missingIn2bCount: number;
+  notIn2bCount?: number;
+  notIn2bTax?: number;
+  missingInBooksCount?: number;
+  pendingCount?: number;
+  itcAvailableInBooks: number;
+  itcAvailableIn2B: number;
+  reconciledItcAmount: number;
+  differenceAmount: number;
+  rows: Gstr2bReconciliationRow[];
+  invoices?: PurchaseGstInvoiceItem[];
+}
+
+export interface Gstr3bSummaryReport {
+  gstin?: string;
+  legalName?: string;
+  tradeName?: string;
+  period?: string;
+  returnPeriod?: string;
+  outwardTaxableValue: number;
+  outwardTaxableSupplies?: number;
+  outwardCgst: number;
+  outwardSgst: number;
+  outwardIgst: number;
+  outwardTotalTax: number;
+  exemptNilTaxableValue?: number;
+  itcAvailableCgst?: number;
+  itcAvailableSgst?: number;
+  itcAvailableIgst?: number;
+  itcAvailableTotal: number;
+  itcIneligibleCgst?: number;
+  itcIneligibleSgst?: number;
+  itcIneligibleIgst?: number;
+  itcIneligibleTotal: number;
+  ineligibleItcTotal?: number;
+  netItcCgst: number;
+  netItcSgst: number;
+  netItcIgst: number;
+  netItcTotal: number;
+  netPayableCgst: number;
+  netTaxPayableCgst?: number;
+  netPayableSgst: number;
+  netTaxPayableSgst?: number;
+  netPayableIgst: number;
+  netTaxPayableIgst?: number;
+  netPayableTotal: number;
+  netTaxPayableTotal?: number;
 }
 
 

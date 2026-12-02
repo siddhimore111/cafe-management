@@ -24,15 +24,11 @@ export const ModulePrototypeBanner: React.FC<ModulePrototypeBannerProps> = ({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-[#37352F]">
-                {moduleName} — Prototype Preview Mode
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F1EF] px-2 py-0.5 text-xs font-medium text-[#787774]">
-                <Clock className="h-3 w-3" />
-                Backend Planned for {plannedVersion}
+                {moduleName}
               </span>
             </div>
             <p className="mt-1 text-xs text-[#787774] leading-relaxed">
-              Displaying local mock fixtures for user workflow testing. Live database persistence for {industryType === 'HOTEL' ? 'room reservations and guest folios' : 'meal subscriptions and tiffin dispatches'} is in roadmap development. Live write operations do not alter server data.
+              Preview view for {industryType === 'HOTEL' ? 'room reservations and guest folios' : 'meal subscriptions and tiffin dispatches'}.
             </p>
           </div>
         </div>
@@ -68,16 +64,16 @@ export const ModulePrototypeBanner: React.FC<ModulePrototypeBannerProps> = ({
             <div className="rounded-lg bg-white/60 p-2.5">
               <div className="flex items-center gap-1.5 font-medium text-slate-800">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                <span>Production-Connected Engine (Active)</span>
+                <span>Cafe POS Module (Active)</span>
               </div>
               <p className="mt-1 text-slate-600">
-                Cafe & Restaurant POS, KOTs, multi-business isolation, authoritative GST calculation, and idempotent payment settlement are 100% database-backed.
+                Cafe & Restaurant POS, KOTs, GST calculation, and payment settlement.
               </p>
             </div>
             <div className="rounded-lg bg-white/60 p-2.5">
               <div className="flex items-center gap-1.5 font-medium text-amber-900">
                 <Clock className="h-3.5 w-3.5 text-amber-600" />
-                <span>{moduleName} Engine (Target: {plannedVersion})</span>
+                <span>{moduleName}</span>
               </div>
               <p className="mt-1 text-amber-800/80">
                 {industryType === 'HOTEL'

@@ -276,7 +276,11 @@ export const Sidebar: React.FC = () => {
               <> 
                 <NavLink to="/cafe/dashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <LayoutDashboard size={18} /> 
+<<<<<<< Updated upstream
                   <span>{t.nav?.cafeOverview || (cafeLang === 'Hindi' ? 'à¤¡à¥ˆà¤¶à¤¬à¥‹à¤°à¥à¤¡ à¤“à¤µà¤°à¤µà¥à¤¯à¥‚' : cafeLang === 'Marathi' ? 'à¤¡à¥…à¤¶à¤¬à¥‹à¤°à¥à¤¡ à¤“à¤µà¥à¤¹à¤°à¤µà¥à¤¹à¥à¤¯à¥‚' : 'Cafe Overview')}</span> 
+=======
+                  <span>{t.nav?.cafeOverview || (cafeLang === 'Hindi' ? 'डैशबोर्ड ओवरव्यू' : cafeLang === 'Marathi' ? 'डॅशबोर्ड ओव्हरव्ह्यू' : 'Cafe Overview')}</span> 
+>>>>>>> Stashed changes
                 </NavLink> 
                 <NavLink to="/cafe/pos" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <ShoppingBag size={18} /> 
@@ -284,6 +288,7 @@ export const Sidebar: React.FC = () => {
                 </NavLink> 
                 <NavLink to="/cafe/tables" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <Grid size={18} /> 
+<<<<<<< Updated upstream
                   <span>{t.nav?.floorLayout || (cafeLang === 'Hindi' ? 'à¤«à¥à¤²à¥‹à¤° à¤Ÿà¥‡à¤¬à¤² à¤²à¥‡à¤†à¤‰à¤Ÿ' : cafeLang === 'Marathi' ? 'à¤«à¥à¤²à¥‹à¤…à¤° à¤Ÿà¥‡à¤¬à¤² à¤²à¥‡à¤†à¤‰à¤Ÿ' : 'Floor Table Layout')}</span> 
                 </NavLink> 
                 <NavLink to="/cafe/payments" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
@@ -297,6 +302,21 @@ export const Sidebar: React.FC = () => {
                 <NavLink to="/cafe/menu" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <Coffee size={18} /> 
                   <span>{t.nav?.menuPricing || (cafeLang === 'Hindi' ? 'à¤®à¥‡à¤¨à¥‚ à¤”à¤° à¤®à¥‚à¤²à¥à¤¯' : cafeLang === 'Marathi' ? 'à¤®à¥‡à¤¨à¥‚ à¤µ à¤•à¤¿à¤‚à¤®à¤¤à¥€' : 'Menu & Pricing')}</span> 
+=======
+                  <span>{t.nav?.floorLayout || (cafeLang === 'Hindi' ? 'फ्लोर टेबल लेआउट' : cafeLang === 'Marathi' ? 'फ्लोअर टेबल लेआउट' : 'Floor Table Layout')}</span> 
+                </NavLink> 
+                <NavLink to="/cafe/payments" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
+                  <CreditCard size={18} /> 
+                  <span>{t.nav?.payments || (cafeLang === 'Hindi' ? 'भुगतान एवं रसीदें' : cafeLang === 'Marathi' ? 'पेमेंट आणि पावत्या' : 'Payments')}</span> 
+                </NavLink> 
+                <NavLink to="/cafe/kitchen" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
+                  <Flame size={18} /> 
+                  <span>{t.nav?.kitchenKot || (cafeLang === 'Hindi' ? 'रसोई / KOT' : cafeLang === 'Marathi' ? 'स्वयंपाकघर / KOT' : 'Kitchen / KOT')}</span> 
+                </NavLink> 
+                <NavLink to="/cafe/menu" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
+                  <Coffee size={18} /> 
+                  <span>{t.nav?.menuPricing || (cafeLang === 'Hindi' ? 'मेनू और मूल्य' : cafeLang === 'Marathi' ? 'मेनू व किंमती' : 'Menu & Pricing')}</span> 
+>>>>>>> Stashed changes
                 </NavLink> 
                 <NavLink to="/cafe/reports" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <BarChart3 size={18} /> 
@@ -330,7 +350,15 @@ export const Sidebar: React.FC = () => {
               </span> 
             </div> 
             <p style={{ fontSize: '0.72rem', color: getTrialInfo(user?.businessId).isExpiringSoon ? '#DC2626' : 'var(--text-secondary, #787774)', fontWeight: getTrialInfo(user?.businessId).isExpiringSoon ? 700 : 400, marginBottom: '10px', marginTop: '2px' }}> 
+<<<<<<< Updated upstream
               {getTrialInfo(user?.businessId).formattedStatus}
+=======
+              {getTrialInfo(user?.businessId).isExpiringSoon
+                ? `⚡ ${tr('28-Day Trial')}: ${getTrialInfo(user?.businessId).daysRemaining} ${tr('Days Left')}`
+                : activeIndustryCode === 'HOTEL' && isOwner
+                ? '28-Day Trial: Full Access'
+                : 'Valid Till : 31 Dec 2026'} 
+>>>>>>> Stashed changes
             </p> 
             
               <button 

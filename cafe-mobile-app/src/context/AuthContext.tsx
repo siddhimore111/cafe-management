@@ -151,17 +151,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshBranches = async (): Promise<CafeBranch[]> => {
     const bizId = user?.businessId || 1;
     const tenantKey = `@cafe_branches_biz_${bizId}`;
+<<<<<<< Updated upstream
     try {
       const list = await branchService.getBranches(bizId);
       if (Array.isArray(list) && list.length > 0) {
         setBranches(list);
         await AsyncStorage.setItem(tenantKey, JSON.stringify(list));
         await AsyncStorage.removeItem('ajalkar_cafe_branches').catch(() => {});
+=======
+    let cachedList: CafeBranch[] = [];
+    try {
+      const raw = await AsyncStorage.getItem(tenantKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          cachedList = parsed;
+          setBranches(parsed);
+        }
+      }
+    } catch {}
+    try {
+      const list = await branchService.getBranches(bizId);
+      if (Array.isArray(list) && list.length > 0) {
+        setBranches(list);
+        AsyncStorage.setItem(tenantKey, JSON.stringify(list)).catch(() => {});
+        AsyncStorage.removeItem('ajalkar_cafe_branches').catch(() => {});
+>>>>>>> Stashed changes
         return list;
       }
     } catch (e) {
       console.warn('Failed to fetch branches from backend:', e);
     }
+<<<<<<< Updated upstream
     try {
       const raw = await AsyncStorage.getItem(tenantKey);
       if (raw) {
@@ -173,6 +194,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     } catch {}
     return [];
+=======
+    return cachedList;
+>>>>>>> Stashed changes
   };
 
   const switchBranch = async (id: number | null) => {
@@ -197,9 +221,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const authenticateWithBackend = async () => {
     try {
-      const storedToken = await AsyncStorage.getItem(APP_STORAGE_KEYS.TOKEN);
-      const storedUser = await AsyncStorage.getItem(APP_STORAGE_KEYS.USER);
+      const entries = await AsyncStorage.multiGet([
+        APP_STORAGE_KEYS.TOKEN,
+        APP_STORAGE_KEYS.USER,
+        '@cafe_selected_branch_id',
+        'ajalkar_logged_out',
+      ]);
+      const storageMap: Record<string, string | null> = Object.fromEntries(entries);
+      const storedToken = storageMap[APP_STORAGE_KEYS.TOKEN];
+      const storedUser = storageMap[APP_STORAGE_KEYS.USER];
+      const savedBranchId = storageMap['@cafe_selected_branch_id'];
+      const hasLoggedOut = storageMap['ajalkar_logged_out'];
 
+<<<<<<< Updated upstream
       if (storedToken && storedUser && isTokenValid(storedToken)) {
         const parsed = JSON.parse(storedUser);
         setToken(storedToken);
@@ -218,31 +252,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       // Check if user has explicitly logged out
       const hasLoggedOut = await AsyncStorage.getItem('ajalkar_logged_out');
+=======
+      // Respect explicit logout immediately
+>>>>>>> Stashed changes
       if (hasLoggedOut === 'true') {
         setUser(null);
         setToken(null);
         return;
       }
 
-      // Initial auto-authenticate with seeded central admin credentials
-      try {
-        const res = await authService.login('admin', 'admin');
-        if (res?.token) {
-          setToken(res.token);
-          setCachedToken(res.token);
-          const resolvedRole = (res.user as any)?.role || (res.user as any)?.roles?.[0] || 'ADMIN';
-          const userObj: AuthUser = {
-            id: res.user.id || 1,
-            username: res.user.username || 'admin',
-            fullName: res.user.fullName || 'Admin User',
-            role: resolvedRole,
-            businessId: res.user.businessId || 1,
-          };
-          setUser(userObj);
-          await AsyncStorage.setItem(APP_STORAGE_KEYS.TOKEN, res.token);
-          await AsyncStorage.setItem(APP_STORAGE_KEYS.USER, JSON.stringify(userObj));
+      if (storedUser) {
+        try {
+          const parsed: AuthUser = JSON.parse(storedUser);
+          setUser(parsed);
+          if (parsed.branchId) {
+            setSelectedBranchId(parsed.branchId);
+          } else if (savedBranchId) {
+            setSelectedBranchId(Number(savedBranchId));
+          }
+
+          if (storedToken && isTokenValid(storedToken)) {
+            setToken(storedToken);
+            setCachedToken(storedToken);
+            return;
+          }
+
+          // Expired or offline token: render app immediately and let background auth upgrade if admin
+          const fallbackToken =
+            !parsed.username || parsed.username.toLowerCase() === 'admin'
+              ? 'dev_admin_offline_token'
+              : `local_branch_jwt_${parsed.username}`;
+          setCachedToken(fallbackToken);
+          setToken(fallbackToken);
           return;
+        } catch {
+          // Corrupt cached user JSON falls through to default admin bootstrap
         }
+<<<<<<< Updated upstream
       } catch {
         // Backend not available during startup; fallback to local admin preview
         const defaultAdmin: AuthUser = {
@@ -255,7 +301,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(defaultAdmin);
         setCachedToken('dev_admin_offline_token');
         setToken('dev_admin_offline_token');
+=======
+>>>>>>> Stashed changes
       }
+
+      // First launch without cached session: render default admin immediately and auto-login in background
+      const defaultAdmin: AuthUser = {
+        id: 1,
+        username: 'admin',
+        fullName: 'Admin User',
+        role: 'ADMIN',
+        businessId: 1,
+      };
+      setUser(defaultAdmin);
+      setCachedToken('dev_admin_offline_token');
+      setToken('dev_admin_offline_token');
     } catch (e) {
       console.warn('Session restoration failed', e);
     } finally {

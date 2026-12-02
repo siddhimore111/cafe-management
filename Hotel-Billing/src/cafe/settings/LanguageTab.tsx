@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { CafeLanguage } from '../cafeSettingsI18n';
 import {
+<<<<<<< Updated upstream
   Sparkles,
+=======
+>>>>>>> Stashed changes
   Send,
 } from 'lucide-react';
 import { translateDbText } from '../dbTranslate';
@@ -34,9 +37,6 @@ export const LanguageTab: React.FC<LanguageTabProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
       <div>
         <h3 className="settings-panel-title">{t.tabLanguage || 'Language & Localization (भाषा)'}</h3>
-        <p className="settings-panel-subtitle">
-          {t.langModuleSubtitle || 'Select application interface language, auto-translate menu items and receipt text into Hindi or Marathi.'}
-        </p>
       </div>
 
       {/* 3-Language Cards Grid */}
@@ -118,10 +118,8 @@ export const LanguageTab: React.FC<LanguageTabProps> = ({
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ fontWeight: 700, fontSize: '0.94rem', color: '#0F172A', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Sparkles size={16} color="#D97706" />
-            <span>Real-time Menu Translation Simulator</span>
+            <span>Menu Translation Preview</span>
           </div>
-          <span style={{ fontSize: '0.70rem', color: '#64748B', fontWeight: 600 }}>Test Devanagari output</span>
         </div>
 
         <div style={{ display: 'flex', gap: '8px' }}>

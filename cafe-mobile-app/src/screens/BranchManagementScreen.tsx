@@ -717,10 +717,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
              </View>
             <View style={styles.ownerTitleTexts}>
               <Text style={styles.ownerHeading}>{tr('Branch Management')}</Text>
-              <Text style={styles.ownerSubheading} numberOfLines={1}>
-                {tr('Manage cafe outlets & branches')}
-               </Text>
-             </View>
+            </View>
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -796,10 +793,6 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
             <Text style={styles.ownerPanelTitle}>
               {tr('Active Branches')} ({filteredBranches.length})
             </Text>
- 
-            <View style={styles.headerRightGroup}>
-              <Text style={styles.realtimeText}>{tr('Real-time Status')}</Text>
-             </View>
            </View>
  
           {loading ? (

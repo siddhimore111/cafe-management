@@ -11,23 +11,30 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
+<<<<<<< Updated upstream
   Share,
+=======
+>>>>>>> Stashed changes
   Image,
   Platform,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../context/AuthContext';
+<<<<<<< Updated upstream
 import { settingsService, tableService } from '../services/cafeApi';
+=======
+import { settingsService, tableService, reportsService } from '../services/cafeApi';
+>>>>>>> Stashed changes
 import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeSettingsConfig, CafeTable, CafePaymentMethodConfig } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { toast } from '../services/cafeToastService';
+import { exportMobileOperationsBackup } from '../utils/cafeOperationsBackup';
 import {
   isNonEmpty,
   isValidPhone,
   isValidEmail,
   isValidGstin,
-  isValidIpOrHost,
   isValidPin,
   isValidPercentage,
 } from '../utils/validation';
@@ -38,14 +45,6 @@ import { GsapScreenWrapper } from '../components/GsapScreenWrapper';
 import { SettingsSkeleton } from '../components/CafeSkeleton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { navigate } from '../navigation/navigationRef';
-import {
-  DEFAULT_SERVER_IP,
-  APP_STORAGE_KEYS,
-  STALE_SERVER_IPS,
-  getDefaultHost,
-  setCachedServerUrl,
-  getServerUrl,
-} from '../config/api';
 import {
   getHardwarePrinters,
   triggerHardwareTestPrint,
@@ -72,9 +71,13 @@ export type SettingsTab =
   | 'receipt'
   | 'printer'
   | 'tables'
+<<<<<<< Updated upstream
   | 'language'
   | 'account'
   | 'plans';
+=======
+  | 'language';
+>>>>>>> Stashed changes
 
 interface TabCategory {
   groupName: string;
@@ -91,7 +94,6 @@ const SETTINGS_CATEGORIES: TabCategory[] = [
     groupName: 'Store Profile & Identity',
     tabs: [
       { id: 'business', label: 'Business Profile', icon: 'home' },
-      { id: 'plans', label: 'Upgrade Plan & Subscription', icon: 'award', badge: 'PRO' },
       { id: 'language', label: 'Language & Localization (भाषा)', icon: 'globe', badge: 'i18n' },
     ],
   },
@@ -108,7 +110,10 @@ const SETTINGS_CATEGORIES: TabCategory[] = [
     tabs: [
       { id: 'printer', label: 'Hardware & Thermal Printer', icon: 'printer' },
       { id: 'tables', label: 'Tables & Floor Layout', icon: 'grid' },
+<<<<<<< Updated upstream
       { id: 'account', label: 'Security & Data Reset', icon: 'shield' },
+=======
+>>>>>>> Stashed changes
     ],
   },
 ];
@@ -188,6 +193,7 @@ const getPaymentMethodVisual = (name: string) => {
 };
 
 export const SettingsScreen: React.FC = () => {
+<<<<<<< Updated upstream
   const { businessId, user, logout, isOwner, isSingleUser, isBranchUser, selectedBranchId, branches } = useAuth();
   const hqBranchId = branches?.[0]?.id;
   const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : user?.branchId != null ? Number(user.branchId) : (hqBranchId ?? 1);
@@ -195,6 +201,12 @@ export const SettingsScreen: React.FC = () => {
   // Upgrade Plan and Bank Details are allowed for Single Users and Central Admin/Owner.
   // They are strictly hidden for branch accounts/outlets.
   const canAccessPlansAndBank = !isBranchUser;
+=======
+  const { businessId, user, logout, isOwner, selectedBranchId, branches } = useAuth();
+  const hqBranchId = branches?.[0]?.id;
+  const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : user?.branchId != null ? Number(user.branchId) : (hqBranchId ?? 1);
+  const isMainBranchAdmin = isOwner && (selectedBranchId == null || !user?.branchId || effectiveBranchId === Number(user?.branchId) || effectiveBranchId === Number(hqBranchId) || effectiveBranchId === 1);
+>>>>>>> Stashed changes
   const { language, changeLanguage, tr, tDb } = useCafeLanguage();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('business');
@@ -204,6 +216,11 @@ export const SettingsScreen: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+<<<<<<< Updated upstream
+=======
+  const [exportingBackupFormat, setExportingBackupFormat] = useState<'pdf' | 'csv' | null>(null);
+  const [backupEmailSending, setBackupEmailSending] = useState<boolean>(false);
+>>>>>>> Stashed changes
   const lastLocalSaveAtRef = useRef<number>(0);
 
   // Universal Thermal Printer Manager State
@@ -220,10 +237,23 @@ export const SettingsScreen: React.FC = () => {
   const [testingReceipt, setTestingReceipt] = useState<boolean>(false);
   const [testingKot, setTestingKot] = useState<boolean>(false);
 
-  // Server IP & Network State
-  const [serverIpInput, setServerIpInput] = useState<string>(DEFAULT_SERVER_IP);
-  const [activeServerUrl, setActiveServerUrl] = useState<string>('');
-  const [testingServer, setTestingServer] = useState<boolean>(false);
+  // Tax & Service Charge Input State
+  const [totalGstInput, setTotalGstInput] = useState<string>('5');
+  const [cgstInput, setCgstInput] = useState<string>('2.5');
+  const [sgstInput, setSgstInput] = useState<string>('2.5');
+  const [serviceChargeInput, setServiceChargeInput] = useState<string>('0');
+
+  const syncTaxInputsFromConfig = useCallback((cfg?: Partial<CafeSettingsConfig> | null) => {
+    const gst = Number(cfg?.gstRate ?? cfg?.taxRate ?? 5);
+    const isSplit = cfg?.splitGst ?? true;
+    const cgst = cfg?.cgstRate !== undefined ? Number(cfg.cgstRate) : (isSplit ? Number((gst / 2).toFixed(2)) : 0);
+    const sgst = cfg?.sgstRate !== undefined ? Number(cfg.sgstRate) : (isSplit ? Number((gst / 2).toFixed(2)) : 0);
+    const sc = Number(cfg?.serviceChargeRate ?? cfg?.serviceCharge ?? 0);
+    setTotalGstInput(String(gst));
+    setCgstInput(String(cgst));
+    setSgstInput(String(sgst));
+    setServiceChargeInput(String(sc));
+  }, []);
 
   // Tax & Service Charge Input State
   const [totalGstInput, setTotalGstInput] = useState<string>('5');
@@ -249,12 +279,14 @@ export const SettingsScreen: React.FC = () => {
   const [addMethodModalVisible, setAddMethodModalVisible] = useState<boolean>(false);
   const [newMethodName, setNewMethodName] = useState<string>('');
   const [statePickerVisible, setStatePickerVisible] = useState<boolean>(false);
+<<<<<<< Updated upstream
   const [currencyModalVisible, setCurrencyModalVisible] = useState<boolean>(false);
+=======
+>>>>>>> Stashed changes
   const [dateFormatModalVisible, setDateFormatModalVisible] = useState<boolean>(false);
   const [timezoneModalVisible, setTimezoneModalVisible] = useState<boolean>(false);
   const [addTableModalVisible, setAddTableModalVisible] = useState<boolean>(false);
   const [passwordModalVisible, setPasswordModalVisible] = useState<boolean>(false);
-  const [resetModalVisible, setResetModalVisible] = useState<boolean>(false);
 
   // Password Form State
   const [currentPin, setCurrentPin] = useState('');
@@ -271,6 +303,7 @@ export const SettingsScreen: React.FC = () => {
   const [previewPaperWidth, setPreviewPaperWidth] = useState<'80mm' | '58mm'>('80mm');
   const [previewDocType, setPreviewDocType] = useState<'RECEIPT' | 'KOT'>('RECEIPT');
   const [previewOrderMode, setPreviewOrderMode] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN');
+<<<<<<< Updated upstream
 
   // Plan & Subscription Upgrade State
   const [billingCycle, setBillingCycle] = useState<'MONTHLY' | 'ANNUAL'>('MONTHLY');
@@ -280,6 +313,8 @@ export const SettingsScreen: React.FC = () => {
   const handleUpgradePlan = (_planId: string, _planName: string) => {
     navigate('PlanUpgrade');
   };
+=======
+>>>>>>> Stashed changes
 
   // Localization & Language State
   const [selectedLanguage, setSelectedLanguage] = useState<CafeLanguage>(language);
@@ -391,40 +426,6 @@ export const SettingsScreen: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    AsyncStorage.getItem(APP_STORAGE_KEYS.SERVER_IP).then((ip) => {
-      if (ip && !STALE_SERVER_IPS.has(ip)) {
-        setServerIpInput(ip);
-      } else {
-        const defaultHost = getDefaultHost();
-        setServerIpInput(defaultHost);
-        AsyncStorage.setItem(APP_STORAGE_KEYS.SERVER_IP, defaultHost);
-      }
-    });
-    getServerUrl(true).then(setActiveServerUrl);
-  }, []);
-
-  const handleSaveServerIp = async () => {
-    const cleanIp = serverIpInput.trim().replace(/^https?:\/\//, '').replace(/:8080.*$/, '');
-    if (!isValidIpOrHost(cleanIp)) {
-      toast.warning('Please enter a valid IP address or hostname (e.g. 192.168.1.55)');
-      return;
-    }
-    setTestingServer(true);
-    try {
-      await AsyncStorage.setItem(APP_STORAGE_KEYS.SERVER_IP, cleanIp);
-      setCachedServerUrl(null);
-      const url = await getServerUrl(true);
-      setActiveServerUrl(url);
-      await loadData();
-      toast.saved(`Linked to backend server at ${cleanIp}:8080`);
-    } catch (e: any) {
-      toast.error(e?.message || 'Could not verify server connection. Check Wi-Fi network.');
-    } finally {
-      setTestingServer(false);
-    }
-  };
-
   const loadData = useCallback(async () => {
     try {
       const [fetchedSettings, fetchedTables] = await Promise.all([
@@ -514,6 +515,7 @@ export const SettingsScreen: React.FC = () => {
     }
   };
 
+<<<<<<< Updated upstream
   const getCurrencyDisplay = (val?: string) => {
     const c = val || '';
     if (c.includes('USD') || c.includes('$')) return 'US Dollar ($)';
@@ -522,6 +524,8 @@ export const SettingsScreen: React.FC = () => {
     return 'Indian Rupee (₹)';
   };
 
+=======
+>>>>>>> Stashed changes
   const getDateFormatDisplay = (val?: string) => {
     if (val === 'DD/MM/YYYY') return '27/10/2026 (DD/MM/YYYY)';
     if (val === 'YYYY-MM-DD') return '2026-10-27 (YYYY-MM-DD)';
@@ -805,30 +809,49 @@ export const SettingsScreen: React.FC = () => {
     toast.saved('Terminal security PIN updated');
   };
 
-  // Offline JSON Backup Export
-  const handleExportBackup = async () => {
+  // Full Operations Backup Export (PDF & CSV only)
+  const handleExportBackup = async (format: 'pdf' | 'csv') => {
+    if (exportingBackupFormat) return;
+    setExportingBackupFormat(format);
     try {
-      const backupData = {
-        exportedAt: new Date().toISOString(),
-        version: '2.0',
-        businessName: form?.restaurantName || 'Cafe Management',
-        settings: form,
-        tables,
-      };
-      await Share.share({
-        title: 'Cafe Settings & Floor Configuration Backup',
-        message: JSON.stringify(backupData, null, 2),
+      toast.info(`Compiling full operations data for ${format.toUpperCase()} backup...`);
+      const res = await exportMobileOperationsBackup(format, {
+        businessId: businessId || 1,
+        branchId: selectedBranchId ?? user?.branchId ?? null,
+        formSettings: form,
+        fallbackTables: tables,
+        user,
       });
+      if (res.success) {
+        toast.saved(
+          Platform.OS === 'ios'
+            ? `${format.toUpperCase()} backup ready — Select "Save to Files"`
+            : `Full Operations Backup (${format.toUpperCase()}) downloaded`
+        );
+      } else {
+        toast.error(res.error || `Could not export ${format.toUpperCase()} backup`);
+      }
     } catch (err: any) {
-      toast.error(err?.message || 'Could not export backup');
+      toast.error(err?.message || `Could not export ${format.toUpperCase()} backup`);
+    } finally {
+      setExportingBackupFormat(null);
     }
   };
 
-  // Factory Reset Handler
-  const handleResetData = () => {
-    setResetModalVisible(false);
-    loadData();
-    toast.saved('Cafe system preferences restored to defaults');
+  // Trigger Automated Daily Backup Email (PDF & XLSX to Registered Users)
+  const handleTriggerDailyBackupEmail = async () => {
+    if (backupEmailSending) return;
+    setBackupEmailSending(true);
+    toast.info('Compiling daily reports and dispatching backup emails...');
+    try {
+      const data = await reportsService.triggerDailyBackupEmail();
+      const successCount = data?.successfulEmails ?? 0;
+      toast.saved(`Daily Backup & Report sent to ${successCount} user(s)!`);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to dispatch backup emails.');
+    } finally {
+      setBackupEmailSending(false);
+    }
   };
 
   // Save Settings Handler
@@ -874,6 +897,7 @@ export const SettingsScreen: React.FC = () => {
         ...form,
         paymentMethodItems: paymentMethodsList,
       };
+<<<<<<< Updated upstream
       if (!canAccessPlansAndBank) {
         delete formToSave.bankName;
         delete formToSave.accountHolderName;
@@ -912,6 +936,38 @@ export const SettingsScreen: React.FC = () => {
         dirtyPatch.walletEnabled = false;
       }
 
+=======
+
+      // Send only changed fields over HTTP to make Save instant (skips re-uploading unchanged base64 logo)
+      const dirtyPatch: Partial<CafeSettingsConfig> = {};
+      if (savedForm) {
+        for (const key of Object.keys(formToSave) as Array<keyof CafeSettingsConfig>) {
+          if (JSON.stringify(formToSave[key]) !== JSON.stringify((savedForm as any)[key])) {
+            (dirtyPatch as any)[key] = formToSave[key];
+          }
+        }
+      }
+      if (
+        dirtyPatch.paymentMethodItems !== undefined ||
+        dirtyPatch.paymentMethods !== undefined ||
+        dirtyPatch.onlinePaymentMethods !== undefined ||
+        dirtyPatch.cashEnabled !== undefined ||
+        dirtyPatch.upiEnabled !== undefined ||
+        dirtyPatch.cardEnabled !== undefined ||
+        dirtyPatch.enableCash !== undefined ||
+        dirtyPatch.enableUPI !== undefined ||
+        dirtyPatch.enableCard !== undefined
+      ) {
+        dirtyPatch.paymentMethodItems = paymentMethodsList;
+        dirtyPatch.paymentMethods = formToSave.paymentMethods;
+        dirtyPatch.onlinePaymentMethods = formToSave.onlinePaymentMethods;
+        dirtyPatch.cashEnabled = formToSave.cashEnabled;
+        dirtyPatch.upiEnabled = formToSave.upiEnabled;
+        dirtyPatch.cardEnabled = formToSave.cardEnabled;
+        dirtyPatch.walletEnabled = false;
+      }
+
+>>>>>>> Stashed changes
       lastLocalSaveAtRef.current = Date.now();
       const updated = await settingsService.updateSettings(
         businessId,
@@ -953,11 +1009,16 @@ export const SettingsScreen: React.FC = () => {
   };
 
   const allTabs = useMemo(() => {
+<<<<<<< Updated upstream
     return SETTINGS_CATEGORIES.flatMap((c) => c.tabs).filter((tab) => {
       if (tab.id === 'plans' && !canAccessPlansAndBank) return false;
       return true;
     });
   }, [canAccessPlansAndBank]);
+=======
+    return SETTINGS_CATEGORIES.flatMap((c) => c.tabs);
+  }, []);
+>>>>>>> Stashed changes
 
   if (loading && !refreshing) {
     return <SettingsSkeleton />;
@@ -1028,10 +1089,14 @@ export const SettingsScreen: React.FC = () => {
           {activeTab === 'business' && form && (
             <View style={styles.sectionWrap}>
               <View style={[styles.panelCard, SHADOWS.card]}>
+<<<<<<< Updated upstream
                 <Text style={styles.panelTitle}>{"Business & Café Profile"}</Text>
                 <Text style={styles.panelSubtitle}>
                   {"Manage brand details, receipt headers, official contacts, and business identifiers printed on customer bills."}
                 </Text>
+=======
+                <Text style={[styles.panelTitle, { marginBottom: 10 }]}>{"Business & Café Profile"}</Text>
+>>>>>>> Stashed changes
 
                 {/* Brand Identity & Logo Card (Exact Web Match) */}
                 <View style={styles.brandLogoCard}>
@@ -1187,6 +1252,7 @@ export const SettingsScreen: React.FC = () => {
                   />
                 </View>
 
+<<<<<<< Updated upstream
                 {/* Row 5: Regional Formats as Dropdowns (Base Currency, Standard Date & Timestamp, Timezone) */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>{"Base Currency"}</Text>
@@ -1431,175 +1497,116 @@ export const SettingsScreen: React.FC = () => {
               {/* 2. Billing Cycle Switcher */}
               <View style={[styles.panelCard, SHADOWS.card, { paddingVertical: 12 }]}>
                 <View style={styles.planCycleToggleWrap}>
+=======
+                {/* Row 5: Regional Formats as Dropdowns (Standard Date & Timestamp, Timezone) */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>{"Standard Date & Timestamp"}</Text>
+>>>>>>> Stashed changes
                   <TouchableOpacity
-                    activeOpacity={0.8}
-                    style={[styles.planCycleBtn, billingCycle === 'MONTHLY' && styles.planCycleBtnActive]}
-                    onPress={() => setBillingCycle('MONTHLY')}
+                    style={styles.pickerSelector}
+                    onPress={() => setDateFormatModalVisible(true)}
                   >
-                    <Text style={[styles.planCycleBtnText, billingCycle === 'MONTHLY' && styles.planCycleBtnTextActive]}>
-                      {'Monthly Billing'}
+                    <Text style={styles.pickerSelectorText}>
+                      {getDateFormatDisplay(form.dateFormat)}
                     </Text>
+                    <Feather name="chevron-down" size={16} color={COLORS.textSecondary} />
                   </TouchableOpacity>
+                </View>
 
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>{"Timezone"}</Text>
                   <TouchableOpacity
-                    activeOpacity={0.8}
-                    style={[styles.planCycleBtn, billingCycle === 'ANNUAL' && styles.planCycleBtnActive]}
-                    onPress={() => setBillingCycle('ANNUAL')}
+                    style={styles.pickerSelector}
+                    onPress={() => setTimezoneModalVisible(true)}
                   >
-                    <Text style={[styles.planCycleBtnText, billingCycle === 'ANNUAL' && styles.planCycleBtnTextActive]}>
-                      {'Annual Billing'}
+                    <Text style={styles.pickerSelectorText}>
+                      {getTimezoneDisplay(form.timezone)}
                     </Text>
-                    <View style={styles.planSaveBadge}>
-                      <Text style={styles.planSaveBadgeText}>{'SAVE 20%'}</Text>
-                    </View>
+                    <Feather name="chevron-down" size={16} color={COLORS.textSecondary} />
                   </TouchableOpacity>
                 </View>
               </View>
 
-              {/* 3. Available Plans List */}
-              {[
-                {
-                  id: 'starter',
-                  name: 'Cafe Starter',
-                  badge: 'ENTRY LEVEL',
-                  price: billingCycle === 'MONTHLY' ? '₹799' : '₹649',
-                  desc: 'Perfect for small kiosks, juice centers & single-counter takeouts.',
-                  features: [
-                    '1 POS Terminal with Quick Billing',
-                    'Thermal Receipt & KOT Printing',
-                    'Up to 12 Tables Layout Grid',
-                    'Universal GST Compliance & Invoicing',
-                    'End of Day Sales Summary',
-                    'Standard Email Support',
-                  ],
-                },
-                {
-                  id: 'pro',
-                  name: 'Bistro POS Pro',
-                  badge: 'MOST POPULAR',
-                  isPopular: true,
-                  price: billingCycle === 'MONTHLY' ? '₹1,499' : '₹1,199',
-                  desc: 'Full operational suite engineered for high-volume cafes & bistros.',
-                  features: [
-                    'Multi-Terminal Realtime POS Sync',
-                    'Live Kitchen KOT & Table Layouts',
-                    'Bluetooth / Wi-Fi / USB Thermal Printing',
-                    'Advanced Audit Analytics & Daily Z-Report',
-                    'Bilingual Marathi & Hindi Language Support',
-                    'Customer Khata / Due Management',
-                    '24/7 Priority WhatsApp Support',
-                  ],
-                },
-                {
-                  id: 'enterprise',
-                  name: 'Franchise & Enterprise',
-                  badge: 'ENTERPRISE HQ',
-                  price: billingCycle === 'MONTHLY' ? '₹2,799' : '₹2,249',
-                  desc: 'Multi-outlet cafe chains with central HQ reporting and warehouse inventory.',
-                  features: [
-                    'Unlimited Outlets & Central Branch HQ',
-                    'Unlimited Cashier & Waiter Accounts',
-                    'Recipe & Raw Material Stock Inventory',
-                    'Automated WhatsApp Bill Dispatch',
-                    'Custom ERP Integration & Open API',
-                    'Dedicated Account Manager & 99.9% SLA',
-                  ],
-                },
-              ].map((plan) => {
-                const isActive = currentPlanTier === plan.id;
-                return (
-                  <View
-                    key={plan.id}
-                    style={[
-                      styles.panelCard,
-                      styles.planTierCard,
-                      isActive && styles.planTierCardActive,
-                      SHADOWS.card,
-                    ]}
-                  >
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={styles.planTierName}>{plan.name}</Text>
-                        {isActive && (
-                          <View style={styles.planCurrentTag}>
-                            <Text style={styles.planCurrentTagText}>{'CURRENT'}</Text>
-                          </View>
-                        )}
-                      </View>
-                      <View style={[styles.planBadgePill, plan.isPopular && styles.planBadgePillPopular]}>
-                        <Text style={[styles.planBadgePillText, plan.isPopular && styles.planBadgePillTextPopular]}>
-                          {plan.badge}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <Text style={styles.planTierDesc}>{plan.desc}</Text>
-
-                    <View style={styles.planTierPriceRow}>
-                      <Text style={styles.planTierPrice}>{plan.price}</Text>
-                      <Text style={styles.planTierPeriod}>
-                        {billingCycle === 'MONTHLY' ? '/ month' : '/ mo (billed yearly)'}
-                      </Text>
-                    </View>
-
-                    <View style={styles.planTierDivider} />
-
-                    <View style={styles.planTierFeatures}>
-                      {plan.features.map((feat, idx) => (
-                        <View key={idx} style={styles.planFeatureItem}>
-                          <View style={styles.planFeatureCheck}>
-                            <Feather name="check" size={12} color={COLORS.success} />
-                          </View>
-                          <Text style={styles.planFeatureText}>{feat}</Text>
-                        </View>
-                      ))}
-                    </View>
-
-                    <TouchableOpacity
-                      activeOpacity={0.8}
-                      disabled={isActive || upgradingPlan}
-                      onPress={() => handleUpgradePlan(plan.id, plan.name)}
-                      style={[
-                        styles.planCtaButton,
-                        isActive ? styles.planCtaButtonCurrent : plan.isPopular ? styles.planCtaButtonPopular : styles.planCtaButtonOutline,
-                      ]}
-                    >
-                      {upgradingPlan && !isActive ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <>
-                          {isActive ? (
-                            <Feather name="check-circle" size={15} color="#16A34A" />
-                          ) : (
-                            <Feather name="zap" size={15} color={plan.isPopular ? '#FFFFFF' : COLORS.primary} />
-                          )}
-                          <Text
-                            style={[
-                              styles.planCtaButtonText,
-                              isActive ? styles.planCtaButtonTextCurrent : plan.isPopular ? styles.planCtaButtonTextPopular : styles.planCtaButtonTextOutline,
-                            ]}
-                          >
-                            {isActive ? 'Current Active Plan' : plan.id === 'enterprise' ? 'Upgrade to Enterprise' : 'Switch to ' + plan.name}
-                          </Text>
-                        </>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-
-              {/* 4. Enterprise Assistance Footer Card */}
-              <View style={[styles.panelCard, styles.planHelpCard, SHADOWS.card]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={styles.planHelpIconWrap}>
-                    <Feather name="headphones" size={20} color={COLORS.primary} />
-                  </View>
+              {/* Terminal PIN Card */}
+              <View style={[styles.panelCard, SHADOWS.card]}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.planHelpTitle}>{'Need Custom Multi-Branch Setup?'}</Text>
-                    <Text style={styles.planHelpSubtitle}>
-                      {'Contact our enterprise deployment engineers for hardware bundling and on-site staff training.'}
-                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Feather name="lock" size={16} color={COLORS.primary} />
+                      <Text style={styles.panelTitle}>{"Manager Authorization PIN"}</Text>
+                    </View>
                   </View>
+                  <TouchableOpacity
+                    style={styles.addTenderHeaderBtn}
+                    onPress={() => setPasswordModalVisible(true)}
+                  >
+                    <Feather name="key" size={13} color={COLORS.textOnPrimary} />
+                    <Text style={styles.addTenderHeaderBtnText}>{"Change PIN"}</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Auto Backup Card (PDF & CSV Only) */}
+              <View style={[styles.panelCard, SHADOWS.card]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <Feather name="download" size={16} color="#059669" />
+                  <Text style={styles.panelTitle}>{"Auto Backup & Operations Export"}</Text>
+                </View>
+                <Text style={[styles.panelSubtitle, { marginBottom: 12 }]}>
+                  {"Download full operations backup in PDF or CSV format (invoices, orders, payments, expenses, tables, menu & GST)."}
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
+                  <TouchableOpacity
+                    style={[styles.exportBtn, { opacity: exportingBackupFormat !== null && exportingBackupFormat !== 'csv' ? 0.6 : 1 }]}
+                    onPress={() => handleExportBackup('csv')}
+                    disabled={exportingBackupFormat !== null || backupEmailSending}
+                  >
+                    {exportingBackupFormat === 'csv' ? (
+                      <ActivityIndicator size="small" color={COLORS.primary} />
+                    ) : (
+                      <Feather name="file-text" size={13} color={COLORS.textPrimary} />
+                    )}
+                    <Text style={styles.exportBtnText}>
+                      {exportingBackupFormat === 'csv' ? 'Exporting...' : 'Export CSV'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.addTenderHeaderBtn, { opacity: exportingBackupFormat !== null && exportingBackupFormat !== 'pdf' ? 0.6 : 1 }]}
+                    onPress={() => handleExportBackup('pdf')}
+                    disabled={exportingBackupFormat !== null || backupEmailSending}
+                  >
+                    {exportingBackupFormat === 'pdf' ? (
+                      <ActivityIndicator size="small" color={COLORS.textOnPrimary} />
+                    ) : (
+                      <Feather name="download" size={13} color={COLORS.textOnPrimary} />
+                    )}
+                    <Text style={styles.addTenderHeaderBtnText}>
+                      {exportingBackupFormat === 'pdf' ? 'Generating...' : 'Export PDF'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.exportBtn,
+                      {
+                        backgroundColor: '#F0FDF4',
+                        borderColor: '#BBF7D0',
+                        opacity: backupEmailSending ? 0.7 : 1,
+                      },
+                    ]}
+                    onPress={handleTriggerDailyBackupEmail}
+                    disabled={backupEmailSending || exportingBackupFormat !== null}
+                  >
+                    {backupEmailSending ? (
+                      <ActivityIndicator size="small" color="#16A34A" />
+                    ) : (
+                      <Feather name="send" size={13} color="#16A34A" />
+                    )}
+                    <Text style={[styles.exportBtnText, { color: '#15803D', fontWeight: '800' }]}>
+                      {backupEmailSending ? 'Sending...' : 'Send Backup Email'}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
               </View>
             </View>
@@ -1618,9 +1625,6 @@ export const SettingsScreen: React.FC = () => {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.panelTitle}>{"Language & Localization (भाषा)"}</Text>
-                    <Text style={styles.panelSubtitle}>
-                      {"Select application interface language, auto-translate menu items and receipt text into Hindi or Marathi."}
-                    </Text>
                   </View>
                 </View>
               </View>
@@ -1687,15 +1691,12 @@ export const SettingsScreen: React.FC = () => {
                 </View>
               </View>
 
-              {/* Interactive Dish Translation Sandbox */}
+              {/* Dish Translation Preview */}
               <View style={[styles.panelCard, SHADOWS.card]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                  <Feather name="zap" size={16} color={COLORS.primary} />
-                  <Text style={styles.panelTitle}>{"Live Dish Translation Sandbox"}</Text>
+                  <Feather name="globe" size={16} color={COLORS.primary} />
+                  <Text style={styles.panelTitle}>{"Menu Translation Preview"}</Text>
                 </View>
-                <Text style={[styles.panelSubtitle, { marginBottom: 12 }]}>
-                  {"Test the real-time Indian culinary dictionary. Type any dish or recipe name to see live translations into Hindi and Marathi."}
-                </Text>
 
                 <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
                   <TextInput
@@ -3124,6 +3125,7 @@ export const SettingsScreen: React.FC = () => {
           )}
 
           {/* ========================================================================= */}
+<<<<<<< Updated upstream
           {/* 7. SECURITY & DATA RESET TAB (Account)                                    */}
           {/* ========================================================================= */}
           {activeTab === 'account' && form && (
@@ -3237,6 +3239,8 @@ export const SettingsScreen: React.FC = () => {
             </View>
           )}
 
+=======
+>>>>>>> Stashed changes
           {/* Sticky Floating Save / Discard Bar (when isDirty) */}
           {isDirty && (
             <View style={styles.bottomActionBar}>
@@ -3435,6 +3439,7 @@ export const SettingsScreen: React.FC = () => {
         </View>
       </Modal>
 
+<<<<<<< Updated upstream
       {/* Base Currency Modal */}
       <Modal
         visible={currencyModalVisible}
@@ -3480,6 +3485,8 @@ export const SettingsScreen: React.FC = () => {
         </View>
       </Modal>
 
+=======
+>>>>>>> Stashed changes
       {/* Standard Date & Timestamp Modal */}
       <Modal
         visible={dateFormatModalVisible}
@@ -3643,41 +3650,6 @@ export const SettingsScreen: React.FC = () => {
               >
                 <Feather name="check" size={15} color={COLORS.textOnPrimary} />
                 <Text style={styles.modalConfirmText}>{"Update PIN"}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Factory Reset Modal */}
-      <Modal
-        visible={resetModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setResetModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <Feather name="alert-triangle" size={20} color="#DC2626" />
-              <Text style={[styles.modalTitle, { color: '#991B1B' }]}>{"Confirm Factory Reset"}</Text>
-            </View>
-
-            <Text style={{ fontSize: 12, color: COLORS.textSecondary, marginBottom: 16, lineHeight: 18 }}>{"Are you sure you want to restore the cafe terminal configuration to defaults?\n              This will restore standard payment modes, GST rates, and table numbering defaults."}</Text>
-
-            <View style={styles.modalBtnRow}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setResetModalVisible(false)}
-              >
-                <Text style={styles.modalCancelText}>{"Cancel"}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.modalConfirmBtn, { backgroundColor: '#DC2626' }]}
-                onPress={handleResetData}
-              >
-                <Text style={styles.modalConfirmText}>{"Confirm Reset"}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -4350,21 +4322,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: COLORS.textPrimary,
-  },
-  dangerResetBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#DC2626',
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
-    marginTop: 4,
-  },
-  dangerResetBtnText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FFFFFF',
   },
   bottomActionBar: {
     flexDirection: 'row',

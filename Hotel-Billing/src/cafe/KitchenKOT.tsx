@@ -451,7 +451,6 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
       {/* 1. Header Box */}
       <CafePageHeader
         title={dict.kitchen.title}
-        subtitle={dict.kitchen.subtitle}
         actions={
           <button
             type="button"

@@ -28,6 +28,7 @@ import {
   dashboardService,
   addSettingsChangeListener,
   clearCafeApiCache,
+  preloadDashboardCache,
 } from '../services/cafeApi';
 import { useRealTimeSync } from '../services/realTimeSyncService';
 import { toast } from '../services/cafeToastService';
@@ -118,6 +119,8 @@ export const DashboardScreen: React.FC = () => {
   const [hoveredTender, setHoveredTender] = useState<string | null>(null);
   const [hoveredItemName, setHoveredItemName] = useState<string | null>(null);
   const hideHoverTimerRef = useRef<any>(null);
+  const isFetchingDashboardRef = useRef<boolean>(false);
+  const hasLoadedLiveRef = useRef<boolean>(false);
 
   const handleChartTouch = (locationX: number) => {
     if (hideHoverTimerRef.current) {
@@ -139,7 +142,32 @@ export const DashboardScreen: React.FC = () => {
     }, 1800);
   };
 
+  // Instant cache-first hydration so Dashboard opens immediately without waiting on network
+  useEffect(() => {
+    let cancelled = false;
+    hasLoadedLiveRef.current = false;
+    preloadDashboardCache(businessId, effectiveBranchId ?? undefined)
+      .then((snap) => {
+        if (cancelled || hasLoadedLiveRef.current) return;
+        if (snap.hasAnyCache) {
+          setTables(snap.tables);
+          setOrders(snap.orders);
+          setKots(snap.kots);
+          setBills(snap.bills);
+          setMenuItems(snap.menuItems);
+          if (snap.settings) setSettings(snap.settings);
+          setLoading(false);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [businessId, effectiveBranchId]);
+
   const loadData = useCallback(async () => {
+    if (isFetchingDashboardRef.current) return;
+    isFetchingDashboardRef.current = true;
     try {
       const [tData, oData, kData, bData, pData, mData, sData, dMetrics] = await Promise.all([
         tableService.getTables(businessId, undefined, effectiveBranchId ?? undefined, true).catch(() => []),
@@ -151,6 +179,10 @@ export const DashboardScreen: React.FC = () => {
         settingsService.getSettings(businessId).catch(() => null),
         dashboardService.getMetrics(businessId).catch(() => null),
       ]);
+<<<<<<< Updated upstream
+=======
+      hasLoadedLiveRef.current = true;
+>>>>>>> Stashed changes
       setTables(Array.isArray(tData) ? tData : []);
       setOrders(oData);
       setKots(kData);
@@ -162,6 +194,7 @@ export const DashboardScreen: React.FC = () => {
     } catch (e) {
       console.warn('Dashboard data fetch error', e);
     } finally {
+      isFetchingDashboardRef.current = false;
       setLoading(false);
       setRefreshing(false);
     }
@@ -200,7 +233,11 @@ export const DashboardScreen: React.FC = () => {
     loadData();
     const interval = setInterval(() => {
       loadData();
+<<<<<<< Updated upstream
     }, 4000);
+=======
+    }, 15000);
+>>>>>>> Stashed changes
     return () => clearInterval(interval);
   }, [loadData]);
 
@@ -712,7 +749,6 @@ export const DashboardScreen: React.FC = () => {
     <View style={styles.container}>
       <CafeHeader
         title={`${greeting}, ${user?.fullName || 'Manager'}`}
-        subtitle={tr('Live Sales & Floor Overview')}
         rightAction={
           <View style={styles.headerRightActions}>
             {/* Quick Reserve Table Button */}
@@ -868,7 +904,11 @@ export const DashboardScreen: React.FC = () => {
                     {todayOrdersCount}
                   </Text>
                   <View style={styles.metricFooter}>
+<<<<<<< Updated upstream
                     <Text style={styles.metricUnit} numberOfLines={1}>{tr('total')}</Text>
+=======
+                    <Text style={styles.metricUnit} numberOfLines={1} />
+>>>>>>> Stashed changes
                     <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(193, 133, 83, 0.22)' }]}>
                       <Feather name="shopping-bag" size={13} color="#E5A672" />
                     </View>
@@ -884,7 +924,11 @@ export const DashboardScreen: React.FC = () => {
                     ₹{averageBillValue.toLocaleString('en-IN')}
                   </Text>
                   <View style={styles.metricFooter}>
+<<<<<<< Updated upstream
                     <Text style={styles.metricUnit} numberOfLines={1}>{tr('/ ticket')}</Text>
+=======
+                    <Text style={styles.metricUnit} numberOfLines={1} />
+>>>>>>> Stashed changes
                     <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(193, 133, 83, 0.22)' }]}>
                       <Feather name="credit-card" size={13} color="#F3C298" />
                     </View>

@@ -245,10 +245,10 @@ export const PrinterTestModal: React.FC<PrinterTestModalProps> = ({
               margin: '0 auto',
             }}
           >
-            <div style={{ fontWeight: 900, fontSize: '0.96rem' }}>*** ESC/POS HARDWARE TEST ***</div>
+            <div style={{ fontWeight: 900, fontSize: '0.96rem' }}>*** PRINTER TEST SLIP ***</div>
             <div style={{ margin: '6px 0', borderTop: '1px dashed #94A3B8' }} />
-            <div>AJALKAR CAFE ENGINE</div>
-            <div>STATUS: ONLINE / SPOOLER READY</div>
+            <div>{form.businessName || 'CAFE POS'}</div>
+            <div>STATUS: READY</div>
             <div style={{ margin: '6px 0', borderTop: '1px dashed #94A3B8' }} />
             <div>PAPER ROLL: {paperSize}</div>
             <div>MARGIN CHECK: |--------------------|</div>

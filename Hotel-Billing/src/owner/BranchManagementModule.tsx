@@ -852,7 +852,6 @@ export const BranchManagementModule: React.FC = () => {
           </div>
           <div>
             <h1>Branch Management</h1>
-            <p>Create, configure, and monitor your multiple cafe outlets and franchise locations</p>
           </div>
         </div>
 
@@ -985,7 +984,6 @@ export const BranchManagementModule: React.FC = () => {
       <div className="owner-panel">
         <div className="owner-panel-header">
           <h3 className="owner-panel-title">Active Cafe Outlets ({filteredBranches.length})</h3>
-          <span style={{ fontSize: '0.78rem', color: '#64748B' }}>{tr('Real-Time Synchronized')}</span>
         </div>
 
         <div className="owner-table-wrapper">

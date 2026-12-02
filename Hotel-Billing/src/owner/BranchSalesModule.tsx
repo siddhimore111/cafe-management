@@ -55,8 +55,7 @@ export const BranchSalesModule: React.FC = () => {
             <TrendingUp size={22} />
           </div>
           <div>
-            <h1>{tr('Branch Sales & Performance Analytics')}</h1>
-            <p>{tr('Comparative invoice revenues, order volumes, and average ticket sizes across outlets')}</p>
+            <h1>{tr('Branch Sales & Analytics')}</h1>
           </div>
         </div>
 

@@ -16,9 +16,6 @@ export const PosTab: React.FC<PosTabProps> = ({ form, onChange, t }) => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
       <div>
         <h3 className="settings-panel-title">{t.tabPos || 'POS Preferences & Catalog'}</h3>
-        <p className="settings-panel-subtitle">
-          {t.posSubtitle || 'Configure billing interface behavior, stock visibility, and quick navigation.'}
-        </p>
       </div>
 
       {/* Stock Visibility Card */}

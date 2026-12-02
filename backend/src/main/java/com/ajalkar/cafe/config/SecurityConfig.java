@@ -62,9 +62,13 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
                 // Public authentication, dev console, and docs endpoints
+<<<<<<< Updated upstream
                 .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/auth/logout", "/api/auth/login/**", "/api/auth/register/**", "/api/auth/forgot-password/**").permitAll()
                 .requestMatchers("/api/superadmin/auth/login", "/api/superadmin/auth/refresh", "/api/superadmin/auth/forgot-password/**").permitAll()
                 .requestMatchers("/api/payments/webhook", "/api/platform/maintenance-status", "/api/plans/cafe").permitAll()
+=======
+                .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/login/**", "/api/auth/register/**", "/api/auth/forgot-password/**").permitAll()
+>>>>>>> Stashed changes
                 .requestMatchers("/auth/login", "/auth/register", "/auth/login/**", "/auth/register/**", "/auth/forgot-password/**").permitAll()
                 .requestMatchers("/api/cafe/branches/status/**", "/api/owner/branches/status/**", "/api/v1/owner/branches/status/**").permitAll()
                 .requestMatchers("/api/realtime/**").permitAll()
@@ -72,12 +76,15 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                 .requestMatchers("/h2-console/**").permitAll()
 
+<<<<<<< Updated upstream
                 // Centralized Super Admin endpoints (strictly platform roles only)
                 .requestMatchers("/api/superadmin/**")
                     .hasAnyAuthority("ROLE_SUPER_ADMIN", "SUPER_ADMIN", "ROLE_PLATFORM_ADMIN", "PLATFORM_ADMIN",
                                      "ROLE_PLATFORM_SUPPORT", "PLATFORM_SUPPORT", "ROLE_PLATFORM_FINANCE", "PLATFORM_FINANCE",
                                      "ROLE_PLATFORM_ANALYST", "PLATFORM_ANALYST")
 
+=======
+>>>>>>> Stashed changes
                 // Explicit role authorizations - permit all valid cafe roles across management and analytics
                 .requestMatchers("/api/owner/branches/**", "/api/v1/owner/branches/**", "/api/cafe/branches/**", "/api/branches/**",
                                  "/api/owner/branches", "/api/v1/owner/branches", "/api/cafe/branches", "/api/branches")
@@ -85,8 +92,12 @@ public class SecurityConfig {
                                      "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN", "ROLE_BRANCH_STAFF", "BRANCH_STAFF",
                                      "ROLE_MANAGER", "MANAGER", "ROLE_CASHIER", "CASHIER", "ROLE_USER", "USER", "ROLE_SUPER_ADMIN", "SUPER_ADMIN")
                 .requestMatchers("/api/owner/**", "/api/v1/owner/**")
+<<<<<<< Updated upstream
                     .hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_BUSINESS_OWNER", "BUSINESS_OWNER",
                                      "ROLE_BUSINESS_ADMIN", "BUSINESS_ADMIN", "ROLE_CAFE_ADMIN", "CAFE_ADMIN",
+=======
+                    .hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN",
+>>>>>>> Stashed changes
                                      "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN", "ROLE_BRANCH_STAFF", "BRANCH_STAFF",
                                      "ROLE_MANAGER", "MANAGER", "ROLE_CASHIER", "CASHIER", "ROLE_WAITER", "WAITER",
                                      "ROLE_USER", "USER", "ROLE_SUPER_ADMIN", "SUPER_ADMIN")

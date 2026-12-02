@@ -104,6 +104,7 @@ class MobileRealTimeSyncManager {
     this.businessId = businessId || 1;
     this.branchId = branchId !== undefined ? branchId : null;
     this.pollConsecutiveFailures = 0;
+<<<<<<< Updated upstream
 
     // Seed lastTimestamp from backend clock so we don't replay up to 200 historical events on startup
     try {
@@ -116,9 +117,26 @@ class MobileRealTimeSyncManager {
     } catch {
       this.lastTimestamp = Date.now() - 2000;
     }
+=======
+    this.lastTimestamp = Date.now() - 2000;
+>>>>>>> Stashed changes
 
     this.isConnected = true;
     this.notifyStatus(true);
+
+    // Non-blocking clock seed from backend so we never stall startup waiting on /realtime/status
+    apiClient
+      .get('/realtime/status', {
+        params: { businessId: this.businessId },
+        timeout: 2000,
+      })
+      .then((statusRes) => {
+        const serverTime = Number(statusRes.data?.serverTime || statusRes.data?.data?.serverTime);
+        if (!isNaN(serverTime) && serverTime > 0) {
+          this.lastTimestamp = Math.max(0, serverTime - 2000);
+        }
+      })
+      .catch(() => {});
 
     // Initial handshake ping
     this.dispatchLocal({

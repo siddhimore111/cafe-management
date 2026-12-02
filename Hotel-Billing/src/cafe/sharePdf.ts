@@ -26,11 +26,12 @@ export interface SharePdfOptions {
   text?: string;
   phone?: string;
   forceNativeShare?: boolean;
+  noAutoDownload?: boolean;
 }
 
 export interface SharePdfResult {
   success: boolean;
-  method: 'web-share' | 'download-and-whatsapp' | 'download' | 'cancelled';
+  method: 'web-share' | 'download-and-whatsapp' | 'download' | 'cancelled' | 'unavailable';
   error?: string;
 }
 
@@ -58,14 +59,15 @@ export function downloadPdfBlob(blob: Blob, filename: string): void {
  */
 export function getWhatsAppDirectUrl(phone: string, text: string): string {
   const cleanPhone = formatWhatsAppPhone(phone);
-  if (!cleanPhone) return '';
   const encodedText = encodeURIComponent(text);
-  // Universal WhatsApp API URL that triggers WhatsApp desktop app on Windows or mobile app or web
-  return `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodedText}`;
+  // Universal WhatsApp API URL: opens target chat if phone is present, otherwise contact picker
+  return cleanPhone
+    ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodedText}`
+    : `https://api.whatsapp.com/send?text=${encodedText}`;
 }
 
 /**
- * Directly open WhatsApp chat to specific phone number without intermediate redirects
+ * Directly open WhatsApp chat to specific phone number (or contact picker when phone is blank)
  */
 export function openSupplierWhatsAppChat(phone: string, text: string): boolean {
   const url = getWhatsAppDirectUrl(phone, text);
@@ -102,7 +104,7 @@ export function previewOrPrintPdf(doc: jsPDF): void {
  *    - Directly opens the selected supplier's WhatsApp chat with formatted order details!
  */
 export async function sharePdfFile(options: SharePdfOptions): Promise<SharePdfResult> {
-  const { filename, title, text, phone, forceNativeShare } = options;
+  const { filename, title, text, phone, forceNativeShare, noAutoDownload } = options;
 
   let blob = options.blob;
   if (!blob && options.doc) {
@@ -117,7 +119,7 @@ export async function sharePdfFile(options: SharePdfOptions): Promise<SharePdfRe
   const cleanFilename = filename.toLowerCase().endsWith('.pdf') ? filename : `${filename}.pdf`;
   const cleanPhone = formatWhatsAppPhone(phone);
 
-  // 1. If explicit native share requested and supported (e.g. mobile share sheet)
+  // 1. If explicit native share requested and supported, try PDF file share first, then text share
   if (forceNativeShare && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     const pdfFile = new File([blob], cleanFilename, { type: 'application/pdf' });
     try {
@@ -129,12 +131,25 @@ export async function sharePdfFile(options: SharePdfOptions): Promise<SharePdfRe
         });
         return { success: true, method: 'web-share' };
       }
+      await navigator.share({
+        title,
+        text: text || title,
+      });
+      return { success: true, method: 'web-share' };
     } catch (shareErr: any) {
       if (shareErr?.name === 'AbortError') {
         return { success: false, method: 'cancelled' };
       }
-      console.warn('Native share with files failed, continuing to download + WhatsApp:', shareErr);
+      console.warn('Native share failed:', shareErr);
     }
+  }
+
+  if (noAutoDownload) {
+    return {
+      success: false,
+      method: 'unavailable',
+      error: 'System Share is not supported in this browser.',
+    };
   }
 
   // 2. Download the PDF file to user device
@@ -391,31 +406,95 @@ export function generateOfficialReceiptPdf(
 }
 
 /**
+ * Build formatted receipt summary text for WhatsApp, clipboard, or system share
+ */
+export function buildReceiptShareMessage(
+  bill: CafeBill,
+  payment?: CafePayment | null,
+  settings?: CafeSettingsConfig | null
+): string {
+  const brandName = settings?.restaurantName || 'AJALKAR CAFE & BISTRO';
+  const grandTotal = Number(bill.grandTotal || 0).toFixed(2);
+  const paymentMethod = payment?.paymentMethod || bill.paymentMethod || 'CASH';
+  const billStatus = String(bill.status || '').toUpperCase() === 'PAID' ? 'PAID' : 'PENDING';
+  const items = Array.isArray(bill.items) ? bill.items : [];
+
+  const lines: string[] = [
+    `*${brandName.toUpperCase()}*`,
+    `Tax Invoice: *${bill.billNumber || '—'}*`,
+    `Customer: ${bill.customerName || 'Walk-in Guest'}`,
+    bill.tableNumber ? `Table: ${bill.tableNumber}` : `Type: ${bill.orderType || 'DINE IN'}`,
+    `Date: ${new Date(bill.createdAt || Date.now()).toLocaleString('en-IN')}`,
+  ];
+
+  if (items.length > 0) {
+    lines.push('----------------');
+    items.forEach((item) => {
+      const name = item.itemName || (item as any).name || 'Item';
+      const qty = item.quantity || (item as any).qty || 1;
+      const amt = Number(item.totalPrice || (item as any).amount || 0).toFixed(2);
+      lines.push(`${qty}x ${name} - Rs ${amt}`);
+    });
+  }
+
+  lines.push('----------------');
+  if (bill.gstAmount && bill.gstAmount > 0) {
+    lines.push(`GST: Rs ${Number(bill.gstAmount).toFixed(2)}`);
+  }
+  lines.push(`*Total Amount: Rs ${grandTotal}*`);
+  lines.push(`Payment: ${paymentMethod} (${billStatus})`);
+
+  return lines.join('\n');
+}
+
+/**
+ * Explicitly download Bill / Payment Receipt as PDF
+ */
+export function downloadBillReceiptPdf(
+  bill: CafeBill,
+  payment?: CafePayment | null,
+  settings?: CafeSettingsConfig | null
+): string {
+  const doc = generateOfficialReceiptPdf(bill, payment, settings);
+  const filename = `Receipt-${bill.billNumber || 'invoice'}.pdf`;
+  downloadPdfBlob(doc.output('blob'), filename);
+  return filename;
+}
+
+/**
+ * Open WhatsApp with itemized invoice details (phone optional -> opens contact picker if blank)
+ */
+export function shareBillReceiptWhatsApp(
+  bill: CafeBill,
+  payment?: CafePayment | null,
+  settings?: CafeSettingsConfig | null,
+  phoneOverride?: string
+): boolean {
+  const text = buildReceiptShareMessage(bill, payment, settings);
+  return openSupplierWhatsAppChat(phoneOverride ?? bill.customerPhone ?? '', text);
+}
+
+/**
  * High-level shortcut to generate and share Bill / Payment Receipt PDF
  */
 export async function shareBillReceiptPdf(
   bill: CafeBill,
   payment?: CafePayment | null,
   settings?: CafeSettingsConfig | null,
+  extra?: { forceNativeShare?: boolean; noAutoDownload?: boolean; phone?: string }
 ): Promise<SharePdfResult> {
   const doc = generateOfficialReceiptPdf(bill, payment, settings);
   const filename = `Receipt-${bill.billNumber || 'invoice'}.pdf`;
   const brandName = settings?.restaurantName || 'AJALKAR CAFE & BISTRO';
-  const grandTotal = Number(bill.grandTotal || 0).toFixed(2);
-
-  const summary = [
-    `Receipt No: ${bill.billNumber}`,
-    `Customer: ${bill.customerName || 'Guest'}`,
-    `Table: ${bill.tableNumber || 'Takeaway'}`,
-    `Amount Paid: Rs ${grandTotal}`,
-    `Status: PAID (SUCCESS)`,
-  ].join('\n');
+  const summary = buildReceiptShareMessage(bill, payment, settings);
 
   return sharePdfFile({
     filename,
     doc,
-    title: `Tax Invoice & Receipt ${bill.billNumber} - ${brandName}`,
+    title: `Tax Invoice ${bill.billNumber} - ${brandName}`,
     text: summary,
-    phone: bill.customerPhone || '',
+    phone: extra?.phone ?? bill.customerPhone ?? '',
+    forceNativeShare: extra?.forceNativeShare ?? true,
+    noAutoDownload: extra?.noAutoDownload,
   });
 }

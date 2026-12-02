@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
 import {
   TrendingUp,
   Receipt,
@@ -10,16 +9,12 @@ import {
   Download,
   RefreshCw,
   BarChart3,
-  CheckCircle,
-  Clock,
   Search,
   ArrowRight,
   Coffee,
   IndianRupee,
   Layers,
   ChevronRight,
-  Sparkles,
-  UtensilsCrossed,
   Printer,
   X,
   FileSpreadsheet,
@@ -45,20 +40,23 @@ import {
   Hash,
   User,
   Mail,
+<<<<<<< Updated upstream
   Send,
+=======
+>>>>>>> Stashed changes
 } from 'lucide-react';
 import { api } from '../services/api';
 import { cafeService } from '../services/cafeService';
 import { ownerReportService } from '../services/ownerReportService';
 import { useRealTimeSync } from '../services/realTimeSyncService';
-import { CafeOrder, CafePayment, CafeMenuItem, CafeSettingsConfig } from '../types';
+import { CafeOrder, CafeBill, CafePayment, CafeMenuItem, CafeSettingsConfig } from '../types';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { useCafeLanguage } from './useCafeLanguage';
 import { CafeGstReportsSection } from './CafeGstReportsSection';
 import { exportCafeAuditReportPdf, downloadCsvFile } from '../utils/exportDownloadService';
 import { useTenant } from '../hooks/useTenant';
-import { CafeStatCard, CafeStatGrid, CafeSearchBar, CafeTable, CafeBadge, CafePageHeader } from './components';
+import { CafeStatCard, CafeStatGrid, CafeTable, CafeBadge, CafePageHeader } from './components';
 import './CafeReports.css';
 
 export interface CafeExpense {
@@ -69,7 +67,7 @@ export interface CafeExpense {
   name: string;
   description?: string;
   amount: number;
-  paymentMethod: 'Cash' | 'UPI' | 'Card' | 'Bank Transfer';
+  paymentMethod: 'Cash' | 'UPI' | 'Card';
   paidTo?: string;
   notes?: string;
   createdAt?: string;
@@ -87,11 +85,10 @@ export const EXPENSE_CATEGORIES = [
   'Miscellaneous',
 ] as const;
 
-export const EXPENSE_PAYMENT_METHODS: ('Cash' | 'UPI' | 'Card' | 'Bank Transfer')[] = [
+export const EXPENSE_PAYMENT_METHODS: ('Cash' | 'UPI' | 'Card')[] = [
   'Cash',
   'UPI',
   'Card',
-  'Bank Transfer',
 ];
 
 export const INITIAL_EXPENSES: CafeExpense[] = [];
@@ -260,7 +257,6 @@ const useCountUp = (endValue: number, duration = 750): number => {
 };
 
 export const CafeReports: React.FC<CafeReportsProps> = ({
-  onNavigateToMenu,
   branchId: branchIdProp,
   branchName,
   initialDateFilter,
@@ -277,7 +273,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
   }, [branchIdProp, user?.branchId, selectedBranchId]);
 
   const { language, t: dict } = useCafeLanguage();
-  const navigate = useNavigate();
   const { showToast } = useToast();
   const businessId = useTenant();
 
@@ -362,11 +357,9 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
   const [startDate, setStartDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
   const [endDate, setEndDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
 
-  // Search Filter for Items tab
-  const [itemSearchQuery, setItemSearchQuery] = useState<string>('');
-
   // Core Data States loaded directly from cafeService
   const [orders, setOrders] = useState<CafeOrder[]>([]);
+  const [bills, setBills] = useState<CafeBill[]>([]);
   const [payments, setPayments] = useState<CafePayment[]>([]);
   const [menuItems, setMenuItems] = useState<CafeMenuItem[]>([]);
   const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
@@ -392,10 +385,9 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
   const [formExpenseCustomCategory, setFormExpenseCustomCategory] = useState('');
   const [formExpenseName, setFormExpenseName] = useState('');
   const [formExpenseAmount, setFormExpenseAmount] = useState('');
-  const [formExpensePaymentMethod, setFormExpensePaymentMethod] = useState<'Cash' | 'UPI' | 'Card' | 'Bank Transfer'>('Cash');
+  const [formExpensePaymentMethod, setFormExpensePaymentMethod] = useState<'Cash' | 'UPI' | 'Card'>('Cash');
   const [formExpensePaidTo, setFormExpensePaidTo] = useState('');
   const [formExpenseDescription, setFormExpenseDescription] = useState('');
-  const [formExpenseNotes, setFormExpenseNotes] = useState('');
 
   // View Expense Modal State
   const [viewExpenseModalVisible, setViewExpenseModalVisible] = useState(false);
@@ -419,7 +411,11 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           amount: Number(e.amount) || 0,
           paymentMethod: (e.paymentMode as any) || 'Cash',
           paidTo: e.vendor,
+<<<<<<< Updated upstream
           notes: e.notes,
+=======
+          description: e.notes || undefined,
+>>>>>>> Stashed changes
           createdAt: e.expenseDate,
         }));
         setExpenses(mapped);
@@ -481,14 +477,16 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
     try {
       setLoading(true);
       const bParam = (branchId && branchId !== 'ALL') ? Number(branchId) : undefined;
-      const [orderList, paymentList, menuList, settingsData] = await Promise.all([
+      const [orderList, billList, paymentList, menuList, settingsData] = await Promise.all([
         cafeService.getOrders(businessId, undefined, bParam),
+        cafeService.getBills(businessId, undefined, bParam).catch(() => []),
         cafeService.getPayments(undefined, bParam),
         cafeService.getMenuItems(businessId),
         cafeService.getSettings(),
       ]);
 
       setOrders(orderList || []);
+      setBills(Array.isArray(billList) ? billList : []);
       setPayments(paymentList || []);
       setMenuItems(menuList || []);
       setSettings(settingsData || null);
@@ -614,26 +612,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
     return t >= filterRange.start && t <= filterRange.end;
   };
 
-  // Filter orders by selected date range and branch
-  const filteredOrders = useMemo(() => {
-    return orders.filter((o) => {
-      if (branchId && branchId !== 'ALL') {
-        const oBranch = (o as any).branchId != null ? Number((o as any).branchId) : 1;
-        if (oBranch !== Number(branchId)) return false;
-      }
-      return isDateInRange(o.createdAt || o.updatedAt);
-    });
-  }, [orders, filterRange, branchId]);
-
-  // Non-cancelled and completed order subsets
-  const nonCancelledOrders = useMemo(() => {
-    return filteredOrders.filter((o) => o.status !== 'CANCELLED');
-  }, [filteredOrders]);
-
-  const completedOrders = useMemo(() => {
-    return filteredOrders.filter((o) => ['COMPLETED', 'PAID'].includes(o.status));
-  }, [filteredOrders]);
-
   // Filter payments by selected date range and branch
   const filteredPayments = useMemo(() => {
     return payments.filter((p) => {
@@ -641,46 +619,173 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
         const pBranch = (p as any).branchId != null ? Number((p as any).branchId) : 1;
         if (pBranch !== Number(branchId)) return false;
       }
-      return isDateInRange(p.createdAt || p.completedAt);
+      return isDateInRange(p.completedAt || p.createdAt);
     });
   }, [payments, filterRange, branchId]);
 
   const successfulPayments = useMemo(() => {
-    return filteredPayments.filter((p) => p.status === 'SUCCESS');
+    return filteredPayments.filter((p) => String(p.status).toUpperCase() === 'SUCCESS');
   }, [filteredPayments]);
 
-  // Financial Revenue Calculation
-  const totalRevenue = useMemo(() => {
-    // Revenue is payment-backed: unpaid/completed-looking orders never become revenue.
-    return successfulPayments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
-  }, [successfulPayments]);
+  // Filter bills by selected date range (prefer paidAt for settled bills) and branch
+  const filteredBills = useMemo(() => {
+    return bills.filter((b) => {
+      if (branchId && branchId !== 'ALL') {
+        const bBranch = (b as any).branchId != null ? Number((b as any).branchId) : 1;
+        if (bBranch !== Number(branchId)) return false;
+      }
+      return isDateInRange(b.paidAt || b.createdAt);
+    });
+  }, [bills, filterRange, branchId]);
 
-  // Total Orders Count
-  const totalOrdersCount = nonCancelledOrders.length;
-  const completedOrdersCount = completedOrders.length;
+  const paidBills = useMemo(() => {
+    return filteredBills.filter((b) => String(b.status).toUpperCase() === 'PAID');
+  }, [filteredBills]);
+
+  // Set of paid order IDs / numbers settled in ANY period vs active period
+  const { paidOrderIds, paidOrderNumbers, paidTimestampByOrderId, allPaidTimestampByOrderId } = useMemo(() => {
+    const ids = new Set<number>();
+    const numbers = new Set<string>();
+    const tsInRange = new Map<number, string>();
+    const allTs = new Map<number, string>();
+
+    payments.forEach((p) => {
+      if (String(p.status).toUpperCase() !== 'SUCCESS') return;
+      if (p.orderId) {
+        const ts = p.completedAt || p.createdAt;
+        if (ts) allTs.set(Number(p.orderId), ts);
+      }
+    });
+    bills.forEach((b) => {
+      if (String(b.status).toUpperCase() !== 'PAID') return;
+      if (b.orderId) {
+        const ts = b.paidAt || b.createdAt;
+        if (ts && !allTs.has(Number(b.orderId))) allTs.set(Number(b.orderId), ts);
+      }
+    });
+
+    successfulPayments.forEach((p) => {
+      if (p.orderId) {
+        const oid = Number(p.orderId);
+        ids.add(oid);
+        const ts = p.completedAt || p.createdAt;
+        if (ts) tsInRange.set(oid, ts);
+      }
+      if (p.orderNumber) numbers.add(p.orderNumber);
+    });
+    paidBills.forEach((b) => {
+      if (b.orderId) {
+        const oid = Number(b.orderId);
+        ids.add(oid);
+        const ts = b.paidAt || b.createdAt;
+        if (ts && !tsInRange.has(oid)) tsInRange.set(oid, ts);
+      }
+      if (b.orderNumber) numbers.add(b.orderNumber);
+    });
+
+    return {
+      paidOrderIds: ids,
+      paidOrderNumbers: numbers,
+      paidTimestampByOrderId: tsInRange,
+      allPaidTimestampByOrderId: allTs,
+    };
+  }, [payments, bills, successfulPayments, paidBills]);
+
+  // Filter orders by active date range (aligning settled orders to payment/settlement date) and branch
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o) => {
+      if (branchId && branchId !== 'ALL') {
+        const oBranch = (o as any).branchId != null ? Number((o as any).branchId) : 1;
+        if (oBranch !== Number(branchId)) return false;
+      }
+      const oid = Number(o.id);
+      if (paidOrderIds.has(oid) || (o.orderNumber && paidOrderNumbers.has(o.orderNumber))) {
+        return true;
+      }
+      // If this order was settled on a different day, keep it out of unrelated date buckets
+      const knownPaidTs = allPaidTimestampByOrderId.get(oid);
+      if (knownPaidTs) {
+        return isDateInRange(knownPaidTs);
+      }
+      const isSettledStatus = ['COMPLETED', 'PAID'].includes(o.status);
+      return isSettledStatus
+        ? isDateInRange(o.updatedAt || o.createdAt)
+        : isDateInRange(o.createdAt || o.updatedAt);
+    });
+  }, [orders, filterRange, branchId, paidOrderIds, paidOrderNumbers, allPaidTimestampByOrderId]);
+
+  // Non-cancelled and completed order subsets
+  const nonCancelledOrders = useMemo(() => {
+    return filteredOrders.filter((o) => o.status !== 'CANCELLED');
+  }, [filteredOrders]);
+
+  const completedOrders = useMemo(() => {
+    return nonCancelledOrders.filter(
+      (o) => ['COMPLETED', 'PAID'].includes(o.status) || paidOrderIds.has(Number(o.id))
+    );
+  }, [nonCancelledOrders, paidOrderIds]);
+
+  const paidBillOrOrderCount = useMemo(() => {
+    const keys = new Set<string>();
+    successfulPayments.forEach((p) => {
+      if (p.orderId) keys.add(`ord-${p.orderId}`);
+      else if (p.billId) keys.add(`bill-${p.billId}`);
+      else if (p.id) keys.add(`pay-${p.id}`);
+    });
+    paidBills.forEach((b) => {
+      if (b.orderId) keys.add(`ord-${b.orderId}`);
+      else keys.add(`bill-${b.billNumber || b.id}`);
+    });
+    return keys.size;
+  }, [successfulPayments, paidBills]);
+
+  // Financial Revenue Calculation (payment-backed, fallback to paid bills if payments empty)
+  const totalRevenue = useMemo(() => {
+    if (successfulPayments.length > 0) {
+      return successfulPayments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+    }
+    return paidBills.reduce((acc, b) => acc + (Number(b.grandTotal) || 0), 0);
+  }, [successfulPayments, paidBills]);
+
+  // Total Orders / Bills Count
+  const totalOrdersCount = Math.max(nonCancelledOrders.length, paidBillOrOrderCount);
+  const completedOrdersCount = Math.max(completedOrders.length, paidBillOrOrderCount);
 
   // Average Order Value (AOV)
   const averageOrderValue = useMemo(() => {
-    if (completedOrdersCount > 0) {
-      return Math.round(totalRevenue / completedOrdersCount);
-    }
-    if (totalOrdersCount > 0) {
-      return Math.round(totalRevenue / totalOrdersCount);
+    const denominator =
+      paidBillOrOrderCount > 0
+        ? paidBillOrOrderCount
+        : completedOrdersCount > 0
+        ? completedOrdersCount
+        : totalOrdersCount;
+    if (denominator > 0) {
+      return Math.round(totalRevenue / denominator);
     }
     return 0;
-  }, [totalRevenue, completedOrdersCount, totalOrdersCount]);
+  }, [totalRevenue, paidBillOrOrderCount, completedOrdersCount, totalOrdersCount]);
 
-  // Set of paid order IDs for accurate filtering
-  const paidOrderIds = useMemo(() => {
-    return new Set(successfulPayments.map((p) => p.orderId).filter(Boolean));
-  }, [successfulPayments]);
-
-  // Tax / GST Collected from paid orders
+  // Tax / GST Collected from paid bills & settled orders
   const totalTaxCollected = useMemo(() => {
-    return filteredOrders
-      .filter((ord) => paidOrderIds.has(ord.id) && ord.status !== 'CANCELLED')
+    const taxFromPaidBills = paidBills.reduce((sum, b) => sum + (Number(b.gstAmount) || 0), 0);
+    const billedOrderIds = new Set(paidBills.map((b) => Number(b.orderId)).filter(Boolean));
+    const billedOrderNumbers = new Set(paidBills.map((b) => b.orderNumber).filter(Boolean));
+
+    const taxFromUnbilledPaidOrders = orders
+      .filter((ord) => {
+        if (ord.status === 'CANCELLED') return false;
+        const oid = Number(ord.id);
+        const isPaidInPeriod =
+          paidOrderIds.has(oid) || (ord.orderNumber && paidOrderNumbers.has(ord.orderNumber));
+        if (!isPaidInPeriod) return false;
+        const alreadyInBills =
+          billedOrderIds.has(oid) || (ord.orderNumber && billedOrderNumbers.has(ord.orderNumber));
+        return !alreadyInBills;
+      })
       .reduce((sum, ord) => sum + (Number(ord.taxAmount) || 0), 0);
-  }, [filteredOrders, paidOrderIds]);
+
+    return Math.round((taxFromPaidBills + taxFromUnbilledPaidOrders) * 100) / 100;
+  }, [paidBills, orders, paidOrderIds, paidOrderNumbers]);
 
   const itemsSoldSummary = useMemo(() => {
     const map: Record<string, SoldItemSummary> = {};
@@ -722,15 +827,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
   const topSellingItems = useMemo(() => {
     return itemsSoldSummary.slice(0, 5);
   }, [itemsSoldSummary]);
-
-  // Filtered items list for the Items tab search
-  const filteredItemRows = useMemo(() => {
-    if (!itemSearchQuery.trim()) return itemsSoldSummary;
-    const q = itemSearchQuery.toLowerCase();
-    return itemsSoldSummary.filter(
-      (it) => it.name.toLowerCase().includes(q) || it.category.toLowerCase().includes(q)
-    );
-  }, [itemsSoldSummary, itemSearchQuery]);
 
   // Payment Breakdown Aggregation
   const paymentBreakdown = useMemo(() => {
@@ -777,7 +873,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
   const animatedTotalRevenue = useCountUp(totalRevenue, 800);
   const animatedTotalOrdersCount = useCountUp(totalOrdersCount, 700);
   const animatedAverageOrderValue = useCountUp(averageOrderValue, 750);
-  const animatedTotalItemsSold = useCountUp(totalItemsSold, 700);
   const animatedTotalTaxCollected = useCountUp(totalTaxCollected, 750);
 
   // Hover state for interactive payment donut breakdown matching dashboard
@@ -801,7 +896,8 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
         let takeaway = 0;
 
         nonCancelledOrders.forEach((o) => {
-          const d = new Date(o.createdAt);
+          const ts = paidTimestampByOrderId.get(Number(o.id)) || (['COMPLETED', 'PAID'].includes(o.status) ? (o.updatedAt || o.createdAt) : o.createdAt);
+          const d = new Date(ts);
           const h = d.getHours();
           if (h >= slot.startH && h < slot.endH) {
             const amt = Number(o.totalAmount) || 0;
@@ -836,7 +932,8 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
         let takeaway = 0;
 
         nonCancelledOrders.forEach((o) => {
-          const oDate = new Date(o.createdAt);
+          const ts = paidTimestampByOrderId.get(Number(o.id)) || (['COMPLETED', 'PAID'].includes(o.status) ? (o.updatedAt || o.createdAt) : o.createdAt);
+          const oDate = new Date(ts);
           if (oDate.toDateString() === targetDate.toDateString()) {
             const amt = Number(o.totalAmount) || 0;
             if (o.orderType === 'TAKEAWAY') takeaway += amt;
@@ -854,7 +951,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
     }
 
     return bars;
-  }, [dateFilter, nonCancelledOrders, filterRange]);
+  }, [dateFilter, nonCancelledOrders, filterRange, paidTimestampByOrderId]);
 
   const maxTrendValue = useMemo(() => {
     return Math.max(...salesTrendData.map((b) => b.total), 1);
@@ -996,7 +1093,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
     setFormExpensePaymentMethod('Cash');
     setFormExpensePaidTo('');
     setFormExpenseDescription('');
-    setFormExpenseNotes('');
     setExpenseModalVisible(true);
   };
 
@@ -1014,10 +1110,12 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
     }
     setFormExpenseName(exp.name);
     setFormExpenseAmount(String(exp.amount));
-    setFormExpensePaymentMethod(exp.paymentMethod || 'Cash');
+    const validMethod = (EXPENSE_PAYMENT_METHODS as readonly string[]).includes(exp.paymentMethod)
+      ? (exp.paymentMethod as 'Cash' | 'UPI' | 'Card')
+      : 'Cash';
+    setFormExpensePaymentMethod(validMethod);
     setFormExpensePaidTo(exp.paidTo || '');
-    setFormExpenseDescription(exp.description || '');
-    setFormExpenseNotes(exp.notes || '');
+    setFormExpenseDescription(exp.description || exp.notes || '');
     setViewExpenseModalVisible(false);
     setExpenseModalVisible(true);
   };
@@ -1052,7 +1150,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
         paymentMethod: formExpensePaymentMethod,
         paidTo: formExpensePaidTo.trim() || undefined,
         description: formExpenseDescription.trim() || undefined,
-        notes: formExpenseNotes.trim() || undefined,
         createdAt: new Date().toISOString(),
       };
       const updated = [newExp, ...expenses];
@@ -1070,7 +1167,11 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           vendor: formExpensePaidTo.trim() || undefined,
           paymentMode: formExpensePaymentMethod,
           amount: Math.round(amt),
+<<<<<<< Updated upstream
           notes: formExpenseNotes.trim() || formExpenseDescription.trim() || undefined,
+=======
+          notes: formExpenseDescription.trim() || undefined,
+>>>>>>> Stashed changes
         },
         businessId
       ).then((res) => {
@@ -1094,7 +1195,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
             paymentMethod: formExpensePaymentMethod,
             paidTo: formExpensePaidTo.trim() || undefined,
             description: formExpenseDescription.trim() || undefined,
-            notes: formExpenseNotes.trim() || undefined,
+            notes: undefined,
           };
         }
         return exp;
@@ -1184,7 +1285,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
         ]),
         [],
         ['6. OPERATING EXPENSES & COST LEDGER'],
-        ['Voucher ID', 'Date', 'Category', 'Expense Name', 'Payment Mode', 'Paid To', 'Amount (INR)', 'Description / Notes'],
+        ['Voucher ID', 'Date', 'Category', 'Expense Name', 'Payment Mode', 'Paid To', 'Amount (INR)', 'Description'],
         ...(dateFilteredExpenses.length === 0
           ? [['No operating expenses recorded for this period', '', '', '', '', '', '', '']]
           : dateFilteredExpenses.map((exp) => [
@@ -1244,6 +1345,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
     handleDownloadPDF();
   };
 
+<<<<<<< Updated upstream
   const [backupEmailSending, setBackupEmailSending] = useState(false);
 
   const handleTriggerDailyBackupEmail = async () => {
@@ -1311,6 +1413,8 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
     }
   };
 
+=======
+>>>>>>> Stashed changes
   return (
     <div className="cafe-dashboard-container reports-screen-dashboard" style={styles.pageContainer}>
       <style>{`
@@ -1394,8 +1498,8 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
       {!hideHeaderNavigation && (
         <div className="no-print">
           <CafePageHeader
-            eyebrow="CAFE & BISTRO MANAGEMENT • REPORTS & ANALYTICS"
             title={dict.reports.title}
+<<<<<<< Updated upstream
             badge={
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                 <span
@@ -1446,6 +1550,8 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
               </div>
             }
             subtitle={dict.reports.subtitle}
+=======
+>>>>>>> Stashed changes
             actions={
                 <div style={styles.headerActions}>
                   <div style={styles.dateFilterWrapper}>
@@ -1620,7 +1726,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           value={formatMoney(animatedTotalRevenue)}
           variant="green"
           icon={<TrendingUp size={20} />}
-          subtext="From completed bills & orders"
         />
         <CafeStatCard
           className="reports-overview-kpi-card"
@@ -1628,7 +1733,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           value={animatedTotalOrdersCount.toLocaleString()}
           variant="blue"
           icon={<Receipt size={20} />}
-          subtext={`${completedOrdersCount} completed`}
         />
         <CafeStatCard
           className="reports-overview-kpi-card"
@@ -1636,15 +1740,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           value={formatMoney(animatedAverageOrderValue)}
           variant="amber"
           icon={<IndianRupee size={20} />}
-          subtext="Revenue per completed order"
-        />
-        <CafeStatCard
-          className="reports-overview-kpi-card"
-          label={dict.reports.itemsSold}
-          value={animatedTotalItemsSold.toLocaleString()}
-          variant="purple"
-          icon={<ShoppingBag size={20} />}
-          subtext={`${itemsSoldSummary.length} unique items sold`}
         />
         <CafeStatCard
           className="reports-overview-kpi-card"
@@ -1652,7 +1747,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           value={formatMoney(animatedTotalTaxCollected)}
           variant="red"
           icon={<Receipt size={20} />}
-          subtext="From completed paid orders"
         />
       </CafeStatGrid>
 
@@ -1688,11 +1782,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
               <div style={styles.cardHeader}>
                 <div>
                   <h3 style={styles.cardTitle}>{dict.reports.salesVolumeTrend}</h3>
-                  <p style={styles.cardSubtitle}>
-                    {dateFilter === 'Today' || dateFilter === 'Yesterday'
-                      ? 'Hourly order revenue'
-                      : 'Daily sales timeline'}
-                  </p>
                 </div>
                 <div style={styles.trendLegend}>
                   <div style={styles.legendItem}>
@@ -1776,7 +1865,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
               <div style={styles.cardHeader}>
                 <div>
                   <h3 style={styles.cardTitle}>{dict.reports.paymentTenderSplit}</h3>
-                  <p style={styles.cardSubtitle}>Actual collected tenders</p>
                 </div>
                 <span style={styles.badgeSuccess}>
                   {successfulPayments.length} Payments
@@ -1895,7 +1983,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
             <div style={styles.cardHeaderFlex}>
               <div>
                 <h3 style={styles.cardTitle}>{dict.reports.topSellingItems}</h3>
-                <p style={styles.cardSubtitle}>Highest ordered menu items during this period</p>
               </div>
               <button onClick={() => setActiveTab('Items')} style={styles.linkButton}>
                 View All Items <ChevronRight size={14} />
@@ -1989,21 +2076,18 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
               value={formatMoney(animatedTodayExpense)}
               icon={<Calendar size={16} />}
               variant="red"
-              subtext="Recorded for today"
             />
             <CafeStatCard
               label="MONTHLY EXPENSES"
               value={formatMoney(animatedMonthlyExpense)}
               icon={<Receipt size={16} />}
               variant="amber"
-              subtext="Current month total"
             />
             <CafeStatCard
               label="NET OPERATING BALANCE"
               value={`${netOperatingSurplus < 0 ? '-' : ''}${formatMoney(animatedNetOperatingSurplus)}`}
               icon={<TrendingUp size={16} />}
               variant={netOperatingSurplus >= 0 ? "green" : "red"}
-              subtext="Revenue minus period expenses"
             />
           </CafeStatGrid>
 
@@ -2087,9 +2171,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
             <div style={styles.cardHeader}>
               <div>
                 <h3 style={styles.cardTitle}>Expense History</h3>
-                <p style={styles.cardSubtitle}>
-                  {filteredExpenses.length} records • {filterRange.label}
-                </p>
               </div>
               <span className="reports-nav-pill-badge">{dateFilter}</span>
             </div>
@@ -2118,14 +2199,14 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                 <table className="reports-expense-table">
                   <thead>
                     <tr>
-                      <th style={{ width: '100px' }}>Voucher ID</th>
-                      <th style={{ width: '110px' }}>Date</th>
-                      <th style={{ width: '140px' }}>Category</th>
+                      <th style={{ width: '120px' }}>Voucher ID</th>
+                      <th style={{ width: '125px' }}>Date</th>
+                      <th style={{ width: '165px' }}>Category</th>
                       <th>Expense Details</th>
                       <th>Paid To</th>
-                      <th style={{ width: '110px' }}>Mode</th>
-                      <th style={{ textAlign: 'right', width: '120px' }}>Amount (₹)</th>
-                      <th style={{ textAlign: 'center', width: '110px' }}>Actions</th>
+                      <th style={{ width: '115px' }}>Mode</th>
+                      <th style={{ textAlign: 'right', width: '130px' }}>Amount (₹)</th>
+                      <th style={{ textAlign: 'center', width: '125px' }}>Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2134,7 +2215,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                         <td>
                           <span className="reports-expense-badge-id">{exp.id}</span>
                         </td>
-                        <td style={{ color: '#64748B', whiteSpace: 'nowrap' }}>{exp.date}</td>
+                        <td style={{ color: '#475569', whiteSpace: 'nowrap' }}>{exp.date}</td>
                         <td>
                           <span
                             className="reports-expense-category-pill"
@@ -2148,21 +2229,22 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                           </span>
                         </td>
                         <td>
-                          <div style={{ fontWeight: 650, color: '#0F172A' }}>{exp.name}</div>
+                          <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#0F172A' }}>{exp.name}</div>
                           {exp.description && (
-                            <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '2px', lineHeight: '1.4' }}>
+                            <div style={{ fontSize: '0.84rem', color: '#64748B', marginTop: '3px', lineHeight: '1.45' }}>
                               {exp.description}
                             </div>
                           )}
                         </td>
-                        <td style={{ color: '#475569' }}>{exp.paidTo || '—'}</td>
+                        <td style={{ color: '#334155', fontWeight: 500 }}>{exp.paidTo || '—'}</td>
                         <td>
                           <span
                             style={{
-                              padding: '3px 8px',
+                              padding: '4px 11px',
                               borderRadius: '6px',
-                              fontSize: '0.75rem',
-                              fontWeight: 650,
+                              fontSize: '0.85rem',
+                              fontWeight: 700,
+                              whiteSpace: 'nowrap',
                               background:
                                 exp.paymentMethod === 'UPI'
                                   ? '#EFF6FF'
@@ -2184,18 +2266,18 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                             {exp.paymentMethod}
                           </span>
                         </td>
-                        <td style={{ textAlign: 'right', fontWeight: 800, color: '#DC2626' }}>
+                        <td style={{ textAlign: 'right', fontWeight: 800, fontSize: '1rem', color: '#DC2626', whiteSpace: 'nowrap' }}>
                           ₹{Number(exp.amount).toLocaleString('en-IN')}
                         </td>
                         <td style={{ textAlign: 'center' }}>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                             <button
                               type="button"
                               className="reports-expense-action-btn"
                               onClick={() => handleOpenViewExpense(exp)}
                               title="View details"
                             >
-                              <Eye size={13} color="var(--primary, #3366CC)" />
+                              <Eye size={15} color="#C18553" />
                             </button>
                             {!isReadOnly && (
                               <>
@@ -2205,7 +2287,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                                   onClick={() => handleOpenEditExpense(exp)}
                                   title="Edit expense"
                                 >
-                                  <Edit2 size={13} color="#2563EB" />
+                                  <Edit2 size={15} color="#8C5B3D" />
                                 </button>
                                 <button
                                   type="button"
@@ -2213,7 +2295,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                                   onClick={() => handleDeleteExpense(exp)}
                                   title="Delete expense"
                                 >
-                                  <Trash2 size={13} color="#DC2626" />
+                                  <Trash2 size={15} color="#C74646" />
                                 </button>
                               </>
                             )}
@@ -2264,18 +2346,11 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                 <span style={{ color: '#64748B' }}>Total Operating Expenses ({filterRange.label}):</span>
                 <span style={{ fontWeight: 800, color: '#DC2626' }}>{formatMoney(totalPeriodExpenses)}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ color: '#64748B' }}>Net Operating Balance (Revenue - Expenses):</span>
                 <span style={{ fontWeight: 800, color: netOperatingSurplus >= 0 ? '#059669' : '#DC2626' }}>
                   {netOperatingSurplus < 0 ? '-' : ''}{formatMoney(Math.abs(netOperatingSurplus))}
                 </span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ color: '#64748B' }}>Status:</span>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#ECFDF5', color: '#059669', padding: '3px 9px', borderRadius: '12px', fontSize: '0.78rem', fontWeight: 700 }}>
-                  <CheckCircle size={13} color="#059669" />
-                  <span>Recorded & Logged</span>
-                </div>
               </div>
             </div>
           </div>
@@ -2317,9 +2392,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
             <div style={styles.cardHeader}>
               <div>
                 <h3 style={styles.cardTitle}>Sales Trend Breakdown</h3>
-                <p style={styles.cardSubtitle}>
-                  Order volume distribution for {filterRange.label}
-                </p>
               </div>
               <div style={styles.trendLegend}>
                 <div style={styles.legendItem}>
@@ -2385,9 +2457,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
             <div style={styles.cardHeaderFlex}>
               <div>
                 <h3 style={styles.cardTitle}>Sales Order Log</h3>
-                <p style={styles.cardSubtitle}>
-                  {nonCancelledOrders.length} orders recorded in {filterRange.label}
-                </p>
               </div>
             </div>
 
@@ -2520,9 +2589,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
             <div style={styles.cardHeaderFlex}>
               <div>
                 <h3 style={styles.cardTitle}>Payment Transactions Log</h3>
-                <p style={styles.cardSubtitle}>
-                  All payment transactions collected during {filterRange.label}
-                </p>
               </div>
               <span style={styles.badgeSuccess}>
                 Total Collected: {formatMoney(paymentBreakdown.totalCollected)}
@@ -2612,29 +2678,11 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
       {/* TAB 4: ITEMS */}
       {activeTab === 'Items' && (
         <div style={styles.tabContentStack}>
-          {/* Header Controls for Items */}
-          <div style={styles.cardHeaderFlex}>
-            <CafeSearchBar
-              placeholder="Search sold items or category..."
-              value={itemSearchQuery}
-              onChange={setItemSearchQuery}
-              maxWidth="320px"
-            />
-
-            <button onClick={handleNavigateToMenu} style={styles.menuNavBtn}>
-              <UtensilsCrossed size={16} />
-              <span>Go to Menu & POS</span>
-            </button>
-          </div>
-
           {/* All Items Sold Table */}
           <div style={styles.card}>
             <div style={styles.cardHeaderFlex}>
               <div>
-                <h3 style={styles.cardTitle}>Item Sales Analytics</h3>
-                <p style={styles.cardSubtitle}>
-                  {filteredItemRows.length} items sold across {filterRange.label}
-                </p>
+                <h3 style={styles.cardTitle}>Item Sales</h3>
               </div>
               <span style={styles.badgeSuccess}>
                 Total Units Sold: {totalItemsSold}
@@ -2642,14 +2690,14 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
             </div>
 
             <CafeTable<SoldItemSummary>
-              data={filteredItemRows}
+              data={itemsSoldSummary}
               minWidth="750px"
               keyExtractor={(it) => it.name}
               pagination={{
                 pageSize: 15,
                 pageSizeOptions: [10, 15, 25, 50, 100],
               }}
-              emptyMessage={itemSearchQuery ? 'No matching items found' : 'No items sold during this period'}
+              emptyMessage="No items sold during this period"
               emptyIcon={<ShoppingBag size={36} color="#9CA3AF" />}
               columns={[
                 {
@@ -2741,19 +2789,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           <CafeGstReportsSection businessId={businessId} settings={settings || undefined} readOnly={isReadOnly} />
         </div>
       )}
-
-      {/* Footer Info Banner */}
-      <div style={styles.footerBar}>
-        <div style={styles.footerNotice}>
-          <CheckCircle size={18} color="#16A34A" />
-          <span>
-            Connected to Live POS & Billing. All figures reflect verified orders and payments.
-          </span>
-        </div>
-        <div style={styles.lastSyncText}>
-          Last sync: {lastRefreshedAt.toLocaleTimeString()}
-        </div>
-      </div>
 
     {/* Executive Report Preview & PDF Export Modal */}
     {isReportModalOpen && createPortal(
@@ -3119,9 +3154,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                     <div style={{ fontSize: '20px', fontWeight: 800, color: '#16A34A', marginTop: '4px' }}>
                       {formatMoney(totalRevenue)}
                     </div>
-                    <div style={{ fontSize: '10px', color: '#94A3B8', marginTop: '2px' }}>
-                      Payment settled
-                    </div>
                   </div>
 
                   <div
@@ -3135,9 +3167,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                     <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Orders Count</div>
                     <div style={{ fontSize: '20px', fontWeight: 800, color: '#0F172A', marginTop: '4px' }}>
                       {totalOrdersCount}
-                    </div>
-                    <div style={{ fontSize: '10px', color: '#64748B', marginTop: '2px' }}>
-                      {completedOrdersCount} completed / paid
                     </div>
                   </div>
 
@@ -3153,7 +3182,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                     <div style={{ fontSize: '20px', fontWeight: 800, color: '#2563EB', marginTop: '4px' }}>
                       {formatMoney(averageOrderValue)}
                     </div>
-                    <div style={{ fontSize: '10px', color: '#94A3B8', marginTop: '2px' }}>Per settled bill</div>
                   </div>
 
                   <div
@@ -3167,9 +3195,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                     <div style={{ fontSize: '11px', color: '#64748B', fontWeight: 600 }}>Tax / GST Collected</div>
                     <div style={{ fontSize: '20px', fontWeight: 800, color: '#7C3AED', marginTop: '4px' }}>
                       {formatMoney(totalTaxCollected)}
-                    </div>
-                    <div style={{ fontSize: '10px', color: '#94A3B8', marginTop: '2px' }}>
-                      {totalItemsSold} items sold
                     </div>
                   </div>
 
@@ -3185,9 +3210,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                     <div style={{ fontSize: '20px', fontWeight: 800, color: '#DC2626', marginTop: '4px' }}>
                       {formatMoney(totalPeriodExpenses)}
                     </div>
-                    <div style={{ fontSize: '10px', color: '#991B1B', marginTop: '2px' }}>
-                      {dateFilteredExpenses.length} vouchers recorded
-                    </div>
                   </div>
 
                   <div
@@ -3201,9 +3223,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                     <div style={{ fontSize: '11px', color: netOperatingSurplus >= 0 ? '#065F46' : '#991B1B', fontWeight: 600 }}>Net Operating Balance</div>
                     <div style={{ fontSize: '20px', fontWeight: 800, color: netOperatingSurplus >= 0 ? '#059669' : '#DC2626', marginTop: '4px' }}>
                       {netOperatingSurplus < 0 ? '-' : ''}{formatMoney(Math.abs(netOperatingSurplus))}
-                    </div>
-                    <div style={{ fontSize: '10px', color: netOperatingSurplus >= 0 ? '#065F46' : '#991B1B', marginTop: '2px' }}>
-                      Revenue minus expenses
                     </div>
                   </div>
                 </div>
@@ -3644,11 +3663,10 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
               >
                 <div style={{ maxWidth: '420px', fontSize: '11px', color: '#64748B', lineHeight: '1.6' }}>
                   <div style={{ fontWeight: 600, color: '#334155', marginBottom: '2px' }}>
-                    Certification of Performance
+                    Report Summary
                   </div>
                   <div>
-                    This document is a certified executive audit report produced by the Cafe Management & POS Engine.
-                    All monetary figures reflect verified completed transactions and tender settlements in INR (₹).
+                    All figures reflect completed transactions and settlements in INR (₹).
                   </div>
                 </div>
 
@@ -3757,8 +3775,8 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
       >
         <div className="reports-expense-modal-card" onClick={(e) => e.stopPropagation()}>
           <div className="reports-expense-modal-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <div style={{ width: '28px', height: '28px', borderRadius: '6px', background: '#EFF6FF', color: '#2563EB', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: '#FAF0E4', border: '1px solid #EEDFCF', color: '#C18553', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 {expenseModalMode === 'ADD' ? <Plus size={16} /> : <Edit2 size={15} />}
               </div>
               <h3 className="reports-expense-modal-title">
@@ -3779,26 +3797,26 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
             {/* Row 1: Voucher ID & Date */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: '12px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#332218', marginBottom: '5px' }}>
                   Expense ID
                 </label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 10px', background: '#F1F5F9', border: '1px solid #E2E8F0', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 700, color: '#2563EB', fontFamily: 'monospace' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '9px 12px', background: '#FAF0E4', border: '1px solid #EEDFCF', borderRadius: '10px', fontSize: '0.86rem', fontWeight: 800, color: '#C18553', fontFamily: 'monospace' }}>
                   <Hash size={14} />
                   <span>{formExpenseId}</span>
                 </div>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
-                  Expense Date <span style={{ color: '#DC2626' }}>*</span>
+                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#332218', marginBottom: '5px' }}>
+                  Expense Date <span style={{ color: '#C74646' }}>*</span>
                 </label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', background: '#FFFFFF' }}>
-                  <Calendar size={14} color="#64748B" />
+                <div className="reports-expense-input-wrap">
+                  <Calendar size={14} color="#7B6252" />
                   <input
                     type="date"
                     value={formExpenseDate}
                     onChange={(e) => setFormExpenseDate(e.target.value)}
-                    style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.84rem', color: '#1E293B', background: 'transparent' }}
+                    style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.85rem', color: '#332218', background: 'transparent' }}
                     required
                   />
                 </div>
@@ -3807,27 +3825,27 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
 
             {/* Row 2: Expense Name & Amount */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
-                Expense Name <span style={{ fontWeight: 500, color: '#94A3B8' }}>(optional)</span>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#332218', marginBottom: '5px' }}>
+                Expense Name <span style={{ fontWeight: 500, color: '#9E8575' }}>(optional)</span>
               </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', background: '#FFFFFF' }}>
-                <Tag size={14} color="#64748B" />
+              <div className="reports-expense-input-wrap">
+                <Tag size={14} color="#7B6252" />
                 <input
                   type="text"
                   placeholder="e.g. Light Bill (defaults to category)"
                   value={formExpenseName}
                   onChange={(e) => setFormExpenseName(e.target.value)}
-                  style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.84rem', color: '#1E293B', background: 'transparent' }}
+                  style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.85rem', color: '#332218', background: 'transparent' }}
                 />
               </div>
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
-                Amount (₹) <span style={{ color: '#DC2626' }}>*</span>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#332218', marginBottom: '5px' }}>
+                Amount (₹) <span style={{ color: '#C74646' }}>*</span>
               </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', background: '#FFFFFF' }}>
-                <span style={{ fontWeight: 800, color: '#1E293B' }}>₹</span>
+              <div className="reports-expense-input-wrap">
+                <span style={{ fontWeight: 800, color: '#332218' }}>₹</span>
                 <input
                   type="number"
                   min="1"
@@ -3835,7 +3853,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                   placeholder="e.g. 2500"
                   value={formExpenseAmount}
                   onChange={(e) => setFormExpenseAmount(e.target.value)}
-                  style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.9rem', fontWeight: 700, color: '#1E293B', background: 'transparent' }}
+                  style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.92rem', fontWeight: 700, color: '#332218', background: 'transparent' }}
                   required
                 />
               </div>
@@ -3843,8 +3861,8 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
 
             {/* Row 3: Expense Category Chips */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '7px' }}>
-                Expense Category <span style={{ color: '#DC2626' }}>*</span>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#332218', marginBottom: '7px' }}>
+                Expense Category <span style={{ color: '#C74646' }}>*</span>
               </label>
               <div className="reports-expense-chip-group">
                 {[...EXPENSE_CATEGORIES, 'Custom'].map((cat) => {
@@ -3869,7 +3887,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                     placeholder="Enter custom category name..."
                     value={formExpenseCustomCategory}
                     onChange={(e) => setFormExpenseCustomCategory(e.target.value)}
-                    style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '0.84rem', outline: 'none', boxSizing: 'border-box' }}
+                    style={{ width: '100%', padding: '9px 12px', background: '#FFF8F0', color: '#332218', border: '1px solid #EEDFCF', borderRadius: '10px', fontSize: '0.85rem', outline: 'none', boxSizing: 'border-box' }}
                   />
                 </div>
               )}
@@ -3877,8 +3895,8 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
 
             {/* Row 4: Payment Method Chips */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '7px' }}>
-                Payment Method <span style={{ color: '#DC2626' }}>*</span>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#332218', marginBottom: '7px' }}>
+                Payment Method <span style={{ color: '#C74646' }}>*</span>
               </label>
               <div className="reports-expense-chip-group">
                 {EXPENSE_PAYMENT_METHODS.map((pm) => {
@@ -3899,46 +3917,32 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
 
             {/* Row 5: Paid To */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
-                Paid To <span style={{ fontWeight: 500, color: '#94A3B8' }}>(Vendor or Person - optional)</span>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#332218', marginBottom: '5px' }}>
+                Paid To <span style={{ fontWeight: 500, color: '#9E8575' }}>(Vendor or Person - optional)</span>
               </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', background: '#FFFFFF' }}>
-                <User size={14} color="#64748B" />
+              <div className="reports-expense-input-wrap">
+                <User size={14} color="#7B6252" />
                 <input
                   type="text"
                   placeholder="e.g. MSEDCL, CleanMart, Suresh..."
                   value={formExpensePaidTo}
                   onChange={(e) => setFormExpensePaidTo(e.target.value)}
-                  style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.84rem', color: '#1E293B', background: 'transparent' }}
+                  style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.85rem', color: '#332218', background: 'transparent' }}
                 />
               </div>
             </div>
 
             {/* Row 6: Description */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
-                Description <span style={{ fontWeight: 500, color: '#94A3B8' }}>(optional)</span>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#332218', marginBottom: '5px' }}>
+                Description <span style={{ fontWeight: 500, color: '#9E8575' }}>(optional)</span>
               </label>
               <textarea
                 rows={2}
                 placeholder="Details about the expense..."
                 value={formExpenseDescription}
                 onChange={(e) => setFormExpenseDescription(e.target.value)}
-                style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '0.84rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit' }}
-              />
-            </div>
-
-            {/* Row 7: Notes */}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#475569', marginBottom: '5px' }}>
-                Internal Notes <span style={{ fontWeight: 500, color: '#94A3B8' }}>(optional)</span>
-              </label>
-              <textarea
-                rows={2}
-                placeholder="Internal remarks, voucher #, receipt info..."
-                value={formExpenseNotes}
-                onChange={(e) => setFormExpenseNotes(e.target.value)}
-                style={{ width: '100%', padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: '8px', fontSize: '0.84rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit' }}
+                style={{ width: '100%', padding: '9px 12px', background: '#FFF8F0', color: '#332218', border: '1px solid #EEDFCF', borderRadius: '10px', fontSize: '0.85rem', outline: 'none', resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit' }}
               />
             </div>
           </div>
@@ -3947,14 +3951,14 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
             <button
               type="button"
               onClick={() => setExpenseModalVisible(false)}
-              style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #D1D5DB', background: '#FFFFFF', color: '#475569', fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer' }}
+              style={{ padding: '9px 18px', borderRadius: '10px', border: '1px solid #EEDFCF', background: '#FFFFFF', color: '#7B6252', fontSize: '0.86rem', fontWeight: 700, cursor: 'pointer' }}
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleSaveExpense}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 18px', borderRadius: '8px', border: 'none', background: 'var(--primary, #3366CC)', color: '#FFFFFF', fontSize: '0.84rem', fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 6px rgba(51, 102, 204, 0.25)' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '9px 20px', borderRadius: '10px', border: 'none', background: '#C18553', color: '#FFFFFF', fontSize: '0.86rem', fontWeight: 800, cursor: 'pointer', boxShadow: '0 2px 8px rgba(193, 133, 83, 0.28)' }}
             >
               <Check size={15} />
               <span>{expenseModalMode === 'ADD' ? 'Save Expense' : 'Update Expense'}</span>
@@ -4002,50 +4006,44 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
             {/* Big Amount Card */}
             <div
               style={{
-                background: 'linear-gradient(135deg, #FEF2F2 0%, #FFF1F2 100%)',
-                border: '1px solid #FECDD3',
-                borderRadius: '10px',
+                background: '#FAF0E4',
+                border: '1px solid #EEDFCF',
+                borderRadius: '14px',
                 padding: '16px',
                 textAlign: 'center',
               }}
             >
-              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#9F1239', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#7B6252', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                 Expense Amount
               </div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 850, color: '#DC2626', marginTop: '4px' }}>
+              <div style={{ fontSize: '1.8rem', fontWeight: 850, color: '#332218', marginTop: '4px' }}>
                 ₹{Number(selectedExpense.amount).toLocaleString('en-IN')}
               </div>
-              <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#1E293B', marginTop: '2px' }}>
+              <div style={{ fontSize: '0.92rem', fontWeight: 750, color: '#C18553', marginTop: '3px' }}>
                 {selectedExpense.name}
               </div>
             </div>
 
             {/* Details List */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.84rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
-                <span style={{ color: '#64748B', fontWeight: 600 }}>Date:</span>
-                <span style={{ fontWeight: 700, color: '#1E293B' }}>{selectedExpense.date}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.86rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid #F6EDE2' }}>
+                <span style={{ color: '#7B6252', fontWeight: 600 }}>Date:</span>
+                <span style={{ fontWeight: 700, color: '#332218' }}>{selectedExpense.date}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
-                <span style={{ color: '#64748B', fontWeight: 600 }}>Payment Method:</span>
-                <span style={{ fontWeight: 700, color: '#1E293B' }}>{selectedExpense.paymentMethod}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid #F6EDE2' }}>
+                <span style={{ color: '#7B6252', fontWeight: 600 }}>Payment Method:</span>
+                <span style={{ fontWeight: 700, color: '#332218' }}>{selectedExpense.paymentMethod}</span>
               </div>
               {selectedExpense.paidTo && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
-                  <span style={{ color: '#64748B', fontWeight: 600 }}>Paid To:</span>
-                  <span style={{ fontWeight: 700, color: '#1E293B' }}>{selectedExpense.paidTo}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '8px', borderBottom: '1px solid #F6EDE2' }}>
+                  <span style={{ color: '#7B6252', fontWeight: 600 }}>Paid To:</span>
+                  <span style={{ fontWeight: 700, color: '#332218' }}>{selectedExpense.paidTo}</span>
                 </div>
               )}
-              {selectedExpense.description && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingBottom: '8px', borderBottom: '1px solid #F1F5F9' }}>
-                  <span style={{ color: '#64748B', fontWeight: 600 }}>Description:</span>
-                  <span style={{ color: '#334155', lineHeight: '1.5' }}>{selectedExpense.description}</span>
-                </div>
-              )}
-              {selectedExpense.notes && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ color: '#64748B', fontWeight: 600 }}>Internal Notes:</span>
-                  <span style={{ color: '#334155', lineHeight: '1.5', background: '#F8FAFC', padding: '8px 10px', borderRadius: '6px' }}>{selectedExpense.notes}</span>
+              {(selectedExpense.description || selectedExpense.notes) && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', paddingBottom: '8px', borderBottom: '1px solid #F6EDE2' }}>
+                  <span style={{ color: '#7B6252', fontWeight: 600 }}>Description:</span>
+                  <span style={{ color: '#332218', lineHeight: '1.5' }}>{selectedExpense.description || selectedExpense.notes}</span>
                 </div>
               )}
             </div>
@@ -4057,7 +4055,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                 <button
                   type="button"
                   onClick={() => handleOpenEditExpense(selectedExpense)}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#2563EB', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '8px 16px', borderRadius: '10px', border: 'none', background: '#C18553', color: '#FFFFFF', fontSize: '0.84rem', fontWeight: 700, cursor: 'pointer' }}
                 >
                   <Edit2 size={13} />
                   <span>Edit</span>
@@ -4065,7 +4063,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                 <button
                   type="button"
                   onClick={() => handleDeleteExpense(selectedExpense)}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 14px', borderRadius: '8px', border: '1px solid #FCA5A5', background: '#FEF2F2', color: '#DC2626', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer' }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '8px 16px', borderRadius: '10px', border: '1px solid #F5C6CB', background: '#FDF0EE', color: '#C74646', fontSize: '0.84rem', fontWeight: 700, cursor: 'pointer' }}
                 >
                   <Trash2 size={13} />
                   <span>Delete</span>
@@ -4075,7 +4073,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
             <button
               type="button"
               onClick={() => setViewExpenseModalVisible(false)}
-              style={{ padding: '7px 16px', borderRadius: '8px', border: 'none', background: '#334155', color: '#FFFFFF', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}
+              style={{ padding: '8px 18px', borderRadius: '10px', border: '1px solid #EEDFCF', background: '#FFFFFF', color: '#7B6252', fontSize: '0.84rem', fontWeight: 700, cursor: 'pointer' }}
             >
               Close
             </button>
@@ -4662,19 +4660,6 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: '13px',
     width: '100%',
   },
-  menuNavBtn: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-    backgroundColor: 'var(--primary, #3366CC)',
-    color: '#FFFFFF',
-    border: 'none',
-    padding: '8px 16px',
-    borderRadius: '8px',
-    fontSize: '13px',
-    fontWeight: '700',
-    cursor: 'pointer',
-  },
   shareFlex: {
     display: 'flex',
     alignItems: 'center',
@@ -4710,29 +4695,6 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontSize: '13px',
     color: '#6B7280',
     marginTop: '10px',
-  },
-  footerBar: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    padding: '14px 20px',
-    borderRadius: '10px',
-    border: '1px solid #E5E7EB',
-    marginTop: '20px',
-    flexWrap: 'wrap',
-    gap: '10px',
-  },
-  footerNotice: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    fontSize: '13px',
-    color: '#4B5563',
-  },
-  lastSyncText: {
-    fontSize: '11px',
-    color: '#9CA3AF',
   },
 };
 

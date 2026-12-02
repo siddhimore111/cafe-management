@@ -261,6 +261,7 @@ const MainTabNavigator: React.FC = () => {
       tabBar={(props) => <CustomFloatingTabBar {...props} />}
       screenOptions={{
         headerShown: false,
+        lazy: true,
       }}
     >
       <Tab.Screen name="Dashboard" component={DashboardScreen} />

@@ -13,9 +13,7 @@ import {
   Coffee,
   Menu,
   X,
-  Activity,
 } from 'lucide-react';
-import { useRealTimeConnectionStatus } from '../services/realTimeSyncService';
 import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import { CafeLanguageSelector } from '../cafe/components/CafeLanguageSelector';
 import { getTrialInfo } from '../utils/trialUtils';
@@ -32,9 +30,12 @@ export const OwnerLayout: React.FC = () => {
 
   // Mobile sidebar drawer state
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+<<<<<<< Updated upstream
   const { isConnected } = useRealTimeConnectionStatus();
   const [, setEntitlementTick] = useState(0);
   const [subscriptionAlert, setSubscriptionAlert] = useState<string | null>(null);
+=======
+>>>>>>> Stashed changes
 
   // Load profile and theme from storage or fallbacks
   const [profile, setProfile] = useState<{
@@ -142,10 +143,7 @@ export const OwnerLayout: React.FC = () => {
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: '0.90rem', fontWeight: 750, color: '#FFFFFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {profile.brandName}
-            </div>
-            <div style={{ fontSize: '0.64rem', color: accentColor, fontWeight: 700, textTransform: 'uppercase' }}>
-              {t.nav?.adminSuite || tr('Admin Panel')}
+              {tr('Owner Admin Panel')}
             </div>
           </div>
         </div>
@@ -234,47 +232,9 @@ export const OwnerLayout: React.FC = () => {
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                     }}
-                    title={profile.brandName}
+                    title={tr('Owner Admin Panel')}
                   >
-                    {profile.brandName}
-                  </div>
-                  <span
-                    style={{
-                      fontSize: '0.66rem',
-                      color: accentColor,
-                      fontWeight: 700,
-                      letterSpacing: '0.06em',
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    {tr('Multi-Branch Admin')}
-                  </span>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '2px 8px',
-                      borderRadius: '10px',
-                      background: isConnected ? '#064E3B' : '#78350F',
-                      color: isConnected ? '#6EE7B7' : '#FCD34D',
-                      fontSize: '0.62rem',
-                      fontWeight: 700,
-                      marginTop: '4px',
-                      width: 'fit-content',
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: '6px',
-                        height: '6px',
-                        borderRadius: '50%',
-                        backgroundColor: isConnected ? '#10B981' : '#F59E0B',
-                        boxShadow: isConnected ? '0 0 6px #10B981' : 'none',
-                        display: 'inline-block',
-                      }}
-                    />
-                    {isConnected ? (t.nav?.realTimeSync || tr('Real-Time Sync')) : (t.nav?.reconnecting || tr('Reconnecting...'))}
+                    {tr('Owner Admin Panel')}
                   </div>
                 </div>
               </div>
@@ -359,7 +319,7 @@ export const OwnerLayout: React.FC = () => {
                   }
                 >
                   <BarChart3 size={17} style={{ color: location.pathname.includes('/reports') ? accentColor : '#94A3B8' }} />
-                  <span>{t.nav?.chainIntelligence || tr('Reports & Analytics')}</span>
+                  <span>{tr('Reports & Analytics')}</span>
                 </NavLink>
 
                 {/* 4. Settings & Theme */}
@@ -481,16 +441,16 @@ export const OwnerLayout: React.FC = () => {
                   borderRadius: '6px',
                 }}
               >
-                {t.nav?.adminSuite || tr('ADMIN SUITE')}
+                {tr('Owner Admin Panel')}
               </span>
               <span style={{ fontSize: '0.80rem', color: '#64748B', fontWeight: 500 }}>
                 {location.pathname.includes('/branches')
                   ? tr('Branch Outlet Management')
                   : location.pathname.includes('/reports')
-                  ? tr('Reports & Chain Intelligence')
+                  ? tr('Reports & Analytics')
                   : location.pathname.includes('/settings')
                   ? tr('Theme & Profile Settings')
-                  : tr('Executive Dashboard')}
+                  : tr('Dashboard Overview')}
               </span>
             </div>
 
@@ -518,6 +478,7 @@ export const OwnerLayout: React.FC = () => {
                   >
                     <span style={{ color: trial.isExpiringSoon ? '#DC2626' : '#D97706' }}>⚡</span>
                     <span>
+<<<<<<< Updated upstream
                       {trial.subscriptionStatus === 'ACTIVE'
                         ? trial.formattedStatus
                         : language === 'mr'
@@ -525,6 +486,13 @@ export const OwnerLayout: React.FC = () => {
                         : language === 'hi'
                         ? `२८ दिन फ्री ट्रायल • ${trial.daysRemaining} दिन शेष`
                         : trial.formattedStatus}
+=======
+                      {language === 'mr'
+                        ? `२८ दिवस मोफत चाचणी • ${trial.daysRemaining} दिवस शिल्लक`
+                        : language === 'hi'
+                        ? `२८ दिन फ्री ट्रायल • ${trial.daysRemaining} दिन शेष`
+                        : `28 Days Free Trial • ${trial.daysRemaining} Days Left`}
+>>>>>>> Stashed changes
                     </span>
                     <button
                       type="button"

@@ -25,9 +25,15 @@ import { Feather } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { useCafeLanguage } from '../utils/useCafeLanguage';
+<<<<<<< Updated upstream
 import { branchService, ownerReportService, OwnerReportsResponse } from '../services/cafeApi';
 import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeBranch, CreateBranchRequest } from '../types';
+=======
+import { branchService, ownerReportService, settingsService, billService, OwnerReportsResponse } from '../services/cafeApi';
+import { useRealTimeSync } from '../services/realTimeSyncService';
+import { CafeBranch, CafeBill, CafeSettingsConfig, CreateBranchRequest } from '../types';
+>>>>>>> Stashed changes
 import { toast } from '../services/cafeToastService';
 import { COLORS } from '../theme/cafeTheme';
 import { GsapScreenWrapper } from '../components/GsapScreenWrapper';
@@ -178,6 +184,27 @@ export const OwnerDashboardScreen: React.FC = () => {
   // Initial State reference for reset
   const [initialSettings, setInitialSettings] = useState<any>(null);
 
+  // Admin Bank Details State
+  const [cafeSettingsObj, setCafeSettingsObj] = useState<CafeSettingsConfig | null>(null);
+  const [bankForm, setBankForm] = useState({
+    bankName: '',
+    accountHolderName: '',
+    accountNumber: '',
+    ifscCode: '',
+    upiId: '',
+    bankPhoneNumber: '',
+  });
+  const [initialBankForm, setInitialBankForm] = useState({
+    bankName: '',
+    accountHolderName: '',
+    accountNumber: '',
+    ifscCode: '',
+    upiId: '',
+    bankPhoneNumber: '',
+  });
+  const [bankErrors, setBankErrors] = useState<Record<string, string>>({});
+  const [savingBank, setSavingBank] = useState(false);
+
   // Branches State
   const [branches, setBranches] = useState<CafeBranch[]>(DEFAULT_CAFE_BRANCHES);
   const [branchSearch, setBranchSearch] = useState('');
@@ -221,6 +248,8 @@ export const OwnerDashboardScreen: React.FC = () => {
   const [exportState, setExportState] = useState<'idle' | 'generating' | 'downloaded'>('idle');
   const [apiReportsData, setApiReportsData] = useState<OwnerReportsResponse | null>(null);
   const [loadingReports, setLoadingReports] = useState(false);
+  const [allRecentBills, setAllRecentBills] = useState<CafeBill[]>([]);
+  const [selectedTrendIdx, setSelectedTrendIdx] = useState<number | null>(null);
 
   const handleBranchesUpdated = useCallback((updated: CafeBranch[]) => {
     setBranches(updated);
@@ -272,13 +301,23 @@ export const OwnerDashboardScreen: React.FC = () => {
     fetchMobileOwnerReports();
   }, [fetchMobileOwnerReports]);
 
-  // Load storage data on mount
+  // Load storage data on mount (cache-first instant render + parallel backend refresh)
   const loadInitialData = useCallback(async (silent = false) => {
-    try {
-      if (!silent) setLoading(true);
+    const bizId = businessId || 1;
+    const tenantKey = `@cafe_branches_biz_${bizId}`;
+    const fullSettingsKey = `@cafe_full_settings_${bizId}`;
+    const billsKey = `@cafe_bills_${bizId}`;
 
-      // Load Profile
-      const rawProfile = await AsyncStorage.getItem('ajalkar_owner_profile');
+    try {
+      // Phase 1: Batch read local cached owner data in a single IPC call (~15ms)
+      const entries = await AsyncStorage.multiGet(
+        silent
+          ? ['ajalkar_owner_profile', 'ajalkar_owner_theme']
+          : ['ajalkar_owner_profile', 'ajalkar_owner_theme', fullSettingsKey, billsKey, tenantKey]
+      );
+      const storageMap: Record<string, string | null> = Object.fromEntries(entries);
+      let hydratedFromCache = false;
+
       let loadedProfile = {
         brandName: 'AJALKAR Specialty Cafe & Roastery',
         ownerName: user?.fullName || 'Om Bharat More',
@@ -288,18 +327,21 @@ export const OwnerDashboardScreen: React.FC = () => {
         city: 'Pune',
         logo: '',
       };
-      if (rawProfile) {
-        const parsed = JSON.parse(rawProfile);
-        loadedProfile = { ...loadedProfile, ...parsed };
+      if (storageMap['ajalkar_owner_profile']) {
+        try {
+          loadedProfile = { ...loadedProfile, ...JSON.parse(storageMap['ajalkar_owner_profile']) };
+          hydratedFromCache = true;
+        } catch {}
       }
       setProfile(loadedProfile);
 
-      // Load Theme Mode (Light / Dark)
-      const rawTheme = await AsyncStorage.getItem('ajalkar_owner_theme');
       let loadedMode: ThemeMode = 'light';
-      if (rawTheme) {
-        const parsedTheme = JSON.parse(rawTheme);
-        if (parsedTheme.themeMode === 'dark') loadedMode = 'dark';
+      if (storageMap['ajalkar_owner_theme']) {
+        try {
+          const parsedTheme = JSON.parse(storageMap['ajalkar_owner_theme']);
+          if (parsedTheme.themeMode === 'dark') loadedMode = 'dark';
+          hydratedFromCache = true;
+        } catch {}
       }
       setThemeMode(loadedMode);
 
@@ -310,6 +352,7 @@ export const OwnerDashboardScreen: React.FC = () => {
         themeMode: loadedMode,
       });
 
+<<<<<<< Updated upstream
       // Load Branches live from backend strictly for this business
       try {
         const tenantKey = `@cafe_branches_biz_${businessId || 1}`;
@@ -340,9 +383,118 @@ export const OwnerDashboardScreen: React.FC = () => {
             }
           } catch {}
           setBranches(localBranches);
+=======
+      let cachedLocalBranches: CafeBranch[] = [];
+      if (!silent) {
+        if (storageMap[fullSettingsKey]) {
+          try {
+            const cachedCfg = JSON.parse(storageMap[fullSettingsKey]);
+            if (cachedCfg && typeof cachedCfg === 'object') {
+              setCafeSettingsObj(cachedCfg);
+              const loadedBank = {
+                bankName: cachedCfg.bankName || '',
+                accountHolderName: cachedCfg.accountHolderName || '',
+                accountNumber: cachedCfg.accountNumber || '',
+                ifscCode: cachedCfg.ifscCode || '',
+                upiId: cachedCfg.upiId || '',
+                bankPhoneNumber: cachedCfg.bankPhoneNumber || '',
+              };
+              setBankForm(loadedBank);
+              setInitialBankForm(loadedBank);
+              hydratedFromCache = true;
+            }
+          } catch {}
         }
-      } catch (branchErr) {
-        console.warn('Branches merge failed, using fallback', branchErr);
+
+        if (storageMap[billsKey]) {
+          try {
+            const cachedBills = JSON.parse(storageMap[billsKey]);
+            if (Array.isArray(cachedBills) && cachedBills.length > 0) {
+              setAllRecentBills(cachedBills.filter((b: any) => String(b.status || '').toUpperCase() !== 'CANCELLED'));
+              hydratedFromCache = true;
+            }
+          } catch {}
+        }
+
+        if (storageMap[tenantKey]) {
+          try {
+            const parsedBranches = JSON.parse(storageMap[tenantKey]);
+            if (Array.isArray(parsedBranches)) {
+              cachedLocalBranches = parsedBranches.filter(
+                (b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName) && (b.businessId === bizId || !b.businessId)
+              );
+              if (cachedLocalBranches.length > 0) {
+                setBranches(cachedLocalBranches);
+                hydratedFromCache = true;
+              }
+            }
+          } catch {}
+>>>>>>> Stashed changes
+        }
+
+        setLoading(!hydratedFromCache);
+      }
+
+      AsyncStorage.removeItem('ajalkar_cafe_branches').catch(() => {});
+
+      // Phase 2: Fetch settings, bills, and branches in PARALLEL
+      const [cfg, fetchedBills, fetchedBranches] = await Promise.all([
+        settingsService.getSettings(bizId).catch((bankLoadErr) => {
+          console.warn('Could not load bank details for admin settings:', bankLoadErr);
+          return null;
+        }),
+        billService.getBills(bizId, undefined, undefined, true).catch((billsErr) => {
+          console.warn('Could not load bills for revenue velocity:', billsErr);
+          return null;
+        }),
+        branchService.getBranches(bizId).catch((branchErr) => {
+          console.warn('API branches fetch failed, reading cache', branchErr);
+          return null;
+        }),
+      ]);
+
+      if (cfg) {
+        setCafeSettingsObj(cfg);
+        const loadedBank = {
+          bankName: cfg.bankName || '',
+          accountHolderName: cfg.accountHolderName || '',
+          accountNumber: cfg.accountNumber || '',
+          ifscCode: cfg.ifscCode || '',
+          upiId: cfg.upiId || '',
+          bankPhoneNumber: cfg.bankPhoneNumber || '',
+        };
+        setBankForm(loadedBank);
+        setInitialBankForm(loadedBank);
+      }
+
+      if (Array.isArray(fetchedBills)) {
+        setAllRecentBills(fetchedBills.filter((b) => String(b.status || '').toUpperCase() !== 'CANCELLED'));
+      }
+
+      let apiBranches: CafeBranch[] = [];
+      if (Array.isArray(fetchedBranches) && fetchedBranches.length > 0) {
+        apiBranches = fetchedBranches.filter(
+          (b) => b.businessId == null || b.businessId === bizId || (!b.businessId && bizId === 1)
+        );
+      }
+
+      if (apiBranches.length > 0) {
+        setBranches(apiBranches);
+        AsyncStorage.setItem(tenantKey, JSON.stringify(apiBranches)).catch(() => {});
+      } else if (cachedLocalBranches.length > 0) {
+        setBranches(cachedLocalBranches);
+      } else {
+        try {
+          const rawBranches = await AsyncStorage.getItem(tenantKey);
+          if (rawBranches) {
+            const parsed = JSON.parse(rawBranches);
+            if (Array.isArray(parsed)) {
+              setBranches(
+                parsed.filter((b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName) && (b.businessId === bizId || !b.businessId))
+              );
+            }
+          }
+        } catch {}
       }
     } catch (e) {
       console.warn('Error loading owner initial data', e);
@@ -588,6 +740,129 @@ export const OwnerDashboardScreen: React.FC = () => {
     }
   };
 
+  const validateSingleBankField = (field: string, value: string): string => {
+    const val = (value || '').trim();
+    if (!val) return '';
+    switch (field) {
+      case 'bankName':
+        if (val.length < 2) return 'Bank name must be at least 2 characters';
+        if (val.length > 100) return 'Bank name cannot exceed 100 characters';
+        return '';
+      case 'accountHolderName':
+        if (!/^[a-zA-Z\s.]{2,70}$/.test(val)) {
+          return 'Letters, dots & spaces only (2-70 chars)';
+        }
+        return '';
+      case 'accountNumber':
+        if (!/^\d{9,18}$/.test(val)) {
+          return 'Account number must be 9 to 18 numeric digits';
+        }
+        return '';
+      case 'ifscCode':
+        if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(val.toUpperCase())) {
+          return 'Invalid IFSC Code (e.g. SBIN0001234)';
+        }
+        return '';
+      case 'upiId':
+        if (!/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(val)) {
+          return 'Invalid UPI ID / VPA format (e.g. name@bank)';
+        }
+        return '';
+      case 'bankPhoneNumber':
+        if (!/^[6-9]\d{9}$/.test(val.replace(/\D/g, ''))) {
+          return 'Must be a valid 10-digit mobile number';
+        }
+        return '';
+      default:
+        return '';
+    }
+  };
+
+  const handleBankFieldChange = (field: keyof typeof bankForm, rawVal: string) => {
+    let formatted = rawVal;
+    if (field === 'ifscCode') {
+      formatted = rawVal.toUpperCase().trim();
+    } else if (field === 'accountNumber') {
+      formatted = rawVal.replace(/\D/g, '').slice(0, 18);
+    } else if (field === 'bankPhoneNumber') {
+      formatted = rawVal.replace(/\D/g, '').slice(0, 10);
+    }
+    setBankForm((prev) => ({ ...prev, [field]: formatted }));
+    const errMsg = validateSingleBankField(field, formatted);
+    setBankErrors((prev) => ({ ...prev, [field]: errMsg }));
+  };
+
+  const handleResetBankSection = () => {
+    setBankForm(initialBankForm);
+    setBankErrors({});
+    toast.info('Bank details reset to saved state.');
+  };
+
+  const handleSaveBankDetails = async () => {
+    const errs: Record<string, string> = {};
+    const hasAny = Object.values(bankForm).some((v) => v.trim() !== '');
+    if (hasAny) {
+      if (!bankForm.bankName.trim()) errs.bankName = 'Bank name is required';
+      else errs.bankName = validateSingleBankField('bankName', bankForm.bankName);
+
+      if (!bankForm.accountHolderName.trim()) errs.accountHolderName = 'Account holder name is required';
+      else errs.accountHolderName = validateSingleBankField('accountHolderName', bankForm.accountHolderName);
+
+      if (!bankForm.accountNumber.trim()) errs.accountNumber = 'Account number is required';
+      else errs.accountNumber = validateSingleBankField('accountNumber', bankForm.accountNumber);
+
+      if (!bankForm.ifscCode.trim()) errs.ifscCode = 'IFSC code is required';
+      else errs.ifscCode = validateSingleBankField('ifscCode', bankForm.ifscCode);
+
+      if (!bankForm.upiId.trim()) errs.upiId = 'UPI ID / VPA is required';
+      else errs.upiId = validateSingleBankField('upiId', bankForm.upiId);
+
+      if (!bankForm.bankPhoneNumber.trim()) errs.bankPhoneNumber = 'Bank phone number is required';
+      else errs.bankPhoneNumber = validateSingleBankField('bankPhoneNumber', bankForm.bankPhoneNumber);
+    }
+
+    const cleanErrs: Record<string, string> = {};
+    let hasErrors = false;
+    for (const [k, v] of Object.entries(errs)) {
+      if (v) {
+        cleanErrs[k] = v;
+        hasErrors = true;
+      }
+    }
+    setBankErrors(cleanErrs);
+    if (hasErrors) {
+      toast.warning('Please fix all Bank Details validation errors before saving.');
+      return;
+    }
+
+    setSavingBank(true);
+    try {
+      const baseSettings =
+        cafeSettingsObj || (await settingsService.getSettings(businessId || 1).catch(() => ({} as CafeSettingsConfig)));
+      const updated = await settingsService.updateSettings(
+        businessId || 1,
+        { ...baseSettings, ...bankForm },
+        bankForm
+      );
+      setCafeSettingsObj(updated);
+      const savedBank = {
+        bankName: updated.bankName || bankForm.bankName,
+        accountHolderName: updated.accountHolderName || bankForm.accountHolderName,
+        accountNumber: updated.accountNumber || bankForm.accountNumber,
+        ifscCode: updated.ifscCode || bankForm.ifscCode,
+        upiId: updated.upiId || bankForm.upiId,
+        bankPhoneNumber: updated.bankPhoneNumber || bankForm.bankPhoneNumber,
+      };
+      setBankForm(savedBank);
+      setInitialBankForm(savedBank);
+      toast.saved('Bank Details updated successfully!');
+    } catch (e: any) {
+      Alert.alert('Save Error', e?.message || 'Failed to save Bank Details.');
+    } finally {
+      setSavingBank(false);
+    }
+  };
+
   // =========================================================================
   // REPORTS DATA & DOWNLOAD HANDLERS
   // =========================================================================
@@ -797,12 +1072,29 @@ export const OwnerDashboardScreen: React.FC = () => {
 
           <div class="kpi-grid">
             <div class="kpi"><div class="kpi-title">Gross Sales</div><div class="kpi-value">${formatINR(grossSalesCalc)}</div></div>
-            <div class="kpi"><div class="kpi-title">Bills / Orders</div><div class="kpi-value">${Math.round(totalOrdersToday * timeMultiplier)}</div></div>
+            <div class="kpi"><div class="kpi-title">Bills / Orders</div><div class="kpi-value">${totalOrdersCalc}</div></div>
             <div class="kpi"><div class="kpi-title">Average Ticket</div><div class="kpi-value">${formatINR(aovToday)}</div></div>
+            <div class="kpi"><div class="kpi-title">Discounts</div><div class="kpi-value">${formatINR(discountCalc)}</div></div>
             <div class="kpi"><div class="kpi-title">GST Tax (5%)</div><div class="kpi-value">${formatINR(taxCollectedCalc)}</div></div>
             <div class="kpi"><div class="kpi-title">Operating Expenses</div><div class="kpi-value">${formatINR(totalOperatingExpenses)}</div></div>
             <div class="kpi"><div class="kpi-title">Net Surplus</div><div class="kpi-value" style="color: #059669;">${formatINR(netOperatingSurplus)}</div></div>
           </div>
+
+          <div class="section-title">Consolidated Revenue &amp; Surplus Register</div>
+          <table>
+            <thead>
+              <tr><th>Particulars</th><th class="text-right">Amount (₹)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Gross Sales Turnover</td><td class="text-right">${formatINR(grossSalesCalc)}</td></tr>
+              <tr><td>Less: Promo Discounts &amp; Coupons</td><td class="text-right">- ${formatINR(discountCalc)}</td></tr>
+              <tr><td><strong>Net Taxable Turnover</strong></td><td class="text-right"><strong>${formatINR(netSalesCalc)}</strong></td></tr>
+              <tr><td>Central GST (CGST @ 2.5%)</td><td class="text-right">+ ${formatINR(taxCollectedCalc / 2)}</td></tr>
+              <tr><td>State GST (SGST @ 2.5%)</td><td class="text-right">+ ${formatINR(taxCollectedCalc / 2)}</td></tr>
+              <tr><td>Less: Total Operating Expenses</td><td class="text-right">- ${formatINR(totalOperatingExpenses)}</td></tr>
+              <tr><td><strong style="color:#059669;">Net Operating Surplus</strong></td><td class="text-right"><strong style="color:#059669;">${formatINR(netOperatingSurplus)}</strong></td></tr>
+            </tbody>
+          </table>
 
           <div class="section-title">GST &amp; Tax Liability Register (SAC: 996331 - Cafe / Restaurant Services)</div>
           <table>
@@ -891,6 +1183,23 @@ export const OwnerDashboardScreen: React.FC = () => {
             </div>
           </div>
 
+          <div class="section-title">Hourly Sales Velocity &amp; Rush Distribution</div>
+          <table>
+            <thead>
+              <tr><th>Time Window</th><th>Dining Shift</th><th class="text-right">Orders</th><th class="text-right">Share %</th></tr>
+            </thead>
+            <tbody>
+              ${peakHours.map((h: any) => `
+                <tr>
+                  <td><strong>${h.label}</strong></td>
+                  <td>${h.title}</td>
+                  <td class="text-right">${h.cups}</td>
+                  <td class="text-right">${h.share}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+
           <div class="section-title">Branch-wise Operating Expenses Breakdown</div>
           <table>
             <thead>
@@ -935,7 +1244,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                 <tr><th>Voucher</th><th>Date</th><th>Outlet</th><th>Category</th><th>Description</th><th>Mode</th><th class="text-right">Amount (₹)</th></tr>
               </thead>
               <tbody>
-                ${expensesList.slice(0, 15).map((e: any) => `
+                ${expensesList.map((e: any) => `
                   <tr>
                     <td><code>${e.id}</code></td>
                     <td>${e.date}</td>
@@ -1053,11 +1362,13 @@ export const OwnerDashboardScreen: React.FC = () => {
       const bObj = branches.find((b) => String(b.id) === String(targetBranchId)) || branches[0];
       toast.info(`Preparing ${bObj.branchName} PDF...`);
       const weight = branchWeights[bObj.id] || 1.0;
-      const bSales = Math.round(28450 * timeMultiplier * weight);
-      const bOrders = Math.round(84 * timeMultiplier * weight);
-      const bAov = bOrders > 0 ? Math.round(bSales / bOrders) : 340;
-      const bTax = Math.round(bSales * 0.05);
-      const bNetSales = Math.round(bSales * 0.94);
+      const isScopedMatch = String(reportScope) === String(bObj.id) && apiReportsData;
+      const bSales = isScopedMatch ? grossSalesCalc : Math.round(28450 * timeMultiplier * weight);
+      const bOrders = isScopedMatch ? totalOrdersCalc : Math.round(84 * timeMultiplier * weight);
+      const bAov = isScopedMatch ? aovToday : (bOrders > 0 ? Math.round(bSales / bOrders) : 340);
+      const bTax = isScopedMatch ? taxCollectedCalc : Math.round(bSales * 0.05);
+      const bDiscount = isScopedMatch ? discountCalc : Math.round(bSales * 0.06);
+      const bNetSales = isScopedMatch ? netSalesCalc : Math.round(bSales * 0.94);
 
       const branchExpenses = expensesList.filter((e: any) =>
         e.branchId ? String(e.branchId) === String(targetBranchId) : (e.branch || '').toLowerCase() === bObj.branchName.toLowerCase()
@@ -1118,6 +1429,22 @@ export const OwnerDashboardScreen: React.FC = () => {
             <div class="kpi"><div class="kpi-title">Expenses</div><div class="kpi-value">${formatINR(branchTotalExpenses)}</div></div>
             <div class="kpi"><div class="kpi-title">Net Surplus</div><div class="kpi-value" style="color: #059669;">${formatINR(branchNetSurplus)}</div></div>
           </div>
+
+          <div class="section-title">Consolidated Revenue &amp; Surplus Register</div>
+          <table>
+            <thead>
+              <tr><th>Particulars</th><th class="text-right">Amount (₹)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Gross Sales Turnover</td><td class="text-right">${formatINR(bSales)}</td></tr>
+              <tr><td>Less: Promo Discounts &amp; Coupons</td><td class="text-right">- ${formatINR(bDiscount)}</td></tr>
+              <tr><td><strong>Net Taxable Turnover</strong></td><td class="text-right"><strong>${formatINR(bNetSales)}</strong></td></tr>
+              <tr><td>Central GST (CGST @ 2.5%)</td><td class="text-right">+ ${formatINR(bTax / 2)}</td></tr>
+              <tr><td>State GST (SGST @ 2.5%)</td><td class="text-right">+ ${formatINR(bTax / 2)}</td></tr>
+              <tr><td>Less: Outlet Operating Expenses</td><td class="text-right">- ${formatINR(branchTotalExpenses)}</td></tr>
+              <tr><td><strong style="color:#059669;">Net Operating Surplus</strong></td><td class="text-right"><strong style="color:#059669;">${formatINR(branchNetSurplus)}</strong></td></tr>
+            </tbody>
+          </table>
 
           <div class="section-title">GST &amp; Tax Liability Register (SAC: 996331 - Cafe / Restaurant Services)</div>
           <table>
@@ -1185,6 +1512,23 @@ export const OwnerDashboardScreen: React.FC = () => {
             </div>
           </div>
 
+          <div class="section-title">Hourly Sales Velocity &amp; Rush Distribution</div>
+          <table>
+            <thead>
+              <tr><th>Time Window</th><th>Dining Shift</th><th class="text-right">Orders</th><th class="text-right">Share %</th></tr>
+            </thead>
+            <tbody>
+              ${peakHours.map((h: any) => `
+                <tr>
+                  <td><strong>${h.label}</strong></td>
+                  <td>${h.title}</td>
+                  <td class="text-right">${h.cups}</td>
+                  <td class="text-right">${h.share}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+
           ${realStarItems.length > 0 ? `
             <div class="section-title">Top Selling Dishes at this Outlet</div>
             <table>
@@ -1241,11 +1585,13 @@ export const OwnerDashboardScreen: React.FC = () => {
     try {
       const bObj = branches.find((b) => String(b.id) === String(targetBranchId)) || branches[0];
       const weight = branchWeights[bObj.id] || 1.0;
-      const bSales = Math.round(28450 * timeMultiplier * weight);
-      const bOrders = Math.round(84 * timeMultiplier * weight);
-      const bAov = bOrders > 0 ? Math.round(bSales / bOrders) : 340;
-      const bTax = Math.round(bSales * 0.05);
-      const bNetSales = Math.round(bSales * 0.94);
+      const isScopedMatch = String(reportScope) === String(bObj.id) && apiReportsData;
+      const bSales = isScopedMatch ? grossSalesCalc : Math.round(28450 * timeMultiplier * weight);
+      const bOrders = isScopedMatch ? totalOrdersCalc : Math.round(84 * timeMultiplier * weight);
+      const bAov = isScopedMatch ? aovToday : (bOrders > 0 ? Math.round(bSales / bOrders) : 340);
+      const bTax = isScopedMatch ? taxCollectedCalc : Math.round(bSales * 0.05);
+      const bDiscount = isScopedMatch ? discountCalc : Math.round(bSales * 0.06);
+      const bNetSales = isScopedMatch ? netSalesCalc : Math.round(bSales * 0.94);
       const bDiscounts = Math.round(bSales * 0.06);
 
       const branchExpenses = expensesList.filter((e: any) =>
@@ -1332,24 +1678,52 @@ export const OwnerDashboardScreen: React.FC = () => {
 
   const weeklyTrends = useMemo(() => {
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const pad2 = (n: number) => String(n).padStart(2, '0');
+    const toLocalYmd = (dt: Date) => `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
     const today = new Date();
-    const arr = [];
+    const rawArr: { day: string; shortDay: string; displayDate: string; dateStr: string; sales: number; orders: number; height: number }[] = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(today.getDate() - i);
       const isToday = i === 0;
       const dayName = days[d.getDay()];
-      const sales = isToday ? totalGrossToday : 0;
-      const orders = isToday ? totalOrdersToday : 0;
-      arr.push({
-        day: isToday ? `${dayName} (Today)` : dayName,
-        sales,
-        orders,
-        height: sales > 0 ? 100 : 8
+      const dateStr = toLocalYmd(d);
+      const displayDate = `${pad2(d.getDate())} ${months[d.getMonth()]}`;
+
+      let daySales = 0;
+      let dayOrders = 0;
+      allRecentBills.forEach((b) => {
+        if (b.createdAt) {
+          const bDt = new Date(b.createdAt);
+          if (!isNaN(bDt.getTime()) && toLocalYmd(bDt) === dateStr) {
+            daySales += Number(b.grandTotal || 0);
+            dayOrders += 1;
+          }
+        }
+      });
+
+      if (isToday && daySales === 0 && totalGrossToday > 0) {
+        daySales = totalGrossToday;
+        dayOrders = totalOrdersToday;
+      }
+
+      rawArr.push({
+        day: isToday ? `${dayName}` : dayName,
+        shortDay: isToday ? `${dayName} (Today)` : dayName,
+        displayDate,
+        dateStr,
+        sales: daySales,
+        orders: dayOrders,
+        height: 8,
       });
     }
-    return arr;
-  }, [totalGrossToday, totalOrdersToday]);
+    const maxSales = Math.max(...rawArr.map((r) => r.sales), 1);
+    return rawArr.map((r) => ({
+      ...r,
+      height: r.sales > 0 ? Math.max(14, Math.round((r.sales / maxSales) * 100)) : 8,
+    }));
+  }, [allRecentBills, totalGrossToday, totalOrdersToday]);
 
   const peakHours = useMemo(() => {
     if (apiReportsData?.hourlyDistribution && apiReportsData.hourlyDistribution.length > 0) {
@@ -1411,15 +1785,22 @@ export const OwnerDashboardScreen: React.FC = () => {
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
               <Text style={styles.headerBrandTitle} numberOfLines={1} ellipsizeMode="tail">
+<<<<<<< Updated upstream
                 {profile.brandName}
+=======
+                {tr('Owner Admin Panel')}
+>>>>>>> Stashed changes
               </Text>
               <View style={[styles.ownerBadge, { backgroundColor: theme.accent }]}>
                 <Text style={styles.ownerBadgeText}>{tr('Owner')}</Text>
               </View>
             </View>
+<<<<<<< Updated upstream
             <Text style={styles.headerSubtitle} numberOfLines={1}>
               {tr('Multi-Branch Central')}
             </Text>
+=======
+>>>>>>> Stashed changes
           </View>
         </View>
 
@@ -1437,6 +1818,7 @@ export const OwnerDashboardScreen: React.FC = () => {
           <Feather name="arrow-left" size={13} color="#FEF3C7" />
           <Text style={styles.returnPosText}>
             {activeTab !== 'overview' ? tr('Overview') : tr('Return to POS')}
+<<<<<<< Updated upstream
           </Text>
         </TouchableOpacity>
       </View>
@@ -1466,6 +1848,8 @@ export const OwnerDashboardScreen: React.FC = () => {
           />
           <Text style={[styles.syncBtnText, { color: theme.textSecondary }]}>
             {isRefreshing ? tr('Syncing...') : tr('Live Sync')}
+=======
+>>>>>>> Stashed changes
           </Text>
         </TouchableOpacity>
       </View>
@@ -1555,7 +1939,7 @@ export const OwnerDashboardScreen: React.FC = () => {
             <View style={styles.loadingBox}>
               <ActivityIndicator size="large" color={theme.accent} />
               <Text style={[styles.loadingLabel, { color: theme.textSecondary }]}>
-                Syncing consolidated intelligence...
+                Loading data...
               </Text>
             </View>
           ) : (
@@ -1574,12 +1958,6 @@ export const OwnerDashboardScreen: React.FC = () => {
                         <Feather name="dollar-sign" size={17} color="#059669" />
                       </View>
                       <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{formatINR(totalGrossToday)}</Text>
-                      <View style={styles.kpiFooterRow}>
-                        <View style={[styles.trendBadge, { backgroundColor: '#ECFDF5' }]}>
-                          <Text style={[styles.trendText, { color: '#059669' }]}>+18.4%</Text>
-                        </View>
-                        <Text style={[styles.kpiSubtitle, { color: theme.textSecondary }]}>across {activeBranchesCount} outlets</Text>
-                      </View>
                     </View>
 
                     {/* Card 2: Total Bills Punched */}
@@ -1589,12 +1967,6 @@ export const OwnerDashboardScreen: React.FC = () => {
                         <Feather name="shopping-bag" size={17} color="#2563EB" />
                       </View>
                       <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{totalOrdersToday}</Text>
-                      <View style={styles.kpiFooterRow}>
-                        <View style={[styles.trendBadge, { backgroundColor: '#EFF6FF' }]}>
-                          <Text style={[styles.trendText, { color: '#2563EB' }]}>Footfall</Text>
-                        </View>
-                        <Text style={[styles.kpiSubtitle, { color: theme.textSecondary }]}>avg {Math.round(totalOrdersToday / (activeBranchesCount || 1))} / branch</Text>
-                      </View>
                     </View>
 
                     {/* Card 3: Active Outlets */}
@@ -1604,12 +1976,6 @@ export const OwnerDashboardScreen: React.FC = () => {
                         <Feather name="git-branch" size={17} color={theme.accent} />
                       </View>
                       <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{activeBranchesCount} / {branches.length}</Text>
-                      <View style={styles.kpiFooterRow}>
-                        <View style={[styles.trendBadge, { backgroundColor: '#ECFDF5' }]}>
-                          <Text style={[styles.trendText, { color: '#059669' }]}>100% Online</Text>
-                        </View>
-                        <Text style={[styles.kpiSubtitle, { color: theme.textSecondary }]}>POS synced</Text>
-                      </View>
                     </View>
 
                     {/* Card 4: Average Order Value */}
@@ -1619,61 +1985,50 @@ export const OwnerDashboardScreen: React.FC = () => {
                         <Feather name="trending-up" size={17} color="#7C3AED" />
                       </View>
                       <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{formatINR(aovToday)}</Text>
-                      <View style={styles.kpiFooterRow}>
-                        <View style={[styles.trendBadge, { backgroundColor: '#F5F3FF' }]}>
-                          <Text style={[styles.trendText, { color: '#7C3AED' }]}>+₹14</Text>
-                        </View>
-                        <Text style={[styles.kpiSubtitle, { color: theme.textSecondary }]}>beverage attach</Text>
-                      </View>
                     </View>
                   </View>
 
-                  {/* Quick Modules Action Strip */}
-                  <View style={styles.quickNavStrip}>
-                    <TouchableOpacity
-                      onPress={() => setActiveTab('branches')}
-                      style={[styles.quickNavCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}
-                      activeOpacity={0.8}
-                    >
-                      <View style={[styles.quickNavIconBox, { backgroundColor: '#EFF6FF' }]}>
-                        <Feather name="git-branch" size={16} color="#2563EB" />
-                      </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={[styles.quickNavTitle, { color: theme.textPrimary }]}>{tr('Branch Directory')}</Text>
-                        <Text style={[styles.quickNavDesc, { color: theme.textSecondary }]}>{branches.length} locations active</Text>
-                      </View>
-                      <Feather name="arrow-right" size={14} color={theme.textSecondary} />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      onPress={() => setActiveTab('reports')}
-                      style={[styles.quickNavCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}
-                      activeOpacity={0.8}
-                    >
-                      <View style={[styles.quickNavIconBox, { backgroundColor: '#ECFDF5' }]}>
-                        <Feather name="file-text" size={16} color="#059669" />
-                      </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={[styles.quickNavTitle, { color: theme.textPrimary }]}>{tr('Financial Reports')}</Text>
-                        <Text style={[styles.quickNavDesc, { color: theme.textSecondary }]}>Sales, GST &amp; items</Text>
-                      </View>
-                      <Feather name="arrow-right" size={14} color={theme.textSecondary} />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      onPress={() => setActiveTab('settings')}
-                      style={[styles.quickNavCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}
-                      activeOpacity={0.8}
-                    >
-                      <View style={[styles.quickNavIconBox, { backgroundColor: theme.accentBg }]}>
-                        <Feather name="sliders" size={16} color={theme.accent} />
-                      </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={[styles.quickNavTitle, { color: theme.textPrimary }]}>{tr('Brand & Themes')}</Text>
-                        <Text style={[styles.quickNavDesc, { color: theme.textSecondary }]}>Mode, color &amp; logo</Text>
-                      </View>
-                      <Feather name="arrow-right" size={14} color={theme.textSecondary} />
-                    </TouchableOpacity>
+                  {/* Quick Actions Icon Strip */}
+                  <View style={[styles.quickNavStrip, { flexDirection: 'row', gap: 10 }]}>
+                    {[
+                      { id: 'branches' as const, label: tr('Branches'), icon: 'git-branch' as const, color: '#2563EB', bg: '#EFF6FF' },
+                      { id: 'reports' as const, label: tr('Reports'), icon: 'file-text' as const, color: '#059669', bg: '#ECFDF5' },
+                      { id: 'settings' as const, label: tr('Settings'), icon: 'sliders' as const, color: theme.accent, bg: theme.accentBg },
+                    ].map((action) => (
+                      <TouchableOpacity
+                        key={action.id}
+                        onPress={() => setActiveTab(action.id)}
+                        style={[
+                          styles.quickNavCard,
+                          {
+                            flex: 1,
+                            flexDirection: 'column',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            gap: 6,
+                            paddingVertical: 12,
+                            paddingHorizontal: 6,
+                            backgroundColor: theme.surface,
+                            borderColor: theme.borderSubtle,
+                          },
+                        ]}
+                        activeOpacity={0.8}
+                        accessibilityLabel={action.label}
+                      >
+                        <View style={[styles.quickNavIconBox, { backgroundColor: action.bg }]}>
+                          <Feather name={action.icon} size={18} color={action.color} />
+                        </View>
+                        <Text
+                          style={[
+                            styles.quickNavTitle,
+                            { color: theme.textPrimary, fontSize: 11.5, textAlign: 'center' },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {action.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
                   </View>
 
                   {/* {tr('7-Day Revenue Velocity')} Chart */}
@@ -1684,7 +2039,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                           {tr('7-Day Revenue Velocity')}
                         </Text>
                         <Text style={[styles.panelSubtitle, { color: theme.textSecondary }]}>
-                          Multi-branch sales trajectory (Mon - Sun)
+                          Tap any day bar to inspect details
                         </Text>
                       </View>
                       <View style={[styles.badgePill, { backgroundColor: '#ECFDF5' }]}>
@@ -1694,14 +2049,29 @@ export const OwnerDashboardScreen: React.FC = () => {
                       </View>
                     </View>
 
-                    {/* Chart Bars */}
+                    {/* Interactive Chart Bars */}
                     <View style={styles.chartContainer}>
                       {weeklyTrends.map((t, idx) => {
                         const isToday = idx === weeklyTrends.length - 1;
+                        const isSelected = selectedTrendIdx !== null ? selectedTrendIdx === idx : isToday;
+                        const shortAmt =
+                          t.sales >= 1000 ? `${(t.sales / 1000).toFixed(1)}k` : `${Math.round(t.sales)}`;
                         return (
-                          <View key={t.day} style={styles.chartCol}>
-                            <Text style={[styles.chartAmount, { color: isToday ? theme.accent : theme.textSecondary }]}>
-                              {Math.round(t.sales / 1000)}k
+                          <TouchableOpacity
+                            key={t.dateStr || t.day}
+                            activeOpacity={0.75}
+                            onPress={() => setSelectedTrendIdx((prev) => (prev === idx ? null : idx))}
+                            style={[
+                              styles.chartCol,
+                              isSelected && {
+                                backgroundColor: `${theme.accent}14`,
+                                borderRadius: 8,
+                                paddingHorizontal: 2,
+                              },
+                            ]}
+                          >
+                            <Text style={[styles.chartAmount, { color: isSelected ? theme.accent : theme.textSecondary }]}>
+                              {shortAmt}
                             </Text>
                             <View style={styles.hourlyBarTrack}>
                               <View
@@ -1709,7 +2079,7 @@ export const OwnerDashboardScreen: React.FC = () => {
                                   styles.hourlyBarFill,
                                   {
                                     height: `${t.height}%`,
-                                    backgroundColor: isToday ? theme.accent : isDark ? '#27272A' : '#CBD5E1',
+                                    backgroundColor: isSelected ? theme.accent : isDark ? '#27272A' : '#CBD5E1',
                                   },
                                 ]}
                               />
@@ -1718,17 +2088,51 @@ export const OwnerDashboardScreen: React.FC = () => {
                               style={[
                                 styles.chartDayLabel,
                                 {
-                                  color: isToday ? theme.textPrimary : theme.textSecondary,
-                                  fontWeight: isToday ? '800' : '500',
+                                  color: isSelected ? theme.textPrimary : theme.textSecondary,
+                                  fontWeight: isSelected ? '800' : '500',
                                 },
                               ]}
                             >
                               {t.day}
                             </Text>
-                          </View>
+                          </TouchableOpacity>
                         );
                       })}
                     </View>
+
+                    {(() => {
+                      const activeIdx = selectedTrendIdx !== null ? selectedTrendIdx : weeklyTrends.length - 1;
+                      const activeTrend = weeklyTrends[activeIdx];
+                      if (!activeTrend) return null;
+                      const dayAov = activeTrend.orders > 0 ? Math.round(activeTrend.sales / activeTrend.orders) : 0;
+                      return (
+                        <View
+                          style={{
+                            marginTop: 12,
+                            padding: 10,
+                            borderRadius: 9,
+                            backgroundColor: theme.subtle,
+                            borderWidth: 1,
+                            borderColor: `${theme.accent}40`,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                          }}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: 11.5, fontWeight: '700', color: theme.textPrimary }}>
+                              {activeTrend.shortDay} · {activeTrend.displayDate}
+                            </Text>
+                            <Text style={{ fontSize: 11, color: theme.textSecondary, marginTop: 2 }}>
+                              Revenue: <Text style={{ fontWeight: '700', color: '#059669' }}>{formatINR(activeTrend.sales)}</Text>
+                              {'  ·  '}Orders: <Text style={{ fontWeight: '700', color: theme.textPrimary }}>{activeTrend.orders}</Text>
+                              {'  ·  '}Avg: <Text style={{ fontWeight: '700', color: theme.textPrimary }}>{formatINR(dayAov)}</Text>
+                            </Text>
+                          </View>
+                        </View>
+                      );
+                    })()}
                   </View>
 
                   {/* Peak Hours Rush Heatmap */}
@@ -1761,12 +2165,6 @@ export const OwnerDashboardScreen: React.FC = () => {
                           </View>
                         </View>
                       ))}
-                    </View>
-
-                    <View style={[styles.insightBox, { backgroundColor: theme.subtle, borderColor: theme.borderSubtle }]}>
-                      <Text style={[styles.insightText, { color: theme.textSecondary }]}>
-                        🔥 <Text style={{ fontWeight: '700', color: theme.textPrimary }}>Staffing Insight:</Text> Evening shift (5 PM - 8 PM) drives 34% of daily espresso &amp; food ticket volume.
-                      </Text>
                     </View>
                   </View>
 
@@ -1850,23 +2248,29 @@ export const OwnerDashboardScreen: React.FC = () => {
                   {/* Header Row with Title and Single Clean Download Button */}
                   <View style={styles.sectionHeaderRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Reports &amp; Analytics Hub</Text>
-                      <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-                        Consolidated multi-branch financial intelligence
-                      </Text>
+                      <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Reports &amp; Analytics</Text>
                     </View>
 
-                    {/* Single Download / Export Button */}
+                    {/* Single Download / Export Icon Button */}
                     <TouchableOpacity
                       onPress={() => setShowDownloadOptionsModal(true)}
-                      style={[styles.primaryActionBtn, { backgroundColor: theme.accent, paddingHorizontal: 12 }]}
+                      accessibilityLabel={reportScope === 'ALL' ? 'Export Report' : 'Export Branch'}
+                      style={[
+                        styles.primaryActionBtn,
+                        {
+                          backgroundColor: theme.accent,
+                          width: 38,
+                          height: 38,
+                          paddingHorizontal: 0,
+                          paddingVertical: 0,
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          borderRadius: 10,
+                        },
+                      ]}
                       activeOpacity={0.8}
                     >
-                      <Feather name="download" size={13} color="#FFFFFF" />
-                      <Text style={styles.primaryActionBtnText}>
-                        {reportScope === 'ALL' ? 'Export Report' : 'Export Branch'}
-                      </Text>
-                      <Feather name="chevron-down" size={13} color="#FFFFFF" />
+                      <Feather name="download" size={16} color="#FFFFFF" />
                     </TouchableOpacity>
                   </View>
 
@@ -2013,12 +2417,6 @@ export const OwnerDashboardScreen: React.FC = () => {
                                 </View>
                               </View>
                               <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{formatINR(grossSalesCalc)}</Text>
-                              <View style={styles.kpiFooterRow}>
-                                <View style={[styles.trendBadge, { backgroundColor: '#ECFDF5' }]}>
-                                  <Text style={[styles.trendText, { color: '#059669' }]}>Chain Total</Text>
-                                </View>
-                                <Text style={[styles.kpiSubtitle, { color: theme.textSecondary }]}>{branches.length} Outlets</Text>
-                              </View>
                             </View>
 
                             <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
@@ -2029,12 +2427,6 @@ export const OwnerDashboardScreen: React.FC = () => {
                                 </View>
                               </View>
                               <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{Math.round(totalOrdersToday * timeMultiplier)}</Text>
-                              <View style={styles.kpiFooterRow}>
-                                <View style={[styles.trendBadge, { backgroundColor: '#EFF6FF' }]}>
-                                  <Text style={[styles.trendText, { color: '#2563EB' }]}>Settled</Text>
-                                </View>
-                                <Text style={[styles.kpiSubtitle, { color: theme.textSecondary }]}>All channels</Text>
-                              </View>
                             </View>
 
                             <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
@@ -2045,28 +2437,6 @@ export const OwnerDashboardScreen: React.FC = () => {
                                 </View>
                               </View>
                               <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{formatINR(aovToday)}</Text>
-                              <View style={styles.kpiFooterRow}>
-                                <View style={[styles.trendBadge, { backgroundColor: '#FFFBEB' }]}>
-                                  <Text style={[styles.trendText, { color: '#D97706' }]}>Average</Text>
-                                </View>
-                                <Text style={[styles.kpiSubtitle, { color: theme.textSecondary }]}>Per bill</Text>
-                              </View>
-                            </View>
-
-                            <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
-                              <View style={styles.kpiHeaderRow}>
-                                <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Items Dispensed</Text>
-                                <View style={[styles.kpiIconWrap, { backgroundColor: theme.subtle }]}>
-                                  <Feather name="coffee" size={14} color="#B45309" />
-                                </View>
-                              </View>
-                              <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{Math.round(totalOrdersToday * timeMultiplier * 3.4).toLocaleString('en-IN')}</Text>
-                              <View style={styles.kpiFooterRow}>
-                                <View style={[styles.trendBadge, { backgroundColor: '#FEF3C7' }]}>
-                                  <Text style={[styles.trendText, { color: '#B45309' }]}>Kitchen</Text>
-                                </View>
-                                <Text style={[styles.kpiSubtitle, { color: theme.textSecondary }]}>Portions sold</Text>
-                              </View>
                             </View>
 
                             <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
@@ -2077,12 +2447,6 @@ export const OwnerDashboardScreen: React.FC = () => {
                                 </View>
                               </View>
                               <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{formatINR(taxCollectedCalc)}</Text>
-                              <View style={styles.kpiFooterRow}>
-                                <View style={[styles.trendBadge, { backgroundColor: '#F5F3FF' }]}>
-                                  <Text style={[styles.trendText, { color: '#7C3AED' }]}>Tax</Text>
-                                </View>
-                                <Text style={[styles.kpiSubtitle, { color: theme.textSecondary }]}>CGST + SGST</Text>
-                              </View>
                             </View>
 
                             <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: '#FEE2E2' }]}>
@@ -2093,12 +2457,6 @@ export const OwnerDashboardScreen: React.FC = () => {
                                 </View>
                               </View>
                               <Text style={[styles.kpiValue, { color: '#DC2626' }]}>{formatINR(totalOperatingExpenses)}</Text>
-                              <View style={styles.kpiFooterRow}>
-                                <View style={[styles.trendBadge, { backgroundColor: '#FEF2F2' }]}>
-                                  <Text style={[styles.trendText, { color: '#DC2626' }]}>All Outlets</Text>
-                                </View>
-                                <Text style={[styles.kpiSubtitle, { color: theme.textSecondary }]}>Rent &amp; Salaries</Text>
-                              </View>
                             </View>
 
                             <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: '#D1FAE5' }]}>
@@ -2109,12 +2467,6 @@ export const OwnerDashboardScreen: React.FC = () => {
                                 </View>
                               </View>
                               <Text style={[styles.kpiValue, { color: '#059669' }]}>{formatINR(netOperatingSurplus)}</Text>
-                              <View style={styles.kpiFooterRow}>
-                                <View style={[styles.trendBadge, { backgroundColor: '#ECFDF5' }]}>
-                                  <Text style={[styles.trendText, { color: '#059669' }]}>Margin</Text>
-                                </View>
-                                <Text style={[styles.kpiSubtitle, { color: theme.textSecondary }]}>+{Math.round((netOperatingSurplus / (grossSalesCalc || 1)) * 100)}% Profit</Text>
-                              </View>
                             </View>
                           </View>
 
@@ -2186,9 +2538,6 @@ export const OwnerDashboardScreen: React.FC = () => {
                               <View>
                                 <Text style={{ fontSize: 14, fontWeight: '700', color: theme.textPrimary }}>
                                   Payment Reconciliation
-                                </Text>
-                                <Text style={{ fontSize: 11, color: theme.textSecondary }}>
-                                  Actual collected tenders across outlets
                                 </Text>
                               </View>
                               <View style={{ backgroundColor: '#ECFDF5', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12 }}>
@@ -2713,9 +3062,6 @@ export const OwnerDashboardScreen: React.FC = () => {
                   <View style={styles.sectionHeaderRow}>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Settings &amp; Themes</Text>
-                      <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-                        Display modes, brand accent palettes, and cafe profile
-                      </Text>
                     </View>
 
                     <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -3029,6 +3375,217 @@ export const OwnerDashboardScreen: React.FC = () => {
                       <Text style={[styles.insightText, { color: theme.textSecondary }]}>
                          These details represent the parent entity across branch reports, invoices, and executive audits.
                       </Text>
+                    </View>
+                  </View>
+
+                  {/* Section 5: Upgrade Plan & Subscription */}
+                  <View style={[styles.panelCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle, marginTop: 14 }]}>
+                    <View style={styles.panelHeaderRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.panelTitle, { color: theme.textPrimary }]}>Upgrade Plan &amp; Subscription</Text>
+                        <Text style={[styles.panelSubtitle, { color: theme.textSecondary }]}>
+                          Manage plan tiers, billing duration, and multi-branch licensing
+                        </Text>
+                      </View>
+                      <Feather name="award" size={18} color={theme.accent} />
+                    </View>
+
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={() => navigation.navigate('PlanUpgrade')}
+                      style={[styles.primaryActionBtn, { backgroundColor: theme.accent, justifyContent: 'center', marginTop: 10, paddingVertical: 11 }]}
+                    >
+                      <Feather name="zap" size={14} color="#FFFFFF" />
+                      <Text style={styles.primaryActionBtnText}>{tr('Upgrade Plan')}</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Section 6: Bank Details (OPTIONAL) */}
+                  <View style={[styles.panelCard, { backgroundColor: theme.surface, borderColor: theme.borderSubtle, marginTop: 14 }]}>
+                    <View style={styles.panelHeaderRow}>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <Text style={[styles.panelTitle, { color: theme.textPrimary }]}>Bank Details</Text>
+                          <View
+                            style={{
+                              paddingHorizontal: 7,
+                              paddingVertical: 2,
+                              borderRadius: 4,
+                              borderWidth: 1,
+                              borderColor: theme.borderStrong,
+                              backgroundColor: theme.subtle,
+                            }}
+                          >
+                            <Text style={{ fontSize: 9, fontWeight: '800', color: theme.textSecondary, letterSpacing: 0.5 }}>
+                              OPTIONAL
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={[styles.panelSubtitle, { color: theme.textSecondary, marginTop: 3 }]}>
+                          Bank account information for billing, payouts, and payment references.
+                        </Text>
+                      </View>
+                      <Feather name="credit-card" size={16} color={theme.accent} />
+                    </View>
+
+                    <View style={{ gap: 12, marginTop: 8 }}>
+                      <View>
+                        <Text style={[styles.formLabel, { color: theme.textPrimary }]}>Bank Name</Text>
+                        <TextInput
+                          style={[
+                            styles.formInput,
+                            {
+                              backgroundColor: theme.subtle,
+                              borderColor: bankErrors.bankName ? '#EF4444' : theme.borderStrong,
+                              color: theme.textPrimary,
+                            },
+                          ]}
+                          value={bankForm.bankName}
+                          onChangeText={(v) => handleBankFieldChange('bankName', v)}
+                          placeholder="e.g. STATE BANK OF INDIA"
+                          placeholderTextColor={theme.textMuted}
+                        />
+                        {bankErrors.bankName ? (
+                          <Text style={{ fontSize: 11, color: '#EF4444', marginTop: 3 }}>{bankErrors.bankName}</Text>
+                        ) : null}
+                      </View>
+
+                      <View>
+                        <Text style={[styles.formLabel, { color: theme.textPrimary }]}>Account Holder Name</Text>
+                        <TextInput
+                          style={[
+                            styles.formInput,
+                            {
+                              backgroundColor: theme.subtle,
+                              borderColor: bankErrors.accountHolderName ? '#EF4444' : theme.borderStrong,
+                              color: theme.textPrimary,
+                            },
+                          ]}
+                          value={bankForm.accountHolderName}
+                          onChangeText={(v) => handleBankFieldChange('accountHolderName', v)}
+                          placeholder="e.g. Om Bharat More"
+                          placeholderTextColor={theme.textMuted}
+                        />
+                        {bankErrors.accountHolderName ? (
+                          <Text style={{ fontSize: 11, color: '#EF4444', marginTop: 3 }}>{bankErrors.accountHolderName}</Text>
+                        ) : null}
+                      </View>
+
+                      <View style={{ flexDirection: 'row', gap: 10 }}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.formLabel, { color: theme.textPrimary }]}>Account Number</Text>
+                          <TextInput
+                            style={[
+                              styles.formInput,
+                              {
+                                backgroundColor: theme.subtle,
+                                borderColor: bankErrors.accountNumber ? '#EF4444' : theme.borderStrong,
+                                color: theme.textPrimary,
+                              },
+                            ]}
+                            value={bankForm.accountNumber}
+                            onChangeText={(v) => handleBankFieldChange('accountNumber', v)}
+                            keyboardType="numeric"
+                            maxLength={18}
+                            placeholder="123456789012"
+                            placeholderTextColor={theme.textMuted}
+                          />
+                          {bankErrors.accountNumber ? (
+                            <Text style={{ fontSize: 11, color: '#EF4444', marginTop: 3 }}>{bankErrors.accountNumber}</Text>
+                          ) : null}
+                        </View>
+
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.formLabel, { color: theme.textPrimary }]}>IFSC Code</Text>
+                          <TextInput
+                            style={[
+                              styles.formInput,
+                              {
+                                backgroundColor: theme.subtle,
+                                borderColor: bankErrors.ifscCode ? '#EF4444' : theme.borderStrong,
+                                color: theme.textPrimary,
+                              },
+                            ]}
+                            value={bankForm.ifscCode}
+                            onChangeText={(v) => handleBankFieldChange('ifscCode', v)}
+                            autoCapitalize="characters"
+                            maxLength={11}
+                            placeholder="SBIN0008411"
+                            placeholderTextColor={theme.textMuted}
+                          />
+                          {bankErrors.ifscCode ? (
+                            <Text style={{ fontSize: 11, color: '#EF4444', marginTop: 3 }}>{bankErrors.ifscCode}</Text>
+                          ) : null}
+                        </View>
+                      </View>
+
+                      <View style={{ flexDirection: 'row', gap: 10 }}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.formLabel, { color: theme.textPrimary }]}>UPI ID / VPA</Text>
+                          <TextInput
+                            style={[
+                              styles.formInput,
+                              {
+                                backgroundColor: theme.subtle,
+                                borderColor: bankErrors.upiId ? '#EF4444' : theme.borderStrong,
+                                color: theme.textPrimary,
+                              },
+                            ]}
+                            value={bankForm.upiId}
+                            onChangeText={(v) => handleBankFieldChange('upiId', v)}
+                            autoCapitalize="none"
+                            placeholder="cafe@ybl"
+                            placeholderTextColor={theme.textMuted}
+                          />
+                          {bankErrors.upiId ? (
+                            <Text style={{ fontSize: 11, color: '#EF4444', marginTop: 3 }}>{bankErrors.upiId}</Text>
+                          ) : null}
+                        </View>
+
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.formLabel, { color: theme.textPrimary }]}>Bank Phone</Text>
+                          <TextInput
+                            style={[
+                              styles.formInput,
+                              {
+                                backgroundColor: theme.subtle,
+                                borderColor: bankErrors.bankPhoneNumber ? '#EF4444' : theme.borderStrong,
+                                color: theme.textPrimary,
+                              },
+                            ]}
+                            value={bankForm.bankPhoneNumber}
+                            onChangeText={(v) => handleBankFieldChange('bankPhoneNumber', v)}
+                            keyboardType="phone-pad"
+                            maxLength={10}
+                            placeholder="8830539869"
+                            placeholderTextColor={theme.textMuted}
+                          />
+                          {bankErrors.bankPhoneNumber ? (
+                            <Text style={{ fontSize: 11, color: '#EF4444', marginTop: 3 }}>{bankErrors.bankPhoneNumber}</Text>
+                          ) : null}
+                        </View>
+                      </View>
+
+                      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
+                        <TouchableOpacity
+                          onPress={handleResetBankSection}
+                          disabled={savingBank}
+                          style={[styles.btnBranchEdit, { borderColor: theme.borderStrong, paddingHorizontal: 14, paddingVertical: 9 }]}
+                        >
+                          <Text style={[styles.btnBranchEditText, { color: theme.textPrimary }]}>Reset Section</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          onPress={handleSaveBankDetails}
+                          disabled={savingBank}
+                          style={[styles.primaryActionBtn, { backgroundColor: theme.accent, paddingHorizontal: 18, paddingVertical: 9 }]}
+                        >
+                          <Feather name="save" size={13} color="#FFFFFF" />
+                          <Text style={styles.primaryActionBtnText}>
+                            {savingBank ? 'Saving...' : 'Save Bank Details'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   </View>
                 </View>

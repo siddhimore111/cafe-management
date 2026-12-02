@@ -3,7 +3,7 @@ import './CafeReports.css';
 import { CafeTable, CafeBadge } from './components';
 import { cafeService } from '../services/cafeService';
 import { useToast } from '../context/ToastContext';
-import { exportGstReportPdf } from '../utils/exportDownloadService';
+import { exportAllGstReportsPdf } from '../utils/exportDownloadService';
 import {
   SalesGstReport,
   PurchaseGstReport,
@@ -15,6 +15,7 @@ import {
 } from '../types';
 import {
   FileText,
+  FileSpreadsheet,
   TrendingUp,
   ShoppingBag,
   Layers,
@@ -106,10 +107,12 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Custom date dropdown state
+  // Custom date dropdown & export menu state
   const [isDateDropdownOpen, setIsDateDropdownOpen] = useState<boolean>(false);
+  const [showExportMenu, setShowExportMenu] = useState<boolean>(false);
+  const [isExportingAll, setIsExportingAll] = useState<boolean>(false);
   const dateDropdownRef = useRef<HTMLDivElement>(null);
-  const [printTargetTab, setPrintTargetTab] = useState<GstReportTab>('sales');
+  const exportDropdownRef = useRef<HTMLDivElement>(null);
   const isRefreshingRef = useRef<boolean>(false);
 
   // Report states
@@ -120,16 +123,21 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
   const [gstr2bReport, setGstr2bReport] = useState<Gstr2bReconciliationReport | null>(null);
   const [gstr3bReport, setGstr3bReport] = useState<Gstr3bSummaryReport | null>(null);
 
-  // Close custom dropdown on click outside or Escape
+  // Close custom dropdowns on click outside or Escape
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (dateDropdownRef.current && !dateDropdownRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (dateDropdownRef.current && !dateDropdownRef.current.contains(target)) {
         setIsDateDropdownOpen(false);
+      }
+      if (exportDropdownRef.current && !exportDropdownRef.current.contains(target)) {
+        setShowExportMenu(false);
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsDateDropdownOpen(false);
+        setShowExportMenu(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -140,33 +148,73 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
     };
   }, []);
 
+  const fetchReportByTab = async (tab: GstReportTab): Promise<any> => {
+    const dateRange = getEffectiveDateRange(dateFilter);
+    const params = { businessId, dateFilter, ...dateRange };
+    if (tab === 'sales') {
+      const data = await cafeService.getSalesGstReport(params);
+      setSalesReport(data);
+      return data;
+    }
+    if (tab === 'purchases') {
+      const data = await cafeService.getPurchaseGstReport(params);
+      setPurchaseReport(data);
+      return data;
+    }
+    if (tab === 'hsn') {
+      const data = await cafeService.getHsnSummaryReport(params);
+      setHsnReport(data);
+      return data;
+    }
+    if (tab === 'gstr1') {
+      const data = await cafeService.getGstr1PreparationReport(params);
+      setGstr1Report(data);
+      return data;
+    }
+    if (tab === 'gstr2b') {
+      const data = await cafeService.getGstr2bReconciliation(params);
+      setGstr2bReport(data);
+      return data;
+    }
+    const data = await cafeService.getGstr3bSummary(params);
+    setGstr3bReport(data);
+    return data;
+  };
+
+  const getOrFetchReportByTab = async (tab: GstReportTab): Promise<any> => {
+    const existingByTab: Record<GstReportTab, any> = {
+      sales: salesReport,
+      purchases: purchaseReport,
+      hsn: hsnReport,
+      gstr1: gstr1Report,
+      gstr2b: gstr2bReport,
+      gstr3b: gstr3bReport,
+    };
+    return existingByTab[tab] || (await fetchReportByTab(tab));
+  };
+
+  const fetchAllGstReports = async (): Promise<Partial<Record<GstReportTab, any>>> => {
+    const allTabs: GstReportTab[] = ['sales', 'purchases', 'hsn', 'gstr1', 'gstr2b', 'gstr3b'];
+    const settled = await Promise.all(
+      allTabs.map(async (tab) => {
+        try {
+          return [tab, await getOrFetchReportByTab(tab)] as const;
+        } catch (err) {
+          console.error(`Failed to load ${tab} GST section:`, err);
+          return [tab, null] as const;
+        }
+      })
+    );
+    return Object.fromEntries(settled) as Partial<Record<GstReportTab, any>>;
+  };
+
   const loadCurrentReport = async (): Promise<boolean> => {
     if (isRefreshingRef.current) return false;
     isRefreshingRef.current = true;
     setLoading(true);
     setError(null);
     try {
-      const dateRange = getEffectiveDateRange(dateFilter);
-      const params = { businessId, dateFilter, ...dateRange };
-      if (activeReportTab === 'sales') {
-        const data = await cafeService.getSalesGstReport(params);
-        setSalesReport(data);
-      } else if (activeReportTab === 'purchases') {
-        const data = await cafeService.getPurchaseGstReport(params);
-        setPurchaseReport(data);
-      } else if (activeReportTab === 'hsn') {
-        const data = await cafeService.getHsnSummaryReport(params);
-        setHsnReport(data);
-      } else if (activeReportTab === 'gstr1') {
-        const data = await cafeService.getGstr1PreparationReport(params);
-        setGstr1Report(data);
-      } else if (activeReportTab === 'gstr2b') {
-        const data = await cafeService.getGstr2bReconciliation(params);
-        setGstr2bReport(data);
-      } else if (activeReportTab === 'gstr3b') {
-        const data = await cafeService.getGstr3bSummary(params);
-        setGstr3bReport(data);
-      }
+      await fetchReportByTab(activeReportTab);
       return true;
     } catch (err: any) {
       console.error('Failed to load GST report:', err);
@@ -201,154 +249,128 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
     };
   }, [activeReportTab, dateFilter, businessId]);
 
-  const handlePrint = async (tab?: GstReportTab) => {
-    const target = tab || activeReportTab;
-    setPrintTargetTab(target);
-    let targetData: any = null;
-
-    setLoading(true);
-    try {
-      const dateRange = getEffectiveDateRange(dateFilter);
-      const params = { businessId, dateFilter, ...dateRange };
-      if (target === 'sales') {
-        targetData = salesReport || (await cafeService.getSalesGstReport(params));
-        setSalesReport(targetData);
-      } else if (target === 'purchases') {
-        targetData = purchaseReport || (await cafeService.getPurchaseGstReport(params));
-        setPurchaseReport(targetData);
-      } else if (target === 'hsn') {
-        targetData = hsnReport || (await cafeService.getHsnSummaryReport(params));
-        setHsnReport(targetData);
-      } else if (target === 'gstr1') {
-        targetData = gstr1Report || (await cafeService.getGstr1PreparationReport(params));
-        setGstr1Report(targetData);
-      } else if (target === 'gstr2b') {
-        targetData = gstr2bReport || (await cafeService.getGstr2bReconciliation(params));
-        setGstr2bReport(targetData);
-      } else if (target === 'gstr3b') {
-        targetData = gstr3bReport || (await cafeService.getGstr3bSummary(params));
-        setGstr3bReport(targetData);
-      }
-
-      const filename = exportGstReportPdf({
-        tab: target,
-        data: targetData,
-        settings,
-        periodLabel: getDateFilterLabel(dateFilter),
-      });
-
-      showToast('success', `📥 GST ${target.toUpperCase()} Report PDF downloaded successfully! (${filename})`);
-    } catch (err: any) {
-      console.error('Error generating GST PDF:', err);
-      showToast('error', `Failed to generate GST PDF: ${err?.message || 'Error'}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleExportCsv = async (tab?: GstReportTab) => {
-    const target = tab || activeReportTab;
-    let targetData: any = null;
-    const dateRange = getEffectiveDateRange(dateFilter);
-    const params = { businessId, dateFilter, ...dateRange };
-
-    try {
-      if (target === 'sales') {
-        targetData = salesReport || (await cafeService.getSalesGstReport(params));
-        if (!salesReport) setSalesReport(targetData);
-      } else if (target === 'purchases') {
-        targetData = purchaseReport || (await cafeService.getPurchaseGstReport(params));
-        if (!purchaseReport) setPurchaseReport(targetData);
-      } else if (target === 'hsn') {
-        targetData = hsnReport || (await cafeService.getHsnSummaryReport(params));
-        if (!hsnReport) setHsnReport(targetData);
-      } else if (target === 'gstr1') {
-        targetData = gstr1Report || (await cafeService.getGstr1PreparationReport(params));
-        if (!gstr1Report) setGstr1Report(targetData);
-      } else if (target === 'gstr2b') {
-        targetData = gstr2bReport || (await cafeService.getGstr2bReconciliation(params));
-        if (!gstr2bReport) setGstr2bReport(targetData);
-      } else if (target === 'gstr3b') {
-        targetData = gstr3bReport || (await cafeService.getGstr3bSummary(params));
-        if (!gstr3bReport) setGstr3bReport(targetData);
-      }
-    } catch (e) {
-      console.error('Failed to load data for CSV export:', e);
-    }
-
-    let csvContent = '\uFEFF'; // UTF-8 BOM
-
+  const buildCsvSectionBody = (target: GstReportTab, targetData: any): string => {
+    let body = '';
     if (target === 'sales' && targetData) {
-      csvContent += 'Invoice Number,Invoice Date,Customer,GSTIN,Order Type,Taxable Value,GST Rate,CGST,SGST,IGST,Total GST,Total Invoice\n';
+      body += 'Invoice Number,Invoice Date,Customer,GSTIN,Order Type,Taxable Value,GST Rate,CGST,SGST,IGST,Total GST,Total Invoice\n';
       targetData.invoices?.forEach((inv: any) => {
-        csvContent += `"${inv.invoiceNumber}","${inv.invoiceDate}","${inv.customerName || 'Walk-in'}","${inv.customerGstin || '-'}","${inv.orderType}",${inv.taxableValue},${inv.gstRate}%,${inv.cgst},${inv.sgst},${inv.igst},${inv.totalGst},${inv.invoiceTotal}\n`;
+        body += `"${inv.invoiceNumber}","${inv.invoiceDate}","${inv.customerName || 'Walk-in'}","${inv.customerGstin || '-'}","${inv.orderType}",${inv.taxableValue},${inv.gstRate}%,${inv.cgst},${inv.sgst},${inv.igst},${inv.totalGst},${inv.invoiceTotal}\n`;
       });
     } else if (target === 'purchases' && targetData) {
-      csvContent += 'Invoice Number,Invoice Date,Supplier,Supplier GSTIN,Taxable Value,Tax Rate,CGST,SGST,IGST,Total GST,Invoice Total,ITC Eligibility,2B Match Status\n';
+      body += 'Invoice Number,Invoice Date,Supplier,Supplier GSTIN,Taxable Value,Tax Rate,CGST,SGST,IGST,Total GST,Invoice Total,ITC Eligibility,2B Match Status\n';
       targetData.invoices?.forEach((inv: any) => {
-        csvContent += `"${inv.invoiceNumber}","${inv.invoiceDate}","${inv.supplierName}","${inv.supplierGstin || '-'}",${inv.taxableValue},${inv.taxRate}%,${inv.cgst},${inv.sgst},${inv.igst},${inv.totalGst},${inv.invoiceTotal},"${inv.itcEligibility}","${inv.gstr2bMatchStatus}"\n`;
+        body += `"${inv.invoiceNumber}","${inv.invoiceDate}","${inv.supplierName}","${inv.supplierGstin || '-'}",${inv.taxableValue},${inv.taxRate}%,${inv.cgst},${inv.sgst},${inv.igst},${inv.totalGst},${inv.invoiceTotal},"${inv.itcEligibility}","${inv.gstr2bMatchStatus}"\n`;
       });
     } else if (target === 'hsn' && targetData) {
-      csvContent += 'HSN/SAC Code,Description,UQC,Total Qty,Total Value,Taxable Value,Tax Rate,CGST,SGST,IGST,Total Tax\n';
-      targetData.rows?.forEach((row: any) => {
-        csvContent += `"${row.hsnCode}","${row.description}","${row.uqc}",${row.totalQuantity},${row.totalValue},${row.taxableValue},${row.taxRate}%,${row.cgstAmount},${row.sgstAmount},${row.igstAmount},${row.totalTaxAmount}\n`;
+      body += 'HSN/SAC Code,Description,UQC,Total Qty,Total Value,Taxable Value,Tax Rate,CGST,SGST,IGST,Total Tax\n';
+      (targetData.rows || targetData.items || []).forEach((row: any) => {
+        body += `"${row.hsnCode}","${row.description}","${row.uqc || 'NOS'}",${row.totalQuantity},${row.totalValue},${row.taxableValue},${row.taxRate}%,${row.cgstAmount},${row.sgstAmount},${row.igstAmount},${row.totalTaxAmount}\n`;
       });
     } else if (target === 'gstr1' && targetData) {
-      csvContent += 'GSTR-1 Section,Metric,Value\n';
-      csvContent += `"Return Period","Period","${targetData.returnPeriod || dateFilter}"\n`;
-      csvContent += `"Table 4: B2B Invoices","Invoice Count",${targetData.b2bInvoiceCount || 0}\n`;
-      csvContent += `"Table 4: B2B Invoices","Taxable Value",${targetData.b2bTaxableValue || 0}\n`;
-      csvContent += `"Table 4: B2B Invoices","CGST",${targetData.b2bCgst || 0}\n`;
-      csvContent += `"Table 4: B2B Invoices","SGST",${targetData.b2bSgst || 0}\n`;
-      csvContent += `"Table 4: B2B Invoices","Total Tax",${targetData.b2bTotalTax || 0}\n`;
-      csvContent += `"Table 7: B2C Small","Invoice Count",${targetData.b2csInvoiceCount || 0}\n`;
-      csvContent += `"Table 7: B2C Small","Taxable Value",${targetData.b2csTaxableValue || 0}\n`;
-      csvContent += `"Table 7: B2C Small","CGST",${targetData.b2csCgst || 0}\n`;
-      csvContent += `"Table 7: B2C Small","SGST",${targetData.b2csSgst || 0}\n`;
-      csvContent += `"Table 7: B2C Small","Total Tax",${targetData.b2csTotalTax || 0}\n`;
-      csvContent += `"Table 13: Documents","Document Prefix","${targetData.documentPrefix || 'INV'}"\n`;
-      csvContent += `"Table 13: Documents","From Serial","${targetData.fromSerial || '-'}"\n`;
-      csvContent += `"Table 13: Documents","To Serial","${targetData.toSerial || '-'}"\n`;
-      csvContent += `"Table 13: Documents","Total Issued",${targetData.totalIssued || 0}\n`;
-      csvContent += `"Table 13: Documents","Cancelled Count",${targetData.cancelledCount || 0}\n`;
-      csvContent += `"Table 13: Documents","Net Issued",${targetData.netIssued || 0}\n`;
+      body += 'GSTR-1 Section,Metric,Value\n';
+      body += `"Return Period","Period","${targetData.returnPeriod || dateFilter}"\n`;
+      body += `"Table 4: B2B Invoices","Invoice Count",${targetData.b2bInvoiceCount || 0}\n`;
+      body += `"Table 4: B2B Invoices","Taxable Value",${targetData.b2bTaxableValue || 0}\n`;
+      body += `"Table 4: B2B Invoices","CGST",${targetData.b2bCgst || 0}\n`;
+      body += `"Table 4: B2B Invoices","SGST",${targetData.b2bSgst || 0}\n`;
+      body += `"Table 4: B2B Invoices","Total Tax",${targetData.b2bTotalTax || 0}\n`;
+      body += `"Table 7: B2C Small","Invoice Count",${targetData.b2csInvoiceCount || 0}\n`;
+      body += `"Table 7: B2C Small","Taxable Value",${targetData.b2csTaxableValue || 0}\n`;
+      body += `"Table 7: B2C Small","CGST",${targetData.b2csCgst || 0}\n`;
+      body += `"Table 7: B2C Small","SGST",${targetData.b2csSgst || 0}\n`;
+      body += `"Table 7: B2C Small","Total Tax",${targetData.b2csTotalTax || 0}\n`;
+      body += `"Table 13: Documents","Document Prefix","${targetData.documentPrefix || 'INV'}"\n`;
+      body += `"Table 13: Documents","From Serial","${targetData.fromSerial || '-'}"\n`;
+      body += `"Table 13: Documents","To Serial","${targetData.toSerial || '-'}"\n`;
+      body += `"Table 13: Documents","Total Issued",${targetData.totalIssued || 0}\n`;
+      body += `"Table 13: Documents","Cancelled Count",${targetData.cancelledCount || 0}\n`;
+      body += `"Table 13: Documents","Net Issued",${targetData.netIssued || 0}\n`;
     } else if (target === 'gstr2b' && targetData) {
-      csvContent += 'Invoice Number,Supplier,Supplier GSTIN,Books Taxable,Books Total Tax,GSTR-2B Total Tax,Match Status,ITC Action,Remarks\n';
+      body += 'Invoice Number,Supplier,Supplier GSTIN,Books Taxable,Books Total Tax,GSTR-2B Total Tax,Match Status,ITC Action,Remarks\n';
       targetData.rows?.forEach((row: any) => {
-        csvContent += `"${row.invoiceNumber}","${row.supplierName}","${row.supplierGstin || '-'}",${row.booksTaxable},${row.booksTotalTax},${row.gstr2bTotalTax},"${row.matchStatus}","${row.itcAction}","${row.remarks || '-'}"\n`;
+        body += `"${row.invoiceNumber}","${row.supplierName}","${row.supplierGstin || '-'}",${row.booksTaxable},${row.booksTotalTax},${row.gstr2bTotalTax},"${row.matchStatus}","${row.itcAction}","${row.remarks || '-'}"\n`;
       });
     } else if (target === 'gstr3b' && targetData) {
-      csvContent += 'GSTR-3B Section,Field,Amount\n';
-      csvContent += `"Summary","Return Period","${targetData.period || dateFilter}"\n`;
-      csvContent += `"Summary","Net Cash Tax Payable",${targetData.netPayableTotal || 0}\n`;
-      csvContent += `"Summary","CGST Payable",${targetData.netPayableCgst || 0}\n`;
-      csvContent += `"Summary","SGST Payable",${targetData.netPayableSgst || 0}\n`;
-      csvContent += `"Table 3.1","Outward Taxable Value",${targetData.outwardTaxableValue || 0}\n`;
-      csvContent += `"Table 3.1","Central Tax (CGST)",${targetData.outwardCgst || 0}\n`;
-      csvContent += `"Table 3.1","State Tax (SGST)",${targetData.outwardSgst || 0}\n`;
-      csvContent += `"Table 3.1","Integrated Tax (IGST)",${targetData.outwardIgst || 0}\n`;
-      csvContent += `"Table 3.1","Total Outward Tax Liability",${targetData.outwardTotalTax || 0}\n`;
-      csvContent += `"Table 4","Total ITC Available",${targetData.itcAvailableTotal || 0}\n`;
-      csvContent += `"Table 4","Ineligible ITC (Sec 17(5))",${targetData.itcIneligibleTotal || 0}\n`;
-      csvContent += `"Table 4","Net Eligible CGST",${targetData.netItcCgst || 0}\n`;
-      csvContent += `"Table 4","Net Eligible SGST",${targetData.netItcSgst || 0}\n`;
-      csvContent += `"Table 4","Net ITC Available for Set-off",${targetData.netItcTotal || 0}\n`;
+      body += 'GSTR-3B Section,Field,Amount\n';
+      body += `"Summary","Return Period","${targetData.period || dateFilter}"\n`;
+      body += `"Summary","Net Cash Tax Payable",${targetData.netPayableTotal || 0}\n`;
+      body += `"Summary","CGST Payable",${targetData.netPayableCgst || 0}\n`;
+      body += `"Summary","SGST Payable",${targetData.netPayableSgst || 0}\n`;
+      body += `"Table 3.1","Outward Taxable Value",${targetData.outwardTaxableValue || 0}\n`;
+      body += `"Table 3.1","Central Tax (CGST)",${targetData.outwardCgst || 0}\n`;
+      body += `"Table 3.1","State Tax (SGST)",${targetData.outwardSgst || 0}\n`;
+      body += `"Table 3.1","Integrated Tax (IGST)",${targetData.outwardIgst || 0}\n`;
+      body += `"Table 3.1","Total Outward Tax Liability",${targetData.outwardTotalTax || 0}\n`;
+      body += `"Table 4","Total ITC Available",${targetData.itcAvailableTotal || 0}\n`;
+      body += `"Table 4","Ineligible ITC (Sec 17(5))",${targetData.itcIneligibleTotal || 0}\n`;
+      body += `"Table 4","Net Eligible CGST",${targetData.netItcCgst || 0}\n`;
+      body += `"Table 4","Net Eligible SGST",${targetData.netItcSgst || 0}\n`;
+      body += `"Table 4","Net ITC Available for Set-off",${targetData.netItcTotal || 0}\n`;
     } else {
-      csvContent += 'Report,Status,Generated\n';
-      csvContent += `"${target}","Generated","${new Date().toISOString()}"\n`;
+      body += 'Report,Status,Generated\n';
+      body += `"${target}","No Data","${new Date().toISOString()}"\n`;
     }
+    return body;
+  };
 
+  const triggerCsvDownload = (filename: string, csvContent: string) => {
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    const filename = `GST_${target.toUpperCase()}_Report_${dateFilter}.csv`;
     link.setAttribute('download', filename);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    showToast('success', `📥 GST ${target.toUpperCase()} Report CSV downloaded successfully! (${filename})`);
+  };
+
+  const handleExportAllCsv = async () => {
+    if (isExportingAll) return;
+    setIsExportingAll(true);
+    try {
+      const allReports = await fetchAllGstReports();
+      const sectionOrder: { tab: GstReportTab; heading: string }[] = [
+        { tab: 'sales', heading: '1. SALES GST (OUTWARD)' },
+        { tab: 'purchases', heading: '2. PURCHASE GST (INWARD / ITC)' },
+        { tab: 'hsn', heading: '3. HSN/SAC SUMMARY (TABLE 12)' },
+        { tab: 'gstr1', heading: '4. GSTR-1 PREPARATION' },
+        { tab: 'gstr2b', heading: '5. GSTR-2B / ITC RECONCILIATION' },
+        { tab: 'gstr3b', heading: '6. GSTR-3B SUMMARY' },
+      ];
+      let csvContent = `\uFEFF"COMPLETE ALL-OVER GST REPORT","Period: ${getDateFilterLabel(dateFilter)}","GSTIN: ${settings?.gstNumber || settings?.gst || '27ABCDE1234F1Z5'}"\n\n`;
+      sectionOrder.forEach(({ tab, heading }) => {
+        csvContent += `"=== ${heading} ==="\n`;
+        csvContent += buildCsvSectionBody(tab, allReports[tab]);
+        csvContent += '\n';
+      });
+      const filename = `GST_ALL_OVER_Report_${dateFilter}.csv`;
+      triggerCsvDownload(filename, csvContent);
+      showToast('success', `All-Over GST CSV downloaded (${filename})`);
+    } catch (err: any) {
+      showToast('error', `Failed to export All-Over GST CSV: ${err?.message || 'Error'}`);
+    } finally {
+      setIsExportingAll(false);
+    }
+  };
+
+  const handleExportAllPdf = async () => {
+    if (isExportingAll) return;
+    setIsExportingAll(true);
+    try {
+      const allReports = await fetchAllGstReports();
+      const filename = exportAllGstReportsPdf({
+        reports: allReports,
+        settings,
+        periodLabel: getDateFilterLabel(dateFilter),
+      });
+      showToast('success', `All-Over GST PDF downloaded (${filename})`);
+    } catch (err: any) {
+      console.error('Error generating All-Over GST PDF:', err);
+      showToast('error', `Failed to generate All-Over GST PDF: ${err?.message || 'Error'}`);
+    } finally {
+      setIsExportingAll(false);
+    }
   };
 
   const gstinDisplay = settings?.gstNumber || settings?.gst || '27ABCDE1234F1Z5';
@@ -555,49 +577,71 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
               <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             </button>
 
-            <button
-              type="button"
-              onClick={() => handleExportCsv(activeReportTab)}
-              className="btn btn-sm"
-              style={{
-                background: 'rgba(255, 255, 255, 0.15)',
-                color: '#FFFFFF',
-                border: '1px solid rgba(255, 255, 255, 0.25)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 12px',
-                borderRadius: '8px',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              <Download size={13} />
-              <span>CSV Export</span>
-            </button>
+            <div style={{ position: 'relative', zIndex: 70 }} ref={exportDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setShowExportMenu((prev) => !prev)}
+                disabled={isExportingAll}
+                className="cafe-btn cafe-btn--icon"
+                style={{
+                  background: '#FFFFFF',
+                  color: 'var(--primary, #C18553)',
+                  border: 'none',
+                  width: '36px',
+                  height: '36px',
+                  padding: 0,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '8px',
+                  cursor: isExportingAll ? 'not-allowed' : 'pointer',
+                  opacity: isExportingAll ? 0.7 : 1,
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+                }}
+                title="Download All GST Reports (CSV / PDF)"
+                aria-label="Download All GST Reports"
+              >
+                <Download size={16} />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => handlePrint(activeReportTab)}
-              className="btn btn-sm"
-              style={{
-                background: '#FFFFFF',
-                color: 'var(--primary, #C18553)',
-                border: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 14px',
-                borderRadius: '8px',
-                fontWeight: 800,
-                cursor: 'pointer',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
-              }}
-              title="Download official GST PDF report"
-            >
-              <Download size={13} />
-              <span>PDF Export</span>
-            </button>
+              {showExportMenu && (
+                <div className="reports-export-dropdown-menu">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowExportMenu(false);
+                      handleExportAllCsv();
+                    }}
+                    className="reports-export-dropdown-item"
+                  >
+                    <FileSpreadsheet size={16} color="#16A34A" />
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>Download CSV</div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--apple-text-tertiary, #78716C)' }}>
+                        All GST Sections (.csv)
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowExportMenu(false);
+                      handleExportAllPdf();
+                    }}
+                    className="reports-export-dropdown-item"
+                  >
+                    <FileText size={16} color="#DC2626" />
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>Download PDF</div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--apple-text-tertiary, #78716C)' }}>
+                        All GST Sections (.pdf)
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -695,7 +739,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#8C5B3D', marginTop: '4px' }}>
                 ₹{Number(salesReport.totalCgst || 0).toFixed(2)}
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#8C5B3D', marginTop: '2px' }}>Central share (50%)</div>
             </div>
 
             <div style={{ background: '#ECFDF5', padding: '14px', borderRadius: '12px', border: '1px solid #BBF7D0' }}>
@@ -703,7 +746,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#15803D', marginTop: '4px' }}>
                 ₹{Number(salesReport.totalSgst || 0).toFixed(2)}
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#10B981', marginTop: '2px' }}>State share (50%)</div>
             </div>
 
             <div style={{ background: '#FAF5FF', padding: '14px', borderRadius: '12px', border: '1px solid #E9D5FF' }}>
@@ -711,7 +753,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#6B21A8', marginTop: '4px' }}>
                 ₹{Number(salesReport.totalIgst || 0).toFixed(2)}
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#A855F7', marginTop: '2px' }}>Inter-state supplies</div>
             </div>
 
             <div style={{ background: '#FFF7ED', padding: '14px', borderRadius: '12px', border: '1px solid #FFEDD5' }}>
@@ -719,7 +760,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#C2410C', marginTop: '4px' }}>
                 ₹{Number(salesReport.totalGst || 0).toFixed(2)}
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#EA580C', marginTop: '2px' }}>Total Tax Liability</div>
             </div>
 
             <div style={{ background: '#F8FAFC', padding: '14px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
@@ -727,7 +767,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0F172A', marginTop: '4px' }}>
                 ₹{Number(salesReport.totalInvoiceValue || 0).toFixed(2)}
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '2px' }}>Gross Revenue incl. Tax</div>
             </div>
           </div>
 
@@ -746,54 +785,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800 }}>Outward Invoices Register</h4>
                 <span style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 600 }}>Showing {salesReport.invoices.length} transactions</span>
               </div>
-              {!readOnly && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => handleExportCsv('sales')}
-                    className="btn btn-sm"
-                    style={{
-                      background: '#FAF9F7',
-                      color: 'var(--text-primary, #332218)',
-                      border: '1px solid #E8E5DF',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '5px 10px',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                    title="Export Sales GST to CSV"
-                  >
-                    <Download size={12} />
-                    <span>Export CSV</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePrint('sales')}
-                    className="btn btn-sm"
-                    style={{
-                      background: 'var(--primary, #C18553)',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '5px 12px',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                    title="Download Sales GST PDF Report"
-                  >
-                    <Download size={12} />
-                    <span>PDF Export</span>
-                  </button>
-                </div>
-              )}
             </div>
 
             <CafeTable
@@ -928,7 +919,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#15803D', marginTop: '4px' }}>
                 ₹{Number(purchaseReport.totalEligibleItc || 0).toFixed(2)}
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#16A34A', marginTop: '2px' }}>Claimable Input Tax Credit</div>
             </div>
 
             <div style={{ background: '#FEF2F2', padding: '14px', borderRadius: '12px', border: '1px solid #FECACA' }}>
@@ -936,7 +926,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#991B1B', marginTop: '4px' }}>
                 ₹{Number(purchaseReport.totalIneligibleItc || 0).toFixed(2)}
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#DC2626', marginTop: '2px' }}>Blocked / Non-claimable</div>
             </div>
 
             <div style={{ background: '#FFF7ED', padding: '14px', borderRadius: '12px', border: '1px solid #FFEDD5' }}>
@@ -944,7 +933,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#C2410C', marginTop: '4px' }}>
                 ₹{Number(purchaseReport.totalGst || 0).toFixed(2)}
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#EA580C', marginTop: '2px' }}>CGST + SGST + IGST</div>
             </div>
 
             <div style={{ background: '#F8FAFC', padding: '14px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
@@ -952,7 +940,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0F172A', marginTop: '4px' }}>
                 ₹{Number(purchaseReport.totalPurchaseValue || 0).toFixed(2)}
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '2px' }}>Inclusive of All Taxes</div>
             </div>
           </div>
 
@@ -969,54 +956,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800 }}>Inward Supplier Invoices &amp; ITC Register</h4>
                 <span style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 600 }}>Showing {purchaseReport.invoices.length} invoices</span>
               </div>
-              {!readOnly && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => handleExportCsv('purchases')}
-                    className="btn btn-sm"
-                    style={{
-                      background: '#FAF9F7',
-                      color: 'var(--text-primary, #332218)',
-                      border: '1px solid #E8E5DF',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '5px 10px',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                    title="Export Purchases GST to CSV"
-                  >
-                    <Download size={12} />
-                    <span>Export CSV</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePrint('purchases')}
-                    className="btn btn-sm"
-                    style={{
-                      background: 'var(--primary, #C18553)',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '5px 12px',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                    title="Download Purchases GST PDF Report"
-                  >
-                    <Download size={12} />
-                    <span>PDF Export</span>
-                  </button>
-                </div>
-              )}
             </div>
 
             <CafeTable
@@ -1193,54 +1132,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800 }}>Table 12: HSN/SAC Summary of Outward Supplies</h4>
                 <span style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 600 }}>Showing {hsnReport.rows.length} HSN categories</span>
               </div>
-              {!readOnly && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => handleExportCsv('hsn')}
-                    className="btn btn-sm"
-                    style={{
-                      background: '#FAF9F7',
-                      color: 'var(--text-primary, #332218)',
-                      border: '1px solid #E8E5DF',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '5px 10px',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                    title="Export HSN/SAC Summary to CSV"
-                  >
-                    <Download size={12} />
-                    <span>Export CSV</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePrint('hsn')}
-                    className="btn btn-sm"
-                    style={{
-                      background: 'var(--primary, #C18553)',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '5px 12px',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                    title="Download HSN/SAC PDF Report"
-                  >
-                    <Download size={12} />
-                    <span>PDF Export</span>
-                  </button>
-                </div>
-              )}
             </div>
 
             <CafeTable
@@ -1366,54 +1257,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 <strong>GSTR-1 Preparation View:</strong> Prepared from real order records for return period <strong>{gstr1Report.returnPeriod}</strong>. Ready for offline GST tool JSON generation or return upload.
               </span>
             </div>
-            {!readOnly && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-                <button
-                  type="button"
-                  onClick={() => handleExportCsv('gstr1')}
-                  className="btn btn-sm"
-                  style={{
-                    background: '#FAF9F7',
-                    color: 'var(--text-primary, #332218)',
-                    border: '1px solid #E8E5DF',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '6px 12px',
-                    borderRadius: '6px',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                  title="Export GSTR-1 to CSV"
-                >
-                  <Download size={13} />
-                  <span>Export CSV</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handlePrint('gstr1')}
-                  className="btn btn-sm"
-                  style={{
-                    background: 'var(--primary, #C18553)',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '6px 14px',
-                    borderRadius: '6px',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                  title="Download GSTR-1 PDF Report"
-                >
-                  <Download size={13} />
-                  <span>PDF Export</span>
-                </button>
-              </div>
-            )}
           </div>
 
           {/* Section 4 & 7 Grid */}
@@ -1586,54 +1429,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800 }}>Invoice-by-Invoice ITC Audit</h4>
                 <span style={{ fontSize: '0.75rem', color: '#64748B', fontWeight: 600 }}>Showing {gstr2bReport.rows.length} reconciliation records</span>
               </div>
-              {!readOnly && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => handleExportCsv('gstr2b')}
-                    className="btn btn-sm"
-                    style={{
-                      background: '#FAF9F7',
-                      color: 'var(--text-primary, #332218)',
-                      border: '1px solid #E8E5DF',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '5px 10px',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                    title="Export GSTR-2B Reconciliation to CSV"
-                  >
-                    <Download size={12} />
-                    <span>Export CSV</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePrint('gstr2b')}
-                    className="btn btn-sm"
-                    style={{
-                      background: 'var(--primary, #C18553)',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '5px 12px',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                    title="Download GSTR-2B PDF Report"
-                  >
-                    <Download size={12} />
-                    <span>PDF Export</span>
-                  </button>
-                </div>
-              )}
             </div>
 
             <CafeTable
@@ -1772,54 +1567,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
                 <div style={{ fontSize: '0.72rem', color: '#15803D', fontWeight: 700 }}>SGST Payable</div>
                 <div style={{ fontSize: '1.1rem', fontWeight: 850, color: '#15803D' }}>₹{Number(gstr3bReport.netPayableSgst || 0).toFixed(2)}</div>
               </div>
-              {!readOnly && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <button
-                    type="button"
-                    onClick={() => handleExportCsv('gstr3b')}
-                    className="btn btn-sm"
-                    style={{
-                      background: '#FAF9F7',
-                      color: 'var(--text-primary, #332218)',
-                      border: '1px solid #E8E5DF',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '5px 10px',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                    title="Export GSTR-3B to CSV"
-                  >
-                    <Download size={12} />
-                    <span>Export CSV</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePrint('gstr3b')}
-                    className="btn btn-sm"
-                    style={{
-                      background: 'var(--primary, #C18553)',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '5px 12px',
-                      borderRadius: '6px',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                    title="Download GSTR-3B PDF Report"
-                  >
-                    <Download size={12} />
-                    <span>PDF Export</span>
-                  </button>
-                </div>
-              )}
             </div>
           </div>
 
@@ -1914,17 +1661,17 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
             </div>
           </div>
           <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px dashed #666666', fontSize: '15px', fontWeight: 800, color: '#000000' }}>
-            {printTargetTab === 'sales' && '1. Sales GST (Outward Supplies) Register'}
-            {printTargetTab === 'purchases' && '2. Purchase GST (Inward Supplies / ITC) Register'}
-            {printTargetTab === 'hsn' && '3. Table 12: HSN / SAC Summary of Outward Supplies'}
-            {printTargetTab === 'gstr1' && `4. GSTR-1 Return Preparation Statement (Period: ${gstr1Report?.returnPeriod || getDateFilterLabel(dateFilter)})`}
-            {printTargetTab === 'gstr2b' && '5. GSTR-2B / ITC Reconciliation Audit Report'}
-            {printTargetTab === 'gstr3b' && `6. GSTR-3B Monthly Return Summary (Period: ${gstr3bReport?.period || getDateFilterLabel(dateFilter)})`}
+            {activeReportTab === 'sales' && '1. Sales GST (Outward Supplies) Register'}
+            {activeReportTab === 'purchases' && '2. Purchase GST (Inward Supplies / ITC) Register'}
+            {activeReportTab === 'hsn' && '3. Table 12: HSN / SAC Summary of Outward Supplies'}
+            {activeReportTab === 'gstr1' && `4. GSTR-1 Return Preparation Statement (Period: ${gstr1Report?.returnPeriod || getDateFilterLabel(dateFilter)})`}
+            {activeReportTab === 'gstr2b' && '5. GSTR-2B / ITC Reconciliation Audit Report'}
+            {activeReportTab === 'gstr3b' && `6. GSTR-3B Monthly Return Summary (Period: ${gstr3bReport?.period || getDateFilterLabel(dateFilter)})`}
           </div>
         </div>
 
         {/* Section 1 Print: Sales */}
-        {printTargetTab === 'sales' && salesReport && (
+        {activeReportTab === 'sales' && salesReport && (
           <div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', marginBottom: '16px' }}>
               <div style={{ border: '1px solid #CCCCCC', padding: '8px', borderRadius: '4px' }}>
@@ -1988,7 +1735,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
         )}
 
         {/* Section 2 Print: Purchases */}
-        {printTargetTab === 'purchases' && purchaseReport && (
+        {activeReportTab === 'purchases' && purchaseReport && (
           <div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', marginBottom: '16px' }}>
               <div style={{ border: '1px solid #CCCCCC', padding: '8px', borderRadius: '4px' }}>
@@ -2052,7 +1799,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
         )}
 
         {/* Section 3 Print: HSN Summary */}
-        {printTargetTab === 'hsn' && hsnReport && (
+        {activeReportTab === 'hsn' && hsnReport && (
           <div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', marginBottom: '16px' }}>
               <div style={{ border: '1px solid #CCCCCC', padding: '8px', borderRadius: '4px' }}>
@@ -2115,7 +1862,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
         )}
 
         {/* Section 4 Print: GSTR-1 */}
-        {printTargetTab === 'gstr1' && gstr1Report && (
+        {activeReportTab === 'gstr1' && gstr1Report && (
           <div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '14px', marginBottom: '16px' }}>
               <div style={{ border: '1px solid #000000', padding: '12px', borderRadius: '4px' }}>
@@ -2178,7 +1925,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
         )}
 
         {/* Section 5 Print: GSTR-2B Recon */}
-        {printTargetTab === 'gstr2b' && gstr2bReport && (
+        {activeReportTab === 'gstr2b' && gstr2bReport && (
           <div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', marginBottom: '16px' }}>
               <div style={{ border: '1px solid #CCCCCC', padding: '8px', borderRadius: '4px' }}>
@@ -2235,7 +1982,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
         )}
 
         {/* Section 6 Print: GSTR-3B */}
-        {printTargetTab === 'gstr3b' && gstr3bReport && (
+        {activeReportTab === 'gstr3b' && gstr3bReport && (
           <div>
             <div style={{ border: '2px solid #000000', padding: '12px', borderRadius: '4px', marginBottom: '16px' }}>
               <div style={{ fontSize: '11px', textTransform: 'uppercase', color: '#666666' }}>Net Cash Tax Payable (After ITC Offset)</div>
@@ -2289,10 +2036,6 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
             </div>
           </div>
         )}
-
-        <div style={{ borderTop: '1px solid #000000', marginTop: '20px', paddingTop: '8px', fontSize: '10px', color: '#666666', textAlign: 'center' }}>
-          Statutory Tax Document &bull; Generated for GST Compliance &amp; Audit Trail
-        </div>
       </div>
     </div>
   );

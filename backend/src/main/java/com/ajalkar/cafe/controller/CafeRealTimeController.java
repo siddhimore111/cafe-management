@@ -51,6 +51,7 @@ public class CafeRealTimeController {
                 String tokenRole = jwtTokenProvider.getRoleFromToken(jwt);
                 if (tokenRole != null) role = tokenRole;
 
+<<<<<<< Updated upstream
                 if (CafeRealTimeSyncService.isPlatformRole(role)) {
                     effBusinessId = 0L;
                     effBranchId = null;
@@ -65,6 +66,19 @@ public class CafeRealTimeController {
                     if (!isOwner && tokenBranchId != null) {
                         effBranchId = tokenBranchId;
                     }
+=======
+                // If user is central admin/owner, leave effBranchId as null (all branches of their business)
+                boolean isOwner = "ROLE_ADMIN".equalsIgnoreCase(role)
+                        || "ROLE_OWNER".equalsIgnoreCase(role)
+                        || "ROLE_ADMIN_OWNER".equalsIgnoreCase(role)
+                        || "ADMIN".equalsIgnoreCase(role)
+                        || "OWNER".equalsIgnoreCase(role)
+                        || "ADMIN_OWNER".equalsIgnoreCase(role)
+                        || "ROLE_SUPER_ADMIN".equalsIgnoreCase(role)
+                        || "SUPER_ADMIN".equalsIgnoreCase(role);
+                if (!isOwner && tokenBranchId != null) {
+                    effBranchId = tokenBranchId;
+>>>>>>> Stashed changes
                 }
             } catch (Exception e) {
                 log.debug("Token parsing in SSE subscription: {}", e.getMessage());
