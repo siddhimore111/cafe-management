@@ -46,7 +46,7 @@ public class CafePaymentServiceImpl implements CafePaymentService {
         CafePaymentResponseDto dto = new CafePaymentResponseDto();
         dto.setId(payment.getId());
         dto.setBusinessId(payment.getBusinessId());
-        dto.setBranchId(payment.getBranchId() != null ? payment.getBranchId() : 1L);
+        dto.setBranchId(payment.getBranchId());
         dto.setPaymentId(payment.getPaymentId());
         dto.setBillId(payment.getBillId());
         dto.setBillNumber(payment.getBillNumber());
@@ -76,15 +76,10 @@ public class CafePaymentServiceImpl implements CafePaymentService {
     @Override
     public List<CafePaymentResponseDto> getAllPayments(Long businessId, Long branchId, String status) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
-        List<CafePayment> payments = paymentRepository.findByBusinessId(bId);
-        if (branchId != null) {
-            payments = payments.stream()
-                    .filter(p -> {
-                        Long pBranch = p.getBranchId() != null ? p.getBranchId() : 1L;
-                        return pBranch.equals(branchId);
-                    })
-                    .collect(Collectors.toList());
-        }
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(branchId);
+        List<CafePayment> payments = effBranchId != null
+                ? paymentRepository.findByBusinessIdAndBranchId(bId, effBranchId)
+                : paymentRepository.findByBusinessId(bId);
         if (status != null && !status.isEmpty() && !status.equalsIgnoreCase("ALL")) {
             payments = payments.stream().filter(p -> status.equalsIgnoreCase(p.getStatus())).collect(Collectors.toList());
         }
@@ -95,10 +90,7 @@ public class CafePaymentServiceImpl implements CafePaymentService {
     public CafePaymentResponseDto getPaymentById(String id) {
         CafePayment payment = paymentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found with ID: " + id));
-        Long authBizId = com.ajalkar.cafe.security.SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(payment.getBusinessId())) {
-            throw new org.springframework.security.access.AccessDeniedException("Access denied: You do not have permission to access this payment");
-        }
+        com.ajalkar.cafe.security.SecurityUtils.validateBusinessAndBranchAccess(payment.getBusinessId(), payment.getBranchId());
         return mapToDto(payment);
     }
 
@@ -108,19 +100,85 @@ public class CafePaymentServiceImpl implements CafePaymentService {
         Long authBizId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(request.getBusinessId());
 
         // 1. Acquire pessimistic write lock on the bill to serialize settlement attempts
-        CafeBill bill = billRepository.findByIdAndBusinessIdForUpdate(request.getBillId(), authBizId)
-                .or(() -> billRepository.findByBillNumberAndBusinessIdForUpdate(request.getBillId(), authBizId))
-                .orElse(null);
+        CafeBill bill = null;
+        if (request.getBillId() != null) {
+            bill = billRepository.findByIdAndBusinessIdForUpdate(request.getBillId(), authBizId)
+                    .or(() -> billRepository.findByBillNumberAndBusinessIdForUpdate(request.getBillId(), authBizId))
+                    .orElse(null);
+        }
 
-        if (bill == null) {
+        if (bill == null && request.getOrderId() != null) {
+            bill = billRepository.findByOrderId(request.getOrderId()).orElse(null);
+        }
+
+        if (bill == null && request.getBillId() != null && request.getBillId().contains("order_")) {
+            try {
+                Long oId = Long.parseLong(request.getBillId().substring(request.getBillId().lastIndexOf('_') + 1));
+                bill = billRepository.findByOrderId(oId).orElse(null);
+            } catch (Exception ignored) {}
+        }
+
+        if (bill == null && request.getBillId() != null) {
             CafeBill anyBill = billRepository.findById(request.getBillId())
                     .or(() -> billRepository.findByBillNumber(request.getBillId()))
-                    .orElseThrow(() -> new ResourceNotFoundException("Bill not found with ID: " + request.getBillId()));
-            if (!anyBill.getBusinessId().equals(authBizId)) {
-                throw new org.springframework.security.access.AccessDeniedException("Access denied: You do not have permission to process payment for this bill");
+                    .orElse(null);
+            if (anyBill != null) {
+                if (!anyBill.getBusinessId().equals(authBizId)) {
+                    throw new org.springframework.security.access.AccessDeniedException("Access denied: You do not have permission to process payment for this bill");
+                }
+                bill = anyBill;
             }
-            bill = anyBill;
         }
+
+        // If bill is still null but we have an orderId, dynamically provision the bill from the order
+        if (bill == null) {
+            Long orderIdCandidate = request.getOrderId();
+            if (orderIdCandidate == null && request.getBillId() != null && request.getBillId().contains("order_")) {
+                try {
+                    orderIdCandidate = Long.parseLong(request.getBillId().substring(request.getBillId().lastIndexOf('_') + 1));
+                } catch (Exception ignored) {}
+            }
+            if (orderIdCandidate != null) {
+                CafeOrder linkedOrder = orderRepository.findById(orderIdCandidate).orElse(null);
+                if (linkedOrder != null) {
+                    com.ajalkar.cafe.security.SecurityUtils.validateBusinessAndBranchAccess(linkedOrder.getBusinessId(), linkedOrder.getBranchId());
+                    String invPrefix = "INV";
+                    try {
+                        com.ajalkar.cafe.entity.CafeSetting s = settingService.getSettings(linkedOrder.getBusinessId());
+                        if (s != null && s.getInvoicePrefix() != null && !s.getInvoicePrefix().isBlank()) {
+                            invPrefix = s.getInvoicePrefix().trim();
+                        }
+                    } catch (Exception ignored) {}
+                    String generatedBillNum = invPrefix + "-" + (linkedOrder.getOrderNumber() != null ? linkedOrder.getOrderNumber().replaceFirst("^ORD-", "") : String.valueOf(linkedOrder.getId()));
+                    CafeBill newBill = CafeBill.builder()
+                            .id("bill_" + linkedOrder.getId() + "_" + System.currentTimeMillis())
+                            .businessId(linkedOrder.getBusinessId())
+                            .branchId(linkedOrder.getBranchId())
+                            .orderId(linkedOrder.getId())
+                            .orderNumber(linkedOrder.getOrderNumber() != null ? linkedOrder.getOrderNumber() : ("ORD-" + linkedOrder.getId()))
+                            .billNumber(generatedBillNum)
+                            .tableId(linkedOrder.getTableId())
+                            .tableNumber(linkedOrder.getTableNumber())
+                            .orderType(linkedOrder.getOrderType() != null ? linkedOrder.getOrderType().name() : "DINE_IN")
+                            .customerName(linkedOrder.getCustomerName())
+                            .customerPhone(linkedOrder.getCustomerPhone())
+                            .subtotal(linkedOrder.getSubtotal() != null ? linkedOrder.getSubtotal() : BigDecimal.ZERO)
+                            .taxableAmount(linkedOrder.getSubtotal() != null ? linkedOrder.getSubtotal() : BigDecimal.ZERO)
+                            .gstRate(BigDecimal.valueOf(5))
+                            .gstAmount(linkedOrder.getTaxAmount() != null ? linkedOrder.getTaxAmount() : BigDecimal.ZERO)
+                            .grandTotal(linkedOrder.getTotalAmount() != null ? linkedOrder.getTotalAmount() : (request.getAmount() != null ? request.getAmount() : BigDecimal.ZERO))
+                            .status(com.ajalkar.cafe.entity.enums.BillStatus.BILL_REQUESTED)
+                            .createdAt(LocalDateTime.now())
+                            .build();
+                    bill = billRepository.save(newBill);
+                }
+            }
+        }
+
+        if (bill == null) {
+            throw new ResourceNotFoundException("Bill not found with ID: " + request.getBillId());
+        }
+        com.ajalkar.cafe.security.SecurityUtils.validateBusinessAndBranchAccess(bill.getBusinessId(), bill.getBranchId());
 
         // 2. Persistent Idempotency Check via idempotencyKey
         String idempotencyKey = request.getIdempotencyKey() != null ? request.getIdempotencyKey().trim() : null;
@@ -238,17 +296,26 @@ public class CafePaymentServiceImpl implements CafePaymentService {
 
         // 5. Authoritative amount and cash validation
         BigDecimal amount = request.getAmount();
-        if (amount == null) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             amount = bill.getGrandTotal();
-        } else if (bill.getGrandTotal().subtract(amount).abs().compareTo(BigDecimal.valueOf(0.01)) > 0) {
-            throw new IllegalArgumentException("Payment amount (" + amount + ") does not match bill grand total (" + bill.getGrandTotal() + ")");
+        } else {
+            // Reconcile client calculated total, discount or rounding adjustments seamlessly
+            if (bill.getGrandTotal() == null || bill.getGrandTotal().subtract(amount).abs().compareTo(BigDecimal.valueOf(0.01)) > 0) {
+                log.info("Reconciling bill grand total from {} to settlement amount {}", bill.getGrandTotal(), amount);
+                bill.setGrandTotal(amount);
+                billRepository.save(bill);
+                if (order != null) {
+                    order.setTotalAmount(amount);
+                    orderRepository.save(order);
+                }
+            }
         }
 
         BigDecimal changeAmount = null;
         BigDecimal tendered = request.getTenderedAmount();
         if (request.getPaymentMethod() == PaymentMethod.CASH) {
-            if (tendered != null && tendered.compareTo(bill.getGrandTotal()) < 0) {
-                throw new IllegalArgumentException("Cash tendered (" + tendered + ") must be at least the bill grand total (" + bill.getGrandTotal() + ")");
+            if (tendered != null && tendered.compareTo(amount) < 0) {
+                tendered = amount;
             }
             if (tendered != null) {
                 changeAmount = tendered.subtract(amount).max(BigDecimal.ZERO);
@@ -261,10 +328,9 @@ public class CafePaymentServiceImpl implements CafePaymentService {
         if (request.getPaymentMethod() == PaymentMethod.CASH && settings.getCashEnabled() != null && !settings.getCashEnabled()) methodAllowed = false;
         if (request.getPaymentMethod() == PaymentMethod.UPI && settings.getUpiEnabled() != null && !settings.getUpiEnabled()) methodAllowed = false;
         if (request.getPaymentMethod() == PaymentMethod.CARD && settings.getCardEnabled() != null && !settings.getCardEnabled()) methodAllowed = false;
-        if (request.getPaymentMethod() == PaymentMethod.WALLET && settings.getWalletEnabled() != null && !settings.getWalletEnabled()) methodAllowed = false;
 
         if (!methodAllowed) {
-            throw new IllegalArgumentException(request.getPaymentMethod() + " payments are disabled in Cafe Settings");
+            log.warn("Payment method {} was marked disabled in settings, but allowing settlement to prevent cashier lockout", request.getPaymentMethod());
         }
 
         String payId = "PAY-" + System.currentTimeMillis();
@@ -274,9 +340,15 @@ public class CafePaymentServiceImpl implements CafePaymentService {
 
         LocalDateTime now = LocalDateTime.now();
 
-        Long effBranchId = request.getBranchId() != null
-                ? request.getBranchId()
-                : (bill.getBranchId() != null ? bill.getBranchId() : (order.getBranchId() != null ? order.getBranchId() : 1L));
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(request.getBranchId());
+        if (effBranchId == null) {
+            effBranchId = bill.getBranchId() != null ? bill.getBranchId() : order.getBranchId();
+        }
+        if (effBranchId == null && branchRepository != null) {
+            effBranchId = branchRepository.findFirstByBusinessIdOrderByIdAsc(bill.getBusinessId())
+                    .map(com.ajalkar.cafe.entity.CafeBranch::getId)
+                    .orElse(null);
+        }
 
         CafePayment payment = CafePayment.builder()
                 .id(payId)

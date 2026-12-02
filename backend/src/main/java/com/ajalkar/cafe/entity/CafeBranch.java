@@ -52,7 +52,22 @@ public class CafeBranch {
 
     @Builder.Default
     @Column(nullable = false, length = 30)
-    private String status = "ACTIVE"; // ACTIVE, INACTIVE
+    private String status = "ACTIVE"; // ACTIVE, INACTIVE, SUSPENDED
+
+    @Column(name = "pin_code", length = 20)
+    private String pinCode;
+
+    @Column(name = "branch_admin_user_id")
+    private Long branchAdminUserId;
+
+    @Column(name = "suspended_at")
+    private LocalDateTime suspendedAt;
+
+    @Column(name = "created_by")
+    private Long createdBy;
+
+    @Column(name = "updated_by")
+    private Long updatedBy;
 
     @CreationTimestamp
     @Column(updatable = false)

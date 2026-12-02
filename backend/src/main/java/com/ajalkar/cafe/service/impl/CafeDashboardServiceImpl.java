@@ -35,10 +35,13 @@ public class CafeDashboardServiceImpl implements CafeDashboardService {
     @Transactional(readOnly = true)
     public CafeDashboardResponseDto getDashboardMetrics(Long businessId) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(null);
         CafeDashboardResponseDto dto = new CafeDashboardResponseDto();
         
         // Revenue today
-        List<CafePayment> allPayments = paymentRepository.findByBusinessId(bId);
+        List<CafePayment> allPayments = effBranchId != null
+                ? paymentRepository.findByBusinessIdAndBranchId(bId, effBranchId)
+                : paymentRepository.findByBusinessId(bId);
         LocalDate today = LocalDate.now();
         BigDecimal todayRevenue = allPayments.stream()
                 .filter(p -> "SUCCESS".equalsIgnoreCase(p.getStatus()))
@@ -52,7 +55,9 @@ public class CafeDashboardServiceImpl implements CafeDashboardService {
         dto.setTodayRevenue(todayRevenue);
 
         // Tables
-        List<CafeTable> tables = tableRepository.findByBusinessId(bId);
+        List<CafeTable> tables = effBranchId != null
+                ? tableRepository.findByBusinessIdAndBranchId(bId, effBranchId)
+                : tableRepository.findByBusinessId(bId);
         int totalTables = tables.size();
         int occupiedTables = (int) tables.stream()
                 .filter(t -> TableStatus.OCCUPIED.equals(t.getStatus()) || TableStatus.BILLED.equals(t.getStatus()) || TableStatus.BILLING.equals(t.getStatus()))
@@ -61,7 +66,9 @@ public class CafeDashboardServiceImpl implements CafeDashboardService {
         dto.setOccupiedTables(occupiedTables);
 
         // KOTs
-        List<CafeKOT> kots = kotRepository.findByBusinessId(bId);
+        List<CafeKOT> kots = effBranchId != null
+                ? kotRepository.findByBusinessIdAndBranchId(bId, effBranchId)
+                : kotRepository.findByBusinessId(bId);
         List<CafeKOT> activeKots = kots.stream()
                 .filter(k -> KotStatus.PENDING.equals(k.getStatus()) || KotStatus.PREPARING.equals(k.getStatus()))
                 .collect(Collectors.toList());
@@ -75,7 +82,9 @@ public class CafeDashboardServiceImpl implements CafeDashboardService {
         dto.setUrgentDelayedKOTs(urgent);
 
         // Orders
-        List<CafeOrder> orders = orderRepository.findByBusinessId(bId);
+        List<CafeOrder> orders = effBranchId != null
+                ? orderRepository.findByBusinessIdAndBranchId(bId, effBranchId)
+                : orderRepository.findByBusinessId(bId);
         BigDecimal runningTabVolume = orders.stream()
                 .filter(o -> Arrays.asList(
                         OrderStatus.OPEN,

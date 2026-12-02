@@ -1,8 +1,10 @@
 import { authService, RegisterPayload } from './authService';
 import { User, Business, Industry } from '../types';
+import { getActiveBusinessId } from './cafeService';
+import { notifySuperAdminSync } from './superAdminSync';
 
 export interface OnboardingPayload {
-  industryType: 'HOTEL' | 'MESS' | 'CAFE';
+  industryType: 'CAFE';
   businessName: string;
   ownerName: string;
   mobile: string;
@@ -41,13 +43,16 @@ export const onboardingService = {
     const registerPayload: RegisterPayload = {
       fullName: cleanName,
       businessName: cleanBusiness,
-      username: cleanEmail.includes('@') ? cleanEmail.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '') : undefined,
+      username: cleanName,
       email: cleanEmail,
       password: password,
       phone: cleanPhone,
       industryType: payload.industryType,
       businessType: payload.businessType,
       userRole: payload.userRole,
+      address: payload.address ? payload.address.trim() : undefined,
+      city: payload.city ? payload.city.trim() : undefined,
+      state: payload.state ? payload.state.trim() : undefined,
     };
 
     let token = '';
@@ -55,18 +60,33 @@ export const onboardingService = {
     let user: User;
     let business: Business;
 
+    const isMultiAdmin = (payload.businessType === 'MULTIPLE' && payload.userRole === 'ADMIN_OWNER') || payload.businessType === 'MULTIPLE';
+    const computedDashboardRoute = isMultiAdmin
+      ? '/owner/dashboard'
+      : `/${payload.industryType.toLowerCase()}/dashboard`;
+
     try {
       // 1. Attempt genuine registration with Spring Boot backend
       const authRes = await authService.register(registerPayload);
       if (authRes && authRes.token && authRes.user) {
         token = authRes.token;
         tokenType = authRes.tokenType || 'Bearer';
-        user = authRes.user;
-        business = authRes.business || {
-          id: user.businessId || 1,
+        user = {
+          ...authRes.user,
+          userRole: payload.userRole || (payload.businessType === 'MULTIPLE' ? 'ADMIN_OWNER' : 'SINGLE_USER'),
+          roles: payload.userRole === 'ADMIN_OWNER' || payload.businessType === 'MULTIPLE'
+            ? Array.from(new Set([...(authRes.user.roles || []), 'ADMIN', 'ROLE_ADMIN', 'OWNER', 'ROLE_OWNER']))
+            : (authRes.user.roles || ['USER']),
+          branchId: isMultiAdmin ? undefined : authRes.user.branchId,
+        };
+        business = {
+          ...(authRes.business || {}),
+          id: authRes.business?.id || user.businessId || getActiveBusinessId(),
           name: cleanBusiness,
-          code: `AJ-${user.businessId || 1}`,
+          code: authRes.business?.code || `AJ-${user.businessId || getActiveBusinessId()}`,
           industryType: payload.industryType,
+          businessType: payload.businessType || 'SINGLE',
+          ownerName: cleanName,
           contactEmail: cleanEmail,
           phone: cleanPhone,
           address: payload.address,
@@ -86,12 +106,22 @@ export const onboardingService = {
           if (loginRes && loginRes.token && loginRes.user) {
             token = loginRes.token;
             tokenType = loginRes.tokenType || 'Bearer';
-            user = loginRes.user;
-            business = loginRes.business || {
-              id: user.businessId || 1,
+            user = {
+              ...loginRes.user,
+              userRole: payload.userRole || (payload.businessType === 'MULTIPLE' ? 'ADMIN_OWNER' : 'SINGLE_USER'),
+              roles: payload.userRole === 'ADMIN_OWNER' || payload.businessType === 'MULTIPLE'
+                ? Array.from(new Set([...(loginRes.user.roles || []), 'ADMIN', 'ROLE_ADMIN', 'OWNER', 'ROLE_OWNER']))
+                : (loginRes.user.roles || ['USER']),
+              branchId: isMultiAdmin ? undefined : loginRes.user.branchId,
+            };
+            business = {
+              ...(loginRes.business || {}),
+              id: loginRes.business?.id || user.businessId || getActiveBusinessId(),
               name: cleanBusiness,
-              code: `AJ-${user.businessId || 1}`,
+              code: loginRes.business?.code || `AJ-${user.businessId || getActiveBusinessId()}`,
               industryType: payload.industryType,
+              businessType: payload.businessType || 'SINGLE',
+              ownerName: cleanName,
               contactEmail: cleanEmail,
               phone: cleanPhone,
               address: payload.address,
@@ -105,14 +135,14 @@ export const onboardingService = {
               user,
               business,
               selectedIndustry: {
-                id: payload.industryType === 'HOTEL' ? 1 : payload.industryType === 'MESS' ? 2 : 3,
-                code: payload.industryType,
-                name: payload.industryType.charAt(0) + payload.industryType.slice(1).toLowerCase(),
-                description: `${payload.industryType} Management System`,
-                icon: 'icon',
+                id: 3,
+                code: 'CAFE',
+                name: 'Cafe & Bistro',
+                description: 'Cafe Management System',
+                icon: 'coffee',
                 active: true,
               },
-              dashboardRoute: `/${payload.industryType.toLowerCase()}/dashboard`,
+              dashboardRoute: computedDashboardRoute,
               message: 'Account verified and session activated',
             };
           }
@@ -133,24 +163,30 @@ export const onboardingService = {
         throw err;
       }
 
-      const assignedRoles = payload.userRole === 'SINGLE_USER' ? ['USER', 'STAFF'] : ['ADMIN', 'OWNER'];
+      const assignedRoles = payload.userRole === 'SINGLE_USER'
+        ? ['USER', 'STAFF']
+        : ['ADMIN', 'ROLE_ADMIN', 'OWNER', 'ROLE_OWNER'];
+
+      const offlineBizId = Math.max(1000, Math.floor(Date.now() / 1000));
+      const offlineBranchId = offlineBizId * 10 + 1;
 
       user = {
-        id: 1,
-        businessId: 1,
+        id: offlineBizId,
+        businessId: offlineBizId,
         businessName: cleanBusiness,
-        username: cleanEmail.split('@')[0] || 'admin',
+        username: cleanName,
         fullName: cleanName,
         email: cleanEmail,
         roles: assignedRoles,
-        userRole: payload.userRole || 'ADMIN_OWNER',
+        userRole: payload.userRole || (payload.businessType === 'MULTIPLE' ? 'ADMIN_OWNER' : 'SINGLE_USER'),
+        branchId: isMultiAdmin ? undefined : offlineBranchId,
         active: true,
       };
 
       business = {
-        id: 1,
+        id: offlineBizId,
         name: cleanBusiness,
-        code: 'AJ-1',
+        code: `AJ-${offlineBizId}`,
         industryType: payload.industryType,
         businessType: payload.businessType || 'SINGLE',
         contactEmail: cleanEmail,
@@ -165,13 +201,21 @@ export const onboardingService = {
     }
 
     const selectedIndustry: Industry = {
-      id: payload.industryType === 'HOTEL' ? 1 : payload.industryType === 'MESS' ? 2 : 3,
-      code: payload.industryType,
-      name: payload.industryType.charAt(0) + payload.industryType.slice(1).toLowerCase(),
-      description: `${payload.industryType} Management System`,
-      icon: 'icon',
+      id: 3,
+      code: 'CAFE',
+      name: 'Cafe & Bistro',
+      description: 'Cafe Management System',
+      icon: 'coffee',
       active: true,
     };
+
+    notifySuperAdminSync('BUSINESS_REGISTERED', {
+      businessId: business.id,
+      businessName: business.name,
+      ownerName: cleanName,
+      email: cleanEmail,
+      message: `New business registered: ${business.name}`,
+    });
 
     return {
       token,
@@ -179,7 +223,7 @@ export const onboardingService = {
       user,
       business,
       selectedIndustry,
-      dashboardRoute: `/${payload.industryType.toLowerCase()}/dashboard`,
+      dashboardRoute: computedDashboardRoute,
       message: 'Onboarding completed successfully',
     };
   },

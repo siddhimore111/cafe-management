@@ -6,8 +6,6 @@ import {
   ReceiptIndianRupee,
   Printer,
   Grid,
-  ShoppingBag,
-  Sliders,
   Globe,
   Shield,
   Sparkles,
@@ -20,8 +18,6 @@ export type SettingsTab =
   | 'receipt'
   | 'printer'
   | 'tables'
-  | 'pos'
-  | 'orders'
   | 'language'
   | 'account'
   | 'plans';
@@ -101,8 +97,6 @@ export const getCategorizedTabItems = (t: any, tr?: (text: string) => string): S
     items: [
       { id: 'printer', label: t.tabPrinter || 'Hardware & Thermal Printer', icon: React.createElement(Printer, { size: 15 }) },
       { id: 'tables', label: t.tabTables || 'Tables & Floor Layout', icon: React.createElement(Grid, { size: 15 }) },
-      { id: 'pos', label: t.tabPos || 'POS Preferences', icon: React.createElement(ShoppingBag, { size: 15 }) },
-      { id: 'orders', label: t.tabOrders || 'Orders & Kitchen KOT', icon: React.createElement(Sliders, { size: 15 }) },
       { id: 'account', label: t.tabAccount || 'Security & Data Reset', icon: React.createElement(Shield, { size: 15 }) },
     ],
   },

@@ -25,16 +25,27 @@ public class CafeBranchController {
 
     private final CafeBranchRepository branchRepository;
     private final CafeUserRepository userRepository;
+    private final com.ajalkar.cafe.repository.CafeBusinessRepository businessRepository;
     private final PasswordEncoder passwordEncoder;
     private final com.ajalkar.cafe.service.CafeRealTimeSyncService realTimeSyncService;
     private final com.ajalkar.cafe.repository.CafeTableRepository tableRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ajalkar.cafe.platform.service.PlatformProvisioningService platformProvisioningService;
+
     @GetMapping
-    @Operation(summary = "List all branches belonging to the business")
+    @Operation(summary = "List branches accessible to the current user within their business")
     public ResponseEntity<ApiResponse<List<CafeBranchDto.Response>>> listBranches(
-            @RequestParam(defaultValue = "1") Long businessId
+            @RequestParam(required = false) Long businessId
     ) {
-        List<CafeBranch> branches = branchRepository.findByBusinessId(businessId);
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        Long restrictedBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(null);
+        List<CafeBranch> branches = branchRepository.findByBusinessId(effBusinessId);
+        if (restrictedBranchId != null) {
+            branches = branches.stream()
+                    .filter(b -> restrictedBranchId.equals(b.getId()))
+                    .collect(Collectors.toList());
+        }
         List<CafeBranchDto.Response> responses = branches.stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
@@ -45,11 +56,13 @@ public class CafeBranchController {
     @Transactional
     @Operation(summary = "Create a new branch and provision its branch admin account atomically")
     public ResponseEntity<ApiResponse<CafeBranchDto.Response>> createBranch(
-            @RequestParam(defaultValue = "1") Long businessId,
+            @RequestParam(required = false) Long businessId,
             @RequestBody CafeBranchDto.CreateRequest request
     ) {
+        com.ajalkar.cafe.security.SecurityUtils.requireAdminOrOwner("Only Business Admin / Owner can create or modify branches.");
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
         // Check if branch with same name already exists for this business
-        CafeBranch existingBranch = branchRepository.findByBusinessId(businessId).stream()
+        CafeBranch existingBranch = branchRepository.findByBusinessId(effBusinessId).stream()
                 .filter(b -> b.getBranchName() != null && b.getBranchName().trim().equalsIgnoreCase(request.getBranchName().trim()))
                 .findFirst()
                 .orElse(null);
@@ -66,15 +79,33 @@ public class CafeBranchController {
             if (request.getAdminUsername() != null && !request.getAdminUsername().trim().isEmpty()) {
                 existingBranch.setAdminUsername(request.getAdminUsername().trim());
             }
-            if (request.getAdminPassword() != null && !request.getAdminPassword().trim().isEmpty()) {
-                existingBranch.setAdminPassword(request.getAdminPassword().trim());
-            }
+            existingBranch.setAdminPassword(null);
             CafeBranch saved = branchRepository.save(existingBranch);
-            return ResponseEntity.ok(ApiResponse.ok("Branch updated successfully", mapToResponse(saved)));
+            CafeBranchDto.Response resp = mapToResponse(saved);
+            if (realTimeSyncService != null) {
+                try {
+                    realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                            .eventType("BRANCH_UPDATED")
+                            .businessId(saved.getBusinessId() != null ? saved.getBusinessId() : effBusinessId)
+                            .branchId(saved.getId())
+                            .branchName(saved.getBranchName())
+                            .entityId(String.valueOf(saved.getId()))
+                            .action("UPDATE")
+                            .timestamp(System.currentTimeMillis())
+                            .message("Branch '" + saved.getBranchName() + "' updated")
+                            .payload(resp)
+                            .build());
+                } catch (Exception ignored) {}
+            }
+            return ResponseEntity.ok(ApiResponse.ok("Branch updated successfully", resp));
         }
 
-        // 1. Check max branches limit (e.g., plan limit of 10)
-        long currentCount = branchRepository.countByBusinessId(businessId);
+        // 1. Verify business supports multi-branch and enforce branch limit
+        com.ajalkar.cafe.entity.CafeBusiness biz = businessRepository.findById(effBusinessId).orElse(null);
+        long currentCount = branchRepository.countByBusinessId(effBusinessId);
+        if (biz != null && "SINGLE".equalsIgnoreCase(biz.getBusinessType()) && currentCount >= 1) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Single-cafe accounts support one primary branch."));
+        }
         if (currentCount >= 10) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Plan limit reached. Upgrade to add more branches."));
         }
@@ -92,7 +123,7 @@ public class CafeBranchController {
                 : "BR-" + String.format("%02d", currentCount + 1);
 
         CafeBranch branch = CafeBranch.builder()
-                .businessId(businessId)
+                .businessId(effBusinessId)
                 .branchName(request.getBranchName().trim())
                 .branchCode(code)
                 .address(request.getAddress() != null ? request.getAddress().trim() : "")
@@ -101,47 +132,39 @@ public class CafeBranchController {
                 .phone(request.getPhone() != null ? request.getPhone().trim() : "")
                 .managerName(request.getManagerName() != null ? request.getManagerName().trim() : "Branch Manager")
                 .adminUsername(request.getAdminUsername() != null ? request.getAdminUsername().trim() : null)
-                .adminPassword(request.getAdminPassword() != null ? request.getAdminPassword().trim() : null)
+                .adminPassword(null)
                 .status("ACTIVE")
                 .build();
         CafeBranch savedBranch = branchRepository.save(branch);
 
-        // Auto-seed initial 12 tables for the new sub-branch
-        List<com.ajalkar.cafe.entity.CafeTable> branchTables = new java.util.ArrayList<>();
-        for (int i = 1; i <= 12; i++) {
-            String section = i <= 6 ? "Main Hall" : i <= 9 ? "Terrace" : "Private Dining";
-            int capacity = (i == 5 || i == 12) ? 6 : (i == 10) ? 8 : (i % 2 == 0) ? 4 : 2;
-            branchTables.add(com.ajalkar.cafe.entity.CafeTable.builder()
-                    .businessId(businessId)
-                    .branchId(savedBranch.getId())
-                    .tableNumber("T" + i)
-                    .seatingCapacity(capacity)
-                    .status(com.ajalkar.cafe.entity.enums.TableStatus.AVAILABLE)
-                    .section(section)
-                    .build());
-        }
-        tableRepository.saveAll(branchTables);
-
         // 4. Provision Branch Admin account atomically
+        CafeUser createdBranchAdmin = null;
         if (request.getAdminUsername() != null && !request.getAdminUsername().trim().isEmpty()) {
             String rawPwd = request.getAdminPassword() != null ? request.getAdminPassword() : "Branch@123";
             CafeUser branchAdmin = CafeUser.builder()
-                    .businessId(businessId)
+                    .businessId(effBusinessId)
                     .branchId(savedBranch.getId())
                     .username(request.getAdminUsername().trim())
                     .password(passwordEncoder.encode(rawPwd))
                     .fullName(request.getManagerName() != null ? request.getManagerName() : request.getBranchName() + " Admin")
                     .role("BRANCH_ADMIN")
                     .active(true)
+                    .phone(request.getPhone() != null ? request.getPhone().trim() : null)
                     .build();
-            userRepository.save(branchAdmin);
+            createdBranchAdmin = userRepository.save(branchAdmin);
+        }
+
+        if (platformProvisioningService != null && biz != null) {
+            com.ajalkar.cafe.security.CafeUserPrincipal actor = com.ajalkar.cafe.security.SecurityUtils.getCurrentUser();
+            platformProvisioningService.provisionOnOwnerBranchCreate(
+                    biz, savedBranch, createdBranchAdmin, actor != null ? actor.getId() : null);
         }
 
         CafeBranchDto.Response resp = mapToResponse(savedBranch);
         if (realTimeSyncService != null) {
             realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
                     .eventType("BRANCH_UPDATED")
-                    .businessId(businessId)
+                    .businessId(effBusinessId)
                     .branchId(savedBranch.getId())
                     .branchName(savedBranch.getBranchName())
                     .entityId(String.valueOf(savedBranch.getId()))
@@ -160,10 +183,12 @@ public class CafeBranchController {
     @Operation(summary = "Activate or Deactivate a branch")
     public ResponseEntity<ApiResponse<CafeBranchDto.Response>> toggleBranchStatus(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "1") Long businessId,
+            @RequestParam(required = false) Long businessId,
             @RequestParam String status
     ) {
-        CafeBranch branch = branchRepository.findByIdAndBusinessId(id, businessId)
+        com.ajalkar.cafe.security.SecurityUtils.requireAdminOrOwner("Only Business Admin / Owner can change branch status.");
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        CafeBranch branch = branchRepository.findByIdAndBusinessId(id, effBusinessId)
                 .orElse(null);
         if (branch == null) {
             return ResponseEntity.notFound().build();
@@ -172,8 +197,12 @@ public class CafeBranchController {
         branch.setStatus("INACTIVE".equalsIgnoreCase(status) ? "INACTIVE" : "ACTIVE");
         CafeBranch updated = branchRepository.save(branch);
         boolean isActive = "ACTIVE".equalsIgnoreCase(branch.getStatus());
-        List<CafeUser> branchUsers = userRepository.findByBusinessId(businessId).stream()
+        List<CafeUser> branchUsers = userRepository.findByBusinessId(effBusinessId).stream()
                 .filter(u -> branch.getId().equals(u.getBranchId()))
+                .filter(u -> {
+                    String r = u.getRole() != null ? u.getRole().toUpperCase().trim() : "";
+                    return !("ADMIN".equals(r) || "OWNER".equals(r) || "ADMIN_OWNER".equals(r) || "SUPER_ADMIN".equals(r));
+                })
                 .toList();
         for (CafeUser u : branchUsers) {
             u.setActive(isActive);
@@ -184,7 +213,7 @@ public class CafeBranchController {
         if (realTimeSyncService != null) {
             realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
                     .eventType("BRANCH_STATUS_CHANGED")
-                    .businessId(businessId)
+                    .businessId(effBusinessId)
                     .branchId(updated.getId())
                     .branchName(updated.getBranchName())
                     .entityId(String.valueOf(updated.getId()))
@@ -202,9 +231,11 @@ public class CafeBranchController {
     @Operation(summary = "Check live status of an outlet")
     public ResponseEntity<ApiResponse<CafeBranchDto.Response>> getBranchStatus(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "1") Long businessId
+            @RequestParam(required = false) Long businessId
     ) {
-        CafeBranch branch = branchRepository.findByIdAndBusinessId(id, businessId).orElse(null);
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        com.ajalkar.cafe.security.SecurityUtils.validateBusinessAndBranchAccess(effBusinessId, id);
+        CafeBranch branch = branchRepository.findByIdAndBusinessId(id, effBusinessId).orElse(null);
         if (branch == null) {
             return ResponseEntity.notFound().build();
         }
@@ -216,10 +247,12 @@ public class CafeBranchController {
     @Operation(summary = "Update branch outlet metadata")
     public ResponseEntity<ApiResponse<CafeBranchDto.Response>> updateBranch(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "1") Long businessId,
+            @RequestParam(required = false) Long businessId,
             @RequestBody CafeBranchDto.CreateRequest request
     ) {
-        CafeBranch branch = branchRepository.findByIdAndBusinessId(id, businessId)
+        com.ajalkar.cafe.security.SecurityUtils.requireAdminOrOwner("Only Business Admin / Owner can update branch details.");
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        CafeBranch branch = branchRepository.findByIdAndBusinessId(id, effBusinessId)
                 .orElse(null);
         if (branch == null) {
             return ResponseEntity.notFound().build();
@@ -235,31 +268,13 @@ public class CafeBranchController {
         if (request.getAdminUsername() != null && !request.getAdminUsername().trim().isEmpty()) {
             branch.setAdminUsername(request.getAdminUsername().trim());
         }
-        if (request.getAdminPassword() != null && !request.getAdminPassword().trim().isEmpty()) {
-            branch.setAdminPassword(request.getAdminPassword().trim());
-        }
+        branch.setAdminPassword(null);
 
         CafeBranch savedBranch = branchRepository.save(branch);
 
-        // Auto-seed initial 12 tables for the new sub-branch
-        List<com.ajalkar.cafe.entity.CafeTable> branchTables = new java.util.ArrayList<>();
-        for (int i = 1; i <= 12; i++) {
-            String section = i <= 6 ? "Main Hall" : i <= 9 ? "Terrace" : "Private Dining";
-            int capacity = (i == 5 || i == 12) ? 6 : (i == 10) ? 8 : (i % 2 == 0) ? 4 : 2;
-            branchTables.add(com.ajalkar.cafe.entity.CafeTable.builder()
-                    .businessId(businessId)
-                    .branchId(savedBranch.getId())
-                    .tableNumber("T" + i)
-                    .seatingCapacity(capacity)
-                    .status(com.ajalkar.cafe.entity.enums.TableStatus.AVAILABLE)
-                    .section(section)
-                    .build());
-        }
-        tableRepository.saveAll(branchTables);
-
         // Update branch admin if password or username provided
         if (request.getAdminUsername() != null && !request.getAdminUsername().trim().isEmpty()) {
-            List<CafeUser> users = userRepository.findByBusinessId(businessId);
+            List<CafeUser> users = userRepository.findByBusinessId(effBusinessId);
             CafeUser branchAdmin = users.stream()
                     .filter(u -> savedBranch.getId().equals(u.getBranchId()) && "BRANCH_ADMIN".equalsIgnoreCase(u.getRole()))
                     .findFirst()
@@ -277,7 +292,7 @@ public class CafeBranchController {
             } else {
                 String rawPwd = request.getAdminPassword() != null ? request.getAdminPassword().trim() : "Branch@123";
                 CafeUser newAdmin = CafeUser.builder()
-                        .businessId(businessId)
+                        .businessId(effBusinessId)
                         .branchId(savedBranch.getId())
                         .username(request.getAdminUsername().trim())
                         .password(passwordEncoder.encode(rawPwd))
@@ -293,7 +308,7 @@ public class CafeBranchController {
         if (realTimeSyncService != null) {
             realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
                     .eventType("BRANCH_UPDATED")
-                    .businessId(businessId)
+                    .businessId(effBusinessId)
                     .branchId(savedBranch.getId())
                     .branchName(savedBranch.getBranchName())
                     .entityId(String.valueOf(savedBranch.getId()))
@@ -312,31 +327,40 @@ public class CafeBranchController {
     @Operation(summary = "Delete a branch")
     public ResponseEntity<ApiResponse<Void>> deleteBranch(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "1") Long businessId
+            @RequestParam(required = false) Long businessId
     ) {
-        CafeBranch branch = branchRepository.findByIdAndBusinessId(id, businessId)
+        com.ajalkar.cafe.security.SecurityUtils.requireAdminOrOwner("Only Business Admin / Owner can delete a branch.");
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        CafeBranch branch = branchRepository.findByIdAndBusinessId(id, effBusinessId)
                 .orElse(null);
         if (branch == null) {
             return ResponseEntity.notFound().build();
         }
 
-        if (branch.getId() != null && branch.getId() == 1L) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("The primary headquarters branch (HQ-01) cannot be deleted. You can edit its details or deactivate it."));
-        }
-
-        long branchCount = branchRepository.countByBusinessId(businessId);
+        long branchCount = branchRepository.countByBusinessId(effBusinessId);
         if (branchCount <= 1) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Cannot delete the only remaining branch. At least one branch must remain configured."));
         }
 
-        // Clean up or reassign associated users
-        List<CafeUser> users = userRepository.findByBusinessId(businessId);
+        // Check if this is the primary headquarters branch
+        if ("HQ-01".equalsIgnoreCase(branch.getBranchCode())) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("The primary headquarters branch (HQ-01) cannot be deleted. You can edit its details or deactivate it."));
+        }
+
+        // Clean up or reassign associated users to another branch of this business
+        CafeBranch fallbackBranch = branchRepository.findByBusinessId(effBusinessId).stream()
+                .filter(b -> !id.equals(b.getId()))
+                .findFirst()
+                .orElse(null);
+        Long fallbackBranchId = fallbackBranch != null ? fallbackBranch.getId() : null;
+
+        List<CafeUser> users = userRepository.findByBusinessId(effBusinessId);
         for (CafeUser u : users) {
             if (id.equals(u.getBranchId())) {
                 if ("BRANCH_ADMIN".equalsIgnoreCase(u.getRole())) {
                     userRepository.delete(u);
-                } else {
-                    u.setBranchId(1L);
+                } else if (fallbackBranchId != null) {
+                    u.setBranchId(fallbackBranchId);
                     userRepository.save(u);
                 }
             }
@@ -348,7 +372,7 @@ public class CafeBranchController {
         if (realTimeSyncService != null) {
             realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
                     .eventType("BRANCH_UPDATED")
-                    .businessId(businessId)
+                    .businessId(effBusinessId)
                     .branchId(id)
                     .branchName(bName)
                     .entityId(String.valueOf(id))
@@ -391,7 +415,7 @@ public class CafeBranchController {
                 .managerName(b.getManagerName())
                 .status(b.getStatus())
                 .adminUsername(username)
-                .adminPassword(password)
+                .adminPassword(null)
                 .createdAt(b.getCreatedAt())
                 .build();
     }

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { ownerService, ProfitAnalysisResponse } from '../services/ownerService';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { useAuth } from '../context/AuthContext';
+import { getActiveBusinessId } from '../services/cafeService';
 import {
   PieChart,
   DollarSign,
@@ -12,27 +14,36 @@ import {
 
 export const ProfitAnalysisModule: React.FC = () => {
   const { business } = useAuth();
-  const businessId = business?.id || 1;
+  const businessId = business?.id || getActiveBusinessId();
 
   const [data, setData] = useState<ProfitAnalysisResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        setLoading(true);
-        const res = await ownerService.getProfitAnalysis(businessId);
-        if (res?.data) {
-          setData(res.data);
-        }
-      } catch (err) {
-        console.error('Error fetching profit analysis', err);
-      } finally {
-        setLoading(false);
+  const loadProfitAnalysis = async () => {
+    try {
+      setLoading(true);
+      const res = await ownerService.getProfitAnalysis(businessId);
+      if (res?.data) {
+        setData(res.data);
       }
-    };
-    load();
+    } catch (err) {
+      console.error('Error fetching profit analysis', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadProfitAnalysis();
   }, [businessId]);
+
+  useRealTimeSync(
+    ['BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'EXPENSE_CREATED', 'EXPENSE_DELETED', 'BRANCH_UPDATED'],
+    () => {
+      loadProfitAnalysis();
+    },
+    [businessId]
+  );
 
   return (
     <div className="cafe-page-container" style={{ padding: '24px 32px', maxWidth: '1400px', margin: '0 auto' }}>

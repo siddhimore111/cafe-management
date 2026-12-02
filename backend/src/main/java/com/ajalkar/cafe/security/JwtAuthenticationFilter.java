@@ -25,6 +25,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final com.ajalkar.cafe.repository.CafeBranchRepository branchRepository;
+    private final com.ajalkar.cafe.platform.repository.LoginSessionRepository loginSessionRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -35,11 +36,29 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             if (StringUtils.hasText(jwt) && jwtTokenProvider.validateToken(jwt)) {
                 Claims claims = jwtTokenProvider.getClaims(jwt);
+                String jti = claims.getId();
+                if (jti != null && !jti.isBlank()) {
+                    var sessionOpt = loginSessionRepository.findByJti(jti);
+                    if (sessionOpt.isPresent()) {
+                        var session = sessionOpt.get();
+                        if (!"SUCCESS".equalsIgnoreCase(session.getLoginStatus()) || session.getRevokedAtUtc() != null) {
+                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"status\":401,\"error\":\"SESSION_REVOKED\",\"message\":\"Session has been logged out or revoked.\"}");
+                            return;
+                        }
+                    }
+                }
+
                 String username = claims.getSubject();
                 Long userId = jwtTokenProvider.getUserIdFromToken(jwt);
                 Long businessId = jwtTokenProvider.getBusinessIdFromToken(jwt);
                 Long branchId = jwtTokenProvider.getBranchIdFromToken(jwt);
                 String role = jwtTokenProvider.getRoleFromToken(jwt);
+                String userScope = claims.get("userScope", String.class);
+                if (userScope == null || userScope.isBlank()) {
+                    userScope = "BUSINESS";
+                }
                 String fullName = claims.get("fullName", String.class);
 
                 if (role == null || role.isBlank()) {
@@ -48,8 +67,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     role = "ROLE_" + role;
                 }
 
-                // If user is tied to a specific branch and not super admin/owner, check if branch is still ACTIVE
-                if (branchId != null && !"admin".equalsIgnoreCase(username) && !"owner".equalsIgnoreCase(username) && !"ROLE_ADMIN".equalsIgnoreCase(role) && !"ROLE_OWNER".equalsIgnoreCase(role)) {
+                // If user is tied to a specific branch and not super admin/owner/platform, check if branch is still ACTIVE
+                if (branchId != null
+                        && !"PLATFORM".equalsIgnoreCase(userScope)
+                        && !"ROLE_ADMIN".equalsIgnoreCase(role)
+                        && !"ROLE_OWNER".equalsIgnoreCase(role)
+                        && !"ROLE_ADMIN_OWNER".equalsIgnoreCase(role)
+                        && !"ROLE_SUPER_ADMIN".equalsIgnoreCase(role)) {
                     java.util.Optional<com.ajalkar.cafe.entity.CafeBranch> ob = branchRepository.findById(branchId);
                     if (ob.isPresent() && "INACTIVE".equalsIgnoreCase(ob.get().getStatus())) {
                         log.warn("Blocked request for deactivated branch ID {} (user: {})", branchId, username);
@@ -67,6 +91,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         .username(username)
                         .password("") // do not store in security context
                         .role(role)
+                        .userScope(userScope)
                         .fullName(fullName)
                         .active(true)
                         .build();
@@ -76,6 +101,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String rawRole = role.startsWith("ROLE_") ? role.substring(5) : role;
                 if (!role.equals(rawRole)) {
                     authorities.add(new SimpleGrantedAuthority(rawRole));
+                }
+                if (!role.startsWith("ROLE_")) {
+                    authorities.add(new SimpleGrantedAuthority("ROLE_" + role));
+                }
+                if ("ADMIN_OWNER".equalsIgnoreCase(rawRole) || "ROLE_ADMIN_OWNER".equalsIgnoreCase(role) || "OWNER".equalsIgnoreCase(rawRole) || "ADMIN".equalsIgnoreCase(rawRole)) {
+                    authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+                    authorities.add(new SimpleGrantedAuthority("ADMIN"));
+                    authorities.add(new SimpleGrantedAuthority("ROLE_OWNER"));
+                    authorities.add(new SimpleGrantedAuthority("OWNER"));
+                } else if ("SINGLE_USER".equalsIgnoreCase(rawRole) || "ROLE_SINGLE_USER".equalsIgnoreCase(role) || "USER".equalsIgnoreCase(rawRole)) {
+                    authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
+                    authorities.add(new SimpleGrantedAuthority("USER"));
+                    authorities.add(new SimpleGrantedAuthority("SINGLE_USER"));
                 }
 
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(

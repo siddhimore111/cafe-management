@@ -1,5 +1,6 @@
 import api from './api';
 import { ApiResponse } from '../types';
+import { getActiveBusinessId } from './cafeService';
 
 export interface DashboardOverview {
   totalBranches: number;
@@ -52,23 +53,27 @@ export interface PerformanceMetrics {
 }
 
 export const ownerService = {
-  getDashboard: async (businessId = 1): Promise<ApiResponse<DashboardOverview>> => {
-    const res = await api.get('/owner/dashboard', { params: { businessId } });
+  getDashboard: async (businessId?: number): Promise<ApiResponse<DashboardOverview>> => {
+    const effId = businessId != null ? businessId : getActiveBusinessId();
+    const res = await api.get('/owner/dashboard', { params: { businessId: effId } });
     return res.data;
   },
 
-  getSales: async (businessId = 1): Promise<ApiResponse<BranchSalesSummary[]>> => {
-    const res = await api.get('/owner/sales', { params: { businessId } });
+  getSales: async (businessId?: number): Promise<ApiResponse<BranchSalesSummary[]>> => {
+    const effId = businessId != null ? businessId : getActiveBusinessId();
+    const res = await api.get('/owner/sales', { params: { businessId: effId } });
     return res.data;
   },
 
-  getProfitAnalysis: async (businessId = 1): Promise<ApiResponse<ProfitAnalysisResponse>> => {
-    const res = await api.get('/owner/profit-analysis', { params: { businessId } });
+  getProfitAnalysis: async (businessId?: number): Promise<ApiResponse<ProfitAnalysisResponse>> => {
+    const effId = businessId != null ? businessId : getActiveBusinessId();
+    const res = await api.get('/owner/profit-analysis', { params: { businessId: effId } });
     return res.data;
   },
 
-  getBillingPerformance: async (businessId = 1): Promise<ApiResponse<PerformanceMetrics>> => {
-    const res = await api.get('/owner/billing-performance', { params: { businessId } });
+  getBillingPerformance: async (businessId?: number): Promise<ApiResponse<PerformanceMetrics>> => {
+    const effId = businessId != null ? businessId : getActiveBusinessId();
+    const res = await api.get('/owner/billing-performance', { params: { businessId: effId } });
     return res.data;
   },
 };

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ownerService, ProfitAnalysisResponse } from '../services/ownerService';
 import { useAuth } from '../context/AuthContext';
+import { getActiveBusinessId } from '../services/cafeService';
 import {
   PieChart,
   TrendingUp,
@@ -15,7 +16,7 @@ import './ownerStyles.css';
 
 export const ProfitAnalysisModule: React.FC = () => {
   const { business } = useAuth();
-  const businessId = business?.id || 1;
+  const businessId = business?.id || getActiveBusinessId();
   const { tr } = useCafeLanguage();
 
   const [data, setData] = useState<ProfitAnalysisResponse | null>(null);

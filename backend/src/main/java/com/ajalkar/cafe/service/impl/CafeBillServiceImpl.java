@@ -110,15 +110,10 @@ public class CafeBillServiceImpl implements CafeBillService {
     @Transactional(readOnly = true)
     public List<CafeBill> getAllBills(Long businessId, Long branchId, String status) {
         Long bId = SecurityUtils.validateAndGetBusinessId(businessId);
-        List<CafeBill> bills = billRepository.findByBusinessId(bId);
-        if (branchId != null) {
-            bills = bills.stream()
-                    .filter(b -> {
-                        Long bBranch = b.getBranchId() != null ? b.getBranchId() : 1L;
-                        return bBranch.equals(branchId);
-                    })
-                    .collect(Collectors.toList());
-        }
+        Long effBranchId = SecurityUtils.resolveEffectiveBranchId(branchId);
+        List<CafeBill> bills = effBranchId != null
+                ? billRepository.findByBusinessIdAndBranchId(bId, effBranchId)
+                : billRepository.findByBusinessId(bId);
         if (status != null && !status.isEmpty() && !status.equalsIgnoreCase("ALL")) {
             bills = bills.stream().filter(b -> status.equalsIgnoreCase(b.getStatus().name())).collect(Collectors.toList());
         }
@@ -128,13 +123,14 @@ public class CafeBillServiceImpl implements CafeBillService {
     @Override
     @Transactional(readOnly = true)
     public CafeBill getBillById(String billId) {
-        CafeBill bill = billRepository.findById(billId)
+        Long authBizId = SecurityUtils.getCurrentBusinessId();
+        CafeBill bill = (authBizId != null
+                ? billRepository.findByIdAndBusinessId(billId, authBizId).or(() -> billRepository.findByBillNumberAndBusinessId(billId, authBizId))
+                : Optional.<CafeBill>empty())
+                .or(() -> billRepository.findById(billId))
                 .or(() -> billRepository.findByBillNumber(billId))
                 .orElseThrow(() -> new ResourceNotFoundException("Bill not found with ID: " + billId));
-        Long authBizId = SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(bill.getBusinessId())) {
-            throw new AccessDeniedException("Access denied: You do not have permission to access this bill");
-        }
+        SecurityUtils.validateBusinessAndBranchAccess(bill.getBusinessId(), bill.getBranchId());
         return bill;
     }
 
@@ -143,10 +139,7 @@ public class CafeBillServiceImpl implements CafeBillService {
     public CafeBill getBillByOrderId(Long orderId) {
         CafeBill bill = billRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bill not found for Order ID: " + orderId));
-        Long authBizId = SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(bill.getBusinessId())) {
-            throw new AccessDeniedException("Access denied: You do not have permission to access this bill");
-        }
+        SecurityUtils.validateBusinessAndBranchAccess(bill.getBusinessId(), bill.getBranchId());
         return bill;
     }
 
@@ -182,10 +175,7 @@ public class CafeBillServiceImpl implements CafeBillService {
             throw new ResourceNotFoundException("Active order not found for request: " + request);
         }
 
-        Long authBizId = SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(order.getBusinessId())) {
-            throw new AccessDeniedException("Access denied: You do not have permission to request a bill for this order");
-        }
+        SecurityUtils.validateBusinessAndBranchAccess(order.getBusinessId(), order.getBranchId());
 
         if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
             throw new IllegalArgumentException("This order is already completed or cancelled");
@@ -220,12 +210,14 @@ public class CafeBillServiceImpl implements CafeBillService {
         if (bill == null) {
             String invPrefix = settings.getInvoicePrefix() != null ? settings.getInvoicePrefix() : "INV";
             Long nextInv = settingService.getAndIncrementNextInvoice(order.getBusinessId());
+            String billNum = invPrefix + "-" + nextInv;
+            String billPk = billRepository.existsById(billNum) ? (billNum + "-B" + order.getBusinessId()) : billNum;
 
             bill = CafeBill.builder()
-                    .id(invPrefix + "-" + nextInv)
+                    .id(billPk)
                     .businessId(order.getBusinessId())
-                    .branchId(order.getBranchId() != null ? order.getBranchId() : 1L)
-                    .billNumber(invPrefix + "-" + nextInv)
+                    .branchId(order.getBranchId())
+                    .billNumber(billNum)
                     .orderId(order.getId())
                     .orderNumber(order.getOrderNumber())
                     .tableId(order.getTableId())
@@ -233,7 +225,6 @@ public class CafeBillServiceImpl implements CafeBillService {
                     .orderType(order.getOrderType() != null ? order.getOrderType().name() : "DINE_IN")
                     .customerName(order.getCustomerName())
                     .customerPhone(order.getCustomerPhone())
-                    .deliveryAddress(order.getDeliveryAddress())
                     .subtotal(calc.getSubtotal())
                     .taxableAmount(calc.getTaxableAmount())
                     .gstRate(calc.getGstRate())
@@ -260,7 +251,7 @@ public class CafeBillServiceImpl implements CafeBillService {
                     .createdAt(LocalDateTime.now())
                     .build();
         } else {
-            bill.setBranchId(order.getBranchId() != null ? order.getBranchId() : 1L);
+            if (order.getBranchId() != null) bill.setBranchId(order.getBranchId());
             bill.setSubtotal(calc.getSubtotal());
             bill.setTaxableAmount(calc.getTaxableAmount());
             bill.setGstRate(calc.getGstRate());
@@ -282,7 +273,6 @@ public class CafeBillServiceImpl implements CafeBillService {
             bill.setCustomerName(order.getCustomerName());
             bill.setCustomerPhone(order.getCustomerPhone());
             bill.setCustomerGstin(order.getCustomerGstin());
-            bill.setDeliveryAddress(order.getDeliveryAddress());
         }
 
         CafeBill savedBill = billRepository.save(bill);
@@ -332,9 +322,32 @@ public class CafeBillServiceImpl implements CafeBillService {
     @Override
     @Transactional
     public CafeBill payBill(String billId, PaymentMethod method) {
-        CafeBill bill = getBillById(billId);
+        Long authBizId = SecurityUtils.getCurrentBusinessId();
+        CafeBill bill = null;
+        if (billId != null) {
+            bill = (authBizId != null
+                    ? billRepository.findByIdAndBusinessId(billId, authBizId).or(() -> billRepository.findByBillNumberAndBusinessId(billId, authBizId))
+                    : Optional.<CafeBill>empty())
+                    .or(() -> billRepository.findById(billId))
+                    .or(() -> billRepository.findByBillNumber(billId))
+                    .orElse(null);
+
+            if (bill == null && billId.contains("order_")) {
+                try {
+                    Long oId = Long.parseLong(billId.substring(billId.lastIndexOf('_') + 1));
+                    bill = billRepository.findByOrderId(oId).orElse(null);
+                    if (bill == null) {
+                        bill = generateBillForOrder(oId);
+                    }
+                } catch (Exception ignored) {}
+            }
+        }
+        if (bill == null) {
+            bill = getBillById(billId);
+        }
+
         if (bill.getStatus() == BillStatus.PAID) {
-            throw new IllegalStateException("Bill is already PAID");
+            return bill;
         }
         if (bill.getStatus() == BillStatus.CANCELLED) {
             bill.setStatus(BillStatus.BILL_REQUESTED);
@@ -343,16 +356,19 @@ public class CafeBillServiceImpl implements CafeBillService {
 
         ProcessPaymentRequestDto payRequest = ProcessPaymentRequestDto.builder()
                 .billId(bill.getId())
+                .orderId(bill.getOrderId())
                 .amount(bill.getGrandTotal())
                 .paymentMethod(method)
                 .businessId(bill.getBusinessId())
+                .branchId(bill.getBranchId())
                 .customerName(bill.getCustomerName())
                 .build();
 
+        final String targetBillId = bill.getId();
         paymentService.processPayment(payRequest);
 
-        return billRepository.findById(bill.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Bill not found with ID: " + bill.getId()));
+        return billRepository.findById(targetBillId)
+                .orElseThrow(() -> new ResourceNotFoundException("Bill not found with ID: " + targetBillId));
     }
 
     @Override

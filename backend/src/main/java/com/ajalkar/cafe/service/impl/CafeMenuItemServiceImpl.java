@@ -34,11 +34,12 @@ public class CafeMenuItemServiceImpl implements CafeMenuItemService {
     @Transactional(readOnly = true)
     public List<CafeMenuItemResponseDto> getAllMenuItems(Long businessId, Long branchId) {
         Long bId = SecurityUtils.validateAndGetBusinessId(businessId);
+        Long effBranchId = SecurityUtils.resolveEffectiveBranchId(branchId);
         List<CafeMenuItem> items = menuItemRepository.findByBusinessId(bId);
 
-        if (branchId != null) {
+        if (effBranchId != null) {
             items = items.stream()
-                    .filter(i -> i.getBranchId() == null || i.getBranchId().equals(branchId) || i.getBranchId().equals(1L))
+                    .filter(i -> i.getBranchId() == null || i.getBranchId().equals(effBranchId))
                     .collect(Collectors.toList());
         }
 
@@ -52,10 +53,7 @@ public class CafeMenuItemServiceImpl implements CafeMenuItemService {
     public CafeMenuItemResponseDto getMenuItemById(Long id) {
         CafeMenuItem item = menuItemRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Cafe menu item not found with id: " + id));
-        Long authBizId = SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(item.getBusinessId())) {
-            throw new AccessDeniedException("Access denied: You do not have permission to access this menu item");
-        }
+        SecurityUtils.validateBusinessAndBranchAccess(item.getBusinessId(), item.getBranchId());
         return mapToResponseDto(item);
     }
 
@@ -63,9 +61,10 @@ public class CafeMenuItemServiceImpl implements CafeMenuItemService {
     @Transactional
     public CafeMenuItemResponseDto createMenuItem(CafeMenuItemRequestDto dto) {
         Long bId = SecurityUtils.validateAndGetBusinessId(dto.getBusinessId());
+        Long effBranchId = SecurityUtils.resolveEffectiveBranchId(dto.getBranchId());
         CafeMenuItem menuItem = CafeMenuItem.builder()
                 .businessId(bId)
-                .branchId(dto.getBranchId())
+                .branchId(effBranchId)
                 .categoryName(dto.getCategoryName())
                 .itemName(dto.getItemName())
                 .description(dto.getDescription())
@@ -104,14 +103,13 @@ public class CafeMenuItemServiceImpl implements CafeMenuItemService {
     public CafeMenuItemResponseDto updateMenuItem(Long id, CafeMenuItemRequestDto dto) {
         CafeMenuItem menuItem = menuItemRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Cafe menu item not found with id: " + id));
-        Long authBizId = SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(menuItem.getBusinessId())) {
-            throw new AccessDeniedException("Access denied: You do not have permission to update this menu item");
-        }
+        SecurityUtils.validateBusinessAndBranchAccess(menuItem.getBusinessId(), menuItem.getBranchId());
 
         Long bId = SecurityUtils.validateAndGetBusinessId(dto.getBusinessId());
         menuItem.setBusinessId(bId);
-        if (dto.getBranchId() != null) menuItem.setBranchId(dto.getBranchId());
+        if (dto.getBranchId() != null) {
+            menuItem.setBranchId(SecurityUtils.resolveEffectiveBranchId(dto.getBranchId()));
+        }
         menuItem.setCategoryName(dto.getCategoryName());
         menuItem.setItemName(dto.getItemName());
         menuItem.setDescription(dto.getDescription());
@@ -149,10 +147,7 @@ public class CafeMenuItemServiceImpl implements CafeMenuItemService {
     public void deleteMenuItem(Long id) {
         CafeMenuItem menuItem = menuItemRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Cafe menu item not found with id: " + id));
-        Long authBizId = SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(menuItem.getBusinessId())) {
-            throw new AccessDeniedException("Access denied: You do not have permission to delete this menu item");
-        }
+        SecurityUtils.validateBusinessAndBranchAccess(menuItem.getBusinessId(), menuItem.getBranchId());
         Long bizId = menuItem.getBusinessId();
         Long brId = menuItem.getBranchId();
         String name = menuItem.getItemName();
@@ -174,10 +169,7 @@ public class CafeMenuItemServiceImpl implements CafeMenuItemService {
     public CafeMenuItemResponseDto updateAvailability(Long id, Boolean available) {
         CafeMenuItem menuItem = menuItemRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Cafe menu item not found with id: " + id));
-        Long authBizId = SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(menuItem.getBusinessId())) {
-            throw new AccessDeniedException("Access denied: You do not have permission to modify this menu item");
-        }
+        SecurityUtils.validateBusinessAndBranchAccess(menuItem.getBusinessId(), menuItem.getBranchId());
         menuItem.setAvailable(available);
         CafeMenuItem updated = menuItemRepository.save(menuItem);
         CafeMenuItemResponseDto response = mapToResponseDto(updated);

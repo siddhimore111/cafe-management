@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Platform, StatusBar, TouchableOpacity, Modal, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Platform, StatusBar, TouchableOpacity, Modal, ScrollView, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { COLORS, FONT_SIZES, SPACING, RADIUS, SHADOWS } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
 import { useDrawer } from '../context/DrawerContext';
-import { useCafeLanguage, CafeLanguage } from '../utils/useCafeLanguage';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
 import { useAuth } from '../context/AuthContext';
+import { getTrialInfo } from '../utils/trialUtils';
 
 interface HeaderProps {
   title: string;
@@ -32,8 +33,9 @@ export const CafeHeader: React.FC<HeaderProps> = ({
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { openDrawer } = useDrawer();
-  const { language, changeLanguage, tr } = useCafeLanguage();
-  const { user } = useAuth();
+  const { language, tr } = useCafeLanguage();
+  const { user, isBranchUser } = useAuth();
+  const trial = getTrialInfo(user?.businessId);
 
   let currentRouteName = '';
   try {
@@ -110,23 +112,39 @@ export const CafeHeader: React.FC<HeaderProps> = ({
         ) : null}
       </View>
 
-      {/* Right Cluster: Language Switcher + Payment redirect button + optional rightAction */}
+      {/* Right Cluster: Trial reminder + Payment redirect button + optional rightAction */}
       <View style={styles.rightCluster}>
-        <TouchableOpacity
-          onPress={() => {
-            const nextLang: CafeLanguage =
-              language === 'English' ? 'Hindi' : language === 'Hindi' ? 'Marathi' : 'English';
-            changeLanguage(nextLang);
-          }}
-          style={styles.langPill}
-          activeOpacity={0.7}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Feather name="globe" size={13} color={COLORS.primary} />
-          <Text style={styles.langPillText}>
-            {language === 'English' ? 'EN' : language === 'Hindi' ? 'हिन्दी' : 'मराठी'}
-          </Text>
-        </TouchableOpacity>
+        {/* Daily Trial Expiry Notification Bell - Strictly for Primary Users (never branch users) when 10 days or fewer remain */}
+        {!isBranchUser && trial.isExpiringSoon && (
+          <TouchableOpacity
+            onPress={() => {
+              Alert.alert(
+                language === 'Marathi'
+                  ? '⚡ मोफत चाचणी दैनिक सूचना'
+                  : language === 'Hindi'
+                  ? '⚡ फ्री ट्रायल दैनिक सूचना'
+                  : '⚡ Free Trial Daily Reminder',
+                language === 'Marathi'
+                  ? `तुमची २८ दिवसांची मोफत चाचणी संपायला फक्त ${trial.daysRemaining} दिवस बाकी आहेत. सेवा अखंड ठेवण्यासाठी आजच अपग्रेड करा.`
+                  : language === 'Hindi'
+                  ? `आपकी २८ दिनों की फ्री ट्रायल में केवल ${trial.daysRemaining} दिन शेष हैं। सेवा चालू रखने के लिए आज ही अपग्रेड करें।`
+                  : `Your 28-day free trial will expire in ${trial.daysRemaining} days. Upgrade now to ensure uninterrupted service.`,
+                [
+                  { text: language === 'Marathi' ? 'नंतर' : language === 'Hindi' ? 'बाद में' : 'Later', style: 'cancel' },
+                  { text: language === 'Marathi' ? 'अपग्रेड करा' : language === 'Hindi' ? 'अपग्रेड करें' : 'Upgrade Plan', onPress: () => navigation.navigate('PlanUpgrade') },
+                ]
+              );
+            }}
+            style={styles.notifBtn}
+            activeOpacity={0.75}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Feather name="bell" size={17} color="#DC2626" />
+            <View style={styles.notifBadge}>
+              <Text style={styles.notifBadgeText}>!</Text>
+            </View>
+          </TouchableOpacity>
+        )}
 
         {shouldShowPayment ? (
           <TouchableOpacity
@@ -192,22 +210,6 @@ const styles = StyleSheet.create({
     gap: 6,
     flexShrink: 0,
   },
-  langPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 5,
-    paddingHorizontal: 8,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.subtle,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  langPillText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: COLORS.primary,
-  },
   paymentBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -218,6 +220,34 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.subtle,
     borderWidth: 1,
     borderColor: COLORS.border,
+  },
+  notifBtn: {
+    position: 'relative',
+    width: 34,
+    height: 34,
+    borderRadius: RADIUS.md,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notifBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#DC2626',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notifBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '900',
+    lineHeight: 11,
   },
   paymentBtnText: {
     fontSize: 12,

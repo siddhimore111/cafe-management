@@ -46,11 +46,12 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
   ];
 
   const subtotal = 620;
-  const gstRate = form.gstEnabled ? (form.gstRate || 5) : 0;
-  const halfRate = form.splitGst ? (gstRate / 2) : 0;
-  const totalTax = form.gstEnabled ? Number(((subtotal * gstRate) / 100).toFixed(2)) : 0;
-  const cgstAmount = Number(((subtotal * halfRate) / 100).toFixed(2));
-  const sgstAmount = Number(((subtotal * halfRate) / 100).toFixed(2));
+  const isTaxBreakdownVisible = form.showTaxBreakdown ?? true;
+  const effectiveGstRate = form.gstRate ? Number(form.gstRate) : 5;
+  const totalTax = isTaxBreakdownVisible ? Number(((subtotal * effectiveGstRate) / 100).toFixed(2)) : 0;
+  const halfRate = (form.splitGst !== false) ? (effectiveGstRate / 2) : effectiveGstRate;
+  const cgstAmount = Number(((subtotal * (effectiveGstRate / 2)) / 100).toFixed(2));
+  const sgstAmount = Number(((subtotal * (effectiveGstRate / 2)) / 100).toFixed(2));
 
   const serviceChargeRate = form.serviceChargeEnabled ? (form.serviceChargeRate || form.serviceCharge || 0) : 0;
   const serviceChargeAmount = orderMode === 'DINE_IN' ? Number(((subtotal * serviceChargeRate) / 100).toFixed(2)) : 0;
@@ -451,9 +452,9 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             <span style={{ fontWeight: 700 }}>₹ {subtotal.toFixed(2)}</span>
           </div>
 
-          {(form.showTaxBreakdown ?? true) && form.gstEnabled && (
+          {isTaxBreakdownVisible && (
             <>
-              {form.splitGst ? (
+              {form.splitGst !== false ? (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
                     <span>CGST ({halfRate}%):</span>
@@ -466,7 +467,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
                 </>
               ) : (
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
-                  <span>GST ({gstRate}%):</span>
+                  <span>GST ({effectiveGstRate}%):</span>
                   <span>₹ {totalTax.toFixed(2)}</span>
                 </div>
               )}

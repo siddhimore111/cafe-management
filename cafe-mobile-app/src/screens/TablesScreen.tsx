@@ -32,11 +32,12 @@ import { useCafeLanguage } from '../utils/useCafeLanguage';
 
 export const TablesScreen: React.FC = () => {
   const { businessId, token, user, selectedBranchId } = useAuth();
+  const isOwner = user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'ADMIN_OWNER' || user?.role === 'ROLE_OWNER' || user?.role === 'ROLE_ADMIN' || user?.role === 'ROLE_ADMIN_OWNER';
   const effectiveBranchId = useMemo(() => {
-    if (user?.branchId != null) return Number(user.branchId);
     if (selectedBranchId != null) return Number(selectedBranchId);
-    return 1;
-  }, [user?.branchId, selectedBranchId]);
+    if (user?.branchId != null && !isOwner) return Number(user.branchId);
+    return isOwner ? undefined : (user?.branchId ? Number(user.branchId) : 1);
+  }, [user?.branchId, user?.role, selectedBranchId, isOwner]);
   const navigation = useNavigation<any>();
   const { language, tr, t, tDb } = useCafeLanguage();
 
@@ -73,19 +74,17 @@ export const TablesScreen: React.FC = () => {
   const [newTableNumber, setNewTableNumber] = useState('');
   const [newTableCapacity, setNewTableCapacity] = useState('4');
   const [newTableSection, setNewTableSection] = useState('Main Hall');
+  const [isCustomSection, setIsCustomSection] = useState(false);
+  const [customSectionText, setCustomSectionText] = useState('');
   const [addTableSubmitting, setAddTableSubmitting] = useState(false);
   const [addTableError, setAddTableError] = useState<string | null>(null);
 
-  const loadTables = useCallback(async () => {
+  const loadTables = useCallback(async (isManualRefresh = false) => {
     try {
-      const [data, bills, orders] = await Promise.all([
-        tableService.getTables(businessId, undefined, effectiveBranchId),
-        billService.getBills(businessId, undefined, effectiveBranchId).catch(() => []),
-        orderService.getOrders(businessId, undefined, undefined, effectiveBranchId).catch(() => []),
-      ]);
+      const data = await tableService.getTables(businessId, undefined, effectiveBranchId, isManualRefresh);
       if (Array.isArray(data) && data.length > 0) {
-        const reconciled = tableService.reconcileTables(businessId, bills, orders, effectiveBranchId);
-        setTables(reconciled);
+        const sanitized = data.map((t) => (t.status === 'CLEANING' ? { ...t, status: 'AVAILABLE' as const } : t));
+        setTables(sanitized);
       }
     } catch (e) {
       console.warn('Load tables failed', e);
@@ -96,7 +95,7 @@ export const TablesScreen: React.FC = () => {
   }, [businessId, effectiveBranchId]);
 
   useRealTimeSync(
-    ['TABLE_UPDATED', 'TABLES_SEEDED', 'ORDER_CREATED', 'ORDER_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'BRANCH_UPDATED'],
+    ['TABLE_UPDATED', 'TABLES_SEEDED', 'ORDER_CREATED', 'ORDER_UPDATED', 'KOT_CREATED', 'KOT_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'SETTINGS_UPDATED', 'BRANCH_UPDATED'],
     () => {
       loadTables();
     },
@@ -117,6 +116,8 @@ export const TablesScreen: React.FC = () => {
     setNewTableCapacity('4');
     const defaultSec = selectedSection !== 'ALL' ? selectedSection : (sections.find((s) => s !== 'ALL') || 'Main Hall');
     setNewTableSection(defaultSec);
+    setIsCustomSection(false);
+    setCustomSectionText('');
     setAddTableError(null);
     setAddTableModalVisible(true);
   };
@@ -141,6 +142,8 @@ export const TablesScreen: React.FC = () => {
       return;
     }
 
+    const finalSection = (isCustomSection ? customSectionText.trim() : newTableSection.trim()) || 'Main Hall';
+
     setAddTableSubmitting(true);
     setAddTableError(null);
     try {
@@ -149,7 +152,7 @@ export const TablesScreen: React.FC = () => {
         branchId: effectiveBranchId,
         tableNumber: cleanNum,
         seatingCapacity: cap,
-        section: newTableSection.trim() || 'Main Hall',
+        section: finalSection,
         status: 'AVAILABLE',
       });
       toast.saved(`Table ${cleanNum} added successfully`);
@@ -165,19 +168,17 @@ export const TablesScreen: React.FC = () => {
 
   useFocusEffect(
     useCallback(() => {
-      loadTables();
-      const interval = setInterval(loadTables, 3500);
+      loadTables(false);
+      const interval = setInterval(() => loadTables(false), 3500);
       return () => clearInterval(interval);
     }, [loadTables])
   );
 
   const onRefresh = async () => {
     setRefreshing(true);
-    toast.info('Refreshing tables & layout...');
     try {
       clearCafeApiCache(businessId);
-      await loadTables();
-      toast.success('Tables & floor layout refreshed');
+      await loadTables(true);
     } catch (err: any) {
       toast.error(err?.message || 'Failed to refresh tables');
     } finally {
@@ -200,11 +201,10 @@ export const TablesScreen: React.FC = () => {
   }, [tables, selectedSection]);
 
   const counts = useMemo(() => {
-    const available = tables.filter((t) => t.status === 'AVAILABLE').length;
+    const available = tables.filter((t) => t.status === 'AVAILABLE' || t.status === 'CLEANING').length;
     const occupied = tables.filter((t) => t.status === 'OCCUPIED' || t.status === 'BILLING').length;
     const reserved = tables.filter((t) => t.status === 'RESERVED').length;
-    const cleaning = tables.filter((t) => t.status === 'CLEANING').length;
-    return { available, occupied, reserved, cleaning };
+    return { available, occupied, reserved };
   }, [tables]);
 
   const handleTableTap = (table: CafeTable) => {
@@ -421,7 +421,7 @@ export const TablesScreen: React.FC = () => {
         <View style={styles.centerContainer}>
           <Feather name="grid" size={48} color={COLORS.textPlaceholder} />
           <Text style={styles.emptyTitle}>{tr('No tables found')}</Text>
-          <GsapPressable style={styles.retryBtn} onPress={loadTables}>
+          <GsapPressable style={styles.retryBtn} onPress={() => loadTables(true)}>
             <Text style={styles.retryBtnText}>{tr('Reload Floor')}</Text>
           </GsapPressable>
         </View>
@@ -436,9 +436,10 @@ export const TablesScreen: React.FC = () => {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
           }
           renderItem={({ item, index }) => {
-            const isAvail = item.status === 'AVAILABLE';
-            const isOccupied = item.status === 'OCCUPIED' || item.status === 'BILLING';
-            const meta = TABLE_STATUS_COLOR[item.status] || TABLE_STATUS_COLOR.AVAILABLE;
+            const displayStatus = (item.status === 'CLEANING' ? 'AVAILABLE' : item.status) || 'AVAILABLE';
+            const isAvail = displayStatus === 'AVAILABLE';
+            const isOccupied = displayStatus === 'OCCUPIED' || displayStatus === 'BILLING';
+            const meta = TABLE_STATUS_COLOR[displayStatus] || TABLE_STATUS_COLOR.AVAILABLE;
             const cardBorderColor = isOccupied ? (meta.border || '#F4D6B8') : '#EFE7E0';
 
             return (
@@ -449,7 +450,7 @@ export const TablesScreen: React.FC = () => {
                     { borderColor: cardBorderColor },
                     isOccupied && styles.tableCardOccupied,
                   ]}
-                  onPress={() => handleTableTap(item)}
+                  onPress={() => handleTableTap(item.status === 'CLEANING' ? { ...item, status: 'AVAILABLE' } : item)}
                   activeOpacity={0.85}
                   scaleDown={0.97}
                 >
@@ -458,7 +459,7 @@ export const TablesScreen: React.FC = () => {
                     <GsapPulse active={isOccupied}>
                       <View style={[styles.badgePill, { backgroundColor: meta.bg, borderColor: meta.border || meta.bg }]}>
                         <View style={[styles.badgeDot, { backgroundColor: meta.text }]} />
-                        <Text style={[styles.badgePillText, { color: meta.text }]}>{tr(item.status)}</Text>
+                        <Text style={[styles.badgePillText, { color: meta.text }]}>{tr(displayStatus)}</Text>
                       </View>
                     </GsapPulse>
                   </View>
@@ -544,7 +545,7 @@ export const TablesScreen: React.FC = () => {
                             styles.sheetStatusPill,
                             {
                               backgroundColor:
-                                (TABLE_STATUS_COLOR[activeActionTable.status] || TABLE_STATUS_COLOR.AVAILABLE).bg,
+                                (TABLE_STATUS_COLOR[activeActionTable.status === 'CLEANING' ? 'AVAILABLE' : activeActionTable.status] || TABLE_STATUS_COLOR.AVAILABLE).bg,
                             },
                           ]}
                         >
@@ -553,11 +554,11 @@ export const TablesScreen: React.FC = () => {
                               styles.sheetStatusPillText,
                               {
                                 color:
-                                  (TABLE_STATUS_COLOR[activeActionTable.status] || TABLE_STATUS_COLOR.AVAILABLE).text,
+                                  (TABLE_STATUS_COLOR[activeActionTable.status === 'CLEANING' ? 'AVAILABLE' : activeActionTable.status] || TABLE_STATUS_COLOR.AVAILABLE).text,
                               },
                             ]}
                           >
-                            {tr(activeActionTable.status)}
+                            {tr(activeActionTable.status === 'CLEANING' ? 'AVAILABLE' : activeActionTable.status)}
                           </Text>
                         </View>
                       </View>
@@ -590,13 +591,8 @@ export const TablesScreen: React.FC = () => {
                 </View>
 
                 {/* Status-specific Context Card & Actions */}
-                {activeActionTable.status === 'AVAILABLE' && (
+                {(activeActionTable.status === 'AVAILABLE' || activeActionTable.status === 'CLEANING') && (
                   <View style={styles.sheetBody}>
-                    <View style={styles.sheetInfoBox}>
-                      <Feather name="check-circle" size={16} color={COLORS.success} />
-                      <Text style={styles.sheetInfoText}>{tr('Table is vacant and ready for guests.')}</Text>
-                    </View>
-
                     <View style={styles.sheetActionsStack}>
                       <GsapPressable
                         style={[styles.sheetActionBtnPrimary, { backgroundColor: COLORS.primary }]}
@@ -745,30 +741,6 @@ export const TablesScreen: React.FC = () => {
                       >
                         <Feather name="x-circle" size={18} color={COLORS.error} />
                         <Text style={[styles.sheetActionBtnSecondaryText, { color: COLORS.error }]}>Release Reservation</Text>
-                      </GsapPressable>
-                    </View>
-                  </View>
-                )}
-
-                {activeActionTable.status === 'CLEANING' && (
-                  <View style={styles.sheetBody}>
-                    <View style={styles.sheetInfoBox}>
-                      <Feather name="alert-circle" size={16} color="#6B7280" />
-                      <Text style={styles.sheetInfoText}>Table is being cleaned and prepared.</Text>
-                    </View>
-
-                    <View style={styles.sheetActionsStack}>
-                      <GsapPressable
-                        style={[styles.sheetActionBtnPrimary, { backgroundColor: COLORS.success }]}
-                        onPress={async () => {
-                          const tbl = activeActionTable;
-                          setActionSheetVisible(false);
-                          await tableService.completeCleaning(tbl.id);
-                          loadTables();
-                        }}
-                      >
-                        <Feather name="check" size={18} color="#FFFFFF" />
-                        <Text style={styles.sheetActionBtnPrimaryText}>Mark Clean & Available</Text>
                       </GsapPressable>
                     </View>
                   </View>
@@ -1167,30 +1139,70 @@ export const TablesScreen: React.FC = () => {
               </View>
             </View>
 
-            {/* Section */}
+            {/* Dining Section / Zone */}
             <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Dining Section</Text>
-              <View style={styles.sectionSelectGrid}>
-                {['Main Hall', 'Terrace', 'Patio', 'Private Dining'].map((sec) => (
-                  <TouchableOpacity
-                    key={sec}
-                    style={[
-                      styles.sectionSelectPill,
-                      newTableSection === sec && styles.sectionSelectPillActive,
-                    ]}
-                    onPress={() => setNewTableSection(sec)}
-                  >
-                    <Text
-                      style={[
-                        styles.sectionSelectText,
-                        newTableSection === sec && styles.sectionSelectTextActive,
-                      ]}
-                    >
-                      {sec}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <Text style={styles.formLabel}>Dining Section / Zone</Text>
+                {isCustomSection && (
+                  <TouchableOpacity onPress={() => setIsCustomSection(false)}>
+                    <Text style={{ fontSize: 12, color: COLORS.primary, fontWeight: '600' }}>
+                      ← Standard List
                     </Text>
                   </TouchableOpacity>
-                ))}
+                )}
               </View>
+
+              {!isCustomSection ? (
+                <View style={styles.sectionSelectGrid}>
+                  {['Main Hall', 'AC Section', 'Terrace', 'Patio', 'Rooftop Lounge', 'Garden Area', 'Private Dining'].map((sec) => (
+                    <TouchableOpacity
+                      key={sec}
+                      style={[
+                        styles.sectionSelectPill,
+                        newTableSection === sec && styles.sectionSelectPillActive,
+                      ]}
+                      onPress={() => {
+                        setNewTableSection(sec);
+                        setIsCustomSection(false);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.sectionSelectText,
+                          newTableSection === sec && styles.sectionSelectTextActive,
+                        ]}
+                      >
+                        {sec}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                  <TouchableOpacity
+                    style={[styles.sectionSelectPill, { borderStyle: 'dashed', borderColor: COLORS.primary }]}
+                    onPress={() => {
+                      setIsCustomSection(true);
+                      setCustomSectionText('');
+                    }}
+                  >
+                    <Text style={[styles.sectionSelectText, { color: COLORS.primary, fontWeight: '700' }]}>
+                      + Custom Section...
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View>
+                  <TextInput
+                    style={[styles.formInput, { borderColor: COLORS.primary, backgroundColor: '#FFFCF9' }]}
+                    value={customSectionText}
+                    onChangeText={setCustomSectionText}
+                    placeholder="e.g. 1st Floor, Balcony, Poolside"
+                    placeholderTextColor="#9CA3AF"
+                    autoFocus
+                  />
+                  <Text style={{ fontSize: 11, color: '#6B7280', marginTop: 4 }}>
+                    Type your custom section name. It will be saved and grouped with this table.
+                  </Text>
+                </View>
+              )}
             </View>
 
             {/* Action Buttons */}

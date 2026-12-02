@@ -17,6 +17,50 @@ export const api = axios.create({
 
 let authInFlight: Promise<string | null> | null = null;
 let refreshPromise: Promise<string | null> | null = null;
+let backendCooldownUntil = 0;
+let recoveryProbePromise: Promise<boolean> | null = null;
+let wasBackendOffline = false;
+
+const waitForBackendRecovery = async (): Promise<boolean> => {
+  if (Date.now() < backendCooldownUntil) {
+    return false;
+  }
+  if (recoveryProbePromise) {
+    return recoveryProbePromise;
+  }
+
+  recoveryProbePromise = (async () => {
+    const maxChecks = 7;
+    for (let i = 0; i < maxChecks; i++) {
+      if (i > 0) await delay(2000);
+      try {
+        const res = await axios.get('/actuator/health', { timeout: 3000 });
+        const st = res.data?.status;
+        if (res.status === 200 && st === 'UP') {
+          backendCooldownUntil = 0;
+          if (wasBackendOffline && typeof window !== 'undefined') {
+            wasBackendOffline = false;
+            window.dispatchEvent(new CustomEvent('cafe_data_updated', { detail: { recovered: true } }));
+          }
+          return true;
+        }
+        // Only keep polling if Vite explicitly indicates backend is STARTING
+        if (st !== 'STARTING' && i >= 1) {
+          break;
+        }
+      } catch {
+        if (i >= 1) break;
+      }
+    }
+    wasBackendOffline = true;
+    backendCooldownUntil = Date.now() + 8000;
+    return false;
+  })().finally(() => {
+    recoveryProbePromise = null;
+  });
+
+  return recoveryProbePromise;
+};
 
 /**
  * Validates whether a token string is a well-formed JWT and has not expired.
@@ -73,10 +117,10 @@ export const ensureAuthToken = async (forceRefresh = false): Promise<string | nu
       const token = res.data?.token || res.data?.data?.token;
       if (token) {
         localStorage.setItem('ajalkar_token', token);
-        if (res.data?.user) {
+        if (res.data?.user && !localStorage.getItem('ajalkar_user')) {
           localStorage.setItem('ajalkar_user', JSON.stringify(res.data.user));
         }
-        if (res.data?.business) {
+        if (res.data?.business && !localStorage.getItem('ajalkar_business')) {
           localStorage.setItem('ajalkar_business', JSON.stringify(res.data.business));
         }
         return token;
@@ -97,7 +141,14 @@ api.interceptors.request.use(async (config) => {
   try {
     if (typeof localStorage !== 'undefined') {
       let token = localStorage.getItem('ajalkar_token');
-      if (!isTokenValid(token) && !config.url?.includes('/auth/login') && !config.url?.includes('/actuator/')) {
+      if (
+        !isTokenValid(token) &&
+        Date.now() >= backendCooldownUntil &&
+        !config.url?.includes('/auth/login') &&
+        !config.url?.includes('/auth/register') &&
+        !config.url?.includes('/auth/forgot-password') &&
+        !config.url?.includes('/actuator/')
+      ) {
         token = await ensureAuthToken();
       }
       if (token && config.headers) {
@@ -110,7 +161,13 @@ api.interceptors.request.use(async (config) => {
 
 // Response interceptor: auto-recover from 401, handle 400, 402, 403, 500, 501, 503 gracefully
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    backendCooldownUntil = 0;
+    if (wasBackendOffline) {
+      wasBackendOffline = false;
+    }
+    return response;
+  },
   async (error) => {
     const status = error?.response?.status;
     const data = error?.response?.data;
@@ -118,7 +175,20 @@ api.interceptors.response.use(
     const isDeactivated = /deactivated|inactive/i.test(msg);
     const originalRequest = error?.config;
 
-    // 1. HTTP 401 Auto-Recovery with Mutex
+    // 1. HTTP 503 / 502 / 504 Auto-Recovery via single shared /actuator/health probe (prevents retry storms)
+    if (
+      (status === 503 || status === 502 || status === 504 || error.code === 'ECONNABORTED') &&
+      originalRequest &&
+      !originalRequest._retry503
+    ) {
+      originalRequest._retry503 = true;
+      const recovered = await waitForBackendRecovery();
+      if (recovered) {
+        return api(originalRequest);
+      }
+    }
+
+    // 2. HTTP 401 Auto-Recovery with Mutex
     if (
       status === 401 &&
       originalRequest &&
@@ -164,7 +234,10 @@ api.interceptors.response.use(
         window.location.href = '/login?deactivated=true';
       }
     } else if (status === 402) {
-      error.userFriendlyMessage = msg || 'Plan upgrade required: Payment or subscription required to complete this action.';
+      error.userFriendlyMessage = msg || 'Subscription required or expired. Please renew your branch plan to continue.';
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('ajalkar_subscription_required', { detail: { message: error.userFriendlyMessage } }));
+      }
     } else if (status === 403) {
       error.userFriendlyMessage = isDeactivated
         ? 'Your account has been deactivated. Contact your administrator.'

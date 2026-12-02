@@ -22,15 +22,10 @@ public class CafeExpense {
     private Long id;
 
     @Column(name = "business_id", nullable = false)
-    @Builder.Default
-    private Long businessId = 1L;
+    private Long businessId;
 
     @Column(name = "branch_id", nullable = false)
-    @Builder.Default
-    private Long branchId = 1L;
-
-    @Column(name = "branch_name")
-    private String branchName;
+    private Long branchId;
 
     @Column(name = "voucher_code", length = 50)
     private String voucherCode;

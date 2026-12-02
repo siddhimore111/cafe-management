@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ownerService, BranchSalesSummary } from '../services/ownerService';
 import { useAuth } from '../context/AuthContext';
+import { getActiveBusinessId } from '../services/cafeService';
 import {
   TrendingUp,
   MapPin,
@@ -17,7 +18,7 @@ import './ownerStyles.css';
 
 export const BranchSalesModule: React.FC = () => {
   const { business } = useAuth();
-  const businessId = business?.id || 1;
+  const businessId = business?.id || getActiveBusinessId();
   const { tr } = useCafeLanguage();
 
   const [sales, setSales] = useState<BranchSalesSummary[]>([]);

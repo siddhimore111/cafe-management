@@ -2,13 +2,16 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, Business, AuthResponse } from '../types';
 import { authService, RegisterPayload } from '../services/authService';
 import { branchService } from '../services/branchService';
+import { cafeService, getActiveBusinessId } from '../services/cafeService';
+import { realTimeSyncService } from '../services/realTimeSyncService';
+import { fetchServerEntitlements, clearCachedServerEntitlement } from '../utils/trialUtils';
 
 interface AuthContextType {
   user: User | null;
   business: Business | null;
   token: string | null;
   isAuthenticated: boolean;
-  login: (usernameOrEmailOrPhone: string, password: string, rememberMe?: boolean) => Promise<AuthResponse>;
+  login: (usernameOrEmailOrPhone: string, password: string, rememberMe?: boolean, totpCode?: string) => Promise<AuthResponse>;
   register: (payload: RegisterPayload) => Promise<AuthResponse>;
   setSession: (user: User, business: Business, token: string) => void;
   logout: (clearIndustry?: boolean) => void;
@@ -49,6 +52,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     if (token) {
       localStorage.setItem('ajalkar_token', token);
+      if (user?.businessId) {
+        fetchServerEntitlements(Number(user.businessId), selectedBranchId || user.branchId || null);
+      }
+    } else {
+      clearCachedServerEntitlement();
     }
   }, [user, business, token, selectedBranchId]);
 
@@ -115,10 +123,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     window.addEventListener('storage', handleStorage);
 
-    // 3. Fast Heartbeat Poller (every 2 seconds) for separate devices / browsers
+    // 3. Background Heartbeat Poller with exponential backoff on connection failure
+    let isChecking = false;
+    let consecutiveFailures = 0;
+
     const checkBranchActive = async () => {
+      if (!isMounted || isChecking) return;
+      // If backend was offline, throttle polling to prevent terminal spam
+      if (consecutiveFailures >= 2 && consecutiveFailures % 5 !== 0) {
+        consecutiveFailures++;
+        return;
+      }
+      isChecking = true;
       try {
         const res = await branchService.getBranchStatus(Number(effectiveBranchId));
+        consecutiveFailures = 0;
         if (res && res.data) {
           if (res.data.status === 'INACTIVE') {
             terminateBranchSession(res.data.branchName);
@@ -137,11 +156,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }
       } catch (err: any) {
+        consecutiveFailures++;
         const backendMsg = err?.response?.data?.message || err?.message || '';
         if (/deactivated|inactive/i.test(backendMsg)) {
           terminateBranchSession();
           return;
         }
+      } finally {
+        isChecking = false;
       }
 
       // Check local branches fallback
@@ -159,43 +181,136 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     };
 
-    // Immediate check on mount
+    // Initial check on mount & on window focus (no background interval polling)
     checkBranchActive();
+    window.addEventListener('focus', checkBranchActive);
 
-    const interval = setInterval(checkBranchActive, 2000);
     return () => {
       isMounted = false;
       if (bc) bc.close();
       window.removeEventListener('storage', handleStorage);
-      clearInterval(interval);
+      window.removeEventListener('focus', checkBranchActive);
     };
   }, [user, selectedBranchId]);
 
+  const checkAndClearStaleAccountCache = (nextUserId?: number, nextBizId?: number) => {
+    try {
+      const lastUser = localStorage.getItem('ajalkar_last_known_user_id');
+      const lastBiz = localStorage.getItem('ajalkar_last_known_biz_id');
+      const prevUserId = lastUser ? Number(lastUser) : null;
+      const prevBizId = lastBiz ? Number(lastBiz) : null;
+
+      const isAccountSwitch =
+        (prevUserId != null && nextUserId != null && prevUserId !== nextUserId) ||
+        (prevBizId != null && nextBizId != null && prevBizId !== nextBizId) ||
+        (!prevUserId && nextUserId && nextUserId > 1) ||
+        (!prevBizId && nextBizId && nextBizId > 1);
+
+      if (isAccountSwitch) {
+        localStorage.removeItem('AJALKAR_CAFE_SYSTEM_V4');
+        localStorage.removeItem('ajalkar_cafe_branches');
+        localStorage.removeItem('ajalkar_cafe_deleted_branch_ids');
+        localStorage.removeItem('ajalkar_owner_profile');
+        localStorage.removeItem('ajalkar_selected_branch_id');
+        localStorage.removeItem('ajalkar_branch_name');
+        if (prevBizId) {
+          localStorage.removeItem(`ajalkar_cafe_branches_biz_${prevBizId}`);
+          localStorage.removeItem(`ajalkar_cafe_deleted_branch_ids_biz_${prevBizId}`);
+        }
+        cafeService.clearCache(nextBizId);
+      }
+
+      if (nextUserId) localStorage.setItem('ajalkar_last_known_user_id', String(nextUserId));
+      if (nextBizId) localStorage.setItem('ajalkar_last_known_biz_id', String(nextBizId));
+    } catch {}
+  };
+
   const setSession = (newUser: User, newBusiness: Business, newToken: string) => {
-    setUser(newUser);
-    setBusiness(newBusiness);
+    const storedRole = localStorage.getItem('ajalkar_user_role');
+    const storedBizType = localStorage.getItem('ajalkar_business_type');
+    const isOwnerRole =
+      newUser?.username?.toLowerCase() === 'admin' ||
+      newUser?.username?.toLowerCase() === 'owner' ||
+      newUser?.roles?.some((r) => ['ROLE_OWNER', 'OWNER', 'ROLE_SUPER_ADMIN', 'ADMIN', 'ROLE_ADMIN'].includes(r));
+    if (isOwnerRole) {
+      localStorage.removeItem('ajalkar_branch_name');
+    }
+
+    const enrichedUser: User = {
+      ...newUser,
+      userRole: newUser.userRole || (storedRole as any) || undefined,
+      branchName: isOwnerRole ? undefined : newUser.branchName,
+    };
+    const enrichedBusiness: Business = {
+      ...newBusiness,
+      businessType: newBusiness.businessType || storedBizType || undefined,
+    };
+    const effBizId = (enrichedBusiness?.id != null ? Number(enrichedBusiness.id) : undefined) || (enrichedUser.businessId != null ? Number(enrichedUser.businessId) : undefined);
+    checkAndClearStaleAccountCache(
+      enrichedUser.id != null ? Number(enrichedUser.id) : undefined,
+      effBizId
+    );
+    setUser(enrichedUser);
+    setBusiness(enrichedBusiness);
     setToken(newToken);
-    localStorage.setItem('ajalkar_user', JSON.stringify(newUser));
-    localStorage.setItem('ajalkar_business', JSON.stringify(newBusiness));
+    localStorage.setItem('ajalkar_user', JSON.stringify(enrichedUser));
+    localStorage.setItem('ajalkar_business', JSON.stringify(enrichedBusiness));
     localStorage.setItem('ajalkar_token', newToken);
-    if (newBusiness?.industryType) {
-      localStorage.setItem('ajalkar_industry', newBusiness.industryType);
+    if (enrichedBusiness?.industryType) {
+      localStorage.setItem('ajalkar_industry', enrichedBusiness.industryType);
+    }
+    if (effBizId) {
+      cafeService.loadTenantWorkspace(effBizId);
     }
   };
 
-  const login = async (usernameOrEmailOrPhone: string, password: string, rememberMe = false): Promise<AuthResponse> => {
+  const login = async (usernameOrEmailOrPhone: string, password: string, rememberMe = false, totpCode?: string): Promise<AuthResponse> => {
     try {
-      const res = await authService.login(usernameOrEmailOrPhone, password);
-      setUser(res.user);
-      setBusiness(res.business);
+      const res = await authService.login(usernameOrEmailOrPhone, password, totpCode);
+      if (res.requiresTwoFactor || res.user?.userScope === 'PLATFORM') {
+        if (rememberMe) {
+          localStorage.setItem('ajalkar_remember_identifier', usernameOrEmailOrPhone);
+        } else {
+          localStorage.removeItem('ajalkar_remember_identifier');
+        }
+        return res;
+      }
+      const storedRole = localStorage.getItem('ajalkar_user_role');
+      const storedBizType = localStorage.getItem('ajalkar_business_type');
+      const enrichedUser: User = {
+        ...res.user,
+        userRole: res.user?.userRole || (storedRole as any) || undefined,
+      };
+      const enrichedBusiness: Business = res.business
+        ? {
+            ...res.business,
+            businessType: res.business.businessType || storedBizType || undefined,
+          }
+        : {
+            id: res.user?.businessId || getActiveBusinessId(),
+            name: res.user?.businessName || 'Business',
+            code: `AJ-${res.user?.businessId || getActiveBusinessId()}`,
+            businessType: storedBizType || 'SINGLE',
+            active: true,
+          };
+      const effBizId = (enrichedBusiness?.id != null ? Number(enrichedBusiness.id) : undefined) || (enrichedUser.businessId != null ? Number(enrichedUser.businessId) : undefined);
+      checkAndClearStaleAccountCache(
+        enrichedUser.id != null ? Number(enrichedUser.id) : undefined,
+        effBizId
+      );
+      setUser(enrichedUser);
+      setBusiness(enrichedBusiness);
       setToken(res.token);
       localStorage.setItem('ajalkar_token', res.token);
-      localStorage.setItem('ajalkar_user', JSON.stringify(res.user));
-      if (res.business) {
-        localStorage.setItem('ajalkar_business', JSON.stringify(res.business));
-        if (res.business.industryType) {
-          localStorage.setItem('ajalkar_industry', res.business.industryType);
+      localStorage.setItem('ajalkar_user', JSON.stringify(enrichedUser));
+      if (enrichedBusiness) {
+        localStorage.setItem('ajalkar_business', JSON.stringify(enrichedBusiness));
+        if (enrichedBusiness.industryType) {
+          localStorage.setItem('ajalkar_industry', enrichedBusiness.industryType);
         }
+      }
+      if (effBizId) {
+        cafeService.loadTenantWorkspace(effBizId);
       }
 
       // If user is a branch account, lock selected branch
@@ -228,9 +343,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (Array.isArray(branches)) {
             const matchedBranch = branches.find(
               (b: any) =>
-                b.adminUsername &&
-                b.adminUsername.toLowerCase().trim() === lower &&
-                b.adminPassword === password
+                b.adminPassword === password &&
+                ((b.adminUsername && b.adminUsername.toLowerCase().trim() === lower) ||
+                 (b.phone && b.phone.replace(/\D/g, '') === lower.replace(/\D/g, '')))
             );
 
             if (matchedBranch) {
@@ -305,39 +420,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         throw e;
       }
 
-      if (lower === 'admin' || lower === 'mess_admin' || lower === 'cafe_admin' || lower === 'demo' || lower === 'hotel_admin') {
+      if (lower === 'admin' || lower === 'cafe_admin' || lower === 'demo') {
         console.warn('[DEV DEMO] Backend unreachable or dev-demo account invoked in development mode.');
-        const currentInd: 'HOTEL' | 'MESS' | 'CAFE' =
-          lower === 'mess_admin' ? 'MESS' : lower === 'hotel_admin' ? 'HOTEL' : 'CAFE';
+        const currentInd = 'CAFE' as const;
 
         const demoUser: User = {
-          id: lower === 'mess_admin' ? 2 : lower === 'hotel_admin' ? 1 : 3,
-          businessId: lower === 'mess_admin' ? 2 : lower === 'hotel_admin' ? 1 : 1,
-          businessName:
-            currentInd === 'HOTEL'
-              ? 'Ajalkar Grand Hotel & Restro'
-              : currentInd === 'MESS'
-              ? 'Annapurna Dining Mess & Tiffin'
-              : 'AJALKAR Cafe & Bistro',
+          id: 3,
+          businessId: 1,
+          businessName: 'AJALKAR Cafe & Bistro',
           username: lower,
           email: `${lower}@ajalkar.com`,
-          fullName:
-            currentInd === 'HOTEL' ? 'Hotel Administrator' : currentInd === 'MESS' ? 'Mess Manager' : 'Cafe Administrator',
+          fullName: 'Cafe Administrator',
           phone: '+91 98230 00001',
           active: true,
           roles: ['ROLE_ADMIN', 'ROLE_OWNER'],
         };
         const demoBusiness: Business = {
-          id: lower === 'mess_admin' ? 2 : lower === 'hotel_admin' ? 1 : 1,
-          name:
-            currentInd === 'HOTEL'
-              ? 'Ajalkar Grand Hotel & Restro'
-              : currentInd === 'MESS'
-              ? 'Annapurna Dining Mess & Tiffin'
-              : 'AJALKAR Cafe & Bistro',
-          code: `AJALKAR_${currentInd}`,
+          id: 1,
+          name: 'AJALKAR Cafe & Bistro',
+          code: 'AJALKAR_CAFE',
           industryType: currentInd,
-          planId: `${currentInd.toLowerCase()}_pro`,
+          planId: 'cafe_pro',
           status: 'ACTIVE',
           ownerName: demoUser.fullName,
           active: true,
@@ -368,6 +471,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     const res = await authService.register(payload);
     if (res && res.token && res.user) {
+      const nextBizId = res.business?.id != null ? Number(res.business.id) : (res.user.businessId != null ? Number(res.user.businessId) : undefined);
+      checkAndClearStaleAccountCache(res.user.id != null ? Number(res.user.id) : undefined, nextBizId);
+      cafeService.clearCache(nextBizId);
       setUser(res.user);
       setBusiness(res.business);
       setToken(res.token);
@@ -392,21 +498,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } else {
       localStorage.removeItem('ajalkar_selected_branch_id');
     }
+    // Update SSE subscription when branch changes
+    realTimeSyncService.reconnect();
   };
 
   const logout = (clearIndustry: boolean = false) => {
+    realTimeSyncService.disconnect();
     setUser(null);
     setBusiness(null);
     setToken(null);
     setSelectedBranchId(null);
+    cafeService.clearCache();
     localStorage.removeItem('ajalkar_token');
     localStorage.removeItem('ajalkar_user');
     localStorage.removeItem('ajalkar_business');
     localStorage.removeItem('ajalkar_selected_branch_id');
+    localStorage.removeItem('ajalkar_branch_name');
+    localStorage.removeItem('ajalkar_user_role');
+    localStorage.removeItem('ajalkar_business_type');
+    localStorage.removeItem('AJALKAR_CAFE_SYSTEM_V4');
+    localStorage.removeItem('ajalkar_cafe_branches');
+    localStorage.removeItem('ajalkar_cafe_deleted_branch_ids');
+    if (business?.id || user?.businessId) {
+      const bId = business?.id || user?.businessId;
+      localStorage.removeItem(`ajalkar_cafe_branches_biz_${bId}`);
+      localStorage.removeItem(`ajalkar_cafe_deleted_branch_ids_biz_${bId}`);
+    }
+    localStorage.removeItem('ajalkar_owner_profile');
     if (clearIndustry) {
       localStorage.removeItem('ajalkar_industry');
     }
   };
+
+  // ─── Real-Time SSE Sync: Connect/disconnect when auth state changes ───────
+  useEffect(() => {
+    if (token && user) {
+      const isOwner =
+        user?.username?.toLowerCase() === 'admin' ||
+        user?.username?.toLowerCase() === 'owner' ||
+        user?.roles?.some((r) =>
+          ['ROLE_OWNER', 'OWNER', 'ROLE_SUPER_ADMIN', 'ADMIN', 'ROLE_ADMIN'].includes(r)
+        );
+      // Owners subscribe at business scope (branchId=null) → receive events from ALL branches
+      const effBranchId = isOwner ? null : (user?.branchId ?? selectedBranchId);
+      realTimeSyncService.connect(token, user?.businessId || 1, effBranchId);
+    } else {
+      realTimeSyncService.disconnect();
+    }
+    return () => {
+      // Don't disconnect on dependency change, only on logout (token=null)
+    };
+  }, [token, user?.businessId, user?.branchId, selectedBranchId]);
 
   return (
     <AuthContext.Provider value={{ user, business, token, isAuthenticated: !!user, login, register, setSession, logout, selectedBranchId, setSelectedBranchId: handleSetSelectedBranchId }}>

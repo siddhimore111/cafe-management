@@ -21,8 +21,7 @@ public class CafeTable {
     private Long businessId;
 
     @Column(name = "branch_id")
-    @Builder.Default
-    private Long branchId = 1L;
+    private Long branchId;
 
     @Column(nullable = false)
     private String tableNumber;

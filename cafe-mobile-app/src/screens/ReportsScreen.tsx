@@ -23,19 +23,24 @@ import {
   menuService,
   paymentService,
   settingsService,
+  ownerReportService,
   addSettingsChangeListener,
 } from '../services/cafeApi';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeOrder, CafeBill, CafeMenuItem, CafePayment, CafeSettingsConfig } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapPressable } from '../components/GsapScreenWrapper';
+import { parseSafeDate, getLocalDateKey, isTodaySafe, isDateInRangeSafe, formatSafeTime, formatSafeDateTime } from '../utils/dateUtils';
 import { ReportsSkeleton } from '../components/CafeSkeleton';
 import { useCafeLanguage } from '../utils/useCafeLanguage';
+import { downloadOrShareCsv } from '../utils/fileExportUtils';
 
 export interface CafeExpense {
   id: string; // e.g. "EXP-001"
+  numericId?: number;
   date: string; // "YYYY-MM-DD" e.g. "2026-11-02"
   category: string;
   name: string;
@@ -345,23 +350,43 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
 
   const loadExpenses = useCallback(async () => {
     try {
+      const bParam = branchId && branchId !== 'ALL' ? Number(branchId) : undefined;
+      const apiExpenses = await ownerReportService.getExpenses(businessId, bParam);
+      if (Array.isArray(apiExpenses)) {
+        const mapped: CafeExpense[] = apiExpenses.map((e: any) => ({
+          id: e.voucherCode || `EXP-${e.id}`,
+          numericId: e.id,
+          date: e.expenseDate,
+          category: e.category,
+          name: e.title,
+          amount: Number(e.amount) || 0,
+          paymentMethod: (e.paymentMode as any) || 'Cash',
+          paidTo: e.vendor,
+          notes: e.notes,
+          createdAt: e.expenseDate,
+        }));
+        setExpenses(mapped);
+        await AsyncStorage.setItem(expenseStorageKey, JSON.stringify(mapped));
+        return;
+      }
+    } catch (apiErr) {
+      console.warn('Backend getExpenses failed, reading local cache:', apiErr);
+    }
+    try {
       const stored = await AsyncStorage.getItem(expenseStorageKey);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           setExpenses(parsed);
           return;
         }
       }
-      const isNewBranch = branchId && branchId !== 'ALL' && Number(branchId) !== 1;
-      const initial = isNewBranch ? [] : INITIAL_EXPENSES;
-      setExpenses(initial);
-      await AsyncStorage.setItem(expenseStorageKey, JSON.stringify(initial));
+      setExpenses([]);
     } catch (err) {
       console.warn('Failed to load expenses from storage:', err);
-      setExpenses(INITIAL_EXPENSES);
+      setExpenses([]);
     }
-  }, [expenseStorageKey]);
+  }, [businessId, branchId, expenseStorageKey]);
 
   const saveExpenses = useCallback(async (newExpenses: CafeExpense[]) => {
     setExpenses(newExpenses);
@@ -374,11 +399,12 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
 
   const loadData = useCallback(async () => {
     try {
+      const bParam = branchId && branchId !== 'ALL' ? Number(branchId) : undefined;
       const [oList, bList, pList, mList, cfg] = await Promise.all([
-        orderService.getOrders(businessId, undefined, undefined, (branchId && branchId !== 'ALL') ? Number(branchId) : undefined).catch(() => []),
-        billService.getBills(businessId, undefined, (branchId && branchId !== 'ALL') ? Number(branchId) : undefined).catch(() => []),
-        paymentService.getPayments(businessId, undefined, (branchId && branchId !== 'ALL') ? Number(branchId) : undefined).catch(() => []),
-        menuService.getMenuItems(businessId).catch(() => []),
+        orderService.getOrders(businessId, undefined, undefined, bParam, true).catch(() => []),
+        billService.getBills(businessId, undefined, bParam, true).catch(() => []),
+        paymentService.getPayments(businessId, undefined, bParam).catch(() => []),
+        menuService.getMenuItems(businessId, undefined, bParam, true).catch(() => []),
         settingsService.getSettings(businessId).catch(() => null),
       ]);
       setOrders(oList);
@@ -398,6 +424,25 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
   useEffect(() => {
     loadData();
   }, [loadData, token]);
+
+  useRealTimeSync(
+    [
+      'BILL_CREATED',
+      'BILL_UPDATED',
+      'ORDER_CREATED',
+      'ORDER_UPDATED',
+      'PAYMENT_RECORDED',
+      'MENU_UPDATED',
+      'SETTINGS_UPDATED',
+      'EXPENSE_CREATED',
+      'EXPENSE_DELETED',
+      'BRANCH_UPDATED',
+    ],
+    () => {
+      loadData();
+    },
+    [loadData]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -465,11 +510,12 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
   const isDateInRange = useCallback(
     (dateStr?: string | null): boolean => {
       if (!dateStr) return false;
-      const t = new Date(dateStr).getTime();
-      if (isNaN(t)) return false;
-      return t >= filterRange.start && t <= filterRange.end;
+      if (dateFilter === 'Today') {
+        return isTodaySafe(dateStr);
+      }
+      return isDateInRangeSafe(dateStr, filterRange.start, filterRange.end);
     },
-    [filterRange]
+    [dateFilter, filterRange]
   );
 
   // Filtered Data based on Date Range and Branch
@@ -720,7 +766,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
         let takeaway = 0;
 
         nonCancelledOrders.forEach((o) => {
-          const d = new Date(o.createdAt || Date.now());
+          const d = parseSafeDate(o.createdAt) || new Date();
           const h = d.getHours();
           if (h >= slot.startH && h < slot.endH) {
             const amt = Number(o.totalAmount) || 0;
@@ -763,7 +809,7 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
         let takeaway = 0;
 
         nonCancelledOrders.forEach((o) => {
-          const oDate = new Date(o.createdAt || Date.now());
+          const oDate = parseSafeDate(o.createdAt) || new Date();
           if (oDate.toDateString() === targetDate.toDateString()) {
             const amt = Number(o.totalAmount) || 0;
             if (o.orderType === 'TAKEAWAY') takeaway += amt;
@@ -957,6 +1003,28 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
         notes: formExpenseNotes.trim() || undefined,
         createdAt: new Date().toISOString(),
       };
+      const bParam = branchId && branchId !== 'ALL' ? Number(branchId) : undefined;
+      try {
+        const res = await ownerReportService.createExpense(
+          {
+            voucherCode: newExp.id,
+            branchId: bParam,
+            expenseDate: cleanDate,
+            category: finalCategory,
+            title: finalName,
+            vendor: formExpensePaidTo.trim() || undefined,
+            paymentMode: formExpensePaymentMethod,
+            amount: Math.round(amt),
+            notes: formExpenseNotes.trim() || formExpenseDescription.trim() || undefined,
+          },
+          businessId
+        );
+        if (res?.id) {
+          newExp.numericId = res.id;
+        }
+      } catch (e) {
+        console.warn('Backend expense create failed, retained locally:', e);
+      }
       const updated = [newExp, ...expenses];
       await saveExpenses(updated);
       toast.saved(`Expense ${newExp.id} added successfully`);
@@ -998,6 +1066,11 @@ export const ReportsScreen: React.FC<ReportsScreenProps> = ({
             if (selectedExpense?.id === exp.id) {
               setViewExpenseModalVisible(false);
               setSelectedExpense(null);
+            }
+            if (exp.numericId) {
+              ownerReportService.deleteExpense(exp.numericId, businessId).catch((err) => {
+                console.warn('Backend expense delete failed:', err);
+              });
             }
             toast.saved(`Expense ${exp.id} deleted`);
           },
@@ -1607,28 +1680,30 @@ Good Food, Better Mood • Bistro POS Pro`;
   const handleDownloadCsv = async () => {
     try {
       setDownloadModalVisible(false);
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await new Promise((resolve) => setTimeout(resolve, Platform.OS === 'ios' ? 550 : 200));
 
       const csvContent = generateDateWiseReportCsv();
       const cleanDate = filterRange.label.replace(/[^a-zA-Z0-9]/g, '_');
       const fileName = `Cafe_Sales_Report_${cleanDate}.csv`;
 
-      if (Platform.OS === 'web') {
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        a.click();
-        URL.revokeObjectURL(url);
-        toast.success('CSV dataset downloaded');
+      const result = await downloadOrShareCsv(
+        fileName,
+        csvContent,
+        `Save or Share Sales Report (${filterRange.label})`
+      );
+
+      if (result.success) {
+        toast.success(
+          Platform.OS === 'ios'
+            ? 'Report ready — Select "Save to Files" to download'
+            : 'Sales Report (.csv) downloaded successfully'
+        );
       } else {
-        await Share.share({
-          message: csvContent,
-          title: fileName,
-        });
+        Alert.alert('Export Error', result.error || 'Could not export CSV data');
       }
+      return;
     } catch (err: any) {
+      if (err?.message?.includes?.('cancel') || err?.message?.includes?.('dismissed')) return;
       Alert.alert('Export Error', 'Could not export CSV data: ' + (err?.message || 'Unknown error'));
     }
   };

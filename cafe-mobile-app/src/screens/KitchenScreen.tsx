@@ -80,7 +80,7 @@ export const KitchenScreen: React.FC = () => {
   }, [businessId, effectiveBranchId]);
 
   useRealTimeSync(
-    ['KOT_CREATED', 'KOT_UPDATED', 'ORDER_CREATED', 'ORDER_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'BRANCH_UPDATED'],
+    ['KOT_CREATED', 'KOT_UPDATED', 'ORDER_CREATED', 'ORDER_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'TABLE_UPDATED', 'TABLES_SEEDED', 'SETTINGS_UPDATED', 'BRANCH_UPDATED'],
     () => {
       loadData();
     },
@@ -110,11 +110,9 @@ export const KitchenScreen: React.FC = () => {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    toast.info('Refreshing kitchen orders...');
     try {
       clearCafeApiCache(businessId);
       await loadData();
-      toast.success('Kitchen orders refreshed');
     } catch (err: any) {
       toast.error(err?.message || 'Failed to refresh kitchen orders');
     } finally {

@@ -426,7 +426,7 @@ class BluetoothThermalPrinterService {
       roundOff: 0,
       grandTotal: 0,
       discountAmount: 0,
-      paymentMethod: 'TEST',
+      paymentMethod: 'CASH',
       status: 'PAID',
       createdAt: new Date().toISOString(),
     };

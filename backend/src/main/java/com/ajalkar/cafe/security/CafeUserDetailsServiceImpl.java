@@ -18,9 +18,21 @@ public class CafeUserDetailsServiceImpl implements UserDetailsService {
     @Override
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
-        String trimmed = identifier.trim();
-        CafeUser user = userRepository.findByUsernameOrEmail(trimmed, trimmed)
-                .or(() -> userRepository.findByUsername(trimmed))
+        if (identifier == null || identifier.isBlank()) {
+            throw new UsernameNotFoundException("Identifier cannot be empty");
+        }
+        String rawIdentifier = identifier.trim();
+        String cleanPhone = rawIdentifier.replaceAll("[^0-9]", "");
+        if (cleanPhone.startsWith("91") && cleanPhone.length() == 12) {
+            cleanPhone = cleanPhone.substring(2);
+        }
+        final String phoneCandidate = cleanPhone.length() == 10 ? cleanPhone : null;
+
+        CafeUser user = userRepository.findByIdentifier(rawIdentifier)
+                .or(() -> phoneCandidate != null ? userRepository.findByPhone(phoneCandidate) : java.util.Optional.empty())
+                .or(() -> userRepository.findByUsernameIgnoreCase(rawIdentifier))
+                .or(() -> userRepository.findByEmailIgnoreCase(rawIdentifier))
+                .or(() -> userRepository.findByUsernameOrEmail(rawIdentifier, rawIdentifier))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with identifier: " + identifier));
 
         return CafeUserPrincipal.create(user);

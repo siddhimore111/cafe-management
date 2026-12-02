@@ -17,7 +17,8 @@ import { gsap } from 'gsap';
 import { useDrawer } from '../context/DrawerContext';
 import { useAuth } from '../context/AuthContext';
 import { navigate, getCurrentRouteName } from '../navigation/navigationRef';
-import { useCafeLanguage, CafeLanguage } from '../utils/useCafeLanguage';
+import { useCafeLanguage } from '../utils/useCafeLanguage';
+import { getTrialInfo } from '../utils/trialUtils';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const DRAWER_WIDTH = Math.min(Math.round(SCREEN_WIDTH * 0.82), 310);
@@ -48,10 +49,12 @@ interface NavItem {
 export const CafeSidebarDrawer: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { isOpen, closeDrawer } = useDrawer();
-  const { user, isOwner, logout, selectedBranchName, selectedBranchId } = useAuth();
+  const { user, isOwner, isSingleUser, isBranchUser, logout, selectedBranchId } = useAuth();
   const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : user?.branchId != null ? Number(user.branchId) : 1;
   const isMainBranchAdmin = isOwner && (effectiveBranchId === 1 || !user?.branchId);
-  const { language, changeLanguage, tr } = useCafeLanguage();
+  const canAccessPlans = !isBranchUser;
+  const trial = getTrialInfo(user?.businessId);
+  const { language, tr } = useCafeLanguage();
 
   const [visible, setVisible] = useState(false);
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
@@ -155,23 +158,6 @@ export const CafeSidebarDrawer: React.FC = () => {
     }, 250);
   };
 
-  const handlePurchaseInfo = () => {
-    Alert.alert(
-      tr('Purchases & Orders'),
-      'Stock purchases & supplier invoices are managed in central ERP and synced automatically. You can review inventory consumption in Reports.',
-      [
-        { text: tr('Dismiss'), style: 'cancel' },
-        {
-          text: tr('Open Reports'),
-          onPress: () => {
-            setActiveItemId('reports');
-            navigate('Reports');
-          },
-        },
-      ]
-    );
-  };
-
   const NAV_ITEMS: NavItem[] = useMemo(
     () => [
       {
@@ -182,13 +168,6 @@ export const CafeSidebarDrawer: React.FC = () => {
         isTab: true,
       },
       {
-        id: 'tables',
-        label: tr('Tables'),
-        icon: 'layout',
-        target: 'Tables',
-        isTab: true,
-      },
-      {
         id: 'pos',
         label: tr('Live POS'),
         icon: 'shopping-bag',
@@ -196,10 +175,17 @@ export const CafeSidebarDrawer: React.FC = () => {
         isTab: true,
       },
       {
-        id: 'menu',
-        label: tr('Menu & Pricing'),
-        icon: 'coffee',
-        target: 'MenuManagement',
+        id: 'tables',
+        label: tr('Tables'),
+        icon: 'layout',
+        target: 'Tables',
+        isTab: true,
+      },
+      {
+        id: 'payments',
+        label: tr('Payments'),
+        icon: 'credit-card',
+        target: 'Payments',
         isTab: true,
       },
       {
@@ -210,10 +196,10 @@ export const CafeSidebarDrawer: React.FC = () => {
         isTab: true,
       },
       {
-        id: 'payments',
-        label: tr('Payments'),
-        icon: 'credit-card',
-        target: 'Payments',
+        id: 'menu',
+        label: tr('Menu & Pricing'),
+        icon: 'coffee',
+        target: 'MenuManagement',
         isTab: true,
       },
       {
@@ -323,14 +309,6 @@ export const CafeSidebarDrawer: React.FC = () => {
               </View>
             )}
 
-            {/* Section Header */}
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionHeaderText}>{tr('Branch Operations')}</Text>
-              <Text style={{ fontSize: 11, color: THEME.accent, fontWeight: '700' }} numberOfLines={1}>
-                {selectedBranchName}
-              </Text>
-            </View>
-
             <View style={styles.navGroup}>
               {NAV_ITEMS.map((item) => {
                 const isActive = activeItemId === item.id;
@@ -357,42 +335,20 @@ export const CafeSidebarDrawer: React.FC = () => {
             </View>
           </View>
 
-          {/* Bottom Section: Language -> Plan Card -> Tagline -> Sign Out Button */}
+          {/* Bottom Section: Plan Card -> Sign Out Button */}
           <View style={styles.bottomSection}>
-            {/* Quick Language Selector */}
-            <View style={styles.languageSection}>
-              <View style={styles.languageHeader}>
-                <Feather name="globe" size={13} color={THEME.textSecondary} />
-                <Text style={styles.languageTitle}>{tr('Language')}</Text>
-              </View>
-              <View style={styles.languageToggleRow}>
-                {(['English', 'Hindi', 'Marathi'] as CafeLanguage[]).map((lang) => {
-                  const isSelected = language === lang;
-                  const label = lang === 'English' ? 'English' : lang === 'Hindi' ? 'हिन्दी' : 'मराठी';
-                  return (
-                    <TouchableOpacity
-                      key={lang}
-                      onPress={() => changeLanguage(lang)}
-                      style={[styles.langBtn, isSelected && styles.langBtnActive]}
-                      activeOpacity={0.75}
-                    >
-                      <Text style={[styles.langBtnText, isSelected && styles.langBtnTextActive]}>
-                        {label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* Bistro POS Pro Plan Card - Strictly for Main Branch Admin */}
-            {isMainBranchAdmin && (
-              <View style={styles.planCard}>
+            {/* Bistro POS Pro Plan Card - Strictly for Single User & Main Branch Admin */}
+            {canAccessPlans && (
+              <View style={[styles.planCard, trial.isExpiringSoon && { borderColor: '#DC2626', borderWidth: 1.5 }]}>
                 <View style={styles.planHeader}>
-                  <Feather name="award" size={16} color={THEME.accent} />
+                  <Feather name={trial.isExpiringSoon ? 'alert-triangle' : 'award'} size={16} color={trial.isExpiringSoon ? '#EF4444' : THEME.accent} />
                   <Text style={styles.planTitle}>{tr('Bistro POS Pro Plan')}</Text>
                 </View>
-                <Text style={styles.planValidity}>{tr('Valid Till')} : 31 Dec 2026</Text>
+                <Text style={[styles.planValidity, trial.isExpiringSoon && { color: '#F87171', fontWeight: '700' }]}>
+                  {trial.isExpiringSoon
+                    ? `⚡ ${tr('28-Day Trial')}: ${trial.daysRemaining} ${tr('Days Left')}`
+                    : `${tr('Valid Till')} : 31 Dec 2026`}
+                </Text>
                 <TouchableOpacity
                   style={styles.planUpgradeBtn}
                   activeOpacity={0.85}
@@ -519,7 +475,7 @@ const styles = StyleSheet.create({
   adminBannerWrap: {
     paddingHorizontal: 12,
     paddingTop: 4,
-    paddingBottom: 6,
+    paddingBottom: 10,
   },
   ownerAdminBtn: {
     flexDirection: 'row',
@@ -569,18 +525,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     marginTop: 2,
   },
-  sectionHeaderRow: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 4,
-  },
-  sectionHeaderText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#A68D7E',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
   navGroup: {
     paddingHorizontal: 12,
   },
@@ -624,52 +568,6 @@ const styles = StyleSheet.create({
   },
   bottomSection: {
     paddingTop: 16,
-  },
-  languageSection: {
-    marginHorizontal: 12,
-    marginBottom: 12,
-    padding: 10,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: THEME.borderSubtle,
-  },
-  languageHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 8,
-  },
-  languageTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: THEME.textSecondary,
-    letterSpacing: 0.3,
-    textTransform: 'uppercase',
-  },
-  languageToggleRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  langBtn: {
-    flex: 1,
-    paddingVertical: 6,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  langBtnActive: {
-    backgroundColor: THEME.accent,
-  },
-  langBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: THEME.textSecondary,
-  },
-  langBtnTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
   planCard: {
     marginHorizontal: 12,

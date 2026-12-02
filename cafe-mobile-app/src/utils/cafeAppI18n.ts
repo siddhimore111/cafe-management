@@ -1458,6 +1458,7 @@ export const UI_TRANSLATIONS: Record<string, { hi: string; mr: string; en?: stri
   'account setup': { hi: 'खाता सेटअप', mr: 'खाते सेटअप' },
   'business name': { hi: 'व्यवसाय का नाम', mr: 'व्यवसायाचे नाव' },
   'owner name': { hi: 'मालिक का नाम', mr: 'मालकाचे नाव' },
+  'owner name (user id)': { hi: 'मालिक का नाम (यूजर आईडी)', mr: 'मालकाचे नाव (युझर आयडी)' },
   'mobile number': { hi: 'मोबाइल नंबर', mr: 'मोबाइल नंबर' },
   'email address': { hi: 'ईमेल पता', mr: 'ईमेल पत्ता' },
   'address': { hi: 'पता', mr: 'पत्ता' },

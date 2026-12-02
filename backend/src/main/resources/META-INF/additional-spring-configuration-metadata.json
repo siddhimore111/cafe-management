@@ -1,0 +1,39 @@
+{
+  "properties": [
+    {
+      "name": "app.frontend-url",
+      "type": "java.lang.String",
+      "description": "CORS allowed origin URL for the Cafe Web Frontend."
+    },
+    {
+      "name": "app.integration-secret",
+      "type": "java.lang.String",
+      "description": "Shared secret for internal multi-branch integration endpoints."
+    },
+    {
+      "name": "app.seed-demo-data",
+      "type": "java.lang.Boolean",
+      "description": "Whether to automatically seed mock demo cafe orders, purchases, and payments."
+    },
+    {
+      "name": "app.gst-rate",
+      "type": "java.lang.Double",
+      "description": "Default cafe GST percentage rate."
+    },
+    {
+      "name": "security.jwt.secret",
+      "type": "java.lang.String",
+      "description": "HMAC-SHA secret key used to sign and verify JSON Web Tokens."
+    },
+    {
+      "name": "security.jwt.expiration-ms",
+      "type": "java.lang.Long",
+      "description": "JWT authentication token expiration lifetime in milliseconds."
+    },
+    {
+      "name": "security.jwt.refresh-expiration-ms",
+      "type": "java.lang.Long",
+      "description": "JWT refresh token validity duration in milliseconds."
+    }
+  ]
+}

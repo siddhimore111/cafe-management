@@ -26,8 +26,7 @@ public class CafePayment {
     private Long businessId = 1L;
 
     @Column(name = "branch_id")
-    @Builder.Default
-    private Long branchId = 1L;
+    private Long branchId;
 
     @Column(nullable = false, unique = true)
     private String paymentId;

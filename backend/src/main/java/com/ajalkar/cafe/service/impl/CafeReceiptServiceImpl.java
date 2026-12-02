@@ -208,14 +208,15 @@ public class CafeReceiptServiceImpl implements CafeReceiptService {
 
     @Override
     public CafeReceiptPreviewDto getReceiptForBill(String billId, String paperWidth) {
-        CafeBill bill = billRepository.findById(billId)
+        Long authBizId = com.ajalkar.cafe.security.SecurityUtils.getCurrentBusinessId();
+        CafeBill bill = (authBizId != null
+                ? billRepository.findByIdAndBusinessId(billId, authBizId).or(() -> billRepository.findByBillNumberAndBusinessId(billId, authBizId))
+                : java.util.Optional.<CafeBill>empty())
+                .or(() -> billRepository.findById(billId))
                 .or(() -> billRepository.findByBillNumber(billId))
                 .orElseThrow(() -> new ResourceNotFoundException("Bill not found with ID: " + billId));
 
-        Long authBizId = com.ajalkar.cafe.security.SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(bill.getBusinessId())) {
-            throw new org.springframework.security.access.AccessDeniedException("Access denied: You do not have permission to access this bill receipt");
-        }
+        com.ajalkar.cafe.security.SecurityUtils.validateBusinessAndBranchAccess(bill.getBusinessId(), bill.getBranchId());
 
         CafeOrder order = orderRepository.findById(bill.getOrderId()).orElse(null);
         CafeSetting setting = settingService.getSettings(bill.getBusinessId());
@@ -313,10 +314,7 @@ public class CafeReceiptServiceImpl implements CafeReceiptService {
         CafeOrder order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with ID: " + orderId));
 
-        Long authBizId = com.ajalkar.cafe.security.SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(order.getBusinessId())) {
-            throw new org.springframework.security.access.AccessDeniedException("Access denied: You do not have permission to access this order receipt");
-        }
+        com.ajalkar.cafe.security.SecurityUtils.validateBusinessAndBranchAccess(order.getBusinessId(), order.getBranchId());
 
         if (order.getBillId() != null) {
             return getReceiptForBill(order.getBillId(), paperWidth);

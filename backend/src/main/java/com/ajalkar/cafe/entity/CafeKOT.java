@@ -29,8 +29,7 @@ public class CafeKOT {
     private Long businessId = 1L;
 
     @Column(name = "branch_id")
-    @Builder.Default
-    private Long branchId = 1L;
+    private Long branchId;
 
     @Column(nullable = false, unique = true)
     private String kotNumber;
@@ -66,9 +65,6 @@ public class CafeKOT {
 
     private String customerName;
     private String customerPhone;
-
-    @Column(length = 500)
-    private String deliveryAddress;
 
     @CreationTimestamp
     @Column(updatable = false)

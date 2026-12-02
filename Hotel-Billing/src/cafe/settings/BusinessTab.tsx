@@ -2,12 +2,17 @@ import React, { useRef } from 'react';
 import { CafeSettingsConfig } from '../../types';
 import { INDIAN_STATES } from './constants';
 import { Upload, X, Building, Phone, Mail, Globe, MapPin, AlertCircle } from 'lucide-react';
+import { BankDetailsSection } from './BankDetailsSection';
+import { useAuth } from '../../context/AuthContext';
+import { isOwnerUser, isSingleUserUser, isBranchUser } from '../../routes/OwnerGuard';
 
 interface BusinessTabProps {
   form: CafeSettingsConfig;
   onChange: (updates: Partial<CafeSettingsConfig>) => void;
   t: any;
   fieldErrors?: Record<string, string>;
+  onSave?: (customForm?: CafeSettingsConfig) => Promise<void> | void;
+  isSaving?: boolean;
 }
 
 export const BusinessTab: React.FC<BusinessTabProps> = ({
@@ -15,8 +20,20 @@ export const BusinessTab: React.FC<BusinessTabProps> = ({
   onChange,
   t,
   fieldErrors = {},
+  onSave,
+  isSaving = false,
 }) => {
+  const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // User Management & RBAC rules for Bank Details:
+  // - Single User and Central Admin / Owner can manage bank details
+  // - Branch users and staff are strictly restricted
+  const isOwner = isOwnerUser(user);
+  const isSingleUser = isSingleUserUser(user);
+  const isBranch = isBranchUser(user);
+  const canManageBank = !isBranch;
+  const isMultiUserNonAdmin = isBranch;
 
   const handleStateChange = (stateName: string) => {
     const matched = INDIAN_STATES.find((s) => s.name === stateName);
@@ -163,7 +180,7 @@ export const BusinessTab: React.FC<BusinessTabProps> = ({
       <div className="grid-2">
         <div className="form-group">
           <label className="form-label" style={{ fontWeight: 600 }}>
-            {t.restaurantNameLabel || 'Cafe / Restaurant Display Name'} *
+            {t.restaurantNameLabel || 'Business / Cafe Name'} *
           </label>
           <div style={{ position: 'relative' }}>
             <input
@@ -183,43 +200,19 @@ export const BusinessTab: React.FC<BusinessTabProps> = ({
         </div>
 
         <div className="form-group">
-          <label className="form-label">{t.ownerNameLabel || 'Owner / Manager Name'}</label>
+          <label className="form-label">{t.ownerLabel || 'Username / Admin Name'}</label>
           <input
             type="text"
             className="input"
             value={form.ownerName || ''}
             onChange={(e) => onChange({ ownerName: e.target.value })}
-            placeholder="e.g. Om More"
+            placeholder="e.g. Om Bharat More"
           />
         </div>
       </div>
 
+      {/* Contact Details (Phone & Email as registered during sign-in) */}
       <div className="grid-2">
-        <div className="form-group">
-          <label className="form-label">{t.legalNameLabel || 'Legal Entity Name (Registered)'}</label>
-          <input
-            type="text"
-            className="input"
-            value={form.legalName || ''}
-            onChange={(e) => onChange({ legalName: e.target.value })}
-            placeholder="e.g. AJALKAR Hospitality Private Limited"
-          />
-        </div>
-
-        <div className="form-group">
-          <label className="form-label">{t.tradeNameLabel || 'Trade Name (GST Portal)'}</label>
-          <input
-            type="text"
-            className="input"
-            value={form.tradeName || ''}
-            onChange={(e) => onChange({ tradeName: e.target.value })}
-            placeholder="e.g. AJALKAR Cafe & Bistro"
-          />
-        </div>
-      </div>
-
-      {/* Contact Details */}
-      <div className="grid-3">
         <div className="form-group">
           <label className="form-label">{t.phoneLabel || 'Contact Phone Number'} *</label>
           <div style={{ position: 'relative' }}>
@@ -240,7 +233,7 @@ export const BusinessTab: React.FC<BusinessTabProps> = ({
         </div>
 
         <div className="form-group">
-          <label className="form-label">{t.emailLabel || 'Official Email'}</label>
+          <label className="form-label">{t.emailLabel || 'Email Address'}</label>
           <div style={{ position: 'relative' }}>
             <input
               type="email"
@@ -257,22 +250,11 @@ export const BusinessTab: React.FC<BusinessTabProps> = ({
             </div>
           )}
         </div>
-
-        <div className="form-group">
-          <label className="form-label">{t.websiteLabel || 'Website / Social Link'}</label>
-          <input
-            type="text"
-            className="input"
-            value={form.website || ''}
-            onChange={(e) => onChange({ website: e.target.value })}
-            placeholder="e.g. www.ajalkarcafe.com"
-          />
-        </div>
       </div>
 
       {/* Location & Address */}
       <div className="form-group">
-        <label className="form-label">{t.addressLabel || 'Premises / Street Address'}</label>
+        <label className="form-label">{t.addressLabel || 'Business Address'}</label>
         <textarea
           className="input"
           rows={2}
@@ -372,6 +354,18 @@ export const BusinessTab: React.FC<BusinessTabProps> = ({
           </select>
         </div>
       </div>
+
+      {/* Bank Details Section - Available for Single User & Central Admin / Owner */}
+      {canManageBank && (
+        <BankDetailsSection
+          form={form}
+          onChange={onChange}
+          onSave={onSave}
+          isSaving={isSaving}
+          canManage={canManageBank}
+          isMultiUserNonAdmin={isMultiUserNonAdmin}
+        />
+      )}
     </div>
   );
 };

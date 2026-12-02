@@ -171,30 +171,55 @@ export const ReceiptTab: React.FC<ReceiptTabProps> = ({
                 val: form.showTaxBreakdown ?? true,
               },
             ].map((item) => (
-              <label
+              <div
                 key={item.key}
+                onClick={() => onChange({ [item.key]: !item.val })}
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  padding: '8px 10px',
-                  borderRadius: '8px',
+                  padding: '12px 14px',
+                  borderRadius: '10px',
                   background: '#F8FAFC',
                   border: '1px solid #E2E8F0',
                   cursor: 'pointer',
+                  userSelect: 'none',
+                  transition: 'background 0.15s ease, border-color 0.15s ease',
                 }}
               >
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.84rem' }}>{item.label}</div>
-                  <div style={{ fontSize: '0.72rem', color: '#64748B' }}>{item.desc}</div>
+                  <div style={{ fontWeight: 600, fontSize: '0.86rem', color: '#1E293B' }}>{item.label}</div>
+                  <div style={{ fontSize: '0.74rem', color: '#64748B', marginTop: '2px' }}>{item.desc}</div>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={item.val}
-                  onChange={(e) => onChange({ [item.key]: e.target.checked })}
-                  style={{ width: '16px', height: '16px', marginLeft: '12px' }}
-                />
-              </label>
+
+                {/* Mobile-Style On/Off Toggle Switch */}
+                <div
+                  style={{
+                    position: 'relative',
+                    width: '44px',
+                    height: '24px',
+                    borderRadius: '999px',
+                    backgroundColor: item.val ? 'var(--primary, #C18553)' : '#CBD5E1',
+                    transition: 'background-color 0.2s ease',
+                    flexShrink: 0,
+                    marginLeft: '14px',
+                  }}
+                >
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: '2px',
+                      left: item.val ? '22px' : '2px',
+                      width: '20px',
+                      height: '20px',
+                      borderRadius: '50%',
+                      backgroundColor: '#FFFFFF',
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                      transition: 'left 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                    }}
+                  />
+                </div>
+              </div>
             ))}
           </div>
         </div>

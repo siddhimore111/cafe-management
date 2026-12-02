@@ -10,6 +10,7 @@ import {
   Alert,
   Platform,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { CafeBill, CafeSettingsConfig } from '../types';
@@ -108,9 +109,13 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
       t += `Discount (${bill.discountPercentage ? `${bill.discountPercentage}%` : 'Flat'}): -₹${discountAmount.toFixed(2)}\n`;
       t += `Net Taxable:           ₹${taxable}\n`;
     }
-    if (bill.gstRate > 0 || Number(bill.gstAmount) > 0) {
-      t += `CGST (${halfGstRate}%):          ₹${halfGstAmount}\n`;
-      t += `SGST (${halfGstRate}%):          ₹${halfGstAmount}\n`;
+    if (settings?.showTaxBreakdown !== false && (bill.gstRate > 0 || Number(bill.gstAmount) > 0)) {
+      if (settings?.splitGst !== false) {
+        t += `CGST (${halfGstRate}%):          ₹${halfGstAmount}\n`;
+        t += `SGST (${halfGstRate}%):          ₹${halfGstAmount}\n`;
+      } else {
+        t += `GST (${bill.gstRate}%):           ₹${Number(bill.gstAmount || 0).toFixed(2)}\n`;
+      }
     }
     if (bill.serviceChargeAmount > 0) {
       t += `Service Charge:        ₹${bill.serviceChargeAmount.toFixed(2)}\n`;
@@ -210,9 +215,19 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
 
               {/* Cafe Branding */}
               <View style={styles.cafeBranding}>
-                <View style={styles.cupIconWrap}>
-                  <Feather name="coffee" size={22} color="#332218" />
-                </View>
+                {settings?.logo ? (
+                  <View style={styles.receiptLogoContainer}>
+                    <Image
+                      source={{ uri: settings.logo }}
+                      style={styles.receiptLogoImg}
+                      resizeMode="cover"
+                    />
+                  </View>
+                ) : (
+                  <View style={styles.cupIconWrap}>
+                    <Feather name="coffee" size={22} color="#332218" />
+                  </View>
+                )}
                 <Text style={styles.cafeName}>{cafeName}</Text>
                 {headerTag ? <Text style={styles.tagline}>{headerTag}</Text> : null}
                 <Text style={styles.metaLine}>{address}</Text>
@@ -300,17 +315,24 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                   </View>
                 ) : null}
 
-                {bill.gstRate > 0 || Number(bill.gstAmount) > 0 ? (
-                  <>
+                {settings?.showTaxBreakdown !== false && (bill.gstRate > 0 || Number(bill.gstAmount) > 0) ? (
+                  settings?.splitGst !== false ? (
+                    <>
+                      <View style={styles.totRow}>
+                        <Text style={styles.totSubLabel}>CGST ({halfGstRate}%):</Text>
+                        <Text style={styles.totSubVal}>₹{halfGstAmount}</Text>
+                      </View>
+                      <View style={styles.totRow}>
+                        <Text style={styles.totSubLabel}>SGST ({halfGstRate}%):</Text>
+                        <Text style={styles.totSubVal}>₹{halfGstAmount}</Text>
+                      </View>
+                    </>
+                  ) : (
                     <View style={styles.totRow}>
-                      <Text style={styles.totSubLabel}>CGST ({halfGstRate}%):</Text>
-                      <Text style={styles.totSubVal}>₹{halfGstAmount}</Text>
+                      <Text style={styles.totSubLabel}>GST ({bill.gstRate}%):</Text>
+                      <Text style={styles.totSubVal}>₹{Number(bill.gstAmount || 0).toFixed(2)}</Text>
                     </View>
-                    <View style={styles.totRow}>
-                      <Text style={styles.totSubLabel}>SGST ({halfGstRate}%):</Text>
-                      <Text style={styles.totSubVal}>₹{halfGstAmount}</Text>
-                    </View>
-                  </>
+                  )
                 ) : null}
 
                 {bill.serviceChargeAmount > 0 ? (
@@ -560,6 +582,21 @@ const styles = StyleSheet.create({
   cafeBranding: {
     alignItems: 'center',
     marginBottom: 12,
+  },
+  receiptLogoContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: '#F5ECE3',
+    alignSelf: 'center',
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#E6D7C8',
+  },
+  receiptLogoImg: {
+    width: '100%',
+    height: '100%',
   },
   cupIconWrap: {
     width: 38,

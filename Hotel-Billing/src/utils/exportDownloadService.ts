@@ -65,6 +65,7 @@ export function downloadPdfDoc(doc: jsPDF, filename: string): void {
 
 export interface PaymentsReportParams {
   payments: CafePayment[];
+  pendingBills?: CafeBill[];
   settings?: CafeSettingsConfig | null;
   totalCollected: number;
   todaySuccessfulPayments: CafePayment[];
@@ -73,13 +74,13 @@ export interface PaymentsReportParams {
   cashPayments: CafePayment[];
   upiPayments: CafePayment[];
   cardPayments: CafePayment[];
-  walletPayments: CafePayment[];
   dateFilterLabel?: string;
 }
 
 export function exportPaymentsReportPdf(params: PaymentsReportParams): string {
   const {
     payments,
+    pendingBills = [],
     settings,
     totalCollected,
     todaySuccessfulPayments,
@@ -88,14 +89,14 @@ export function exportPaymentsReportPdf(params: PaymentsReportParams): string {
     cashPayments,
     upiPayments,
     cardPayments,
-    walletPayments,
     dateFilterLabel = 'All Time / Today',
   } = params;
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
   const brandName = settings?.restaurantName || 'AJALKAR CAFE & BISTRO';
   const timestamp = new Date().toLocaleString('en-IN');
-  const filename = `Payments_Report_${new Date().toISOString().split('T')[0]}_${Date.now()}.pdf`;
+  const cleanScope = (dateFilterLabel || 'All_Time').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const filename = `Payments_Report_${cleanScope}_${new Date().toISOString().split('T')[0]}_${Date.now()}.pdf`;
 
   // Header Bar
   doc.setFillColor(193, 133, 83); // Brand warm amber
@@ -123,13 +124,13 @@ export function exportPaymentsReportPdf(params: PaymentsReportParams): string {
     (settings?.gst || settings?.gstNumber) ? `GSTIN: ${settings?.gst || settings?.gstNumber}` : '',
   ].filter(Boolean).join(' | ');
   doc.text(addressLine, 14, 32);
-  doc.text(`Scope / Filter: ${dateFilterLabel}  |  Generated: ${timestamp}  |  Total Entries: ${payments.length}`, 14, 37);
+  const allRecordsCount = payments.length + pendingBills.length;
+  doc.text(`Scope / Filter: ${dateFilterLabel}  |  Generated: ${timestamp}  |  Total Entries: ${allRecordsCount}`, 14, 37);
 
   // Executive KPI summary table
   const cashTotal = cashPayments.reduce((s, p) => s + (p.amount || 0), 0);
   const upiTotal = upiPayments.reduce((s, p) => s + (p.amount || 0), 0);
   const cardTotal = cardPayments.reduce((s, p) => s + (p.amount || 0), 0);
-  const walletTotal = walletPayments.reduce((s, p) => s + (p.amount || 0), 0);
 
   autoTable(doc, {
     startY: 42,
@@ -140,7 +141,7 @@ export function exportPaymentsReportPdf(params: PaymentsReportParams): string {
     body: [
       [
         `Rs. ${totalCollected.toFixed(2)}`,
-        `${todaySuccessfulPayments.length} of ${payments.length}`,
+        `${todaySuccessfulPayments.length} of ${allRecordsCount}`,
         `Rs. ${pendingAmount.toFixed(2)}`,
         `${pendingBillsCount} Bills`,
         `Rs. ${upiTotal.toFixed(2)} (${totalCollected > 0 ? ((upiTotal / totalCollected) * 100).toFixed(1) : 0}%)`,
@@ -166,28 +167,41 @@ export function exportPaymentsReportPdf(params: PaymentsReportParams): string {
       ['Cash', String(cashPayments.length), `Rs. ${cashTotal.toFixed(2)}`, `${totalCollected > 0 ? ((cashTotal / totalCollected) * 100).toFixed(1) : 0}%`],
       ['UPI / QR Code', String(upiPayments.length), `Rs. ${upiTotal.toFixed(2)}`, `${totalCollected > 0 ? ((upiTotal / totalCollected) * 100).toFixed(1) : 0}%`],
       ['Credit / Debit Card', String(cardPayments.length), `Rs. ${cardTotal.toFixed(2)}`, `${totalCollected > 0 ? ((cardTotal / totalCollected) * 100).toFixed(1) : 0}%`],
-      ['Digital Wallet', String(walletPayments.length), `Rs. ${walletTotal.toFixed(2)}`, `${totalCollected > 0 ? ((walletTotal / totalCollected) * 100).toFixed(1) : 0}%`],
     ],
   });
 
-  // Detailed Transactions Table
+  // Detailed Transactions Table (Settled Payments + Pending Bills)
   const startTransactionsY = (doc as any).lastAutoTable.finalY + 6;
   doc.setFontSize(10.5);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(30, 41, 59);
-  doc.text(`Transactions Ledger (${payments.length} Records)`, 14, startTransactionsY);
+  doc.text(`Transactions Ledger (${allRecordsCount} Records)`, 14, startTransactionsY);
 
-  const tableBody = payments.map((p, idx) => [
+  const settledRows = payments.map((p, idx) => [
     String(idx + 1),
-    p.paymentId || p.id || '-',
+    p.paymentId || p.billId || p.id || '-',
     p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-',
     p.orderNumber ? `#${p.orderNumber}` : '-',
     p.tableNumber ? `Table ${p.tableNumber}` : p.customerName || 'Counter',
     p.paymentMethod || 'UPI',
     `Rs. ${(p.amount || 0).toFixed(2)}`,
-    p.status || 'SUCCESS',
+    p.status || 'PAID',
     p.transactionRef || p.notes || '-',
   ]);
+
+  const pendingRows = pendingBills.map((b, idx) => [
+    String(payments.length + idx + 1),
+    b.billNumber || b.id || '-',
+    b.createdAt ? new Date(b.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-',
+    b.orderNumber ? `#${b.orderNumber}` : (b.orderId ? `#${b.orderId}` : '-'),
+    b.tableNumber ? `Table ${b.tableNumber}` : (b.customerName || 'Counter'),
+    b.paymentMethod || 'PENDING',
+    `Rs. ${(b.grandTotal || 0).toFixed(2)}`,
+    'PENDING',
+    b.notes || 'Unsettled / Pending Bill',
+  ]);
+
+  const tableBody = [...settledRows, ...pendingRows];
 
   autoTable(doc, {
     startY: startTransactionsY + 2,
@@ -199,8 +213,20 @@ export function exportPaymentsReportPdf(params: PaymentsReportParams): string {
       6: { halign: 'right', fontStyle: 'bold' },
       7: { halign: 'center' },
     },
-    head: [['#', 'Receipt ID', 'Date & Time', 'Order #', 'Table / Customer', 'Mode', 'Amount (INR)', 'Status', 'Ref / Notes']],
-    body: tableBody.length > 0 ? tableBody : [['-', 'No payment transactions recorded for this period', '', '', '', '', '', '', '']],
+    head: [['#', 'Receipt / Bill ID', 'Date & Time', 'Order #', 'Table / Customer', 'Mode', 'Amount (INR)', 'Status', 'Ref / Notes']],
+    body: tableBody.length > 0 ? tableBody : [['-', 'No billing or payment records found for this period', '', '', '', '', '', '', '']],
+    didParseCell: (data) => {
+      if (data.section === 'body' && data.column.index === 7) {
+        const text = String(data.cell.raw || '');
+        if (text.toUpperCase().includes('PENDING')) {
+          data.cell.styles.textColor = [185, 28, 28]; // Red
+          data.cell.styles.fontStyle = 'bold';
+        } else if (text.toUpperCase().includes('SUCCESS') || text.toUpperCase().includes('PAID')) {
+          data.cell.styles.textColor = [22, 101, 52]; // Green
+          data.cell.styles.fontStyle = 'bold';
+        }
+      }
+    },
     didDrawPage: (data) => {
       // Footer on every page
       const pageCount = (doc as any).internal.getNumberOfPages();
@@ -542,14 +568,12 @@ export interface ZReportParams {
     cashSales?: number;
     upiSales?: number;
     cardSales?: number;
-    walletSales?: number;
     totalGrossSales?: number;
     totalTax?: number;
     totalDiscount?: number;
     ordersCount?: number;
     dineInCount?: number;
     takeawayCount?: number;
-    deliveryCount?: number;
     cancelledCount?: number;
   };
 }
@@ -618,7 +642,6 @@ export function exportZReportPdf(params: ZReportParams): string {
       ['Total Cash in Drawer', `Rs. ${((shiftData.openingCash || 0) + (shiftData.cashSales || 0)).toFixed(2)}`, `Rs. ${(shiftData.closingCashActual || ((shiftData.openingCash || 0) + (shiftData.cashSales || 0))).toFixed(2)}`, 'Rs. 0.00'],
       ['UPI / QR Code Settlements', `Rs. ${(shiftData.upiSales || 0).toFixed(2)}`, `Rs. ${(shiftData.upiSales || 0).toFixed(2)}`, 'Rs. 0.00'],
       ['Credit / Debit Card Settlements', `Rs. ${(shiftData.cardSales || 0).toFixed(2)}`, `Rs. ${(shiftData.cardSales || 0).toFixed(2)}`, 'Rs. 0.00'],
-      ['Digital Wallets', `Rs. ${(shiftData.walletSales || 0).toFixed(2)}`, `Rs. ${(shiftData.walletSales || 0).toFixed(2)}`, 'Rs. 0.00'],
     ],
   });
 

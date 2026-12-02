@@ -181,9 +181,7 @@ export const CafeGstReportsSection: React.FC<CafeGstReportsSectionProps> = ({
   const handleManualRefresh = async () => {
     if (loading || isRefreshingRef.current) return;
     const ok = await loadCurrentReport();
-    if (ok) {
-      showToast('success', 'GST report refreshed with latest data');
-    } else {
+    if (!ok) {
       showToast('error', error || 'Failed to refresh GST report');
     }
   };

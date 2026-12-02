@@ -51,10 +51,20 @@ public class CafeRealTimeController {
                 String tokenRole = jwtTokenProvider.getRoleFromToken(jwt);
                 if (tokenRole != null) role = tokenRole;
 
-                // If user is central admin/owner, leave effBranchId as null (or whatever query param passed)
-                boolean isOwner = "ROLE_ADMIN".equalsIgnoreCase(role) || "ROLE_OWNER".equalsIgnoreCase(role) || "ADMIN".equalsIgnoreCase(role) || "OWNER".equalsIgnoreCase(role);
-                if (!isOwner && tokenBranchId != null) {
-                    effBranchId = tokenBranchId;
+                if (CafeRealTimeSyncService.isPlatformRole(role)) {
+                    effBusinessId = 0L;
+                    effBranchId = null;
+                } else {
+                    // If user is central admin/owner, leave effBranchId as null (all branches of their business)
+                    boolean isOwner = "ROLE_ADMIN".equalsIgnoreCase(role)
+                            || "ROLE_OWNER".equalsIgnoreCase(role)
+                            || "ROLE_ADMIN_OWNER".equalsIgnoreCase(role)
+                            || "ADMIN".equalsIgnoreCase(role)
+                            || "OWNER".equalsIgnoreCase(role)
+                            || "ADMIN_OWNER".equalsIgnoreCase(role);
+                    if (!isOwner && tokenBranchId != null) {
+                        effBranchId = tokenBranchId;
+                    }
                 }
             } catch (Exception e) {
                 log.debug("Token parsing in SSE subscription: {}", e.getMessage());
@@ -81,7 +91,9 @@ public class CafeRealTimeController {
             @RequestParam(required = false) Long branchId,
             @RequestParam(required = false, defaultValue = "0") long since
     ) {
-        java.util.List<RealTimeEventDto> events = realTimeSyncService.getEventsSince(businessId, branchId, since);
+        Long effBizId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(branchId);
+        java.util.List<RealTimeEventDto> events = realTimeSyncService.getEventsSince(effBizId, effBranchId, since);
         return ResponseEntity.ok(ApiResponse.ok("Events fetched", events));
     }
 

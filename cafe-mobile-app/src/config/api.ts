@@ -2,7 +2,7 @@ import { Platform, NativeModules } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Current Machine WiFi IP for Physical Phone & Expo connectivity
-export const DEFAULT_SERVER_IP = '192.168.1.40';
+export const DEFAULT_SERVER_IP = '192.168.1.79';
 
 export const APP_STORAGE_KEYS = {
   TOKEN: 'cafe_auth_token',
@@ -13,6 +13,8 @@ export const APP_STORAGE_KEYS = {
 
 // Known stale or previous development IP addresses to auto-purge from AsyncStorage
 export const STALE_SERVER_IPS = new Set([
+  '192.168.1.71',
+  '192.168.1.40',
   '172.20.10.2',
   '192.168.1.55',
   '192.168.1.56',
@@ -20,7 +22,6 @@ export const STALE_SERVER_IPS = new Set([
   '192.168.1.39',
   '192.168.1.59',
   '192.168.1.73',
-  '192.168.1.79',
   '10.0.2.2',
 ]);
 
@@ -30,7 +31,7 @@ export const STALE_SERVER_IPS = new Set([
  * - On Mobile (Expo/React Native dev mode): extracts the host IP from NativeModules.SourceCode.scriptURL
  *   (which is the Metro bundler server IP that the mobile app is actively communicating with)
  */
-export const getAutoDetectedHost = (): string | null => {
+export const getAutoDetectedHost = (): string => {
   if (Platform.OS === 'web') {
     if (typeof window !== 'undefined' && window.location?.hostname) {
       return window.location.hostname;
@@ -42,14 +43,25 @@ export const getAutoDetectedHost = (): string | null => {
     const scriptURL = NativeModules?.SourceCode?.scriptURL;
     if (scriptURL && typeof scriptURL === 'string') {
       const match = scriptURL.match(/^https?:\/\/([^:/]+)/);
-      if (match && match[1] && match[1] !== 'localhost' && match[1] !== '127.0.0.1') {
-        return match[1];
+      if (match && match[1]) {
+        const host = match[1];
+        // On physical devices (iOS or Android), localhost / 127.0.0.1 is the device itself, NOT the PC backend!
+        if (host === 'localhost' || host === '127.0.0.1') {
+          return DEFAULT_SERVER_IP;
+        }
+        // Tunnel hostnames (exp.direct / ngrok) do not expose backend port 8080 directly
+        if (host.includes('exp.direct') || host.includes('ngrok') || host.includes('.local')) {
+          return DEFAULT_SERVER_IP;
+        }
+        if (!STALE_SERVER_IPS.has(host)) {
+          return host;
+        }
       }
     }
   } catch {
     // ignore
   }
-  return null;
+  return DEFAULT_SERVER_IP;
 };
 
 export const getDefaultHost = (): string => {
@@ -59,9 +71,8 @@ export const getDefaultHost = (): string => {
     }
     return 'localhost';
   }
-  // If running in development with Metro connected, prefer the detected host IP
   const detected = getAutoDetectedHost();
-  if (detected && !STALE_SERVER_IPS.has(detected)) {
+  if (detected && !STALE_SERVER_IPS.has(detected) && detected !== 'localhost' && detected !== '127.0.0.1') {
     return detected;
   }
   return DEFAULT_SERVER_IP;
@@ -96,7 +107,16 @@ export const getServerUrl = async (forceRefresh = false): Promise<string> => {
     const custom = await AsyncStorage.getItem(APP_STORAGE_KEYS.SERVER_IP);
     if (custom && custom.trim()) {
       const trimmed = custom.trim();
-      if (STALE_SERVER_IPS.has(trimmed)) {
+      const isBadMobileHost =
+        trimmed === 'localhost' ||
+        trimmed === '127.0.0.1' ||
+        trimmed.startsWith('localhost:') ||
+        trimmed.startsWith('127.0.0.1:') ||
+        trimmed.includes('exp.direct') ||
+        trimmed.includes('ngrok') ||
+        STALE_SERVER_IPS.has(trimmed);
+
+      if (isBadMobileHost) {
         await AsyncStorage.removeItem(APP_STORAGE_KEYS.SERVER_IP);
       } else {
         const cleaned = trimmed.replace(/\/+$/, '');

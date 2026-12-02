@@ -9,11 +9,7 @@ export const AuthLayout: React.FC = () => {
   const { activeIndustryCode } = useIndustry();
 
   if (isAuthenticated) {
-    const ind = activeIndustryCode || business?.industryType;
-    if (ind && ['HOTEL', 'MESS', 'CAFE'].includes(ind.toUpperCase())) {
-      return <Navigate to={`/${ind.toLowerCase()}/dashboard`} replace />;
-    }
-    return <Navigate to={`/get-started?step=2&industry=${ind || 'HOTEL'}`} replace />;
+    return <Navigate to="/cafe/dashboard" replace />;
   }
 
   return (
@@ -57,7 +53,7 @@ export const AuthLayout: React.FC = () => {
               Ajalkar POS-Billing
             </div>
             <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary, #787774)', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', marginTop: '3px' }}>
-              Unified Multi-Industry Suite
+              Cafe Management & Billing Suite
             </div>
           </div>
         </Link>

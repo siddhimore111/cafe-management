@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/cafe/menu-items")
+@RequestMapping({"/api/cafe/menu-items", "/api/cafe/menu"})
 @RequiredArgsConstructor
 public class CafeMenuItemController {
 
@@ -41,7 +41,7 @@ public class CafeMenuItemController {
         return ResponseEntity.ok(item);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'USER')")
     @PostMapping
     public ResponseEntity<CafeMenuItemResponseDto> createMenuItem(
             @Valid @RequestBody CafeMenuItemRequestDto requestDto) {
@@ -50,7 +50,7 @@ public class CafeMenuItemController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'USER')")
     @PutMapping("/{id}")
     public ResponseEntity<CafeMenuItemResponseDto> updateMenuItem(
             @PathVariable Long id,
@@ -59,14 +59,14 @@ public class CafeMenuItemController {
         return ResponseEntity.ok(updated);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'USER')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteMenuItem(@PathVariable Long id) {
         menuItemService.deleteMenuItem(id);
         return ResponseEntity.noContent().build();
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'KITCHEN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'KITCHEN', 'USER')")
     @PatchMapping("/{id}/availability")
     public ResponseEntity<CafeMenuItemResponseDto> updateAvailability(
             @PathVariable Long id,

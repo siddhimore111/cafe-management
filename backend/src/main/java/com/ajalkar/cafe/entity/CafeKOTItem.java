@@ -33,6 +33,4 @@ public class CafeKOTItem {
     private String notes;
 
     private String variant;
-    
-    private String image;
 }

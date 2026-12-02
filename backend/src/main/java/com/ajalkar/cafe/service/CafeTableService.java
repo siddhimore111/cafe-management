@@ -17,4 +17,5 @@ public interface CafeTableService {
     CafeTable transferTable(Long fromTableId, Long toTableId);
     CafeTable mergeTables(Long primaryTableId, Long secondaryTableId);
     List<CafeTable> syncTablesCount(Long businessId, int targetCount, String prefix);
+    List<CafeTable> syncTablesCount(Long businessId, Long branchId, int targetCount, String prefix);
 }

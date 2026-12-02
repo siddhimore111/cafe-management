@@ -68,7 +68,7 @@ public class CafeOrderController {
         Long bId = SecurityUtils.validateAndGetBusinessId(request.getBusinessId());
         CafeOrder order = new CafeOrder();
         order.setBusinessId(bId);
-        order.setBranchId(request.getBranchId() != null ? request.getBranchId() : 1L);
+        order.setBranchId(SecurityUtils.resolveEffectiveBranchId(request.getBranchId()));
         order.setTableId(request.getTableId());
         order.setTableNumber(request.getTableNumber());
         order.setOrderType(request.getOrderType());

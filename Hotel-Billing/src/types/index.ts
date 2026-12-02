@@ -18,6 +18,8 @@ export interface User {
   branchId?: number;
   branchName?: string;
   userRole?: 'ADMIN_OWNER' | 'SINGLE_USER' | string;
+  userScope?: 'PLATFORM' | 'BUSINESS' | 'BRANCH' | string;
+  permissions?: string[];
 }
 
 export interface CafeBranch {
@@ -87,7 +89,9 @@ export interface IndustryContext {
 
 export interface AuthResponse {
   token: string;
+  refreshToken?: string;
   tokenType: string;
+  requiresTwoFactor?: boolean;
   user: User;
   business: Business;
 }
@@ -300,7 +304,7 @@ export interface CafeOrder {
   tableId?: number | null;
   tableNumber?: string;
   orderNumber: string;
-  orderType: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY' | string;
+  orderType: 'DINE_IN' | 'TAKEAWAY';
   status: 'OPEN' | 'PREPARING' | 'READY' | 'SERVED' | 'BILL_REQUESTED' | 'PAID' | 'COMPLETED' | 'CANCELLED' | string;
   subtotal: number;
   taxAmount: number;
@@ -318,7 +322,6 @@ export interface CafeOrder {
   notes?: string;
   customerName?: string;
   customerPhone?: string;
-  deliveryAddress?: string;
   items: CafeOrderItem[];
   kotIds?: string[];
   billId?: string;
@@ -344,7 +347,7 @@ export interface CafeKOT {
   orderNumber: string;
   tableId?: number | null;
   tableNumber: string;
-  orderType: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
+  orderType: 'DINE_IN' | 'TAKEAWAY';
   status: 'PENDING' | 'PREPARING' | 'READY' | 'SERVED' | 'CANCELLED';
   priority?: 'High' | 'Medium' | 'Low';
   items: CafeKOTItem[];
@@ -352,7 +355,6 @@ export interface CafeKOT {
   station?: string;
   customerName?: string;
   customerPhone?: string;
-  deliveryAddress?: string;
   createdAt: string;
   servedAt?: string;
 }
@@ -365,10 +367,9 @@ export interface CafeBill {
   orderNumber: string;
   tableId?: number | null;
   tableNumber?: string;
-  orderType?: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY' | string;
+  orderType?: 'DINE_IN' | 'TAKEAWAY';
   customerName?: string;
   customerPhone?: string;
-  deliveryAddress?: string;
   customerGstin?: string;
   placeOfSupply?: string;
   registrationType?: string;
@@ -400,6 +401,7 @@ export interface CafeBill {
   paidAt?: string;
   paymentId?: string;
   paymentMethod?: string;
+  notes?: string;
 }
 
 export interface CafePayment {
@@ -413,7 +415,7 @@ export interface CafePayment {
   tableNumber?: string;
   customerName?: string;
   amount: number;
-  paymentMethod: 'CASH' | 'UPI' | 'CARD' | 'WALLET';
+  paymentMethod: 'CASH' | 'UPI' | 'CARD';
   transactionRef?: string;
   status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'CANCELLED' | 'REFUNDED';
   createdAt: string;
@@ -461,7 +463,7 @@ export interface CafeReceiptPreview {
   wifiName?: string;
   wifiPassword?: string;
   paperWidth: '80mm' | '58mm' | string;
-  orderType: 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY' | string;
+  orderType: 'DINE_IN' | 'TAKEAWAY';
   receiptNumber: string;
   orderNumber: string;
   tableNumber?: string;
@@ -556,10 +558,8 @@ export interface CafeSettingsConfig {
   showGstin?: boolean;
   showAddressContact?: boolean;
   showTaxBreakdown?: boolean;
-  hsnSummaryOnInvoice?: boolean;
   gstDeclaration?: string;
   invoiceFooterText?: string;
-  printReceiptAfterPayment?: boolean;
 
   // Printer
   receiptPrinter?: string;
@@ -568,9 +568,9 @@ export interface CafeSettingsConfig {
   directPrintEnabled?: boolean;
   cutPaper?: boolean;
   openCashDrawer?: boolean;
+  showReceiptOnPayment?: boolean;
   printReceiptOnPayment?: boolean;
   printKotWhenSent?: boolean;
-  barcodeScanner?: string;
   receiptCopies?: string;
   kotCopies?: string;
   paperWidth?: '80mm' | '58mm';
@@ -583,6 +583,13 @@ export interface CafeSettingsConfig {
   cardEnabled?: boolean;
   walletEnabled?: boolean;
   paymentMethods?: string[];
+
+  // Bank Details
+  bankName?: string;
+  accountHolderName?: string;
+  accountNumber?: string;
+  ifscCode?: string;
+  bankPhoneNumber?: string;
   onlinePaymentMethods?: string[];
   paymentMethodItems?: CafePaymentMethodConfig[];
 
@@ -595,7 +602,6 @@ export interface CafeSettingsConfig {
   defaultOrderType?: 'DINE_IN' | 'TAKEAWAY';
   dineInEnabled?: boolean;
   takeawayEnabled?: boolean;
-  deliveryEnabled?: boolean;
   orderPrefix?: string;
   hideOutOfStockInPos?: boolean;
 

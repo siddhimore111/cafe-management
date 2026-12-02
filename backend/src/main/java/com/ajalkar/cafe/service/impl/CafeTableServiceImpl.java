@@ -34,8 +34,10 @@ public class CafeTableServiceImpl implements CafeTableService {
     private void publishTableEvent(CafeTable table, String action, String message) {
         if (realTimeSyncService == null || table == null) return;
         try {
-            Long bId = table.getBranchId() != null ? table.getBranchId() : 1L;
-            String branchName = branchRepository != null ? branchRepository.findById(bId).map(com.ajalkar.cafe.entity.CafeBranch::getBranchName).orElse("Branch #" + bId) : "Branch #" + bId;
+            Long bId = table.getBranchId();
+            String branchName = (bId != null && branchRepository != null)
+                    ? branchRepository.findByIdAndBusinessId(bId, table.getBusinessId()).map(com.ajalkar.cafe.entity.CafeBranch::getBranchName).orElse("Branch #" + bId)
+                    : "Main Branch (HQ)";
             realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
                     .eventType("TABLE_UPDATED")
                     .businessId(table.getBusinessId())
@@ -53,23 +55,35 @@ public class CafeTableServiceImpl implements CafeTableService {
     @Override
     public CafeTable getTableById(Long id) {
         CafeTable table = tableRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Table not found"));
-        Long authBizId = com.ajalkar.cafe.security.SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(table.getBusinessId())) {
-            throw new org.springframework.security.access.AccessDeniedException("Access denied: You do not have permission to access this table");
-        }
+        com.ajalkar.cafe.security.SecurityUtils.validateBusinessAndBranchAccess(table.getBusinessId(), table.getBranchId());
         return table;
     }
 
     @Override
     public List<CafeTable> getAllTablesByBusinessId(Long businessId) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(null);
+        if (effBranchId != null) {
+            return tableRepository.findByBusinessIdAndBranchId(bId, effBranchId);
+        }
         return tableRepository.findByBusinessId(bId);
     }
 
     @Override
     @Transactional
     public CafeTable createTable(CafeTable table) {
-        table.setBusinessId(com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(table.getBusinessId()));
+        Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(table.getBusinessId());
+        table.setBusinessId(bId);
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(table.getBranchId());
+        if (effBranchId != null) {
+            if (branchRepository != null && !branchRepository.findByBusinessId(bId).isEmpty()
+                    && branchRepository.findByIdAndBusinessId(effBranchId, bId).isEmpty()) {
+                throw new org.springframework.security.access.AccessDeniedException("Access denied: Branch does not belong to your business");
+            }
+            table.setBranchId(effBranchId);
+        } else if (branchRepository != null) {
+            branchRepository.findFirstByBusinessIdOrderByIdAsc(bId).ifPresent(b -> table.setBranchId(b.getId()));
+        }
         if (table.getStatus() == null) {
             table.setStatus(TableStatus.AVAILABLE);
         }
@@ -99,6 +113,7 @@ public class CafeTableServiceImpl implements CafeTableService {
             throw new IllegalArgumentException("Cannot delete an occupied or billed table.");
         }
         tableRepository.delete(table);
+        publishTableEvent(table, "DELETE", "Table " + table.getTableNumber() + " deleted");
     }
 
     @Override
@@ -153,7 +168,7 @@ public class CafeTableServiceImpl implements CafeTableService {
     public CafeTable freeTable(Long tableId) {
         CafeTable table = getTableById(tableId);
         
-        List<CafeTable> mergedTables = tableRepository.findAll().stream()
+        List<CafeTable> mergedTables = tableRepository.findByBusinessId(table.getBusinessId()).stream()
                 .filter(t -> t.getMergedIntoTable() != null && t.getMergedIntoTable().getId().equals(tableId))
                 .toList();
                 
@@ -262,7 +277,10 @@ public class CafeTableServiceImpl implements CafeTableService {
         fromTable.setNote("Cleaning in progress");
 
         tableRepository.save(fromTable);
-        return tableRepository.save(toTable);
+        CafeTable savedTo = tableRepository.save(toTable);
+        publishTableEvent(fromTable, "UPDATE", "Table " + fromTable.getTableNumber() + " transferred to Table " + toTable.getTableNumber());
+        publishTableEvent(savedTo, "UPDATE", "Table " + toTable.getTableNumber() + " received transfer from Table " + fromTable.getTableNumber());
+        return savedTo;
     }
 
     @Override
@@ -288,19 +306,42 @@ public class CafeTableServiceImpl implements CafeTableService {
              tableRepository.save(primaryTable);
         }
 
-        return tableRepository.save(secondaryTable);
+        CafeTable savedSecondary = tableRepository.save(secondaryTable);
+        publishTableEvent(primaryTable, "UPDATE", "Table " + primaryTable.getTableNumber() + " merged with Table " + secondaryTable.getTableNumber());
+        publishTableEvent(savedSecondary, "UPDATE", "Table " + secondaryTable.getTableNumber() + " merged into Table " + primaryTable.getTableNumber());
+        return savedSecondary;
     }
 
     @Override
     @Transactional
     public List<CafeTable> syncTablesCount(Long businessId, int targetCount, String prefix) {
+        return syncTablesCount(businessId, null, targetCount, prefix);
+    }
+
+    @Override
+    @Transactional
+    public List<CafeTable> syncTablesCount(Long businessId, Long branchId, int targetCount, String prefix) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
-        List<CafeTable> existing = tableRepository.findByBusinessId(bId);
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(branchId);
+        if (effBranchId == null && branchRepository != null) {
+            effBranchId = branchRepository.findFirstByBusinessIdOrderByIdAsc(bId)
+                    .map(com.ajalkar.cafe.entity.CafeBranch::getId)
+                    .orElse(null);
+        }
+        if (effBranchId != null && branchRepository != null && !branchRepository.findByBusinessId(bId).isEmpty()
+                && branchRepository.findByIdAndBusinessId(effBranchId, bId).isEmpty()) {
+            throw new org.springframework.security.access.AccessDeniedException("Access denied: Branch does not belong to your business");
+        }
+
+        List<CafeTable> existing = effBranchId != null
+                ? tableRepository.findByBusinessIdAndBranchId(bId, effBranchId)
+                : tableRepository.findByBusinessId(bId);
         int currentCount = existing.size();
         if (targetCount > currentCount) {
             for (int i = currentCount + 1; i <= targetCount; i++) {
                 CafeTable t = new CafeTable();
                 t.setBusinessId(bId);
+                t.setBranchId(effBranchId);
                 t.setTableNumber((prefix != null ? prefix : "T") + i);
                 t.setSeatingCapacity(4);
                 t.setStatus(TableStatus.AVAILABLE);
@@ -316,6 +357,19 @@ public class CafeTableServiceImpl implements CafeTableService {
                 }
             }
         }
-        return tableRepository.findByBusinessId(bId);
+        List<CafeTable> result = effBranchId != null
+                ? tableRepository.findByBusinessIdAndBranchId(bId, effBranchId)
+                : tableRepository.findByBusinessId(bId);
+        if (realTimeSyncService != null) {
+            realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
+                    .eventType("TABLE_UPDATED")
+                    .businessId(bId)
+                    .branchId(effBranchId)
+                    .action("UPDATE")
+                    .timestamp(System.currentTimeMillis())
+                    .message("Tables synced to count: " + targetCount)
+                    .build());
+        }
+        return result;
     }
 }

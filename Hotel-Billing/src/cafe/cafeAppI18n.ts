@@ -65,6 +65,8 @@ export interface CafeAppDictionary {
     refreshing: string;
     zReportBtn: string;
     reserveTableBtn: string;
+    privacyMode: string;
+    exitPrivacyMode: string;
     quickKotBtn: string;
     openLivePosBtn: string;
     todayRevenue: string;
@@ -383,6 +385,8 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       refreshing: 'Refreshing...',
       zReportBtn: 'Z-Report / Shift Close',
       reserveTableBtn: 'Reserve Table',
+      privacyMode: 'Privacy Mode (Hide Metrics)',
+      exitPrivacyMode: 'Exit Privacy Mode',
       quickKotBtn: '+ Quick KOT',
       openLivePosBtn: 'Open Live POS',
       todayRevenue: "Today's Cafe Revenue",
@@ -803,6 +807,8 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       refreshing: 'रिफ्रेश हो रहा है...',
       zReportBtn: 'Z-रिपोर्ट / शिफ्ट क्लोज',
       reserveTableBtn: 'टेबल आरक्षित करें',
+      privacyMode: 'प्राइवेसी मोड (मेट्रिक्स छिपाएं)',
+      exitPrivacyMode: 'प्राइवेसी मोड से बाहर निकलें',
       quickKotBtn: '+ त्वरित KOT',
       openLivePosBtn: 'लाइव POS खोलें',
       todayRevenue: 'आज का कुल कैफे राजस्व',
@@ -1215,6 +1221,8 @@ export const cafeAppI18n: Record<CafeLanguage, CafeAppDictionary> = {
       refreshing: 'रिफ्रेश होत आहे...',
       zReportBtn: 'Z-रिपोर्ट / शिफ्ट क्लोज',
       reserveTableBtn: 'टेबल आरक्षित करा',
+      privacyMode: 'प्रायव्हसी मोड (मेट्रिक्स लपवा)',
+      exitPrivacyMode: 'प्रायव्हसी मोडमधून बाहेर पडा',
       quickKotBtn: '+ जलद KOT',
       openLivePosBtn: 'लाइव्ह POS उघडा',
       todayRevenue: 'आजचा एकूण कॅफे महसूल',
@@ -1997,7 +2005,8 @@ export const UI_TRANSLATIONS: Record<string, { hi: string; mr: string; en?: stri
   'default credentials: admin / admin': { hi: 'डिफ़ॉल्ट क्रेडेंशियल: admin / admin', mr: 'डिफॉल्ट क्रेडेंशियल्स: admin / admin' },
   'new to ajalkar pos-billing?': { hi: 'अजळकर POS-बिलिंग पर नए हैं? ', mr: 'अजळकर POS-बिलिंगवर नवीन आहात? ' },
   'new to ajalkar pos-billing? ': { hi: 'अजळकर POS-बिलिंग पर नए हैं? ', mr: 'अजळकर POS-बिलिंगवर नवीन आहात? ' },
-  'start business registration (4 steps) →': { hi: 'व्यवसाय पंजीकरण शुरू करें (4 चरण) →', mr: 'व्यवसाय नोंदणी सुरू करा (4 पायऱ्या) →' },
+  'start business registration (3 steps) →': { hi: 'व्यवसाय पंजीकरण शुरू करें (3 चरण) →', mr: 'व्यवसाय नोंदणी सुरू करा (3 पायऱ्या) →' },
+  'start business registration (4 steps) →': { hi: 'व्यवसाय पंजीकरण शुरू करें (3 चरण) →', mr: 'व्यवसाय नोंदणी सुरू करा (3 पायऱ्या) →' },
   'back to business selection': { hi: 'व्यवसाय चयन पर वापस जाएं', mr: 'व्यवसाय निवडीकडे परत जा' },
   'tap to change': { hi: 'बदलने के लिए टैप करें', mr: 'बदलण्यासाठी टॅप करा' },
   'server ip': { hi: 'सर्वर IP', mr: 'सर्व्हर IP' },
@@ -2017,6 +2026,7 @@ export const UI_TRANSLATIONS: Record<string, { hi: string; mr: string; en?: stri
   'account setup': { hi: 'खाता सेटअप', mr: 'खाते सेटअप' },
   'business name': { hi: 'व्यवसाय का नाम', mr: 'व्यवसायाचे नाव' },
   'owner name': { hi: 'मालिक का नाम', mr: 'मालकाचे नाव' },
+  'owner name (user id)': { hi: 'मालिक का नाम (यूजर आईडी)', mr: 'मालकाचे नाव (युझर आयडी)' },
   'mobile number': { hi: 'मोबाइल नंबर', mr: 'मोबाइल नंबर' },
   'email address': { hi: 'ईमेल पता', mr: 'ईमेल पत्ता' },
   'address': { hi: 'पता', mr: 'पत्ता' },

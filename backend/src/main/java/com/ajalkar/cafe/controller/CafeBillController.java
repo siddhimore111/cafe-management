@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @RestController
 @RequestMapping("/api/cafe/bills")
-@PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'BRANCH_STAFF', 'CASHIER', 'WAITER')")
+@PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'BRANCH_STAFF', 'CASHIER', 'WAITER', 'USER')")
 public class CafeBillController {
 
     private final CafeBillService billService;
@@ -128,7 +128,7 @@ public class CafeBillController {
 
     @PostMapping("/{id}/pay")
     public ResponseEntity<CafeBillResponseDto> payBill(@PathVariable String id, @RequestBody Map<String, String> request) {
-        PaymentMethod method = PaymentMethod.valueOf(request.get("paymentMethod").toUpperCase());
+        PaymentMethod method = PaymentMethod.fromString(request.get("paymentMethod"));
         return ResponseEntity.ok(toResponseDto(billService.payBill(id, method)));
     }
 

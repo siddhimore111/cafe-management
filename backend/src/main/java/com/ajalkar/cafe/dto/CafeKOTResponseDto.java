@@ -31,7 +31,6 @@ public class CafeKOTResponseDto {
     private String station;
     private String customerName;
     private String customerPhone;
-    private String deliveryAddress;
     private LocalDateTime createdAt;
     private LocalDateTime servedAt;
     private List<CafeKOTItemResponseDto> items;

@@ -540,11 +540,10 @@ export const CafeMenuManagement: React.FC = () => {
 
   // Real-time synchronization when Admin updates menu items
   useRealTimeSync(
-    ['MENU_UPDATED'],
+    ['MENU_UPDATED', 'BRANCH_UPDATED'],
     (event) => {
       if (!event.branchId || !effectiveBranchId || Number(event.branchId) === Number(effectiveBranchId)) {
         loadMenu();
-        showToast('info', 'Central menu catalog updated in real-time');
       }
     },
     [effectiveBranchId, businessId]
@@ -558,9 +557,7 @@ export const CafeMenuManagement: React.FC = () => {
     setIsRefreshing(true);
     try {
       const ok = await loadMenu();
-      if (ok) {
-        showToast('success', 'Menu catalog refreshed');
-      } else {
+      if (!ok) {
         showToast('warning', backendError || 'Loaded cached menu items (backend unreachable)');
       }
     } catch (err: any) {

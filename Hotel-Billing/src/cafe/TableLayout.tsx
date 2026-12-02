@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   Grid,
@@ -51,7 +52,7 @@ export const TableLayout: React.FC = () => {
   const effectiveBranchId = useMemo(() => {
     if (selectedBranchId != null) return Number(selectedBranchId);
     if (user?.branchId != null) return Number(user.branchId);
-    return 1;
+    return undefined;
   }, [user?.branchId, selectedBranchId]);
 
   const [tables, setTables] = useState<CafeTable[]>([]);
@@ -89,6 +90,8 @@ export const TableLayout: React.FC = () => {
   const [newTableNumber, setNewTableNumber] = useState('');
   const [newTableCapacity, setNewTableCapacity] = useState('4');
   const [newTableSection, setNewTableSection] = useState('Main Hall');
+  const [isCustomSection, setIsCustomSection] = useState(false);
+  const [customSectionText, setCustomSectionText] = useState('');
   const [addTableSubmitting, setAddTableSubmitting] = useState(false);
   const [addTableError, setAddTableError] = useState<string | null>(null);
 
@@ -96,8 +99,9 @@ export const TableLayout: React.FC = () => {
   const loadTables = useCallback(async () => {
     try {
       const data = await cafeService.getTables(businessId, undefined, effectiveBranchId);
-      if (Array.isArray(data) && data.length > 0) {
-        setTables(data);
+      if (Array.isArray(data)) {
+        const sanitized = data.map((t) => (t.status === 'CLEANING' ? { ...t, status: 'AVAILABLE' as const } : t));
+        setTables(sanitized);
       }
     } catch (e: any) {
       console.warn('Load tables failed:', e);
@@ -114,19 +118,14 @@ export const TableLayout: React.FC = () => {
       loadTables();
     };
     window.addEventListener('cafe_data_updated', handleUpdate);
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      loadTables();
-    }, 15000);
 
     return () => {
       window.removeEventListener('cafe_data_updated', handleUpdate);
-      clearInterval(interval);
     };
   }, [loadTables]);
 
   useRealTimeSync(
-    ['TABLE_UPDATED', 'TABLES_SEEDED', 'ORDER_CREATED', 'ORDER_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'BRANCH_UPDATED'],
+    ['TABLE_UPDATED', 'TABLES_SEEDED', 'ORDER_CREATED', 'ORDER_UPDATED', 'KOT_CREATED', 'KOT_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'SETTINGS_UPDATED', 'BRANCH_UPDATED'],
     () => {
       loadTables();
     },
@@ -136,7 +135,6 @@ export const TableLayout: React.FC = () => {
   const onRefresh = () => {
     setRefreshing(true);
     loadTables();
-    showToast('success', 'Tables floor layout refreshed');
   };
 
   const sections = useMemo(() => {
@@ -154,11 +152,10 @@ export const TableLayout: React.FC = () => {
   }, [tables, selectedSection]);
 
   const counts = useMemo(() => {
-    const available = tables.filter((t) => t.status === 'AVAILABLE').length;
+    const available = tables.filter((t) => t.status === 'AVAILABLE' || t.status === 'CLEANING').length;
     const occupied = tables.filter((t) => t.status === 'OCCUPIED' || t.status === 'BILLING' || t.status === 'BILLED').length;
     const reserved = tables.filter((t) => t.status === 'RESERVED').length;
-    const cleaning = tables.filter((t) => t.status === 'CLEANING').length;
-    return { available, occupied, reserved, cleaning };
+    return { available, occupied, reserved };
   }, [tables]);
 
   const handleTableTap = (table: CafeTable) => {
@@ -248,6 +245,8 @@ export const TableLayout: React.FC = () => {
     setNewTableCapacity('4');
     const defaultSec = selectedSection !== 'ALL' ? selectedSection : (sections.find((s) => s !== 'ALL') || 'Main Hall');
     setNewTableSection(defaultSec);
+    setIsCustomSection(false);
+    setCustomSectionText('');
     setAddTableError(null);
     setAddTableModalVisible(true);
   };
@@ -273,14 +272,17 @@ export const TableLayout: React.FC = () => {
       return;
     }
 
+    const finalSection = (isCustomSection ? customSectionText.trim() : newTableSection.trim()) || 'Main Hall';
+
     setAddTableSubmitting(true);
     setAddTableError(null);
     try {
       await cafeService.createTable({
         businessId,
+        branchId: effectiveBranchId,
         tableNumber: cleanNum,
         seatingCapacity: cap,
-        section: newTableSection.trim() || 'Main Hall',
+        section: finalSection,
         status: 'AVAILABLE',
       });
       showToast('success', `Table ${cleanNum} added successfully`);
@@ -473,24 +475,79 @@ export const TableLayout: React.FC = () => {
             justifyContent: 'center',
             padding: '60px 20px',
             textAlign: 'center',
+            background: 'rgba(255, 255, 255, 0.6)',
+            borderRadius: '16px',
+            border: '1px dashed #EEDFCF',
+            margin: '20px 0',
           }}
         >
-          <Grid size={48} color="#9E8575" style={{ marginBottom: '12px', opacity: 0.7 }} />
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 12px', color: '#332218' }}>
-            No tables found
-          </h3>
-          <button
-            type="button"
-            className="cafe-mobile-add-btn"
-            onClick={loadTables}
+          <div
+            style={{
+              width: '64px',
+              height: '64px',
+              borderRadius: '50%',
+              backgroundColor: '#FDF7F2',
+              border: '1px solid #EEDFCF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: '16px',
+            }}
           >
-            Reload Floor
-          </button>
+            <Grid size={32} color="#934B2D" style={{ opacity: 0.85 }} />
+          </div>
+          <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 6px', color: '#332218' }}>
+            {selectedSection !== 'ALL' ? `No tables found in ${selectedSection}` : 'No tables found'}
+          </h3>
+          <p style={{ fontSize: '0.85rem', color: '#7B6252', margin: '0 0 20px', maxWidth: '320px' }}>
+            {selectedSection !== 'ALL'
+              ? 'Try selecting a different dining section or add a new table to this section.'
+              : 'Add tables to start taking orders and managing seating arrangements.'}
+          </p>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
+            <button
+              type="button"
+              className="cafe-mobile-btn-secondary"
+              onClick={loadTables}
+              style={{
+                width: 'auto',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '9px 18px',
+                borderRadius: '10px',
+                fontWeight: 600,
+                fontSize: '0.88rem',
+              }}
+            >
+              <RefreshCw size={15} />
+              <span>Reload Floor</span>
+            </button>
+            <button
+              type="button"
+              className="cafe-mobile-btn-primary"
+              onClick={handleOpenAddTable}
+              style={{
+                width: 'auto',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '9px 18px',
+                borderRadius: '10px',
+                fontWeight: 600,
+                fontSize: '0.88rem',
+              }}
+            >
+              <Plus size={15} />
+              <span>Add Table</span>
+            </button>
+          </div>
         </div>
       ) : (
         <div className="cafe-mobile-grid-content">
           {filteredTables.map((table) => {
-            const statusKey = table.status || 'AVAILABLE';
+            const displayStatus = table.status === 'CLEANING' ? 'AVAILABLE' : table.status;
+            const statusKey = displayStatus || 'AVAILABLE';
             const meta = TABLE_STATUS_COLOR[statusKey] || TABLE_STATUS_COLOR.AVAILABLE;
             const isOccupied = statusKey === 'OCCUPIED' || statusKey === 'BILLING' || statusKey === 'BILLED';
 
@@ -499,14 +556,14 @@ export const TableLayout: React.FC = () => {
                 key={table.id}
                 className="cafe-mobile-table-card"
                 style={{ borderColor: meta.border }}
-                onClick={() => handleTableTap(table)}
+                onClick={() => handleTableTap(table.status === 'CLEANING' ? { ...table, status: 'AVAILABLE' } : table)}
               >
                 {/* Top Row: Table number & Status Badge */}
                 <div className="cafe-mobile-card-top">
                   <span className="cafe-mobile-table-num">{table.tableNumber}</span>
                   <div className="cafe-mobile-badge-pill" style={{ backgroundColor: meta.bg, color: meta.text }}>
                     {isOccupied && <span className="cafe-mobile-pulse-dot" />}
-                    <span>{table.status}</span>
+                    <span>{statusKey}</span>
                   </div>
                 </div>
 
@@ -579,11 +636,11 @@ export const TableLayout: React.FC = () => {
                     <div
                       className="cafe-mobile-badge-pill"
                       style={{
-                        backgroundColor: (TABLE_STATUS_COLOR[activeActionTable.status] || TABLE_STATUS_COLOR.AVAILABLE).bg,
-                        color: (TABLE_STATUS_COLOR[activeActionTable.status] || TABLE_STATUS_COLOR.AVAILABLE).text,
+                        backgroundColor: (TABLE_STATUS_COLOR[activeActionTable.status === 'CLEANING' ? 'AVAILABLE' : activeActionTable.status] || TABLE_STATUS_COLOR.AVAILABLE).bg,
+                        color: (TABLE_STATUS_COLOR[activeActionTable.status === 'CLEANING' ? 'AVAILABLE' : activeActionTable.status] || TABLE_STATUS_COLOR.AVAILABLE).text,
                       }}
                     >
-                      <span>{activeActionTable.status}</span>
+                      <span>{activeActionTable.status === 'CLEANING' ? 'AVAILABLE' : activeActionTable.status}</span>
                     </div>
                   </div>
 
@@ -611,13 +668,8 @@ export const TableLayout: React.FC = () => {
             </div>
 
             {/* Status-specific context & actions */}
-            {activeActionTable.status === 'AVAILABLE' && (
+            {(activeActionTable.status === 'AVAILABLE' || activeActionTable.status === 'CLEANING') && (
               <div className="cafe-mobile-sheet-body">
-                <div className="cafe-mobile-sheet-info-box">
-                  <CheckCircle size={16} color="#218653" style={{ flexShrink: 0, marginTop: 2 }} />
-                  <p className="cafe-mobile-sheet-info-text">Table is vacant and ready for guests.</p>
-                </div>
-
                 <div className="cafe-mobile-sheet-actions-stack">
                   <button
                     type="button"
@@ -763,40 +815,49 @@ export const TableLayout: React.FC = () => {
                 </div>
               </div>
             )}
-
-            {activeActionTable.status === 'CLEANING' && (
-              <div className="cafe-mobile-sheet-body">
-                <div className="cafe-mobile-sheet-info-box">
-                  <AlertCircle size={16} color="#6B7280" style={{ flexShrink: 0, marginTop: 2 }} />
-                  <p className="cafe-mobile-sheet-info-text">Table is being cleaned and prepared.</p>
-                </div>
-
-                <div className="cafe-mobile-sheet-actions-stack">
-                  <button
-                    type="button"
-                    className="cafe-mobile-btn-primary"
-                    style={{ backgroundColor: '#218653' }}
-                    onClick={async () => {
-                      setActionSheetVisible(false);
-                      await cafeService.completeCleaning(activeActionTable.id);
-                      showToast('success', `Table ${activeActionTable.tableNumber} cleaned and available!`);
-                      loadTables();
-                    }}
-                  >
-                    <Check size={18} color="#FFFFFF" />
-                    <span>Mark Clean & Available</span>
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       )}
 
       {/* 5. RESERVE TABLE MODAL */}
-      {reserveModalVisible && (
-        <div className="cafe-mobile-modal-overlay">
-          <div className="cafe-mobile-modal-box">
+      {reserveModalVisible &&
+        createPortal(
+          <div
+            className="cafe-mobile-modal-overlay"
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              width: '100vw',
+              height: '100vh',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 99999,
+              backgroundColor: 'rgba(40, 24, 16, 0.55)',
+              backdropFilter: 'blur(3px)',
+              padding: '16px',
+              boxSizing: 'border-box',
+            }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setReserveModalVisible(false);
+                setTimePickerVisible(false);
+              }
+            }}
+          >
+            <div
+              className="cafe-mobile-modal-box"
+              style={{
+                margin: 'auto',
+                maxHeight: '90vh',
+                overflowY: 'auto',
+                position: 'relative',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="cafe-mobile-modal-header">
               <div>
                 <h3 className="cafe-mobile-modal-title">Reserve Table {targetTable?.tableNumber}</h3>
@@ -1042,13 +1103,48 @@ export const TableLayout: React.FC = () => {
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* 6. TRANSFER TABLE MODAL */}
-      {transferModalVisible && (
-        <div className="cafe-mobile-modal-overlay">
-          <div className="cafe-mobile-modal-box">
+      {transferModalVisible &&
+        createPortal(
+          <div
+            className="cafe-mobile-modal-overlay"
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              width: '100vw',
+              height: '100vh',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 99999,
+              backgroundColor: 'rgba(40, 24, 16, 0.55)',
+              backdropFilter: 'blur(3px)',
+              padding: '16px',
+              boxSizing: 'border-box',
+            }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setTransferModalVisible(false);
+              }
+            }}
+          >
+            <div
+              className="cafe-mobile-modal-box"
+              style={{
+                margin: 'auto',
+                maxHeight: '90vh',
+                overflowY: 'auto',
+                position: 'relative',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="cafe-mobile-modal-header">
               <div>
                 <h3 className="cafe-mobile-modal-title">Transfer {targetTable?.tableNumber}</h3>
@@ -1095,13 +1191,48 @@ export const TableLayout: React.FC = () => {
               Execute Table Transfer
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* 7. ADD TABLE MODAL */}
-      {addTableModalVisible && (
-        <div className="cafe-mobile-modal-overlay">
-          <div className="cafe-mobile-modal-box">
+      {addTableModalVisible &&
+        createPortal(
+          <div
+            className="cafe-mobile-modal-overlay"
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              width: '100vw',
+              height: '100vh',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 99999,
+              backgroundColor: 'rgba(40, 24, 16, 0.55)',
+              backdropFilter: 'blur(3px)',
+              padding: '16px',
+              boxSizing: 'border-box',
+            }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !addTableSubmitting) {
+                setAddTableModalVisible(false);
+              }
+            }}
+          >
+            <div
+              className="cafe-mobile-modal-box"
+              style={{
+                margin: 'auto',
+                maxHeight: '90vh',
+                overflowY: 'auto',
+                position: 'relative',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="cafe-mobile-modal-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <div className="cafe-mobile-sheet-icon-badge" style={{ width: '36px', height: '36px', borderRadius: '18px', backgroundColor: '#FAF0E4' }}>
@@ -1176,19 +1307,82 @@ export const TableLayout: React.FC = () => {
 
             {/* Section */}
             <div className="cafe-mobile-input-group" style={{ marginBottom: '18px' }}>
-              <label className="cafe-mobile-label">Dining Section</label>
-              <div className="cafe-mobile-sec-select-row">
-                {['Main Hall', 'Terrace', 'Patio', 'Private Dining'].map((sec) => (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                <label className="cafe-mobile-label" style={{ marginBottom: 0 }}>Dining Section / Zone</label>
+                {isCustomSection && (
                   <button
-                    key={sec}
                     type="button"
-                    className={`cafe-mobile-sec-select-pill ${newTableSection === sec ? 'active' : ''}`}
-                    onClick={() => setNewTableSection(sec)}
+                    onClick={() => {
+                      setIsCustomSection(false);
+                      setNewTableSection('Main Hall');
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--cafe-primary, #934B2D)',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      textDecoration: 'underline',
+                      padding: 0,
+                    }}
                   >
-                    {sec}
+                    ← Standard Sections
                   </button>
-                ))}
+                )}
               </div>
+
+              {!isCustomSection ? (
+                <div className="cafe-mobile-sec-select-row" style={{ flexWrap: 'wrap', gap: '8px' }}>
+                  {['Main Hall', 'AC Section', 'Terrace', 'Patio', 'Rooftop Lounge', 'Garden Area', 'Private Dining'].map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      className={`cafe-mobile-sec-select-pill ${!isCustomSection && newTableSection === sec ? 'active' : ''}`}
+                      onClick={() => {
+                        setNewTableSection(sec);
+                        setIsCustomSection(false);
+                      }}
+                    >
+                      {sec}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="cafe-mobile-sec-select-pill"
+                    style={{
+                      borderStyle: 'dashed',
+                      borderColor: 'var(--cafe-primary, #934B2D)',
+                      color: 'var(--cafe-primary, #934B2D)',
+                      fontWeight: 600,
+                    }}
+                    onClick={() => {
+                      setIsCustomSection(true);
+                      setCustomSectionText('');
+                    }}
+                  >
+                    + Custom Section...
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <input
+                    type="text"
+                    className="cafe-mobile-input"
+                    value={customSectionText}
+                    onChange={(e) => setCustomSectionText(e.target.value)}
+                    placeholder="e.g. 1st Floor, Balcony, Poolside"
+                    autoFocus
+                    style={{
+                      borderColor: 'var(--cafe-primary, #934B2D)',
+                      backgroundColor: '#FFFCF9',
+                    }}
+                  />
+                  <span style={{ fontSize: '0.75rem', color: '#6B7280', marginTop: '4px', display: 'block' }}>
+                    Type your custom section name above. It will be saved and grouped with this table.
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Action buttons */}
@@ -1214,7 +1408,8 @@ export const TableLayout: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

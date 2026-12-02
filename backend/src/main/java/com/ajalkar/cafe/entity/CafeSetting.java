@@ -68,7 +68,6 @@ public class CafeSetting {
     private String gstDeclaration;
     private String invoiceFooterText;
     private Boolean taxInclusivePricing;
-    private Boolean hsnSummaryOnInvoice;
 
     private Boolean serviceChargeEnabled;
 
@@ -86,7 +85,6 @@ public class CafeSetting {
     private String receiptPrinter;
     private Boolean kotPrinter;
     private String kotPrinterDevice;
-    private String barcodeScanner;
     private String receiptCopies;
     private String kotCopies;
     private String paperWidth;
@@ -100,6 +98,24 @@ public class CafeSetting {
     private Boolean cardEnabled;
     private Boolean walletEnabled;
 
+    // Bank Details
+    @Column(name = "bank_name", length = 150)
+    private String bankName;
+
+    @Column(name = "account_holder_name", length = 150)
+    private String accountHolderName;
+
+    @Column(name = "account_number", length = 50)
+    private String accountNumber;
+
+    @Column(name = "ifsc_code", length = 20)
+    private String ifscCode;
+
+    @Column(name = "upi_id", length = 100)
+    private String upiId;
+
+    @Column(name = "bank_phone_number", length = 20)
+    private String bankPhoneNumber;
 
     // Floor & Table defaults
     private String tablePrefix;
@@ -110,7 +126,6 @@ public class CafeSetting {
     private String defaultOrderType;
     private Boolean dineInEnabled;
     private Boolean takeawayEnabled;
-    private Boolean deliveryEnabled;
     private String orderPrefix;
     private Boolean hideOutOfStockInPos;
 
@@ -118,7 +133,6 @@ public class CafeSetting {
     private Boolean showGstin;
     private Boolean showAddressContact;
     private Boolean showTaxBreakdown;
-    private Boolean printReceiptAfterPayment;
     private Boolean printReceiptOnPayment;
     private Boolean printKotWhenSent;
 
@@ -128,11 +142,60 @@ public class CafeSetting {
     @Column(name = "payment_method")
     private java.util.List<String> onlinePaymentMethods = new java.util.ArrayList<>();
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "payment_method_items_json", columnDefinition = "VARCHAR(MAX)")
+    private String paymentMethodItemsJson;
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper PAYMENT_ITEMS_MAPPER =
+            new com.fasterxml.jackson.databind.ObjectMapper();
+
+    @Transient
+    public java.util.List<com.ajalkar.cafe.dto.CafePaymentMethodItemDto> getPaymentMethodItems() {
+        if (paymentMethodItemsJson == null || paymentMethodItemsJson.isBlank()) {
+            return null;
+        }
+        try {
+            return PAYMENT_ITEMS_MAPPER.readValue(
+                    paymentMethodItemsJson,
+                    new com.fasterxml.jackson.core.type.TypeReference<java.util.List<com.ajalkar.cafe.dto.CafePaymentMethodItemDto>>() {}
+            );
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    @Transient
+    public void setPaymentMethodItems(java.util.List<com.ajalkar.cafe.dto.CafePaymentMethodItemDto> items) {
+        if (items == null) {
+            this.paymentMethodItemsJson = null;
+            return;
+        }
+        try {
+            this.paymentMethodItemsJson = PAYMENT_ITEMS_MAPPER.writeValueAsString(items);
+        } catch (Exception ignored) {
+        }
+    }
+
+    public void setOnlinePaymentMethods(java.util.List<String> methods) {
+        if (this.onlinePaymentMethods == null) {
+            this.onlinePaymentMethods = new java.util.ArrayList<>();
+        } else {
+            this.onlinePaymentMethods.clear();
+        }
+        if (methods != null) {
+            for (String m : methods) {
+                if (m != null && !m.isBlank() && !this.onlinePaymentMethods.contains(m)) {
+                    this.onlinePaymentMethods.add(m);
+                }
+            }
+        }
+    }
+
     public java.util.List<String> getPaymentMethods() {
         return onlinePaymentMethods != null ? onlinePaymentMethods : new java.util.ArrayList<>();
     }
 
     public void setPaymentMethods(java.util.List<String> methods) {
-        this.onlinePaymentMethods = methods != null ? methods : new java.util.ArrayList<>();
+        setOnlinePaymentMethods(methods);
     }
 }

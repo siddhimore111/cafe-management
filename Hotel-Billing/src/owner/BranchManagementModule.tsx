@@ -4,6 +4,7 @@ import { branchService } from '../services/branchService';
 import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeBranch, CreateBranchRequest } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { getActiveBusinessId } from '../services/cafeService';
 import {
   GitBranch,
   Plus,
@@ -119,9 +120,9 @@ export const getBranchFieldErrors = (
   // Branch Name
   if (isSubmitted || touched.branchName) {
     if (!data.branchName || !data.branchName.trim()) {
-      errors.branchName = 'Branch Outlet Name is required';
+      errors.branchName = 'Branch / Outlet Name is required';
     } else if (data.branchName.trim().length < 3) {
-      errors.branchName = 'Branch Outlet Name must be at least 3 characters long';
+      errors.branchName = 'Branch / Outlet Name must be at least 3 characters long';
     } else if (!/^[a-zA-Z0-9\s&'.-]+$/.test(data.branchName.trim())) {
       errors.branchName = "Can only contain letters, numbers, spaces, and (& - . ')";
     }
@@ -132,14 +133,14 @@ export const getBranchFieldErrors = (
   if (isSubmitted || touched.phone || hasPhoneInput) {
     if (!data.phone || !data.phone.trim()) {
       if (isSubmitted || touched.phone) {
-        errors.phone = 'Contact Phone (10 digits) is required';
+        errors.phone = 'Contact Phone Number (10 digits) is required';
       }
     } else {
       const cleanPhone = data.phone.trim();
       if (cleanPhone.length < 10) {
         errors.phone = `Invalid phone number: 10 digits required (${cleanPhone.length}/10 entered)`;
       } else if (!/^\d{10}$/.test(cleanPhone)) {
-        errors.phone = 'Contact Phone must contain digits only';
+        errors.phone = 'Contact Phone Number must contain digits only';
       } else if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
         errors.phone = 'Must be a valid 10-digit mobile number starting with 6, 7, 8, or 9';
       }
@@ -196,59 +197,71 @@ export const validateBranchForm = (data: {
   return keys.length > 0 ? errs[keys[0]] : null;
 };
 
-const DEFAULT_CAFE_BRANCHES: CafeBranch[] = [
-  {
-    id: 1,
-    businessId: 1,
-    branchName: 'Main Branch (HQ)',
-    branchCode: 'HQ-01',
-    address: 'Primary Location',
-    city: 'Pune',
-    state: 'Maharashtra',
-    phone: '9876543210',
-    managerName: 'General Manager',
-    status: 'ACTIVE',
-    adminUsername: 'hq01_admin',
-    adminPassword: 'Password@123',
-  },
-];
-
-const DUMMY_BRANCH_NAMES = [
+export const DUMMY_BRANCH_NAMES = [
   'FC Road Flagship Cafe',
   'Kothrud Roastery & Bistro',
   'Hinjewadi IT Express Counter',
 ];
 
-const DELETED_BRANCHES_KEY = 'ajalkar_cafe_deleted_branch_ids';
+export const getDefaultHQBranch = (
+  biz?: { id?: number; name?: string } | null,
+  usr?: { fullName?: string; phone?: string; username?: string; businessId?: number } | null
+): CafeBranch => {
+  const bId = biz?.id || usr?.businessId || getActiveBusinessId() || 1;
+  return {
+    id: bId === 1 ? 1 : bId * 100 + 1,
+    businessId: bId,
+    branchName: biz?.name ? `${biz.name} (HQ)` : 'Main Branch (HQ)',
+    branchCode: 'HQ-01',
+    address: 'Primary Location',
+    city: 'Pune',
+    state: 'Maharashtra',
+    phone: usr?.phone || '9876543210',
+    managerName: usr?.fullName || 'General Manager',
+    status: 'ACTIVE',
+    adminUsername: usr?.username || 'admin',
+    adminPassword: '',
+  };
+};
 
-const getDeletedBranchIds = (): number[] => {
+const DEFAULT_CAFE_BRANCHES: CafeBranch[] = [
+  getDefaultHQBranch(),
+];
+
+export const getDeletedBranchIdsKey = (bizId: number) => `ajalkar_cafe_deleted_branch_ids_biz_${bizId}`;
+export const getTenantBranchesKey = (bizId: number) => `ajalkar_cafe_branches_biz_${bizId}`;
+
+const getDeletedBranchIds = (bizId: number): number[] => {
   try {
-    const raw = typeof window !== 'undefined' ? localStorage.getItem(DELETED_BRANCHES_KEY) : null;
+    const raw = typeof window !== 'undefined'
+      ? localStorage.getItem(getDeletedBranchIdsKey(bizId))
+      : null;
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
   }
 };
 
-const markBranchAsDeleted = (branchId: number) => {
+const markBranchAsDeleted = (bizId: number, branchId: number) => {
   try {
-    const existing = getDeletedBranchIds();
+    const existing = getDeletedBranchIds(bizId);
     if (!existing.includes(branchId)) {
       existing.push(branchId);
-      localStorage.setItem(DELETED_BRANCHES_KEY, JSON.stringify(existing));
+      localStorage.setItem(getDeletedBranchIdsKey(bizId), JSON.stringify(existing));
     }
   } catch {}
 };
 
 export const BranchManagementModule: React.FC = () => {
-  const { business, setSelectedBranchId } = useAuth();
-  const businessId = business?.id || 1;
+  const { business, user, setSelectedBranchId } = useAuth();
+  const businessId = business?.id || getActiveBusinessId();
   const { tr, tDb } = useCafeLanguage();
   const navigate = useNavigate();
 
   const handleOpenBranch = (branch: CafeBranch) => {
     if (branch.status === 'INACTIVE') return;
     localStorage.setItem('ajalkar_selected_branch_id', String(branch.id));
+    localStorage.setItem('ajalkar_branch_name', branch.branchName);
     setSelectedBranchId(branch.id);
     window.dispatchEvent(new CustomEvent('cafe_branch_changed', { detail: { branchId: branch.id } }));
     window.dispatchEvent(new Event('cafe_data_updated'));
@@ -256,20 +269,24 @@ export const BranchManagementModule: React.FC = () => {
   };
 
   const [branches, setBranches] = useState<CafeBranch[]>(() => {
-    const deletedIds = getDeletedBranchIds();
-    const raw = typeof window !== 'undefined' ? localStorage.getItem('ajalkar_cafe_branches') : null;
+    const deletedIds = getDeletedBranchIds(businessId);
+    const tenantKey = getTenantBranchesKey(businessId);
+    const raw = typeof window !== 'undefined' ? localStorage.getItem(tenantKey) : null;
     if (raw) {
       try {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
           const clean = parsed.filter(
-            (b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName) && !deletedIds.includes(b.id)
+            (b: CafeBranch) =>
+              (b.businessId === businessId || (!b.businessId && businessId === 1)) &&
+              !DUMMY_BRANCH_NAMES.includes(b.branchName) &&
+              !deletedIds.includes(b.id)
           );
           if (clean.length > 0) return clean;
         }
       } catch {}
     }
-    return DEFAULT_CAFE_BRANCHES;
+    return [getDefaultHQBranch(business, user)];
   });
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -374,15 +391,19 @@ export const BranchManagementModule: React.FC = () => {
   const loadBranches = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
-      const deletedIds = getDeletedBranchIds();
-      const raw = localStorage.getItem('ajalkar_cafe_branches');
+      const deletedIds = getDeletedBranchIds(businessId);
+      const tenantKey = getTenantBranchesKey(businessId);
+      const raw = localStorage.getItem(tenantKey);
       let localBranches: CafeBranch[] = [];
       if (raw) {
         try {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
             localBranches = parsed.filter(
-              (b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName) && !deletedIds.includes(b.id)
+              (b: CafeBranch) =>
+                (b.businessId === businessId || (!b.businessId && businessId === 1)) &&
+                !DUMMY_BRANCH_NAMES.includes(b.branchName) &&
+                !deletedIds.includes(b.id)
             );
           }
         } catch {}
@@ -392,7 +413,11 @@ export const BranchManagementModule: React.FC = () => {
       try {
         const res = await branchService.getBranches(businessId);
         if (res?.data && Array.isArray(res.data)) {
-          apiBranches = res.data.filter((b: CafeBranch) => !deletedIds.includes(b.id));
+          apiBranches = res.data.filter(
+            (b: CafeBranch) =>
+              (b.businessId === businessId || (!b.businessId && businessId === 1)) &&
+              !deletedIds.includes(b.id)
+          );
         }
       } catch (err: any) {
         console.warn('Backend branch list API unavailable, utilizing local storage:', err);
@@ -404,36 +429,54 @@ export const BranchManagementModule: React.FC = () => {
           .filter((apiB) => !deletedIds.includes(apiB.id))
           .map((apiB) => {
             const matched = localBranches.find(
-              (lb) => lb.id === apiB.id || (lb.branchCode && lb.branchCode === apiB.branchCode) || (lb.branchName?.trim().toLowerCase() === apiB.branchName?.trim().toLowerCase())
+              (lb) =>
+                lb.id === apiB.id ||
+                (lb.branchCode && lb.branchCode === apiB.branchCode) ||
+                (lb.branchName?.trim().toLowerCase() === apiB.branchName?.trim().toLowerCase())
             );
             return {
               ...apiB,
+              businessId,
               adminUsername: apiB.adminUsername || matched?.adminUsername || undefined,
               adminPassword: apiB.adminPassword || matched?.adminPassword || undefined,
             };
           });
 
         setBranches(merged);
-        localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(merged));
+        localStorage.setItem(tenantKey, JSON.stringify(merged));
       } else {
-        const fallback = localBranches.length > 0 ? localBranches.filter((b) => !deletedIds.includes(b.id)) : DEFAULT_CAFE_BRANCHES;
+        const fallback = localBranches.length > 0 ? localBranches.filter((b) => !deletedIds.includes(b.id)) : [getDefaultHQBranch(business, user)];
         setBranches(fallback);
-        localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(fallback));
+        localStorage.setItem(tenantKey, JSON.stringify(fallback));
       }
     } catch (err: any) {
       console.warn('Error in loadBranches:', err);
-      const deletedIds = getDeletedBranchIds();
-      const raw = localStorage.getItem('ajalkar_cafe_branches');
+      const deletedIds = getDeletedBranchIds(businessId);
+      const tenantKey = getTenantBranchesKey(businessId);
+      const raw = localStorage.getItem(tenantKey);
       if (raw) {
         try {
           const parsed = JSON.parse(raw);
-          const clean = Array.isArray(parsed) ? parsed.filter((b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName) && !deletedIds.includes(b.id)) : [];
-          setBranches(clean.length > 0 ? clean : DEFAULT_CAFE_BRANCHES);
+          const clean = Array.isArray(parsed)
+            ? parsed.filter(
+                (b: CafeBranch) =>
+                  (b.businessId === businessId || (!b.businessId && businessId === 1)) &&
+                  !DUMMY_BRANCH_NAMES.includes(b.branchName) &&
+                  !deletedIds.includes(b.id)
+              )
+            : [];
+          const res = clean.length > 0 ? clean : [getDefaultHQBranch(business, user)];
+          setBranches(res);
+          localStorage.setItem(tenantKey, JSON.stringify(res));
         } catch {
-          setBranches(DEFAULT_CAFE_BRANCHES);
+          const res = [getDefaultHQBranch(business, user)];
+          setBranches(res);
+          localStorage.setItem(tenantKey, JSON.stringify(res));
         }
       } else {
-        setBranches(DEFAULT_CAFE_BRANCHES);
+        const res = [getDefaultHQBranch(business, user)];
+        setBranches(res);
+        localStorage.setItem(tenantKey, JSON.stringify(res));
       }
     } finally {
       if (!silent) setLoading(false);
@@ -496,7 +539,7 @@ export const BranchManagementModule: React.FC = () => {
 
     setBranches((prev) => {
       const updated = prev.map((b) => (b.id === branchId ? { ...b, status: newStatus as any } : b));
-      localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(updated));
+      localStorage.setItem(getTenantBranchesKey(businessId), JSON.stringify(updated));
       return updated;
     });
 
@@ -547,7 +590,7 @@ export const BranchManagementModule: React.FC = () => {
       setDeleteErrorMsg('');
 
       // 1. Immediately mark in tombstones so no auto-sync or refresh can ever revive it
-      markBranchAsDeleted(branchToDelete.id);
+      markBranchAsDeleted(businessId, branchToDelete.id);
 
       // 2. Call backend delete API
       try {
@@ -556,21 +599,22 @@ export const BranchManagementModule: React.FC = () => {
         console.warn('Backend branch delete failed or unavailable, deleting locally:', err);
       }
 
-      // 3. Immediately clean up local storage ajalkar_cafe_branches
+      // 3. Immediately clean up local storage tenant key
       try {
-        const rawLocal = localStorage.getItem('ajalkar_cafe_branches');
-        if (rawLocal) {
-          const parsed = JSON.parse(rawLocal);
+        const tenantKey = getTenantBranchesKey(businessId);
+        const rawTenant = localStorage.getItem(tenantKey);
+        if (rawTenant) {
+          const parsed = JSON.parse(rawTenant);
           if (Array.isArray(parsed)) {
             const cleaned = parsed.filter((b: any) => b.id !== branchToDelete.id);
-            localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(cleaned));
+            localStorage.setItem(tenantKey, JSON.stringify(cleaned));
           }
         }
       } catch {}
 
       setBranches((prev) => {
         const updated = prev.filter((b) => b.id !== branchToDelete.id);
-        localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(updated));
+        localStorage.setItem(getTenantBranchesKey(businessId), JSON.stringify(updated));
         return updated;
       });
 
@@ -673,7 +717,7 @@ export const BranchManagementModule: React.FC = () => {
           }
           return b;
         });
-        localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(updated));
+        localStorage.setItem(getTenantBranchesKey(businessId), JSON.stringify(updated));
         return updated;
       });
 
@@ -759,7 +803,9 @@ export const BranchManagementModule: React.FC = () => {
           (b) => b.id !== createdBranch!.id && b.branchName.trim().toLowerCase() !== createdBranch!.branchName.trim().toLowerCase()
         );
         const updated = [...filtered, createdBranch!];
-        localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(updated));
+        localStorage.setItem(getTenantBranchesKey(businessId), JSON.stringify(updated));
+        window.dispatchEvent(new Event('cafe_data_updated'));
+        window.dispatchEvent(new CustomEvent('cafe_branch_created', { detail: createdBranch }));
         return updated;
       });
 
@@ -987,7 +1033,16 @@ export const BranchManagementModule: React.FC = () => {
                 filteredBranches.map((b) => (
                   <tr key={b.id}>
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div
+                        onClick={() => b.status !== 'INACTIVE' && handleOpenBranch(b)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          cursor: b.status === 'INACTIVE' ? 'not-allowed' : 'pointer',
+                        }}
+                        title={b.status === 'INACTIVE' ? 'Outlet is deactivated' : `Click to open ${b.branchName} POS counter & overview`}
+                      >
                         <div
                           style={{
                             width: '34px',
@@ -1004,8 +1059,23 @@ export const BranchManagementModule: React.FC = () => {
                           <Coffee size={18} />
                         </div>
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 650, color: 'var(--owner-text-primary, #0F172A)', fontSize: '0.92rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {b.branchName}
+                          <div
+                            style={{
+                              fontWeight: 650,
+                              color: 'var(--owner-text-primary, #0F172A)',
+                              fontSize: '0.92rem',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                            }}
+                          >
+                            <span>{b.branchName}</span>
+                            <span style={{ fontSize: '0.72rem', color: accentColor, fontWeight: 600 }}>
+                              (Open POS &rarr;)
+                            </span>
                           </div>
                           <div style={{ fontSize: '0.74rem', color: '#64748B' }}>
                             Code: {b.branchCode || `CAFE-${b.id}`}
@@ -1443,7 +1513,7 @@ export const BranchManagementModule: React.FC = () => {
               <input type="password" style={{ display: 'none' }} tabIndex={-1} autoComplete="new-password" />
               <div className="owner-modal-body">
                 <div className="owner-form-group">
-                  <label htmlFor="branchOutletName">Branch Outlet Name *</label>
+                  <label htmlFor="branchOutletName">Branch / Outlet Name *</label>
                   <input
                     id="branchOutletName"
                     type="text"
@@ -1465,7 +1535,7 @@ export const BranchManagementModule: React.FC = () => {
 
                 <div className="owner-form-row">
                   <div className="owner-form-group">
-                    <label htmlFor="branchOutletCode">Outlet Code</label>
+                    <label htmlFor="branchOutletCode">Branch Code</label>
                     <input
                       id="branchOutletCode"
                       type="text"
@@ -1475,7 +1545,7 @@ export const BranchManagementModule: React.FC = () => {
                     />
                   </div>
                   <div className="owner-form-group">
-                    <label htmlFor="branchContactPhone">Contact Phone *</label>
+                    <label htmlFor="branchContactPhone">Contact Phone Number *</label>
                     <input
                       id="branchContactPhone"
                       type="tel"
@@ -1496,11 +1566,11 @@ export const BranchManagementModule: React.FC = () => {
                 </div>
 
                 <div className="owner-form-group">
-                  <label htmlFor="branchPhysicalAddress">Physical Address</label>
+                  <label htmlFor="branchPhysicalAddress">Branch Address</label>
                   <input
                     id="branchPhysicalAddress"
                     type="text"
-                    placeholder="Shop #, Street, Near landmark"
+                    placeholder="Shop #, Street / Area, Landmark"
                     value={form.address}
                     onChange={(e) => setForm({ ...form, address: e.target.value })}
                   />
@@ -1765,7 +1835,7 @@ export const BranchManagementModule: React.FC = () => {
               <input type="password" style={{ display: 'none' }} tabIndex={-1} autoComplete="new-password" />
               <div className="owner-modal-body">
                 <div className="owner-form-group">
-                  <label htmlFor="editBranchOutletName">Branch Outlet Name *</label>
+                  <label htmlFor="editBranchOutletName">Branch / Outlet Name *</label>
                   <input
                     id="editBranchOutletName"
                     type="text"
@@ -1786,7 +1856,7 @@ export const BranchManagementModule: React.FC = () => {
 
                 <div className="owner-form-row">
                   <div className="owner-form-group">
-                    <label htmlFor="editBranchOutletCode">Outlet Code</label>
+                    <label htmlFor="editBranchOutletCode">Branch Code</label>
                     <input
                       id="editBranchOutletCode"
                       type="text"
@@ -1796,7 +1866,7 @@ export const BranchManagementModule: React.FC = () => {
                     />
                   </div>
                   <div className="owner-form-group">
-                    <label htmlFor="editBranchContactPhone">Contact Phone *</label>
+                    <label htmlFor="editBranchContactPhone">Contact Phone Number *</label>
                     <input
                       id="editBranchContactPhone"
                       type="tel"
@@ -1817,11 +1887,11 @@ export const BranchManagementModule: React.FC = () => {
                 </div>
 
                 <div className="owner-form-group">
-                  <label htmlFor="editBranchPhysicalAddress">Physical Address</label>
+                  <label htmlFor="editBranchPhysicalAddress">Branch Address</label>
                   <input
                     id="editBranchPhysicalAddress"
                     type="text"
-                    placeholder="Shop #, Street, Near landmark"
+                    placeholder="Shop #, Street / Area, Landmark"
                     value={editForm.address}
                     onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
                   />

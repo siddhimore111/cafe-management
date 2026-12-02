@@ -31,7 +31,7 @@ public class CafeGstController {
         return ResponseEntity.ok(rates);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'USER')")
     @PostMapping("/tax-rates")
     public ResponseEntity<CafeGstRate> saveTaxRate(@RequestBody CafeGstRate rate) {
         Long bId = SecurityUtils.validateAndGetBusinessId(rate.getBusinessId());
@@ -54,15 +54,12 @@ public class CafeGstController {
         return ResponseEntity.ok(gstRateRepository.save(rate));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'USER')")
     @DeleteMapping("/tax-rates/{id}")
     public ResponseEntity<Void> deleteTaxRate(@PathVariable Long id) {
         CafeGstRate rate = gstRateRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("GST rate not found"));
-        Long authBizId = SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(rate.getBusinessId())) {
-            throw new AccessDeniedException("Access denied: You do not have permission to delete this tax rate");
-        }
+        SecurityUtils.validateBusinessAndBranchAccess(rate.getBusinessId(), null);
         gstRateRepository.delete(rate);
         return ResponseEntity.noContent().build();
     }
@@ -74,7 +71,7 @@ public class CafeGstController {
         return ResponseEntity.ok(codes);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'USER')")
     @PostMapping("/hsn-codes")
     public ResponseEntity<CafeHsnCode> saveHsnCode(@RequestBody CafeHsnCode code) {
         Long bId = SecurityUtils.validateAndGetBusinessId(code.getBusinessId());
@@ -82,15 +79,12 @@ public class CafeGstController {
         return ResponseEntity.ok(hsnCodeRepository.save(code));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'USER')")
     @DeleteMapping("/hsn-codes/{id}")
     public ResponseEntity<Void> deleteHsnCode(@PathVariable Long id) {
         CafeHsnCode code = hsnCodeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("HSN code not found"));
-        Long authBizId = SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(code.getBusinessId())) {
-            throw new AccessDeniedException("Access denied: You do not have permission to delete this HSN code");
-        }
+        SecurityUtils.validateBusinessAndBranchAccess(code.getBusinessId(), null);
         hsnCodeRepository.delete(code);
         return ResponseEntity.noContent().build();
     }

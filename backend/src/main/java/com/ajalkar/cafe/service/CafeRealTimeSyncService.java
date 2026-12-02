@@ -4,6 +4,8 @@ import com.ajalkar.cafe.dto.RealTimeEventDto;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
@@ -75,6 +77,33 @@ public class CafeRealTimeSyncService {
         return emitter;
     }
 
+    public static boolean isPlatformRole(String role) {
+        if (role == null || role.isBlank()) return false;
+        String raw = role.toUpperCase().trim();
+        if (raw.startsWith("ROLE_")) {
+            raw = raw.substring(5);
+        }
+        return "SUPER_ADMIN".equals(raw)
+                || "PLATFORM_ADMIN".equals(raw)
+                || "PLATFORM_SUPPORT".equals(raw)
+                || "PLATFORM_FINANCE".equals(raw)
+                || "PLATFORM_ANALYST".equals(raw);
+    }
+
+    public void publishAfterCommit(RealTimeEventDto event) {
+        if (event == null) return;
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    publishEvent(event);
+                }
+            });
+        } else {
+            publishEvent(event);
+        }
+    }
+
     public void publishEvent(RealTimeEventDto event) {
         if (event == null) return;
         if (event.getTimestamp() == null) {
@@ -93,24 +122,28 @@ public class CafeRealTimeSyncService {
                 event.getEventType(), eventBranchId != null ? eventBranchId : "GLOBAL",
                 event.getAction(), event.getMessage());
 
+        if (subscribers.isEmpty()) return;
+
+        // Dispatch SSE delivery asynchronously so slow or stalled client sockets never delay HTTP Save responses
+        java.util.concurrent.CompletableFuture.runAsync(() -> deliverEventToSubscribers(event, eventBizId, eventBranchId));
+    }
+
+    private void deliverEventToSubscribers(RealTimeEventDto event, Long eventBizId, Long eventBranchId) {
         List<ClientSubscriber> deadEmitters = new java.util.ArrayList<>();
 
         for (ClientSubscriber sub : subscribers) {
-            // Match business
-            if (!eventBizId.equals(sub.businessId())) {
+            boolean isPlatform = isPlatformRole(sub.role());
+            if (!isPlatform && !eventBizId.equals(sub.businessId())) {
                 continue;
             }
 
-            // Match branch scope:
-            // 1. sub.branchId == null means subscriber is Admin/Owner with full visibility across ALL branches
-            // 2. Any subscriber with ADMIN/OWNER/CAFE_ADMIN role has centralized multi-branch oversight
-            // 3. eventBranchId == null means event is global to all branches
-            // 4. sub.branchId.equals(eventBranchId) means event is for this specific branch
-            boolean isOwnerOrAdmin = "ADMIN".equalsIgnoreCase(sub.role()) 
-                    || "OWNER".equalsIgnoreCase(sub.role()) 
-                    || "ROLE_ADMIN".equalsIgnoreCase(sub.role()) 
+            boolean isOwnerOrAdmin = isPlatform
+                    || "ADMIN".equalsIgnoreCase(sub.role())
+                    || "OWNER".equalsIgnoreCase(sub.role())
+                    || "ADMIN_OWNER".equalsIgnoreCase(sub.role())
+                    || "ROLE_ADMIN".equalsIgnoreCase(sub.role())
                     || "ROLE_OWNER".equalsIgnoreCase(sub.role())
-                    || "CAFE_ADMIN".equalsIgnoreCase(sub.role());
+                    || "ROLE_ADMIN_OWNER".equalsIgnoreCase(sub.role());
 
             boolean shouldReceive = isOwnerOrAdmin
                     || (sub.branchId() == null)
@@ -127,6 +160,7 @@ public class CafeRealTimeSyncService {
                         .data(event));
             } catch (Exception ex) {
                 log.debug("[SSE] Failed delivering event to subscriber {}: {}", sub.id(), ex.getMessage());
+                try { sub.emitter().complete(); } catch (Exception ignored) {}
                 deadEmitters.add(sub);
             }
         }
@@ -147,6 +181,7 @@ public class CafeRealTimeSyncService {
                         .name("PING")
                         .data("{\"type\":\"PING\",\"timestamp\":" + System.currentTimeMillis() + "}"));
             } catch (Exception ex) {
+                try { sub.emitter().complete(); } catch (Exception ignored) {}
                 deadEmitters.add(sub);
             }
         }
@@ -160,14 +195,17 @@ public class CafeRealTimeSyncService {
 
     public List<RealTimeEventDto> getEventsSince(Long businessId, Long branchId, long sinceTimestamp) {
         Long bizId = businessId != null ? businessId : 1L;
+        boolean isPlatformUser = com.ajalkar.cafe.security.SecurityUtils.isPlatformUser();
+        boolean isAdminOrOwner = isPlatformUser || com.ajalkar.cafe.security.SecurityUtils.isCurrentUserAdminOrOwner();
         return eventHistory.stream()
                 .filter(e -> {
                     if (e.getTimestamp() == null || e.getTimestamp() <= sinceTimestamp) return false;
+                    if (isPlatformUser) return true;
                     Long eBiz = e.getBusinessId() != null ? e.getBusinessId() : 1L;
                     if (!bizId.equals(eBiz)) return false;
-                    if (branchId == null) return true;
-                    Long eBranch = e.getBranchId() != null ? e.getBranchId() : 1L;
-                    return eBranch.equals(branchId);
+                    // Admin/Owner or branchId == null gets events for all branches
+                    if (isAdminOrOwner || branchId == null || e.getBranchId() == null) return true;
+                    return e.getBranchId().equals(branchId);
                 })
                 .toList();
     }

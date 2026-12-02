@@ -108,12 +108,17 @@ export const BluetoothPrinterModal: React.FC<BluetoothPrinterModalProps> = ({
       if (Platform.OS === 'android') {
         await Linking.sendIntent('android.settings.BLUETOOTH_SETTINGS');
       } else {
-        await Linking.openURL('App-Prefs:Bluetooth');
+        const canOpenPrefs = await Linking.canOpenURL('App-Prefs:Bluetooth').catch(() => false);
+        if (canOpenPrefs) {
+          await Linking.openURL('App-Prefs:Bluetooth');
+        } else {
+          await Linking.openSettings();
+        }
       }
     } catch (e) {
       Alert.alert(
-        'Phone Bluetooth Settings',
-        'Please open phone Settings > Bluetooth to pair your thermal printer.'
+        'Bluetooth Settings',
+        'Please open device Settings > Bluetooth to pair your thermal printer.'
       );
     }
   };

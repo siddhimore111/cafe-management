@@ -1,10 +1,12 @@
 /**
  * Centralized Real-Time Data Synchronization Service
- * Powered by Server-Sent Events (SSE) and Browser BroadcastChannel
- * Provides zero-latency, multi-branch bidirectional real-time synchronization.
+ * Powered by Server-Sent Events (SSE), Fast Incremental Poll Fallback (/realtime/poll),
+ * and Browser BroadcastChannel for sub-2-second cross-device synchronization.
  */
 
 import { useEffect, useState, useRef } from 'react';
+import api from './api';
+import { getActiveBusinessId, invalidateSettingsCache } from './cafeService';
 
 export interface RealTimeEvent {
   eventType:
@@ -12,10 +14,15 @@ export interface RealTimeEvent {
     | 'BILL_UPDATED'
     | 'ORDER_CREATED'
     | 'ORDER_UPDATED'
+    | 'KOT_CREATED'
+    | 'KOT_UPDATED'
     | 'MENU_UPDATED'
+    | 'SETTINGS_UPDATED'
     | 'EXPENSE_CREATED'
     | 'EXPENSE_DELETED'
     | 'PAYMENT_RECORDED'
+    | 'TABLE_UPDATED'
+    | 'TABLES_SEEDED'
     | 'BRANCH_UPDATED'
     | 'BRANCH_STATUS_CHANGED'
     | 'INIT'
@@ -41,22 +48,54 @@ class RealTimeSyncManager {
   private statusListeners: Set<ConnectionStatusCallback> = new Set();
   private broadcastChannel: BroadcastChannel | null = null;
   private isConnected = false;
+  private wasDisconnected = false;
+  private isConnecting = false;
   private reconnectTimer: any = null;
-  private reconnectDelay = 2000;
+  private reconnectDelay = 3000;
   private maxReconnectDelay = 15000;
   private lastEvent: RealTimeEvent | null = null;
+
+  // Fast /realtime/poll fallback state (guarantees <= 2s sync even if SSE is buffered or drops)
+  private pollTimer: any = null;
+  private isPolling = false;
+  private lastPollTimestamp = 0;
+  private processedEventKeys: Set<string> = new Set();
+  private activeBizId: number = 1;
+  private activeBranchId: number | string | null = null;
 
   constructor() {
     this.initBroadcastChannel();
     if (typeof window !== 'undefined') {
       window.addEventListener('storage', (e) => {
-        if (e.key === 'ajalkar_token' || e.key === 'ajalkar_selected_branch_id') {
+        if (
+          e.key === 'ajalkar_token' ||
+          e.key === 'ajalkar_selected_branch_id' ||
+          e.key === 'ajalkar_business'
+        ) {
           this.reconnect();
         }
       });
       window.addEventListener('cafe_branch_changed', () => {
         this.reconnect();
       });
+      window.addEventListener('focus', () => {
+        if (this.isConnected || this.hasToken()) {
+          void this.pollEvents();
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && (this.isConnected || this.hasToken())) {
+          void this.pollEvents();
+        }
+      });
+    }
+  }
+
+  private hasToken(): boolean {
+    try {
+      return Boolean(typeof localStorage !== 'undefined' && localStorage.getItem('ajalkar_token'));
+    } catch {
+      return false;
     }
   }
 
@@ -74,31 +113,82 @@ class RealTimeSyncManager {
     }
   }
 
-  public connect(token?: string, businessId?: number, branchId?: number | null) {
-    if (typeof window === 'undefined') return;
+  public async connect(token?: string, businessId?: number, branchId?: number | null) {
+    if (typeof window === 'undefined' || this.isConnecting) return;
 
-    if (this.eventSource) {
-      this.eventSource.close();
-      this.eventSource = null;
-    }
-
-    const savedToken = token || localStorage.getItem('ajalkar_token') || '';
-    const bizId = businessId || 1;
-    const isOwnerRoute = typeof window !== 'undefined' && window.location.pathname.startsWith('/owner');
-    const brId = branchId !== undefined ? branchId : (isOwnerRoute ? null : localStorage.getItem('ajalkar_selected_branch_id'));
-
-    // Build URL for SSE stream
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
-    const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
-    let url = `${cleanBase}/realtime/events?businessId=${bizId}`;
-    if (brId != null && brId !== 'ALL' && brId !== 'all') {
-      url += `&branchId=${brId}`;
-    }
-    if (savedToken) {
-      url += `&token=${encodeURIComponent(savedToken)}`;
-    }
-
+    this.isConnecting = true;
     try {
+      if (this.eventSource) {
+        this.eventSource.close();
+        this.eventSource = null;
+      }
+
+      const savedToken = token || localStorage.getItem('ajalkar_token') || '';
+      const bizId = businessId || getActiveBusinessId();
+      const isOwnerRoute = typeof window !== 'undefined' && window.location.pathname.startsWith('/owner');
+      const brId =
+        branchId !== undefined
+          ? branchId
+          : isOwnerRoute
+          ? null
+          : localStorage.getItem('ajalkar_selected_branch_id');
+
+      this.activeBizId = bizId;
+      this.activeBranchId = brId;
+
+      if (!this.lastPollTimestamp) {
+        this.lastPollTimestamp = Date.now() - 2000;
+        try {
+          const statusRes = await api.get('/realtime/status', { timeout: 2500 });
+          const serverTime = Number(statusRes.data?.data?.serverTime || statusRes.data?.serverTime);
+          if (!isNaN(serverTime) && serverTime > 0) {
+            this.lastPollTimestamp = Math.max(0, serverTime - 2000);
+          }
+        } catch {
+          // keep local clock baseline
+        }
+      }
+
+      this.startPolling();
+
+      // Build URL for SSE stream
+      const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
+      const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+
+      // For same-origin Vite dev proxy, check /actuator/health with tight timeout so offline/booting backend does not trigger browser EventSource 503 console spam
+      if (cleanBase.startsWith('/')) {
+        try {
+          const healthRes = await fetch('/actuator/health', {
+            cache: 'no-store',
+            signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(1500) : undefined,
+          });
+          if (healthRes.ok) {
+            const healthData = await healthRes.json().catch(() => null);
+            if (healthData && healthData.status !== 'UP') {
+              this.isConnected = false;
+              this.wasDisconnected = true;
+              this.notifyStatus(false);
+              clearTimeout(this.reconnectTimer);
+              this.reconnectTimer = setTimeout(() => {
+                this.reconnectDelay = Math.min(this.reconnectDelay * 1.5, this.maxReconnectDelay);
+                void this.connect();
+              }, healthData.status === 'STARTING' ? 2500 : this.reconnectDelay);
+              return;
+            }
+          }
+        } catch {
+          // Proceed with EventSource attempt if health check itself fails
+        }
+      }
+
+      let url = `${cleanBase}/realtime/events?businessId=${bizId}`;
+      if (brId != null && brId !== 'ALL' && brId !== 'all') {
+        url += `&branchId=${brId}`;
+      }
+      if (savedToken) {
+        url += `&token=${encodeURIComponent(savedToken)}`;
+      }
+
       this.eventSource = new EventSource(url);
 
       this.eventSource.onopen = () => {
@@ -106,20 +196,25 @@ class RealTimeSyncManager {
         this.reconnectDelay = 2000;
         this.notifyStatus(true);
         console.log('[RealTime] Connected to Centralized Real-Time Stream via SSE');
+        if (this.wasDisconnected) {
+          this.wasDisconnected = false;
+          window.dispatchEvent(new CustomEvent('cafe_data_updated', { detail: { reconnected: true, timestamp: Date.now() } }));
+        }
       };
 
-      this.eventSource.onerror = (err) => {
+      this.eventSource.onerror = (_err) => {
         this.isConnected = false;
+        this.wasDisconnected = true;
         this.notifyStatus(false);
         if (this.eventSource) {
           this.eventSource.close();
           this.eventSource = null;
         }
-        // Schedule reconnect with exponential backoff
+        // Schedule reconnect with exponential backoff (poll safety-net keeps running at 2s)
         clearTimeout(this.reconnectTimer);
         this.reconnectTimer = setTimeout(() => {
           this.reconnectDelay = Math.min(this.reconnectDelay * 1.5, this.maxReconnectDelay);
-          this.connect();
+          void this.connect();
         }, this.reconnectDelay);
       };
 
@@ -131,7 +226,10 @@ class RealTimeSyncManager {
         'BILL_UPDATED',
         'ORDER_CREATED',
         'ORDER_UPDATED',
+        'KOT_CREATED',
+        'KOT_UPDATED',
         'MENU_UPDATED',
+        'SETTINGS_UPDATED',
         'EXPENSE_CREATED',
         'EXPENSE_DELETED',
         'PAYMENT_RECORDED',
@@ -147,7 +245,6 @@ class RealTimeSyncManager {
             const data = JSON.parse(e.data) as RealTimeEvent;
             this.dispatchLocal(data, true);
           } catch (parseErr) {
-            // If data is plain string (like PING)
             if (type !== 'PING') {
               console.warn('[RealTime] Event parsing warning:', parseErr);
             }
@@ -166,16 +263,89 @@ class RealTimeSyncManager {
       };
     } catch (err) {
       console.warn('[RealTime] Error creating EventSource connection:', err);
+    } finally {
+      this.isConnecting = false;
     }
+  }
+
+  private startPolling() {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+    }
+    this.pollTimer = setInterval(() => {
+      void this.pollEvents();
+    }, 1500);
+  }
+
+  private stopPolling() {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
+  private async pollEvents() {
+    if (this.isPolling || !this.hasToken()) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+
+    this.isPolling = true;
+    try {
+      const bizId = this.activeBizId || getActiveBusinessId();
+      const sinceParam = Math.max(0, this.lastPollTimestamp - 5000);
+      const res = await api.get('/realtime/poll', {
+        params: {
+          businessId: bizId,
+          branchId:
+            this.activeBranchId != null && this.activeBranchId !== 'ALL' && this.activeBranchId !== 'all'
+              ? this.activeBranchId
+              : undefined,
+          since: sinceParam,
+        },
+        timeout: 4000,
+      });
+
+      const events: RealTimeEvent[] = Array.isArray(res.data?.data)
+        ? res.data.data
+        : Array.isArray(res.data)
+        ? res.data
+        : [];
+
+      if (events.length > 0) {
+        const latestByType = new Map<string, RealTimeEvent>();
+        for (const evt of events) {
+          if (!evt || typeof evt !== 'object' || !evt.timestamp) continue;
+          if (evt.timestamp > this.lastPollTimestamp) {
+            this.lastPollTimestamp = evt.timestamp;
+          }
+          const key = this.buildEventKey(evt);
+          if (this.processedEventKeys.has(key)) continue;
+          latestByType.set(String(evt.eventType || '').toUpperCase(), evt);
+        }
+
+        latestByType.forEach((evt) => {
+          this.dispatchLocal(evt, true);
+        });
+      }
+    } catch {
+      // Transient polling errors are silently ignored; next tick retries in 2s
+    } finally {
+      this.isPolling = false;
+    }
+  }
+
+  private buildEventKey(event: RealTimeEvent): string {
+    const evtType = String(event.eventType || (event as any).type || '').trim().toUpperCase();
+    return `${evtType}_${event.entityId || ''}_${event.timestamp || ''}_${event.action || ''}`;
   }
 
   public reconnect() {
     clearTimeout(this.reconnectTimer);
-    this.connect();
+    void this.connect();
   }
 
   public disconnect() {
     clearTimeout(this.reconnectTimer);
+    this.stopPolling();
     if (this.eventSource) {
       this.eventSource.close();
       this.eventSource = null;
@@ -200,7 +370,7 @@ class RealTimeSyncManager {
 
     // Auto-connect if not connected yet
     if (!this.eventSource && typeof window !== 'undefined') {
-      this.connect();
+      void this.connect();
     }
 
     return () => {
@@ -223,17 +393,39 @@ class RealTimeSyncManager {
   }
 
   public broadcast(event: RealTimeEvent) {
-    // Local dispatch + broadcast to other tabs
     this.dispatchLocal(event, true);
   }
 
   private dispatchLocal(event: RealTimeEvent, forwardToChannel: boolean) {
-    if (event.eventType === 'PING') return;
+    if (!event) return;
+    const evtType = String(event.eventType || (event as any).type || '').trim().toUpperCase();
+    if (!evtType || evtType === 'PING' || evtType === 'INIT' || evtType === 'CONNECT') {
+      return;
+    }
+
+    // Deduplicate across SSE and fast Poll streams
+    const key = this.buildEventKey(event);
+    if (event.timestamp) {
+      if (this.processedEventKeys.has(key)) {
+        return;
+      }
+      this.processedEventKeys.add(key);
+      if (this.processedEventKeys.size > 500) {
+        this.processedEventKeys.clear();
+      }
+      if (event.timestamp > this.lastPollTimestamp) {
+        this.lastPollTimestamp = event.timestamp;
+      }
+    }
 
     this.lastEvent = event;
 
+    if (evtType === 'SETTINGS_UPDATED') {
+      invalidateSettingsCache();
+    }
+
     // 1. Notify specific listeners
-    const specific = this.listeners.get(event.eventType);
+    const specific = this.listeners.get(event.eventType || evtType);
     if (specific) {
       specific.forEach((cb) => {
         try {
@@ -262,11 +454,32 @@ class RealTimeSyncManager {
       }
     }
 
-    // 4. Dispatch DOM custom event so all views listening for cafe_data_updated refresh
-    if (typeof window !== 'undefined') {
+    // 4. Dispatch DOM custom events for genuine data mutation events
+    const DATA_MUTATION_EVENTS = new Set([
+      'BILL_CREATED',
+      'BILL_UPDATED',
+      'ORDER_CREATED',
+      'ORDER_UPDATED',
+      'KOT_CREATED',
+      'KOT_UPDATED',
+      'MENU_UPDATED',
+      'SETTINGS_UPDATED',
+      'EXPENSE_CREATED',
+      'EXPENSE_DELETED',
+      'PAYMENT_RECORDED',
+      'TABLE_UPDATED',
+      'TABLES_SEEDED',
+      'BRANCH_UPDATED',
+      'BRANCH_STATUS_CHANGED',
+    ]);
+
+    if (DATA_MUTATION_EVENTS.has(evtType) && typeof window !== 'undefined') {
       try {
         window.dispatchEvent(new CustomEvent('cafe_data_updated', { detail: event }));
-      } catch (e) {
+        if (evtType === 'SETTINGS_UPDATED') {
+          window.dispatchEvent(new CustomEvent('cafe_settings_updated', { detail: event.payload }));
+        }
+      } catch {
         // ignore
       }
     }

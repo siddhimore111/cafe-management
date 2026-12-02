@@ -27,12 +27,20 @@ const DEFAULT_METHODS: CafePaymentMethodConfig[] = [
   { id: 'card', name: 'Card', enabled: true, isCustom: false },
 ];
 
+const getMethodColor = (name: string) => {
+  const lower = name.toLowerCase();
+  if (lower.includes('cash')) return '#16A34A';
+  if (lower.includes('upi') || lower.includes('qr')) return '#2563EB';
+  if (lower.includes('card') || lower.includes('pos')) return '#7C3AED';
+  return '#C18553';
+};
+
 const getMethodIcon = (name: string) => {
   const lower = name.toLowerCase();
   if (lower.includes('cash')) return <Banknote size={17} color="#16A34A" />;
   if (lower.includes('upi') || lower.includes('qr')) return <QrCode size={17} color="#2563EB" />;
   if (lower.includes('card') || lower.includes('pos')) return <CreditCard size={17} color="#7C3AED" />;
-  return <Tag size={17} color="#64748B" />;
+  return <Tag size={17} color="#C18553" />;
 };
 
 export const PaymentsTab: React.FC<PaymentsTabProps> = ({
@@ -44,24 +52,35 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
   const [newMethodName, setNewMethodName] = useState('');
   const [methodToDelete, setMethodToDelete] = useState<CafePaymentMethodConfig | null>(null);
 
-  // Structured list of payment methods - only Cash, UPI, and Card
+  // Structured list of payment methods (defaults + custom, preserving disabled ones)
+  const isDefaultSlot = (nameOrId: string, isCustom?: boolean): 'cash' | 'upi' | 'card' | null => {
+    const l = (nameOrId || '').trim().toLowerCase();
+    if (l === 'cash' || l === 'upi' || l === 'card') return l;
+    if (isCustom) return null;
+    if (l === 'cash in till') return 'cash';
+    if (l === 'upi / qr' || l === 'upi / qr code') return 'upi';
+    if (l === 'card / pos' || l === 'card (pos machine)') return 'card';
+    return null;
+  };
+
   const methodsList: CafePaymentMethodConfig[] = useMemo(() => {
-    const isAllowed = (n: string) => {
-      const l = n.toLowerCase();
-      return l.includes('cash') || l.includes('upi') || l.includes('qr') || l.includes('card') || l.includes('pos');
+    const isLegacyDeprecated = (n: string, isCustom?: boolean) => {
+      if (isCustom) return false;
+      const l = (n || '').toLowerCase();
+      return l.includes('wallet') || l.includes('due');
     };
 
     if (Array.isArray(form.paymentMethodItems) && form.paymentMethodItems.length > 0) {
-      const allowed = form.paymentMethodItems.filter((m) => isAllowed(m.name));
-      if (allowed.length > 0) return allowed;
+      const valid = form.paymentMethodItems.filter((m) => !isLegacyDeprecated(m.name || m.id, m.isCustom));
+      if (valid.length > 0) return valid;
     }
 
     const activeTags: string[] = (() => {
       if (Array.isArray(form.paymentMethods) && form.paymentMethods.length > 0) {
-        return form.paymentMethods.filter(isAllowed);
+        return form.paymentMethods.filter((n) => !isLegacyDeprecated(n));
       }
       if (Array.isArray(form.onlinePaymentMethods) && form.onlinePaymentMethods.length > 0) {
-        return form.onlinePaymentMethods.filter(isAllowed);
+        return form.onlinePaymentMethods.filter((n) => !isLegacyDeprecated(n));
       }
       const def: string[] = [];
       if (form.cashEnabled ?? true) def.push('Cash');
@@ -73,18 +92,27 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
     const list: CafePaymentMethodConfig[] = DEFAULT_METHODS.map((m) => {
       let isEnabled = false;
       if (m.id === 'cash') {
-        isEnabled = form.cashEnabled ?? activeTags.some((t) => t.toLowerCase().includes('cash'));
+        isEnabled = form.cashEnabled ?? activeTags.some((t) => isDefaultSlot(t) === 'cash');
       } else if (m.id === 'upi') {
-        isEnabled = form.upiEnabled ?? activeTags.some((t) => t.toUpperCase().includes('UPI'));
+        isEnabled = form.upiEnabled ?? activeTags.some((t) => isDefaultSlot(t) === 'upi');
       } else if (m.id === 'card') {
-        isEnabled = form.cardEnabled ?? activeTags.some((t) => t.toUpperCase().includes('CARD'));
+        isEnabled = form.cardEnabled ?? activeTags.some((t) => isDefaultSlot(t) === 'card');
       } else {
-        isEnabled = activeTags.some((t) => t.toLowerCase() === m.name.toLowerCase());
+        isEnabled = activeTags.some((t) => t.trim().toLowerCase() === m.name.toLowerCase());
       }
       return { ...m, enabled: isEnabled };
     });
 
-    return list;
+    const extraCustom = activeTags
+      .filter((tag) => !isDefaultSlot(tag))
+      .map((tag) => ({
+        id: `custom_${tag.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+        name: tag,
+        enabled: true,
+        isCustom: true,
+      }));
+
+    return [...list, ...extraCustom];
   }, [
     form.paymentMethodItems,
     form.paymentMethods,
@@ -96,7 +124,7 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
 
   // Check if any default methods are missing from methodsList
   const hasMissingDefaults = useMemo(() => {
-    return DEFAULT_METHODS.some((def) => !methodsList.some((m) => m.id === def.id || m.name.toLowerCase() === def.name.toLowerCase()));
+    return DEFAULT_METHODS.some((def) => !methodsList.some((m) => isDefaultSlot(m.id || m.name, m.isCustom) === def.id));
   }, [methodsList]);
 
   // Helper to commit changes and sync with CafeSettingsConfig
@@ -104,13 +132,13 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
     const activeNames = updated.filter((m) => m.enabled).map((m) => m.name);
 
     const hasCash = updated.some(
-      (m) => m.enabled && m.name.toLowerCase().includes('cash')
+      (m) => m.enabled && isDefaultSlot(m.id || m.name, m.isCustom) === 'cash'
     );
     const hasUpi = updated.some(
-      (m) => m.enabled && (m.name.toLowerCase().includes('upi') || m.name.toLowerCase().includes('qr'))
+      (m) => m.enabled && isDefaultSlot(m.id || m.name, m.isCustom) === 'upi'
     );
     const hasCard = updated.some(
-      (m) => m.enabled && (m.name.toLowerCase().includes('card') || m.name.toLowerCase().includes('pos'))
+      (m) => m.enabled && isDefaultSlot(m.id || m.name, m.isCustom) === 'card'
     );
     onChange({
       paymentMethodItems: updated,
@@ -153,6 +181,10 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
     e.preventDefault();
     const trimmed = newMethodName.trim();
     if (!trimmed) return;
+    if (trimmed.length < 2) {
+      showToast('error', 'Payment method name must be at least 2 characters.');
+      return;
+    }
 
     if (methodsList.some((m) => m.name.toLowerCase() === trimmed.toLowerCase())) {
       showToast('error', `Payment method "${trimmed}" already exists.`);
@@ -222,15 +254,13 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
     commitMethods(nextList, 'Default payment methods restored.');
   };
 
-  const activeCount = methodsList.filter((m) => m.enabled).length;
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
         <div>
           <h3 className="settings-panel-title">{t.tabPayments || 'Payment Methods'}</h3>
           <p className="settings-panel-subtitle">
-            Configure payment options accepted in POS billing, enable/disable methods, or delete unwanted payment modes.
+            Configure official payment options accepted in POS billing (Cash, UPI, and Card).
           </p>
         </div>
 
@@ -246,40 +276,12 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
               fontSize: '0.78rem',
               fontWeight: 650,
             }}
-            title="Restore missing standard payment methods (Cash, UPI, Card, Wallet, Khata)"
+            title="Restore missing standard payment methods (Cash, UPI, Card)"
           >
             <RotateCcw size={13} />
             <span>Restore Default Methods</span>
           </button>
         )}
-      </div>
-
-      {/* Add Payment Method Card */}
-      <div
-        style={{
-          padding: '18px 20px',
-          borderRadius: '12px',
-          border: '1px solid var(--apple-border, #EEDFCF)',
-          background: '#FFFFFF',
-        }}
-      >
-        <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#1E293B', marginBottom: '12px' }}>
-          Add Custom Payment Method
-        </div>
-        <form onSubmit={handleAddMethod} style={{ display: 'flex', gap: '10px', alignItems: 'center', maxWidth: '520px' }}>
-          <input
-            type="text"
-            className="input"
-            value={newMethodName}
-            onChange={(e) => setNewMethodName(e.target.value)}
-            placeholder="e.g. Sodexo, Swiggy Dineout, Zomato Pay, Cheque..."
-            style={{ flex: 1 }}
-          />
-          <button type="submit" className="btn btn-cafe btn-sm" style={{ fontWeight: 650, whiteSpace: 'nowrap' }}>
-            <Plus size={15} />
-            <span>Add Method</span>
-          </button>
-        </form>
       </div>
 
       {/* Payment Methods List Card */}
@@ -291,32 +293,21 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
           background: '#FFFFFF',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+        <div style={{ marginBottom: '16px' }}>
           <div>
             <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#1E293B' }}>
               Active & Available Payment Methods ({methodsList.length})
             </div>
             <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '2px' }}>
-              Checked methods appear on the Live POS checkout and billing screen.
+              Enabled methods appear on the Live POS checkout and billing screen.
             </div>
           </div>
-          <span
-            style={{
-              fontSize: '0.78rem',
-              fontWeight: 700,
-              padding: '3px 10px',
-              borderRadius: '999px',
-              background: activeCount > 0 ? '#DCFCE7' : '#FEE2E2',
-              color: activeCount > 0 ? '#15803D' : '#991B1B',
-            }}
-          >
-            {activeCount} Active in POS
-          </span>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {methodsList.map((method) => {
             const isDefault = !method.isCustom;
+            const methodColor = getMethodColor(method.name);
             return (
               <div
                 key={method.id}
@@ -332,20 +323,16 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
                   boxShadow: method.enabled ? '0 1px 3px rgba(0,0,0,0.02)' : 'none',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <input
-                    type="checkbox"
-                    checked={method.enabled}
-                    onChange={() => handleToggle(method.id)}
-                    style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-                    id={`method-${method.id}`}
-                  />
+                <div
+                  onClick={() => handleToggle(method.id)}
+                  style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, cursor: 'pointer', minWidth: 0 }}
+                >
                   <div
                     style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '8px',
-                      background: method.enabled ? '#F1F5F9' : '#E2E8F0',
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: '9px',
+                      background: `${methodColor}15`,
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -355,48 +342,73 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
                     {getMethodIcon(method.name)}
                   </div>
 
-                  <label
-                    htmlFor={`method-${method.id}`}
-                    style={{
-                      cursor: 'pointer',
-                      fontWeight: 650,
-                      fontSize: '0.9rem',
-                      color: method.enabled ? '#1E293B' : '#64748B',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      userSelect: 'none',
-                    }}
-                  >
-                    <span>{method.name}</span>
-                    <span
+                  <div style={{ minWidth: 0 }}>
+                    <div
                       style={{
-                        fontSize: '0.68rem',
-                        padding: '1px 7px',
-                        borderRadius: '4px',
-                        background: isDefault ? '#F1F5F9' : '#FEF3C7',
-                        color: isDefault ? '#64748B' : '#92400E',
-                        fontWeight: 600,
+                        fontWeight: 650,
+                        fontSize: '0.9rem',
+                        color: method.enabled ? '#1E293B' : '#64748B',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        userSelect: 'none',
                       }}
                     >
-                      {isDefault ? 'Default' : 'Custom'}
-                    </span>
-                  </label>
+                      <span>{method.name}</span>
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          padding: '1px 7px',
+                          borderRadius: '4px',
+                          background: isDefault ? '#F1F5F9' : '#FEF3C7',
+                          color: isDefault ? '#64748B' : '#92400E',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {isDefault ? 'Default' : 'Custom'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.74rem', color: method.enabled ? '#64748B' : '#94A3B8', marginTop: '1px' }}>
+                      {method.enabled ? 'Active at checkout' : 'Disabled'}
+                    </div>
+                  </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexShrink: 0 }}>
+                  {/* Mobile-Style On/Off Toggle Switch */}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={method.enabled}
+                    aria-label={`Toggle ${method.name}`}
+                    onClick={() => handleToggle(method.id)}
                     style={{
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      padding: '2px 8px',
+                      position: 'relative',
+                      width: '44px',
+                      height: '24px',
                       borderRadius: '999px',
-                      background: method.enabled ? '#DCFCE7' : '#F1F5F9',
-                      color: method.enabled ? '#15803D' : '#94A3B8',
+                      border: 'none',
+                      padding: 0,
+                      backgroundColor: method.enabled ? methodColor : '#CBD5E1',
+                      transition: 'background-color 0.2s ease',
+                      cursor: 'pointer',
+                      flexShrink: 0,
                     }}
                   >
-                    {method.enabled ? 'Enabled' : 'Disabled'}
-                  </span>
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: '2px',
+                        left: method.enabled ? '22px' : '2px',
+                        width: '20px',
+                        height: '20px',
+                        borderRadius: '50%',
+                        backgroundColor: '#FFFFFF',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                        transition: 'left 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                      }}
+                    />
+                  </button>
 
                   {/* Delete Button for ANY payment method */}
                   <button
@@ -425,6 +437,50 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
               </div>
             );
           })}
+        </div>
+
+        {/* Add Custom Payment Method */}
+        <div
+          style={{
+            marginTop: '18px',
+            paddingTop: '16px',
+            borderTop: '1px solid #F1F5F9',
+          }}
+        >
+          <div style={{ fontWeight: 700, fontSize: '0.86rem', color: '#1E293B', marginBottom: '8px' }}>
+            Add Payment Method
+          </div>
+          <form
+            onSubmit={handleAddMethod}
+            style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}
+          >
+            <input
+              type="text"
+              className="input"
+              value={newMethodName}
+              onChange={(e) => setNewMethodName(e.target.value)}
+              placeholder="e.g. Sodexo / Meal Card, Swiggy / Zomato Pay, Paytm"
+              style={{ flex: '1 1 240px', minWidth: '200px' }}
+              aria-label="New payment method name"
+            />
+            <button
+              type="submit"
+              disabled={!newMethodName.trim()}
+              className="btn btn-cafe btn-sm"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontWeight: 700,
+                padding: '9px 16px',
+                opacity: newMethodName.trim() ? 1 : 0.55,
+                cursor: newMethodName.trim() ? 'pointer' : 'not-allowed',
+              }}
+            >
+              <Plus size={15} />
+              <span>Add Payment Method</span>
+            </button>
+          </form>
         </div>
       </div>
 

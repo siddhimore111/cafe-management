@@ -14,6 +14,7 @@ public class BusinessDto {
     private String name;
     private String code;
     private String industryType;
+    private String businessType;
     private String planId;
     private String ownerName;
     private String status;

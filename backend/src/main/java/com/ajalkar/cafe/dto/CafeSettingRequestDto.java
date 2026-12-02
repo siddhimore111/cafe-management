@@ -39,7 +39,6 @@ public class CafeSettingRequestDto {
     private String gstDeclaration;
     private String invoiceFooterText;
     private Boolean taxInclusivePricing;
-    private Boolean hsnSummaryOnInvoice;
 
     private Boolean serviceChargeEnabled;
     private BigDecimal serviceChargeRate;
@@ -54,7 +53,6 @@ public class CafeSettingRequestDto {
     private String receiptPrinter;
     private Boolean kotPrinter;
     private String kotPrinterDevice;
-    private String barcodeScanner;
     private String receiptCopies;
     private String kotCopies;
     private String paperWidth;
@@ -69,6 +67,39 @@ public class CafeSettingRequestDto {
     private Boolean cardEnabled;
     private Boolean walletEnabled;
 
+    // Bank Details
+    private String bankName;
+
+    @jakarta.validation.constraints.Pattern(
+            regexp = "^$|^[a-zA-Z\\s.]{2,70}$",
+            message = "Account Holder Name must contain only letters, dots and spaces (2-70 characters)"
+    )
+    private String accountHolderName;
+
+    @jakarta.validation.constraints.Pattern(
+            regexp = "^$|^\\d{9,18}$",
+            message = "Account Number must be between 9 and 18 numeric digits"
+    )
+    private String accountNumber;
+
+    @jakarta.validation.constraints.Pattern(
+            regexp = "^$|^[A-Za-z]{4}0[A-Za-z0-9]{6}$",
+            message = "Invalid IFSC Code. Must be 11 characters (e.g. SBIN0001234)"
+    )
+    private String ifscCode;
+
+    @jakarta.validation.constraints.Pattern(
+            regexp = "^$|^[a-zA-Z0-9.\\-_]{2,256}@[a-zA-Z]{2,64}$",
+            message = "Invalid UPI ID / VPA format (e.g. name@bank)"
+    )
+    private String upiId;
+
+    @jakarta.validation.constraints.Pattern(
+            regexp = "^$|^[6-9]\\d{9}$",
+            message = "Bank registered phone number must be 10 digits starting with 6-9"
+    )
+    private String bankPhoneNumber;
+
     // Floor & Tables
     private String tablePrefix;
     private Integer totalTables;
@@ -78,7 +109,6 @@ public class CafeSettingRequestDto {
     private String defaultOrderType;
     private Boolean dineInEnabled;
     private Boolean takeawayEnabled;
-    private Boolean deliveryEnabled;
     private String orderPrefix;
     private Boolean hideOutOfStockInPos;
 
@@ -86,10 +116,10 @@ public class CafeSettingRequestDto {
     private Boolean showGstin;
     private Boolean showAddressContact;
     private Boolean showTaxBreakdown;
-    private Boolean printReceiptAfterPayment;
     private Boolean printReceiptOnPayment;
     private Boolean printKotWhenSent;
 
     private java.util.List<String> onlinePaymentMethods;
     private java.util.List<String> paymentMethods;
+    private java.util.List<CafePaymentMethodItemDto> paymentMethodItems;
 }

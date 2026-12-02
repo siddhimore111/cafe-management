@@ -46,15 +46,15 @@ export const OwnerSettingsModule: React.FC = () => {
   const { tr } = useCafeLanguage();
 
   // Profile Details State
-  const [profile, setProfile] = useState({
-    brandName: 'AJALKAR Specialty Cafe & Roastery',
-    ownerName: user?.fullName || 'Om Bharat More',
-    phone: '+91 98220 12345',
-    email: 'admin@ajalkarcafe.com',
-    address: 'Main High Street, Near FC Road',
+  const [profile, setProfile] = useState(() => ({
+    brandName: business?.name || 'Cafe & Roastery',
+    ownerName: user?.fullName || 'Business Owner',
+    phone: user?.phone || '',
+    email: user?.email || '',
+    address: 'Primary Location',
     city: 'Pune',
     logo: '',
-  });
+  }));
 
   // Fixed Brand Theme & Mode State
   const selectedThemeId = BRAND_THEME.id;
@@ -78,11 +78,11 @@ export const OwnerSettingsModule: React.FC = () => {
   useEffect(() => {
     try {
       let loadedProfile = {
-        brandName: 'AJALKAR Specialty Cafe & Roastery',
-        ownerName: user?.fullName || 'Om Bharat More',
-        phone: '+91 98220 12345',
-        email: 'admin@ajalkarcafe.com',
-        address: 'Main High Street, Near FC Road',
+        brandName: business?.name || 'Cafe & Roastery',
+        ownerName: user?.fullName || 'Business Owner',
+        phone: user?.phone || '',
+        email: user?.email || '',
+        address: 'Primary Location',
         city: 'Pune',
         logo: '',
       };
@@ -94,6 +94,7 @@ export const OwnerSettingsModule: React.FC = () => {
           ...loadedProfile,
           ...parsed,
           brandName: parsed.brandName || business?.name || loadedProfile.brandName,
+          ownerName: parsed.ownerName || user?.fullName || loadedProfile.ownerName,
         };
       } else if (business?.name) {
         loadedProfile.brandName = business.name;
@@ -369,10 +370,10 @@ export const OwnerSettingsModule: React.FC = () => {
                 </div>
               </div>
 
-              {/* Cafe Brand Name */}
+              {/* Business Name */}
               <div className="settings-field-group">
                 <label className="settings-label">
-                  <span>Cafe Brand / Organization Name</span>
+                  <span>Business / Cafe Name</span>
                   <span style={{ color: '#EF4444', fontSize: '0.74rem' }}>*Required</span>
                 </label>
                 <div className="settings-input-wrapper">
@@ -387,16 +388,16 @@ export const OwnerSettingsModule: React.FC = () => {
                       setProfile({ ...profile, brandName: e.target.value });
                       setIsDirty(true);
                     }}
-                    placeholder="e.g. AJALKAR Specialty Cafe & Roastery"
+                    placeholder="e.g. AJALKAR Cafe & Bistro"
                     required
                   />
                 </div>
               </div>
 
-              {/* Central Admin / Owner Name */}
+              {/* Username / Admin Name */}
               <div className="settings-field-group">
                 <label className="settings-label">
-                  <span>Central Owner / Admin Name</span>
+                  <span>Username / Admin Name</span>
                   <span style={{ color: '#EF4444', fontSize: '0.74rem' }}>*Required</span>
                 </label>
                 <div className="settings-input-wrapper">
@@ -420,7 +421,7 @@ export const OwnerSettingsModule: React.FC = () => {
               {/* 2-Column Row: Phone & Email */}
               <div className="settings-form-row">
                 <div className="settings-field-group" style={{ margin: 0 }}>
-                  <label className="settings-label">Contact Phone</label>
+                  <label className="settings-label">Contact Phone Number</label>
                   <div className="settings-input-wrapper">
                     <span className="settings-input-icon">
                       <Phone size={15} />
@@ -433,13 +434,13 @@ export const OwnerSettingsModule: React.FC = () => {
                         setProfile({ ...profile, phone: e.target.value });
                         setIsDirty(true);
                       }}
-                      placeholder="+91 98220 12345"
+                      placeholder="e.g. 9876543210"
                     />
                   </div>
                 </div>
 
                 <div className="settings-field-group" style={{ margin: 0 }}>
-                  <label className="settings-label">Official Email</label>
+                  <label className="settings-label">Email Address</label>
                   <div className="settings-input-wrapper">
                     <span className="settings-input-icon">
                       <Mail size={15} />
@@ -452,7 +453,7 @@ export const OwnerSettingsModule: React.FC = () => {
                         setProfile({ ...profile, email: e.target.value });
                         setIsDirty(true);
                       }}
-                      placeholder="admin@ajalkarcafe.com"
+                      placeholder="e.g. cafe@ajalkar.com"
                     />
                   </div>
                 </div>
@@ -461,7 +462,7 @@ export const OwnerSettingsModule: React.FC = () => {
               {/* 2-Column Row: Address & City */}
               <div className="settings-form-row" style={{ marginTop: '16px' }}>
                 <div className="settings-field-group" style={{ margin: 0 }}>
-                  <label className="settings-label">Central Office Address</label>
+                  <label className="settings-label">Business Address</label>
                   <div className="settings-input-wrapper">
                     <span className="settings-input-icon">
                       <MapPin size={15} />
@@ -474,13 +475,13 @@ export const OwnerSettingsModule: React.FC = () => {
                         setProfile({ ...profile, address: e.target.value });
                         setIsDirty(true);
                       }}
-                      placeholder="Main High Street, Near FC Road"
+                      placeholder="Shop #, Street / Area, Landmark"
                     />
                   </div>
                 </div>
 
                 <div className="settings-field-group" style={{ margin: 0 }}>
-                  <label className="settings-label">City / Region</label>
+                  <label className="settings-label">City</label>
                   <input
                     type="text"
                     className="settings-input settings-input-plain"

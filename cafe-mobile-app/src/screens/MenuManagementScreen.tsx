@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { menuService, clearCafeApiCache } from '../services/cafeApi';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeMenuItem } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { CafeRefreshButton } from '../components/CafeRefreshButton';
@@ -31,6 +32,7 @@ import {
 import { COLORS, FONT_SIZES, RADIUS, SHADOWS, SPACING } from '../theme/cafeTheme';
 import { Feather } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable } from '../components/GsapScreenWrapper';
 import { MenuManagementSkeleton } from '../components/CafeSkeleton';
 import { useCafeLanguage } from '../utils/useCafeLanguage';
@@ -55,13 +57,15 @@ const STANDARD_CATEGORIES = [
 
 export const MenuManagementScreen: React.FC = () => {
   const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
   const { businessId, token, user, selectedBranchId } = useAuth();
   const { language, tr, t, tDb } = useCafeLanguage();
+  const isOwner = user?.role === 'OWNER' || user?.role === 'ADMIN' || user?.role === 'ADMIN_OWNER' || user?.role === 'ROLE_OWNER' || user?.role === 'ROLE_ADMIN' || user?.role === 'ROLE_ADMIN_OWNER';
   const effectiveBranchId = useMemo(() => {
     if (selectedBranchId != null) return Number(selectedBranchId);
-    if (user?.branchId != null) return Number(user.branchId);
+    if (user?.branchId != null && !isOwner) return Number(user.branchId);
     return undefined;
-  }, [user?.branchId, selectedBranchId]);
+  }, [user?.branchId, user?.role, selectedBranchId, isOwner]);
 
   const [items, setItems] = useState<CafeMenuItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,7 +101,7 @@ export const MenuManagementScreen: React.FC = () => {
 
   const loadMenu = useCallback(async () => {
     try {
-      const data = await menuService.getMenuItems(businessId, undefined, effectiveBranchId);
+      const data = await menuService.getMenuItems(businessId, undefined, effectiveBranchId, true);
       setItems(data || []);
     } catch (e) {
       console.warn('Failed to load menu items', e);
@@ -106,6 +110,14 @@ export const MenuManagementScreen: React.FC = () => {
       setRefreshing(false);
     }
   }, [businessId, effectiveBranchId]);
+
+  useRealTimeSync(
+    ['MENU_UPDATED', 'BRANCH_UPDATED'],
+    () => {
+      loadMenu();
+    },
+    [loadMenu]
+  );
 
   useEffect(() => {
     loadMenu();
@@ -119,11 +131,9 @@ export const MenuManagementScreen: React.FC = () => {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    toast.info('Refreshing menu items...');
     try {
       clearCafeApiCache(businessId);
       await loadMenu();
-      toast.success('Menu catalog refreshed');
     } catch (err: any) {
       toast.error(err?.message || 'Failed to refresh menu items');
     } finally {
@@ -628,7 +638,11 @@ export const MenuManagementScreen: React.FC = () => {
       </GsapScreenWrapper>
 
       {/* Floating Add New Dish Button */}
-      <TouchableOpacity style={styles.fabBtn} onPress={handleOpenAdd} activeOpacity={0.85}>
+      <TouchableOpacity
+        style={[styles.fabBtn, { bottom: Math.max(insets.bottom, SPACING.md) + 76 }]}
+        onPress={handleOpenAdd}
+        activeOpacity={0.85}
+      >
         <Feather name="plus" size={24} color={COLORS.textOnPrimary} />
       </TouchableOpacity>
 
@@ -1328,7 +1342,7 @@ const styles = StyleSheet.create({
   },
   fabBtn: {
     position: 'absolute',
-    bottom: 90,
+    bottom: 108,
     right: 20,
     width: 52,
     height: 52,
@@ -1336,6 +1350,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 20,
     ...SHADOWS.card,
     elevation: 6,
   },

@@ -30,8 +30,7 @@ public class CafeOrder {
     private Long businessId;
 
     @Column(name = "branch_id")
-    @Builder.Default
-    private Long branchId = 1L;
+    private Long branchId;
 
     private Long tableId;
     private String tableNumber;
@@ -95,9 +94,6 @@ public class CafeOrder {
 
     private String customerName;
     private String customerPhone;
-
-    @Column(length = 500)
-    private String deliveryAddress;
 
     private String billId;
 

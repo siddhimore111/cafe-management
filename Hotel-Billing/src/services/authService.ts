@@ -11,6 +11,9 @@ export interface RegisterPayload {
   industryType?: string;
   businessType?: string;
   userRole?: string;
+  address?: string;
+  city?: string;
+  state?: string;
 }
 
 const MOCK_USER: User = {
@@ -33,14 +36,14 @@ const MOCK_BUSINESS: Business = {
 };
 
 export const authService = {
-  login: async (username: string, password: string): Promise<AuthResponse> => {
+  login: async (username: string, password: string, totpCode?: string): Promise<AuthResponse> => {
     try {
       const res = await api.post(
         '/auth/login',
-        { username, password },
+        { username, password, totpCode: totpCode || undefined },
         { headers: { Authorization: '' } }
       );
-      if (res.data && res.data.token && res.data.user) {
+      if (res.data && ((res.data.token && res.data.user) || res.data.requiresTwoFactor)) {
         return res.data as AuthResponse;
       }
       throw new Error('Invalid response from server');
@@ -93,6 +96,58 @@ export const authService = {
         throw new Error(err.message);
       }
       throw new Error('Registration failed.');
+    }
+  },
+
+  sendPasswordResetOtp: async (emailOrUsername: string): Promise<{ success: boolean; message: string; maskedEmail?: string }> => {
+    try {
+      const res = await api.post(
+        '/auth/forgot-password/send-otp',
+        { emailOrUsername },
+        { headers: { Authorization: '' } }
+      );
+      return {
+        success: true,
+        message: res.data?.message || 'OTP sent successfully',
+        maskedEmail: res.data?.data?.maskedEmail,
+      };
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Failed to send OTP';
+      throw new Error(msg);
+    }
+  },
+
+  verifyPasswordResetOtp: async (emailOrUsername: string, otp: string): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await api.post(
+        '/auth/forgot-password/verify-otp',
+        { emailOrUsername, otp },
+        { headers: { Authorization: '' } }
+      );
+      return {
+        success: true,
+        message: res.data?.message || 'OTP verified successfully',
+      };
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Invalid or expired OTP';
+      throw new Error(msg);
+    }
+  },
+
+  resetPasswordWithOtp: async (emailOrUsername: string, otp: string, newPassword: string): Promise<{ success: boolean; message: string }> => {
+    try {
+      const res = await api.post(
+        '/auth/forgot-password/reset',
+        { emailOrUsername, otp, newPassword },
+        { headers: { Authorization: '' } }
+      );
+      return {
+        success: true,
+        message: res.data?.message || 'Password reset successfully',
+      };
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Failed to reset password';
+      throw new Error(msg);
     }
   },
 

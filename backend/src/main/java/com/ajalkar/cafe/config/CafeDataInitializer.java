@@ -28,9 +28,12 @@ public class CafeDataInitializer implements CommandLineRunner {
     private final CafePaymentRepository paymentRepository;
     private final AppProperties appProperties;
     private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    private final com.ajalkar.cafe.repository.CafeBusinessRepository businessRepository;
+    private final com.ajalkar.cafe.repository.CafeBranchRepository branchRepository;
 
     @Override
     public void run(String... args) {
+        ensureDefaultBusinessAndBranch();
         normalizeBranchIds();
         normalizeMenuCategories();
         seedSettings();
@@ -44,9 +47,33 @@ public class CafeDataInitializer implements CommandLineRunner {
         }
     }
 
+    private void ensureDefaultBusinessAndBranch() {
+        try {
+            if (!businessRepository.existsById(1L)) {
+                businessRepository.save(com.ajalkar.cafe.entity.CafeBusiness.builder()
+                        .businessName("AJALKAR Cafe & Bistro")
+                        .businessType("MULTIPLE")
+                        .status("ACTIVE")
+                        .build());
+            }
+            if (branchRepository.findByBusinessId(1L).isEmpty()) {
+                branchRepository.save(com.ajalkar.cafe.entity.CafeBranch.builder()
+                        .businessId(1L)
+                        .branchName("Main Branch (HQ)")
+                        .branchCode("HQ-01")
+                        .address("Main High Street, Pune")
+                        .city("Pune")
+                        .state("Maharashtra")
+                        .status("ACTIVE")
+                        .build());
+            }
+        } catch (Exception ex) {
+            log.warn("Could not ensure default business/branch: {}", ex.getMessage());
+        }
+    }
+
     private void normalizeMenuCategories() {
         try {
-            jdbcTemplate.update("UPDATE cafe_menu_items SET branch_id = 1 WHERE branch_id IS NULL");
             jdbcTemplate.update("UPDATE cafe_menu_items SET category_name = 'Coffee' WHERE category_name IN ('Hot Coffee', 'Cold Coffee', 'hot coffee', 'cold coffee', 'coffee', 'Coffee')");
             jdbcTemplate.update("UPDATE cafe_menu_items SET category_name = 'Tea & Beverages' WHERE category_name IN ('Tea', 'tea', 'Beverages', 'beverages')");
             jdbcTemplate.update("UPDATE cafe_menu_items SET category_name = 'Sandwiches & Burgers' WHERE category_name IN ('Sandwich', 'sandwich', 'Burger', 'Burgers')");
@@ -62,15 +89,16 @@ public class CafeDataInitializer implements CommandLineRunner {
 
     private void normalizeBranchIds() {
         try {
-            jdbcTemplate.update("UPDATE cafe_orders SET branch_id = 1 WHERE branch_id IS NULL");
-            jdbcTemplate.update("UPDATE cafe_bills b SET b.branch_id = (SELECT o.branch_id FROM cafe_orders o WHERE o.id = b.order_id) WHERE b.order_id IS NOT NULL AND EXISTS (SELECT 1 FROM cafe_orders o WHERE o.id = b.order_id AND o.branch_id IS NOT NULL)");
-            jdbcTemplate.update("UPDATE cafe_bills SET branch_id = 1 WHERE branch_id IS NULL");
-            jdbcTemplate.update("UPDATE cafe_payments p SET p.branch_id = (SELECT o.branch_id FROM cafe_orders o WHERE o.id = p.order_id) WHERE p.order_id IS NOT NULL AND EXISTS (SELECT 1 FROM cafe_orders o WHERE o.id = p.order_id AND o.branch_id IS NOT NULL)");
-            jdbcTemplate.update("UPDATE cafe_payments SET branch_id = 1 WHERE branch_id IS NULL");
-            jdbcTemplate.update("UPDATE cafe_kots k SET k.branch_id = (SELECT o.branch_id FROM cafe_orders o WHERE o.id = k.order_id) WHERE k.order_id IS NOT NULL AND EXISTS (SELECT 1 FROM cafe_orders o WHERE o.id = k.order_id AND o.branch_id IS NOT NULL)");
-            jdbcTemplate.update("UPDATE cafe_kots SET branch_id = 1 WHERE branch_id IS NULL");
-            jdbcTemplate.update("UPDATE cafe_tables SET branch_id = 1 WHERE branch_id IS NULL");
-            log.info("Successfully normalized and synchronized branch_id records across orders, bills, payments, and kots.");
+            // Only fill NULL branch_id using that business's OWN primary branch (never cross-business hardcoded branch_id=1)
+            jdbcTemplate.update("UPDATE cafe_orders SET branch_id = (SELECT MIN(b.id) FROM cafe_branches b WHERE b.business_id = cafe_orders.business_id) WHERE branch_id IS NULL AND EXISTS (SELECT 1 FROM cafe_branches b WHERE b.business_id = cafe_orders.business_id)");
+            jdbcTemplate.update("UPDATE cafe_bills SET branch_id = (SELECT o.branch_id FROM cafe_orders o WHERE o.id = cafe_bills.order_id AND o.business_id = cafe_bills.business_id) WHERE branch_id IS NULL AND order_id IS NOT NULL AND EXISTS (SELECT 1 FROM cafe_orders o WHERE o.id = cafe_bills.order_id AND o.business_id = cafe_bills.business_id AND o.branch_id IS NOT NULL)");
+            jdbcTemplate.update("UPDATE cafe_bills SET branch_id = (SELECT MIN(b.id) FROM cafe_branches b WHERE b.business_id = cafe_bills.business_id) WHERE branch_id IS NULL AND EXISTS (SELECT 1 FROM cafe_branches b WHERE b.business_id = cafe_bills.business_id)");
+            jdbcTemplate.update("UPDATE cafe_payments SET branch_id = (SELECT o.branch_id FROM cafe_orders o WHERE o.id = cafe_payments.order_id AND o.business_id = cafe_payments.business_id) WHERE branch_id IS NULL AND order_id IS NOT NULL AND EXISTS (SELECT 1 FROM cafe_orders o WHERE o.id = cafe_payments.order_id AND o.business_id = cafe_payments.business_id AND o.branch_id IS NOT NULL)");
+            jdbcTemplate.update("UPDATE cafe_payments SET branch_id = (SELECT MIN(b.id) FROM cafe_branches b WHERE b.business_id = cafe_payments.business_id) WHERE branch_id IS NULL AND EXISTS (SELECT 1 FROM cafe_branches b WHERE b.business_id = cafe_payments.business_id)");
+            jdbcTemplate.update("UPDATE cafe_kots SET branch_id = (SELECT o.branch_id FROM cafe_orders o WHERE o.id = cafe_kots.order_id AND o.business_id = cafe_kots.business_id) WHERE branch_id IS NULL AND order_id IS NOT NULL AND EXISTS (SELECT 1 FROM cafe_orders o WHERE o.id = cafe_kots.order_id AND o.business_id = cafe_kots.business_id AND o.branch_id IS NOT NULL)");
+            jdbcTemplate.update("UPDATE cafe_kots SET branch_id = (SELECT MIN(b.id) FROM cafe_branches b WHERE b.business_id = cafe_kots.business_id) WHERE branch_id IS NULL AND EXISTS (SELECT 1 FROM cafe_branches b WHERE b.business_id = cafe_kots.business_id)");
+            jdbcTemplate.update("UPDATE cafe_tables SET branch_id = (SELECT MIN(b.id) FROM cafe_branches b WHERE b.business_id = cafe_tables.business_id) WHERE (branch_id IS NULL OR NOT EXISTS (SELECT 1 FROM cafe_branches b WHERE b.id = cafe_tables.branch_id AND b.business_id = cafe_tables.business_id)) AND EXISTS (SELECT 1 FROM cafe_branches b WHERE b.business_id = cafe_tables.business_id)");
+            log.info("Successfully normalized and synchronized per-business branch_id records across orders, bills, payments, kots, and tables.");
         } catch (Exception ex) {
             log.warn("Could not normalize branch IDs: {}", ex.getMessage());
         }
@@ -595,7 +623,7 @@ public class CafeDataInitializer implements CommandLineRunner {
                 .orderNumber(o5.getOrderNumber())
                 .customerName("Ananya Sen")
                 .amount(new BigDecimal("546.00"))
-                .paymentMethod(PaymentMethod.WALLET)
+                .paymentMethod(PaymentMethod.UPI)
                 .transactionRef("PAYTM-WLT-55410")
                 .status("SUCCESS")
                 .notes("Paytm wallet checkout")
@@ -867,7 +895,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // 1. Yesterday Lunch: Dine In T5 (Sameer Joshi)
         LocalDateTime yestLunch = now.minusDays(1).withHour(12).withMinute(45).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-101", OrderType.DINE_IN, 5L, "T5", "Sameer Joshi", "9422033445", null,
+                "HIST-ORD-101", OrderType.DINE_IN, 5L, "T5", "Sameer Joshi", "9422033445",
                 List.of(
                         createItem(5L, "Paneer Tikka Sandwich", 2, new BigDecimal("190.00"), "Regular"),
                         createItem(8L, "Chocolate Brownie", 1, new BigDecimal("160.00"), "Standard"),
@@ -880,7 +908,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // 2. Yesterday Evening: Takeaway (Ananya Sen)
         LocalDateTime yestEve = now.minusDays(1).withHour(18).withMinute(30).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-102", OrderType.TAKEAWAY, null, "Takeaway", "Ananya Sen", "9833411223", null,
+                "HIST-ORD-102", OrderType.TAKEAWAY, null, "Takeaway", "Ananya Sen", "9833411223",
                 List.of(
                         createItem(9L, "Farmhouse Pizza", 1, new BigDecimal("280.00"), "Regular"),
                         createItem(10L, "Creamy Alfredo Pasta", 1, new BigDecimal("240.00"), "Regular")
@@ -892,7 +920,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // 3. Yesterday Night: Dine In T2 (Kavita Nair)
         LocalDateTime yestNight = now.minusDays(1).withHour(20).withMinute(15).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-103", OrderType.DINE_IN, 2L, "T2", "Kavita Nair", "9876501234", null,
+                "HIST-ORD-103", OrderType.DINE_IN, 2L, "T2", "Kavita Nair", "9876501234",
                 List.of(
                         createItem(1L, "Artisan Cappuccino", 2, new BigDecimal("160.00"), "Regular"),
                         createItem(6L, "Butter Croissant", 2, new BigDecimal("120.00"), "Fresh Bake"),
@@ -905,7 +933,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // Day -2 (2 Days Ago): 2 orders
         LocalDateTime d2Lunch = now.minusDays(2).withHour(14).withMinute(15).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-201", OrderType.DINE_IN, 3L, "T3", "Amit Deshmukh", "9822456789", null,
+                "HIST-ORD-201", OrderType.DINE_IN, 3L, "T3", "Amit Deshmukh", "9822456789",
                 List.of(
                         createItem(1L, "Artisan Cappuccino", 1, new BigDecimal("160.00"), "Regular"),
                         createItem(2L, "Hazelnut Cold Coffee", 1, new BigDecimal("180.00"), "Regular"),
@@ -917,7 +945,7 @@ public class CafeDataInitializer implements CommandLineRunner {
 
         LocalDateTime d2Eve = now.minusDays(2).withHour(19).withMinute(0).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-202", OrderType.TAKEAWAY, null, "Takeaway", "Priyanka Ranade", "9923098123", null,
+                "HIST-ORD-202", OrderType.TAKEAWAY, null, "Takeaway", "Priyanka Ranade", "9923098123",
                 List.of(
                         createItem(10L, "Creamy Alfredo Pasta", 1, new BigDecimal("240.00"), "Regular"),
                         createItem(12L, "Masala Chai", 2, new BigDecimal("60.00"), "Regular")
@@ -929,7 +957,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // Day -3 (3 Days Ago): 2 orders
         LocalDateTime d3Lunch = now.minusDays(3).withHour(13).withMinute(30).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-301", OrderType.DINE_IN, 1L, "T1", "Kunal Roy", "9890123456", null,
+                "HIST-ORD-301", OrderType.DINE_IN, 1L, "T1", "Kunal Roy", "9890123456",
                 List.of(
                         createItem(1L, "Artisan Cappuccino", 1, new BigDecimal("160.00"), "Regular"),
                         createItem(5L, "Paneer Tikka Sandwich", 1, new BigDecimal("190.00"), "Regular"),
@@ -941,7 +969,7 @@ public class CafeDataInitializer implements CommandLineRunner {
 
         LocalDateTime d3Night = now.minusDays(3).withHour(20).withMinute(30).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-302", OrderType.DINE_IN, 8L, "T8", "Sneha Kadam", "9766554433", null,
+                "HIST-ORD-302", OrderType.DINE_IN, 8L, "T8", "Sneha Kadam", "9766554433",
                 List.of(
                         createItem(9L, "Farmhouse Pizza", 2, new BigDecimal("280.00"), "Regular"),
                         createItem(7L, "Cold Brew", 2, new BigDecimal("170.00"), "Standard")
@@ -953,7 +981,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // Day -4 (4 Days Ago): 2 orders
         LocalDateTime d4Lunch = now.minusDays(4).withHour(13).withMinute(10).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-401", OrderType.DINE_IN, 10L, "T10", "Vikram Mehta (Nexus IT)", "9820098765", null,
+                "HIST-ORD-401", OrderType.DINE_IN, 10L, "T10", "Vikram Mehta (Nexus IT)", "9820098765",
                 List.of(
                         createItem(9L, "Farmhouse Pizza", 2, new BigDecimal("280.00"), "Regular"),
                         createItem(10L, "Creamy Alfredo Pasta", 2, new BigDecimal("240.00"), "Regular"),
@@ -965,7 +993,7 @@ public class CafeDataInitializer implements CommandLineRunner {
 
         LocalDateTime d4Tea = now.minusDays(4).withHour(17).withMinute(45).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-402", OrderType.DINE_IN, 6L, "T6", "Tanvi Shinde", "9819123890", null,
+                "HIST-ORD-402", OrderType.DINE_IN, 6L, "T6", "Tanvi Shinde", "9819123890",
                 List.of(
                         createItem(2L, "Hazelnut Cold Coffee", 2, new BigDecimal("180.00"), "Regular"),
                         createItem(8L, "Chocolate Brownie", 2, new BigDecimal("160.00"), "Regular")
@@ -977,7 +1005,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // Day -5 (5 Days Ago): 2 orders
         LocalDateTime d5Tea = now.minusDays(5).withHour(15).withMinute(20).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-501", OrderType.DINE_IN, 4L, "T4", "Neha Gupta", "9819088776", null,
+                "HIST-ORD-501", OrderType.DINE_IN, 4L, "T4", "Neha Gupta", "9819088776",
                 List.of(
                         createItem(2L, "Hazelnut Cold Coffee", 1, new BigDecimal("180.00"), "Regular"),
                         createItem(1L, "Artisan Cappuccino", 1, new BigDecimal("160.00"), "Regular"),
@@ -990,7 +1018,7 @@ public class CafeDataInitializer implements CommandLineRunner {
 
         LocalDateTime d5Eve = now.minusDays(5).withHour(19).withMinute(15).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-502", OrderType.TAKEAWAY, null, "Takeaway", "Rohit Bhave", "9922114455", null,
+                "HIST-ORD-502", OrderType.TAKEAWAY, null, "Takeaway", "Rohit Bhave", "9922114455",
                 List.of(
                         createItem(9L, "Farmhouse Pizza", 1, new BigDecimal("280.00"), "Regular"),
                         createItem(11L, "Iced Caramel Macchiato", 1, new BigDecimal("195.00"), "Regular")
@@ -1002,7 +1030,7 @@ public class CafeDataInitializer implements CommandLineRunner {
         // Day -6 (6 Days Ago): 2 orders
         LocalDateTime d6Lunch = now.minusDays(6).withHour(12).withMinute(30).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-601", OrderType.DINE_IN, 7L, "T7", "Manish Verma", "9823344556", null,
+                "HIST-ORD-601", OrderType.DINE_IN, 7L, "T7", "Manish Verma", "9823344556",
                 List.of(
                         createItem(10L, "Creamy Alfredo Pasta", 1, new BigDecimal("240.00"), "Regular"),
                         createItem(4L, "French Fries", 1, new BigDecimal("110.00"), "Regular"),
@@ -1014,7 +1042,7 @@ public class CafeDataInitializer implements CommandLineRunner {
 
         LocalDateTime d6Eve = now.minusDays(6).withHour(18).withMinute(0).withSecond(0);
         seededCount += seedOrderWithBillAndPayment(
-                "HIST-ORD-602", OrderType.DINE_IN, 9L, "T9", "Deepak Thorat", "9765123987", null,
+                "HIST-ORD-602", OrderType.DINE_IN, 9L, "T9", "Deepak Thorat", "9765123987",
                 List.of(
                         createItem(5L, "Paneer Tikka Sandwich", 2, new BigDecimal("190.00"), "Regular"),
                         createItem(12L, "Masala Chai", 2, new BigDecimal("60.00"), "Regular")
@@ -1029,7 +1057,7 @@ public class CafeDataInitializer implements CommandLineRunner {
 
     private int seedOrderWithBillAndPayment(
             String orderNumber, OrderType orderType, Long tableId, String tableNumber,
-            String customerName, String customerPhone, String deliveryAddress,
+            String customerName, String customerPhone,
             List<CafeOrderItem> items, BigDecimal subtotal, BigDecimal taxAmount,
             BigDecimal roundOff, BigDecimal totalAmount, PaymentMethod paymentMethod,
             String billId, String billNumber, String paymentId, String txRef,
@@ -1060,7 +1088,6 @@ public class CafeDataInitializer implements CommandLineRunner {
                 .totalAmount(totalAmount)
                 .customerName(customerName)
                 .customerPhone(customerPhone)
-                .deliveryAddress(deliveryAddress)
                 .billId(billId)
                 .paymentMethod(paymentMethod)
                 .createdAt(timestamp)
@@ -1084,7 +1111,6 @@ public class CafeDataInitializer implements CommandLineRunner {
                 .orderType(orderType.name())
                 .customerName(customerName)
                 .customerPhone(customerPhone)
-                .deliveryAddress(deliveryAddress)
                 .subtotal(subtotal)
                 .taxableAmount(subtotal)
                 .gstRate(new BigDecimal("5.00"))

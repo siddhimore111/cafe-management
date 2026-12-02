@@ -28,7 +28,6 @@ public class CafeBillResponseDto {
     private String orderType;
     private String customerName;
     private String customerPhone;
-    private String deliveryAddress;
     private BigDecimal subtotal;
     private BigDecimal taxableAmount;
     private BigDecimal gstRate;

@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { cafeService } from '../services/cafeService';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import {
   CafeTable,
   CafeOrder,
@@ -12,6 +14,7 @@ import {
 } from '../types';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
+import { useTenant } from '../hooks/useTenant';
 import { useCafeLanguage } from './useCafeLanguage';
 import { translateDbText } from './dbTranslate';
 import { Modal } from '../common/Modal';
@@ -35,10 +38,16 @@ import {
   Wallet,
   Calendar,
   CheckCircle2, AlertCircle,
+  X,
+  Check,
+  ChevronDown,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { CafePageHeader, CafeStatCard, CafeStatGrid } from './components';
 import { exportZReportPdf } from '../utils/exportDownloadService';
 import './CafeDashboard.css';
+import './TableLayout.css';
 
 /**
  * Format local date as YYYY-MM-DD
@@ -97,12 +106,13 @@ const useCountUp = (endValue: number, duration = 750): number => {
 
 export const CafeDashboard: React.FC = () => {
   const { user, selectedBranchId } = useAuth();
+  const businessId = useTenant();
   const { showToast } = useToast();
 
   const effectiveBranchId = useMemo(() => {
     if (selectedBranchId != null) return Number(selectedBranchId);
     if (user?.branchId != null) return Number(user.branchId);
-    return 1;
+    return undefined;
   }, [user?.branchId, selectedBranchId]);
   const navigate = useNavigate();
   const { language, t: dict } = useCafeLanguage();
@@ -124,82 +134,197 @@ export const CafeDashboard: React.FC = () => {
   const [isReserveModalOpen, setIsReserveModalOpen] = useState(false);
   const [isTablesDrawerOpen, setIsTablesDrawerOpen] = useState(false);
   const [isShiftReportOpen, setIsShiftReportOpen] = useState(false);
-  // Table Reservation Form State
-  const [reserveForm, setReserveForm] = useState({
-    tableNumber: 'T3',
-    guestName: '',
-    guestPhone: '',
-    guestCount: 2,
-    time: '19:30',
-    specialRequest: '',
-  });
-  const [reserveErrors, setReserveErrors] = useState<{ [key: string]: string }>({});
-  const [reserveTouched, setReserveTouched] = useState<{ [key: string]: boolean }>({});
 
-  const validateReserveField = (field: string, value: any) => {
-    let error = '';
-    if (field === 'guestName') {
-      const name = (value || '').trim();
-      if (!name) {
-        error = 'Guest name is required.';
-      } else if (name.length < 2) {
-        error = 'Guest name must be at least 2 characters.';
-      } else if (!/^[a-zA-Z\s]+$/.test(name)) {
-        error = 'Guest name can only contain letters and spaces.';
-      } else if (name.length > 60) {
-        error = 'Guest name cannot exceed 60 characters.';
+  // Privacy Mode State (Matching Mobile DashboardScreen.tsx)
+  const [isPrivacyMode, setIsPrivacyMode] = useState<boolean>(false);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isPrivacyMode) {
+        setIsPrivacyMode(false);
       }
-    } else if (field === 'guestPhone') {
-      const phone = (value || '').trim().replace(/\D/g, '');
-      if (!phone) {
-        error = 'Contact phone number is required.';
-      } else if (phone.length !== 10 || !/^[6-9]\d{9}$/.test(phone)) {
-        error = 'Enter a valid 10-digit mobile number (starts with 6-9).';
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isPrivacyMode]);
+
+  // Table Reservation State (Matching TableLayout.tsx & TablesScreen.tsx)
+  const [targetTable, setTargetTable] = useState<CafeTable | null>(null);
+  const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
+  const [guestCount, setGuestCount] = useState('2');
+  const [reserveTime, setReserveTime] = useState('07:30 PM');
+  const [guestNameError, setGuestNameError] = useState<string | null>(null);
+  const [guestPhoneError, setGuestPhoneError] = useState<string | null>(null);
+  const [reserveTimeError, setReserveTimeError] = useState<string | null>(null);
+
+  // Embedded Digital Time Picker State
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
+  const [selectedHour, setSelectedHour] = useState('07');
+  const [selectedMinute, setSelectedMinute] = useState('30');
+  const [selectedPeriod, setSelectedPeriod] = useState<'AM' | 'PM'>('PM');
+
+  // Quick Time Slots generator matching TableLayout & mobile
+  const quickTimeSlots = useMemo(() => {
+    const slots: { label: string; value: string }[] = [];
+    const now = new Date();
+
+    const formatSlot = (d: Date) => {
+      let h = d.getHours();
+      let m = Math.ceil(d.getMinutes() / 15) * 15;
+      if (m >= 60) {
+        h += 1;
+        m = 0;
       }
-    } else if (field === 'tableNumber') {
-      if (!value) error = 'Please select a table.';
-    } else if (field === 'time') {
-      if (!value) error = 'Reservation time is required.';
+      const period = h >= 12 && h < 24 ? 'PM' : 'AM';
+      let h12 = h % 12;
+      if (h12 === 0) h12 = 12;
+      return `${h12.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')} ${period}`;
+    };
+
+    const addMins = (mins: number) => {
+      const d = new Date(now.getTime() + mins * 60 * 1000);
+      return formatSlot(d);
+    };
+
+    slots.push({ label: 'Now', value: formatSlot(now) });
+    slots.push({ label: '+30m', value: addMins(30) });
+    slots.push({ label: '+1h', value: addMins(60) });
+    slots.push({ label: '+2h', value: addMins(120) });
+    slots.push({ label: '1:00 PM', value: '01:00 PM' });
+    slots.push({ label: '7:30 PM', value: '07:30 PM' });
+    slots.push({ label: '8:30 PM', value: '08:30 PM' });
+    slots.push({ label: '9:30 PM', value: '09:30 PM' });
+
+    return slots;
+  }, [isReserveModalOpen]);
+
+  const syncTimePicker = useCallback((val: string) => {
+    const trimmed = (val || '').trim();
+    const match = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+    if (match) {
+      let h = parseInt(match[1], 10);
+      const m = match[2];
+      let p: 'AM' | 'PM' = 'PM';
+      if (match[3]) {
+        p = match[3].toUpperCase() as 'AM' | 'PM';
+      } else if (h >= 12) {
+        p = 'PM';
+        if (h > 12) h -= 12;
+      } else {
+        p = 'AM';
+        if (h === 0) h = 12;
+      }
+      setSelectedHour(h.toString().padStart(2, '0'));
+      const minNum = parseInt(m, 10);
+      let closestMin = '00';
+      if (minNum >= 38) closestMin = '45';
+      else if (minNum >= 23) closestMin = '30';
+      else if (minNum >= 8) closestMin = '15';
+      else closestMin = '00';
+      setSelectedMinute(closestMin);
+      setSelectedPeriod(p);
+    } else {
+      setSelectedHour('07');
+      setSelectedMinute('30');
+      setSelectedPeriod('PM');
     }
-    setReserveErrors((prev) => {
-      const updated = { ...prev };
-      if (error) updated[field] = error;
-      else delete updated[field];
-      return updated;
-    });
-    return error;
-  };
+  }, []);
 
-  const validateAllReserveFields = () => {
-    const errors: Record<string, string> = {};
-    const name = reserveForm.guestName.trim();
-    if (!name) errors.guestName = 'Guest name is required.';
-    else if (name.length < 2) errors.guestName = 'Guest name must be at least 2 characters.';
-    else if (!/^[a-zA-Z\s]+$/.test(name)) errors.guestName = 'Guest name can only contain letters and spaces.';
+  const submitReservation = async () => {
+    if (!targetTable) {
+      showToast('warning', 'Please select a table to reserve.');
+      return;
+    }
 
-    const phone = reserveForm.guestPhone.trim().replace(/\D/g, '');
-    if (!phone) errors.guestPhone = 'Contact phone number is required.';
-    else if (phone.length !== 10 || !/^[6-9]\d{9}$/.test(phone)) errors.guestPhone = 'Enter a valid 10-digit mobile number (starts with 6-9).';
+    const trimmedName = guestName.trim();
+    if (!trimmedName) {
+      setGuestNameError('Guest name is required');
+      showToast('warning', 'Please enter guest name.');
+      return;
+    }
+    if (trimmedName.length < 2) {
+      setGuestNameError('Name must be at least 2 characters');
+      showToast('warning', 'Guest name must be at least 2 characters.');
+      return;
+    }
+    if (!/^[a-zA-Z\s]+$/.test(trimmedName)) {
+      setGuestNameError('Name can only contain letters and spaces');
+      showToast('warning', 'Please enter a valid guest name (letters only).');
+      return;
+    }
+    setGuestNameError(null);
 
-    if (!reserveForm.tableNumber) errors.tableNumber = 'Please select a table.';
-    if (!reserveForm.time) errors.time = 'Reservation time is required.';
+    const cleanPhone = guestPhone.replace(/\D/g, '');
+    if (!cleanPhone) {
+      setGuestPhoneError('Contact phone number is required');
+      showToast('warning', 'Please enter customer phone number.');
+      return;
+    }
+    if (cleanPhone.length !== 10) {
+      setGuestPhoneError('Must be a 10-digit mobile number');
+      showToast('warning', 'Phone number must be exactly 10 digits.');
+      return;
+    }
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setGuestPhoneError('Must start with 6, 7, 8, or 9');
+      showToast('warning', 'Mobile number must start with 6, 7, 8, or 9.');
+      return;
+    }
+    setGuestPhoneError(null);
 
-    setReserveErrors(errors);
-    return Object.keys(errors).length === 0;
+    const guests = parseInt(guestCount, 10);
+    if (isNaN(guests) || guests < 1 || guests > 50) {
+      showToast('warning', 'Guest count must be between 1 and 50.');
+      return;
+    }
+    const trimmedTime = reserveTime.trim();
+    if (!trimmedTime) {
+      setReserveTimeError('Reservation time is required');
+      showToast('warning', 'Please select a reservation time.');
+      return;
+    }
+    const is24Hr = /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(trimmedTime);
+    const is12Hr = /^(0?[1-9]|1[0-2]):[0-5][0-9]\s*(AM|PM)?$/i.test(trimmedTime);
+    if (!is24Hr && !is12Hr) {
+      setReserveTimeError('Invalid time format (e.g. 07:30 PM)');
+      showToast('warning', 'Please select a valid reservation time.');
+      return;
+    }
+    setReserveTimeError(null);
+
+    try {
+      await cafeService.updateTableStatus(targetTable.id, 'RESERVED', {
+        note: `Reserved for ${trimmedName} (${cleanPhone}) at ${reserveTime}`,
+        guests,
+        time: reserveTime,
+      });
+      showToast('success', `Table ${targetTable.tableNumber} reserved for ${trimmedName}`);
+      setIsReserveModalOpen(false);
+      setTimePickerVisible(false);
+      setGuestName('');
+      setGuestPhone('');
+      setGuestNameError(null);
+      setGuestPhoneError(null);
+      setReserveTimeError(null);
+      loadData();
+    } catch (e: any) {
+      showToast('error', e.message || 'Reservation Failed');
+    }
   };
 
   // Load shared data from cafeService strictly without dummy fallbacks
   const loadData = async (includeStatic = true) => {
     try {
       const fetchPromises: Promise<any>[] = [
-        cafeService.getTables(1, undefined, effectiveBranchId),
-        cafeService.getOrders(1, undefined, effectiveBranchId),
+        cafeService.getTables(businessId, undefined, effectiveBranchId),
+        cafeService.getOrders(businessId, undefined, effectiveBranchId),
         cafeService.getKOTs(undefined, effectiveBranchId),
         cafeService.getBills(undefined, effectiveBranchId),
         cafeService.getPayments(undefined, effectiveBranchId),
       ];
       if (includeStatic || menuItems.length === 0 || !settings) {
-        fetchPromises.push(cafeService.getMenuItems(1));
+        fetchPromises.push(cafeService.getMenuItems(businessId));
         fetchPromises.push(cafeService.getSettings());
       }
 
@@ -245,9 +370,7 @@ export const CafeDashboard: React.FC = () => {
     setIsRefreshing(true);
     try {
       const ok = await loadData(true);
-      if (ok) {
-        showToast('success', 'Dashboard synced with live backend data');
-      } else {
+      if (!ok) {
         showToast('warning', backendError || 'Loaded cached dashboard data');
       }
     } catch (err: any) {
@@ -263,6 +386,32 @@ export const CafeDashboard: React.FC = () => {
     loadData(true);
   }, [effectiveBranchId]);
 
+  useRealTimeSync(
+    [
+      'TABLE_UPDATED',
+      'TABLES_SEEDED',
+      'ORDER_CREATED',
+      'ORDER_UPDATED',
+      'KOT_CREATED',
+      'KOT_UPDATED',
+      'BILL_CREATED',
+      'BILL_UPDATED',
+      'PAYMENT_RECORDED',
+      'MENU_UPDATED',
+      'SETTINGS_UPDATED',
+      'EXPENSE_CREATED',
+      'EXPENSE_DELETED',
+      'BRANCH_UPDATED',
+      'BRANCH_STATUS_CHANGED',
+    ],
+    (event) => {
+      if (!event.branchId || !effectiveBranchId || Number(event.branchId) === Number(effectiveBranchId)) {
+        loadData(event.eventType === 'SETTINGS_UPDATED');
+      }
+    },
+    [effectiveBranchId]
+  );
+
   useEffect(() => {
 
     // Event-based real-time reactivity
@@ -276,16 +425,9 @@ export const CafeDashboard: React.FC = () => {
     window.addEventListener('cafe_data_updated', handleUpdate);
     window.addEventListener('cafe_settings_updated', handleSettingsUpdate);
 
-    // Polling safeguard to keep real-time live ticker in sync (only when tab is visible)
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      loadData(false);
-    }, 20000);
-
     return () => {
       window.removeEventListener('cafe_data_updated', handleUpdate);
       window.removeEventListener('cafe_settings_updated', handleSettingsUpdate);
-      clearInterval(interval);
     };
   }, []);
 
@@ -306,36 +448,41 @@ export const CafeDashboard: React.FC = () => {
   // Branch-isolated data collections:
   const branchOrders = useMemo(() => {
     return orders.filter((o) => {
-      const bId = (o as any).branchId != null ? Number((o as any).branchId) : 1;
-      return bId === effectiveBranchId;
+      if (effectiveBranchId == null) return true;
+      const bId = (o as any).branchId != null ? Number((o as any).branchId) : null;
+      return bId == null || bId === effectiveBranchId;
     });
   }, [orders, effectiveBranchId]);
 
   const branchPayments = useMemo(() => {
     return payments.filter((p) => {
-      const bId = (p as any).branchId != null ? Number((p as any).branchId) : 1;
-      return bId === effectiveBranchId;
+      if (effectiveBranchId == null) return true;
+      const bId = (p as any).branchId != null ? Number((p as any).branchId) : null;
+      return bId == null || bId === effectiveBranchId;
     });
   }, [payments, effectiveBranchId]);
 
   const branchBills = useMemo(() => {
     return bills.filter((b) => {
-      const bId = (b as any).branchId != null ? Number((b as any).branchId) : 1;
-      return bId === effectiveBranchId;
+      if (effectiveBranchId == null) return true;
+      const bId = (b as any).branchId != null ? Number((b as any).branchId) : null;
+      return bId == null || bId === effectiveBranchId;
     });
   }, [bills, effectiveBranchId]);
 
   const branchKots = useMemo(() => {
     return kots.filter((k) => {
-      const bId = (k as any).branchId != null ? Number((k as any).branchId) : 1;
-      return bId === effectiveBranchId;
+      if (effectiveBranchId == null) return true;
+      const bId = (k as any).branchId != null ? Number((k as any).branchId) : null;
+      return bId == null || bId === effectiveBranchId;
     });
   }, [kots, effectiveBranchId]);
 
   const branchTables = useMemo(() => {
     return tables.filter((t) => {
-      const bId = (t as any).branchId != null ? Number((t as any).branchId) : 1;
-      return bId === effectiveBranchId;
+      if (effectiveBranchId == null) return true;
+      const bId = (t as any).branchId != null ? Number((t as any).branchId) : null;
+      return bId == null || bId === effectiveBranchId;
     });
   }, [tables, effectiveBranchId]);
 
@@ -450,11 +597,8 @@ export const CafeDashboard: React.FC = () => {
   }, [todayPayments, branchBills, todayKey]);
 
   const totalRevenue = useMemo(() => {
-    const sum = branchPayments
-      .filter((p) => p.status === 'SUCCESS' && new Date(p.completedAt || p.createdAt).getTime() >= todayStart)
-      .reduce((acc, p) => acc + (p.amount || 0), 0);
-    return sum > 0 ? sum : todaySales;
-  }, [branchPayments, todayStart, todaySales]);
+    return todaySales;
+  }, [todaySales]);
 
   // Metric 2: Today's Orders
   const todayOrders = useMemo(() => {
@@ -548,10 +692,10 @@ export const CafeDashboard: React.FC = () => {
     return sevenDayTrend.reduce((sum, d) => sum + d.sales, 0);
   }, [sevenDayTrend]);
 
-  // Metric 5: Top-Selling Items (TOP 5)
+  // Metric 5: Top-Selling Items (TOP 5 - Strictly Today's Orders)
   const topSellingItems = useMemo(() => {
     const itemCounts: Record<string, { name: string; category: string; count: number; revenue: number }> = {};
-    const validOrders = branchOrders.filter((o) => o.status !== 'CANCELLED');
+    const validOrders = todayOrders.filter((o) => o.status !== 'CANCELLED');
 
     validOrders.forEach((ord) => {
       ord.items?.forEach((item) => {
@@ -572,30 +716,33 @@ export const CafeDashboard: React.FC = () => {
 
     const list = Object.values(itemCounts).sort((a, b) => b.count - a.count);
     return list.slice(0, 5);
-  }, [branchOrders, menuItems]);
+  }, [todayOrders, menuItems]);
 
   const maxUnitsSold = useMemo(() => {
     return Math.max(topSellingItems[0]?.count || 1, 1);
   }, [topSellingItems]);
 
-  // Metric 6: Payment Breakdown (Cash, UPI, Card, Wallet if supported)
+  // Metric 6: Payment Breakdown (Strictly Today's Settled Payments)
   const upiTotal = useMemo(() => {
-    return branchPayments
-      .filter((p) => p.status === 'SUCCESS' && p.paymentMethod?.toUpperCase().includes('UPI'))
+    return todayPayments
+      .filter((p) => (p.paymentMethod || '').toUpperCase().includes('UPI'))
       .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [branchPayments]);
+  }, [todayPayments]);
 
   const cardTotal = useMemo(() => {
-    return branchPayments
-      .filter((p) => p.status === 'SUCCESS' && (p.paymentMethod?.toUpperCase().includes('CARD') || p.paymentMethod?.toUpperCase().includes('POS')))
+    return todayPayments
+      .filter((p) => {
+        const m = (p.paymentMethod || '').toUpperCase();
+        return m.includes('CARD') || m.includes('POS');
+      })
       .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [branchPayments]);
+  }, [todayPayments]);
 
   const cashTotal = useMemo(() => {
-    return branchPayments
-      .filter((p) => p.status === 'SUCCESS' && p.paymentMethod?.toUpperCase().includes('CASH'))
+    return todayPayments
+      .filter((p) => (p.paymentMethod || '').toUpperCase().includes('CASH'))
       .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [branchPayments]);
+  }, [todayPayments]);
 
   const paymentBreakdown = useMemo(() => {
     const total = upiTotal + cardTotal + cashTotal;
@@ -639,9 +786,8 @@ export const CafeDashboard: React.FC = () => {
   // Metric 7: Current Table Occupancy
   const totalTables = tables.length;
   const occupiedTables = tables.filter((t) => t.status === 'OCCUPIED' || t.status === 'BILLING').length;
-  const availableTables = tables.filter((t) => t.status === 'AVAILABLE').length;
+  const availableTables = tables.filter((t) => t.status === 'AVAILABLE' || t.status === 'CLEANING').length;
   const reservedTables = tables.filter((t) => t.status === 'RESERVED').length;
-  const cleaningTables = tables.filter((t) => t.status === 'CLEANING').length;
   const occupancyRate = totalTables > 0 ? Math.round((occupiedTables / totalTables) * 100) : 0;
 
   // Metric 8: Pending KOTs
@@ -650,7 +796,15 @@ export const CafeDashboard: React.FC = () => {
   }, [activeKots]);
   const activeKOTCount = activeKots.length;
 
-  const completedOrders = orders.filter((o) => o.status === 'COMPLETED');
+  const todayKots = useMemo(() => {
+    return branchKots.filter((k) => {
+      if (!k.createdAt) return false;
+      const d = new Date(k.createdAt);
+      return !isNaN(d.getTime()) && getLocalDateKey(d) === todayKey;
+    });
+  }, [branchKots, todayKey]);
+
+  const completedOrders = todayOrders.filter((o) => ['COMPLETED', 'PAID'].includes(o.status?.toUpperCase()));
 
   // Animated KPI numbers with smooth count-up
   const animatedTodaySales = useCountUp(todaySales, 750);
@@ -658,34 +812,6 @@ export const CafeDashboard: React.FC = () => {
   const animatedAvgBill = useCountUp(averageBillValue, 700);
   const animatedPendingKOTs = useCountUp(pendingKOTCount, 550);
   const animatedOccupancyRate = useCountUp(occupancyRate, 700);
-
-  // Handlers connected to cafeService
-  const handleReserveTable = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setReserveTouched({
-      tableNumber: true,
-      guestName: true,
-      guestPhone: true,
-      time: true,
-    });
-    if (!validateAllReserveFields()) {
-      showToast('error', 'Please resolve highlighted errors before reserving table.');
-      return;
-    }
-    try {
-      await cafeService.updateTableStatus(reserveForm.tableNumber, 'RESERVED', {
-        note: reserveForm.specialRequest || `Reserved for ${reserveForm.guestName} at ${reserveForm.time}`,
-        guests: reserveForm.guestCount,
-      });
-      showToast('success', `Table ${reserveForm.tableNumber} reserved for ${reserveForm.guestName} at ${reserveForm.time}!`);
-      setIsReserveModalOpen(false);
-      setReserveErrors({});
-      setReserveTouched({});
-      await loadData();
-    } catch (err: any) {
-      showToast('error', err?.message || 'Failed to reserve table');
-    }
-  };
 
   // Greeting based on time of day
   const hour = new Date().getHours();
@@ -837,7 +963,18 @@ export const CafeDashboard: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => setIsReserveModalOpen(true)}
+              onClick={() => {
+                const defaultTable = tables.find((t) => t.status === 'AVAILABLE') || tables[0] || null;
+                setTargetTable(defaultTable);
+                setGuestCount(String(defaultTable?.seatingCapacity || 2));
+                setGuestName('');
+                setGuestPhone('');
+                setReserveTime('07:30 PM');
+                setGuestNameError(null);
+                setGuestPhoneError(null);
+                setReserveTimeError(null);
+                setIsReserveModalOpen(true);
+              }}
               className="cafe-btn cafe-btn--icon"
               style={{
                 backgroundColor: '#EFF6FF',
@@ -850,29 +987,50 @@ export const CafeDashboard: React.FC = () => {
               <Users size={16} />
             </button>
 
+            {/* Privacy Mode Toggle Button */}
             <button
               type="button"
-              onClick={() => navigate('/cafe/pos')}
+              onClick={() => setIsPrivacyMode((prev) => !prev)}
               className="cafe-btn cafe-btn--icon"
               style={{
-                backgroundColor: '#15803D',
-                borderColor: '#15803D',
-                color: '#FFFFFF',
+                backgroundColor: isPrivacyMode ? '#C18553' : '#F8FAFC',
+                borderColor: isPrivacyMode ? '#A86D3F' : '#CBD5E1',
+                color: isPrivacyMode ? '#FFFFFF' : '#64748B',
+                boxShadow: isPrivacyMode ? '0 2px 8px rgba(193, 133, 83, 0.35)' : 'none',
+                transition: 'all 0.18s ease',
               }}
-              title={dict.dashboard.openLivePosBtn || 'Open Live POS'}
-              aria-label="Open Live POS"
+              title={isPrivacyMode ? dict.dashboard.exitPrivacyMode : dict.dashboard.privacyMode}
+              aria-label="Privacy Mode"
             >
-              <ShoppingBag size={16} strokeWidth={2.2} />
+              {isPrivacyMode ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </>
         }
       />
 
+      {/* Privacy Mode Active Notice Banner */}
+      {isPrivacyMode && (
+        <div className="cafe-privacy-active-banner">
+          <div className="cafe-privacy-active-banner__left">
+            <EyeOff size={16} color="#C18553" />
+            <span>Privacy Mode Active • Revenue, sales trends, and financial metrics are protected.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsPrivacyMode(false)}
+            className="cafe-privacy-active-banner__btn"
+          >
+            Exit Privacy
+          </button>
+        </div>
+      )}
+
       {/* ========================================================================= */}
-      {/* TOP: 4 KPI CARDS                                                          */}
+      {/* TOP: 4 KPI CARDS (Hidden in Privacy Mode)                                  */}
       {/* Today's Sales | Today's Orders | Average Bill Value | Pending KOTs         */}
       {/* ========================================================================= */}
-      <CafeStatGrid minWidth="240px">
+      {!isPrivacyMode && (
+        <CafeStatGrid minWidth="240px">
         {/* KPI 1: Today's Sales */}
         <CafeStatCard
           label={dict.dashboard.todaysSales || "Today's Sales"}
@@ -936,12 +1094,6 @@ export const CafeDashboard: React.FC = () => {
           interactive
           onClick={() => navigate('/cafe/kitchen')}
           title="Click to inspect kitchen tickets queue"
-          badge={
-            <div className={`cafe-kot-pulse-badge ${pendingKOTCount > 0 ? 'cafe-kot-pulse-badge--active' : 'cafe-kot-pulse-badge--idle'}`}>
-              <span className={`cafe-kot-pulse-dot ${pendingKOTCount > 0 ? 'cafe-kot-pulse-dot--active' : 'cafe-kot-pulse-dot--idle'}`} />
-              <span>{pendingKOTCount > 0 ? (dict.dashboard.needsAttention || 'Needs Attention') : (dict.dashboard.queueCleared || 'Queue Cleared')}</span>
-            </div>
-          }
           footer={
             <>
               <span>{activeKOTCount} {dict.dashboard.activeKitchenTicket || 'Active Kitchen Tickets'}</span>
@@ -953,10 +1105,12 @@ export const CafeDashboard: React.FC = () => {
           }
         />
       </CafeStatGrid>
+      )}
 
       {/* ========================================================================= */}
-      {/* MIDDLE: 7-DAY SALES TREND | PAYMENT BREAKDOWN                             */}
+      {/* MIDDLE: 7-DAY SALES TREND | PAYMENT BREAKDOWN (Hidden in Privacy Mode)      */}
       {/* ========================================================================= */}
+      {!isPrivacyMode && (
       <section className="cafe-overview-middle-grid">
         {/* Left: 7-Day Sales Trend Chart */}
         <div className="cafe-analytics-panel">
@@ -1246,6 +1400,7 @@ export const CafeDashboard: React.FC = () => {
           </div>
         </div>
       </section>
+      )}
 
       {/* ========================================================================= */}
       {/* BOTTOM: TOP-SELLING ITEMS | CURRENT TABLE OCCUPANCY                       */}
@@ -1292,7 +1447,9 @@ export const CafeDashboard: React.FC = () => {
                     </div>
 
                     <div className="cafe-topitem-figures">
-                      <div className="cafe-topitem-rev">₹{item.revenue.toLocaleString()}</div>
+                      <div className="cafe-topitem-rev">
+                        {isPrivacyMode ? '••••' : `₹${item.revenue.toLocaleString()}`}
+                      </div>
                       <span className="cafe-topitem-units">{item.count} unit{item.count === 1 ? '' : 's'}</span>
                     </div>
                   </div>
@@ -1309,44 +1466,9 @@ export const CafeDashboard: React.FC = () => {
               <Grid size={18} color="#C18553" />
               <h3 className="cafe-analytics-panel__title">{dict.dashboard.tableOccupancyRate || "Current Table Occupancy"}</h3>
             </div>
-            <span
-              className="cafe-analytics-panel__tag"
-              style={{
-                color: occupancyRate > 80 ? '#B45309' : '#047857',
-                background: occupancyRate > 80 ? '#FEF3C7' : '#ECFDF5',
-                borderColor: occupancyRate > 80 ? '#FDE68A' : '#A7F3D0',
-              }}
-            >
-              {occupancyRate}% Occupied
-            </span>
           </div>
 
           <div className="cafe-occupancy-body">
-            {/* Circular Gauge */}
-            <div className="cafe-occupancy-gauge-box">
-              <svg viewBox="0 0 120 120" className="cafe-occupancy-gauge-svg">
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="48"
-                  className="cafe-occupancy-gauge-bg"
-                />
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="48"
-                  className="cafe-occupancy-gauge-fill"
-                  stroke={occupancyRate > 85 ? '#E11D48' : occupancyRate > 50 ? '#D97706' : '#10B981'}
-                  strokeDasharray="301.59"
-                  strokeDashoffset={301.59 * (1 - occupancyRate / 100)}
-                />
-              </svg>
-              <div className="cafe-occupancy-gauge-center">
-                <div className="cafe-occupancy-gauge-pct">{animatedOccupancyRate}%</div>
-                <span className="cafe-occupancy-gauge-sub">Occupied</span>
-              </div>
-            </div>
-
             {/* 3 Required Metrics Pills: Occupied, Available, Total */}
             <div className="cafe-occupancy-pills-col">
               <div className="cafe-occupancy-pill">
@@ -1406,172 +1528,319 @@ export const CafeDashboard: React.FC = () => {
       </section>
 
       {/* ========================================================================= */}
-      {/* MODAL 2: TABLE RESERVATION                                                */}
+      {/* MODAL 2: TABLE RESERVATION (Exact TableLayout.tsx UI & Component)           */}
       {/* ========================================================================= */}
-      <Modal
-        isOpen={isReserveModalOpen}
-        onClose={() => {
-          setIsReserveModalOpen(false);
-          setReserveErrors({});
-          setReserveTouched({});
-        }}
-        title="Reserve Cafe Dining Table"
-      >
-        <form onSubmit={handleReserveTable} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">
-              Select Table <span style={{ color: '#DC2626' }}>*</span>
-            </label>
-            <select
-              className="form-control"
-              value={reserveForm.tableNumber}
-              onChange={(e) => {
-                const val = e.target.value;
-                setReserveForm({ ...reserveForm, tableNumber: val });
-                if (reserveTouched.tableNumber) validateReserveField('tableNumber', val);
-              }}
-              onBlur={() => {
-                setReserveTouched((prev) => ({ ...prev, tableNumber: true }));
-                validateReserveField('tableNumber', reserveForm.tableNumber);
-              }}
-              style={{
-                borderColor: reserveTouched.tableNumber && reserveErrors.tableNumber ? '#DC2626' : undefined,
-                boxShadow: reserveTouched.tableNumber && reserveErrors.tableNumber ? '0 0 0 1px #DC2626' : undefined,
-              }}
-            >
-              {tables.map((t) => (
-                <option key={t.id} value={t.tableNumber}>
-                  {t.tableNumber} ({t.seatingCapacity} Seats - {t.section}) - [{t.status}]
-                </option>
-              ))}
-            </select>
-            {reserveTouched.tableNumber && reserveErrors.tableNumber && (
-              <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <AlertCircle size={12} /> {reserveErrors.tableNumber}
-              </span>
-            )}
-          </div>
-
-          <div className="form-group" style={{ marginBottom: 0 }}>
-            <label className="form-label">
-              Guest Name <span style={{ color: '#DC2626' }}>*</span>
-            </label>
-            <input
-              type="text"
-              required
-              className="form-control"
-              placeholder="e.g. Priya Sharma"
-              value={reserveForm.guestName}
-              onChange={(e) => {
-                const val = e.target.value.replace(/[^a-zA-Z\s]/g, '');
-                setReserveForm({ ...reserveForm, guestName: val });
-                if (reserveTouched.guestName) validateReserveField('guestName', val);
-              }}
-              onBlur={() => {
-                setReserveTouched((prev) => ({ ...prev, guestName: true }));
-                validateReserveField('guestName', reserveForm.guestName);
-              }}
-              aria-invalid={!!(reserveTouched.guestName && reserveErrors.guestName)}
-              style={{
-                borderColor: reserveTouched.guestName && reserveErrors.guestName ? '#DC2626' : undefined,
-                boxShadow: reserveTouched.guestName && reserveErrors.guestName ? '0 0 0 1px #DC2626' : undefined,
-              }}
-            />
-            {reserveTouched.guestName && reserveErrors.guestName && (
-              <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <AlertCircle size={12} /> {reserveErrors.guestName}
-              </span>
-            )}
-          </div>
-
-          <div className="cafe-form-grid-2col">
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">
-                Contact Number <span style={{ color: '#DC2626' }}>*</span>
-              </label>
-              <input
-                type="text"
-                required
-                className="form-control"
-                placeholder="e.g. 9876543210"
-                value={reserveForm.guestPhone}
-                onChange={(e) => {
-                  const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
-                  setReserveForm({ ...reserveForm, guestPhone: digits });
-                  if (reserveTouched.guestPhone) validateReserveField('guestPhone', digits);
-                }}
-                onBlur={() => {
-                  setReserveTouched((prev) => ({ ...prev, guestPhone: true }));
-                  validateReserveField('guestPhone', reserveForm.guestPhone);
-                }}
-                aria-invalid={!!(reserveTouched.guestPhone && reserveErrors.guestPhone)}
-                style={{
-                  borderColor: reserveTouched.guestPhone && reserveErrors.guestPhone ? '#DC2626' : undefined,
-                  boxShadow: reserveTouched.guestPhone && reserveErrors.guestPhone ? '0 0 0 1px #DC2626' : undefined,
-                }}
-              />
-              {reserveTouched.guestPhone && reserveErrors.guestPhone && (
-                <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <AlertCircle size={12} /> {reserveErrors.guestPhone}
-                </span>
-              )}
-            </div>
-
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">
-                Reservation Time <span style={{ color: '#DC2626' }}>*</span>
-              </label>
-              <input
-                type="time"
-                required
-                className="form-control"
-                value={reserveForm.time}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setReserveForm({ ...reserveForm, time: val });
-                  if (reserveTouched.time) validateReserveField('time', val);
-                }}
-                onBlur={() => {
-                  setReserveTouched((prev) => ({ ...prev, time: true }));
-                  validateReserveField('time', reserveForm.time);
-                }}
-                aria-invalid={!!(reserveTouched.time && reserveErrors.time)}
-                style={{
-                  borderColor: reserveTouched.time && reserveErrors.time ? '#DC2626' : undefined,
-                  boxShadow: reserveTouched.time && reserveErrors.time ? '0 0 0 1px #DC2626' : undefined,
-                }}
-              />
-              {reserveTouched.time && reserveErrors.time && (
-                <span style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <AlertCircle size={12} /> {reserveErrors.time}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '10px', marginTop: '12px' }}>
-            <button
-              type="button"
-              onClick={() => {
+      {isReserveModalOpen &&
+        createPortal(
+          <div
+            className="cafe-mobile-modal-overlay"
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              width: '100vw',
+              height: '100vh',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 99999,
+              backgroundColor: 'rgba(40, 24, 16, 0.55)',
+              backdropFilter: 'blur(3px)',
+              padding: '16px',
+              boxSizing: 'border-box',
+            }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
                 setIsReserveModalOpen(false);
-                setReserveErrors({});
-                setReserveTouched({});
+                setTimePickerVisible(false);
+              }
+            }}
+          >
+            <div
+              className="cafe-mobile-modal-box"
+              style={{
+                margin: 'auto',
+                maxHeight: '90vh',
+                overflowY: 'auto',
+                position: 'relative',
               }}
-              className="cafe-btn cafe-btn--outline"
-              style={{ flex: 1 }}
+              onClick={(e) => e.stopPropagation()}
             >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="cafe-btn cafe-btn--primary"
-              style={{ flex: 1 }}
-            >
-              Confirm Reservation
-            </button>
-          </div>
-        </form>
-      </Modal>
+              <div className="cafe-mobile-modal-header">
+                <div>
+                  <h3 className="cafe-mobile-modal-title">Reserve Table {targetTable?.tableNumber || ''}</h3>
+                  <p className="cafe-mobile-modal-subtitle">
+                    {targetTable?.seatingCapacity || 2} seats • {targetTable?.section || 'Main Hall'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="cafe-mobile-sheet-close-btn"
+                  onClick={() => {
+                    setIsReserveModalOpen(false);
+                    setTimePickerVisible(false);
+                    setGuestNameError(null);
+                    setGuestPhoneError(null);
+                    setReserveTimeError(null);
+                  }}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Table Selector (when multiple tables exist) */}
+              {tables.length > 1 && (
+                <div className="cafe-mobile-input-group">
+                  <label className="cafe-mobile-label">Select Table *</label>
+                  <select
+                    className="cafe-mobile-input"
+                    value={targetTable?.id || ''}
+                    onChange={(e) => {
+                      const sel = tables.find((t) => t.id === e.target.value);
+                      if (sel) {
+                        setTargetTable(sel);
+                        setGuestCount(String(sel.seatingCapacity || 2));
+                      }
+                    }}
+                    style={{ cursor: 'pointer', fontWeight: 600 }}
+                  >
+                    {tables.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.tableNumber} ({t.seatingCapacity} seats • {t.section}) [{t.status}]
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Guest Name */}
+              <div className="cafe-mobile-input-group">
+                <div className="cafe-mobile-label-row">
+                  <label className="cafe-mobile-label">Guest Name *</label>
+                  {guestNameError && <span className="cafe-mobile-error-text">{guestNameError}</span>}
+                </div>
+                <input
+                  type="text"
+                  className={`cafe-mobile-input ${guestNameError ? 'error' : ''}`}
+                  placeholder="e.g. Rahul Sharma"
+                  value={guestName}
+                  onChange={(e) => {
+                    const lettersOnly = e.target.value.replace(/[^a-zA-Z\s]/g, '');
+                    setGuestName(lettersOnly);
+                    if (guestNameError && lettersOnly.trim().length >= 2) {
+                      setGuestNameError(null);
+                    }
+                  }}
+                />
+              </div>
+
+              {/* Contact Phone */}
+              <div className="cafe-mobile-input-group">
+                <div className="cafe-mobile-label-row">
+                  <label className="cafe-mobile-label">Contact Phone *</label>
+                  {guestPhoneError && <span className="cafe-mobile-error-text">{guestPhoneError}</span>}
+                </div>
+                <input
+                  type="tel"
+                  maxLength={10}
+                  className={`cafe-mobile-input ${guestPhoneError ? 'error' : ''}`}
+                  placeholder="10-digit mobile number"
+                  value={guestPhone}
+                  onChange={(e) => {
+                    const cleaned = e.target.value.replace(/\D/g, '').slice(0, 10);
+                    setGuestPhone(cleaned);
+                    if (guestPhoneError && cleaned.length === 10 && /^[6-9]\d{9}$/.test(cleaned)) {
+                      setGuestPhoneError(null);
+                    }
+                  }}
+                />
+              </div>
+
+              {/* Row: Guests & Time */}
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <div className="cafe-mobile-input-group" style={{ flex: 1 }}>
+                  <label className="cafe-mobile-label">Guests *</label>
+                  <input
+                    type="text"
+                    maxLength={2}
+                    className="cafe-mobile-input"
+                    value={guestCount}
+                    onChange={(e) => setGuestCount(e.target.value.replace(/\D/g, ''))}
+                  />
+                </div>
+
+                <div className="cafe-mobile-input-group" style={{ flex: 1.4 }}>
+                  <div className="cafe-mobile-label-row">
+                    <label className="cafe-mobile-label">Time *</label>
+                    {reserveTimeError && <span className="cafe-mobile-error-text">{reserveTimeError}</span>}
+                  </div>
+                  <div
+                    className={`cafe-mobile-time-selector ${reserveTimeError ? 'error' : ''}`}
+                    onClick={() => {
+                      syncTimePicker(reserveTime);
+                      setTimePickerVisible(true);
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Clock size={15} color="#C18553" />
+                      <span style={{ fontSize: '13px', fontWeight: 700, color: '#332218' }}>
+                        {reserveTime || 'Select Time'}
+                      </span>
+                    </div>
+                    <ChevronDown size={14} color="#7B6252" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Quick Time Slots */}
+              <div className="cafe-mobile-quick-slots">
+                <label className="cafe-mobile-label" style={{ display: 'block', marginBottom: '6px' }}>
+                  Quick Slots:
+                </label>
+                <div className="cafe-mobile-quick-scroll">
+                  {quickTimeSlots.map((slot) => {
+                    const isSelected = reserveTime === slot.value;
+                    return (
+                      <button
+                        key={slot.label}
+                        type="button"
+                        className={`cafe-mobile-time-chip ${isSelected ? 'active' : ''}`}
+                        onClick={() => {
+                          setReserveTime(slot.value);
+                          setReserveTimeError(null);
+                        }}
+                      >
+                        {slot.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="cafe-mobile-btn-primary"
+                onClick={submitReservation}
+              >
+                Confirm Reservation
+              </button>
+
+              {/* Embedded Digital Time Picker Dialog */}
+              {timePickerVisible && (
+                <div className="cafe-mobile-time-dialog">
+                  <div className="cafe-mobile-time-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Clock size={16} color="#C18553" />
+                        <span style={{ fontSize: '14px', fontWeight: 800 }}>Select Time</span>
+                      </div>
+                      <button
+                        type="button"
+                        style={{ background: 'none', border: 'none', cursor: 'pointer' }}
+                        onClick={() => setTimePickerVisible(false)}
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+
+                    {/* Digital Clock Box */}
+                    <div className="cafe-mobile-clock-row">
+                      <div style={{ textAlign: 'center', minWidth: '40px' }}>
+                        <div className="cafe-mobile-clock-digit">{selectedHour}</div>
+                        <div style={{ fontSize: '9px', fontWeight: 700, color: '#7B6252' }}>HR</div>
+                      </div>
+                      <span style={{ fontSize: '20px', fontWeight: 800, color: '#C18553', marginBottom: '8px' }}>:</span>
+                      <div style={{ textAlign: 'center', minWidth: '40px' }}>
+                        <div className="cafe-mobile-clock-digit">{selectedMinute}</div>
+                        <div style={{ fontSize: '9px', fontWeight: 700, color: '#7B6252' }}>MIN</div>
+                      </div>
+
+                      <div className="cafe-mobile-period-toggle">
+                        <button
+                          type="button"
+                          className={`cafe-mobile-period-btn ${selectedPeriod === 'AM' ? 'active' : ''}`}
+                          onClick={() => setSelectedPeriod('AM')}
+                        >
+                          AM
+                        </button>
+                        <button
+                          type="button"
+                          className={`cafe-mobile-period-btn ${selectedPeriod === 'PM' ? 'active' : ''}`}
+                          onClick={() => setSelectedPeriod('PM')}
+                        >
+                          PM
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Hours Grid */}
+                    <div style={{ fontSize: '10px', fontWeight: 800, textTransform: 'uppercase', color: '#7B6252', marginBottom: '6px' }}>
+                      Select Hour
+                    </div>
+                    <div className="cafe-mobile-hours-grid">
+                      {['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map((h) => (
+                        <button
+                          key={h}
+                          type="button"
+                          className={`cafe-mobile-hour-chip ${selectedHour === h ? 'active' : ''}`}
+                          onClick={() => setSelectedHour(h)}
+                        >
+                          {parseInt(h, 10)}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Minutes Grid */}
+                    <div style={{ fontSize: '10px', fontWeight: 800, textTransform: 'uppercase', color: '#7B6252', marginBottom: '6px' }}>
+                      Select Minutes
+                    </div>
+                    <div className="cafe-mobile-minutes-grid">
+                      {['00', '15', '30', '45'].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          className={`cafe-mobile-min-chip ${selectedMinute === m ? 'active' : ''}`}
+                          onClick={() => setSelectedMinute(m)}
+                        >
+                          :{m}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Action buttons */}
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button
+                        type="button"
+                        className="cafe-mobile-btn-secondary"
+                        style={{ flex: 1, padding: '9px' }}
+                        onClick={() => setTimePickerVisible(false)}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="cafe-mobile-btn-primary"
+                        style={{ flex: 1.5, padding: '9px' }}
+                        onClick={() => {
+                          const formatted = `${selectedHour}:${selectedMinute} ${selectedPeriod}`;
+                          setReserveTime(formatted);
+                          setReserveTimeError(null);
+                          setTimePickerVisible(false);
+                        }}
+                      >
+                        <Check size={16} />
+                        <span>Confirm Time</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* ========================================================================= */}
       {/* MODAL 3: ACTIVE TABLE SEATING DRAWER                                      */}
@@ -1687,104 +1956,143 @@ export const CafeDashboard: React.FC = () => {
       <Modal
         isOpen={isShiftReportOpen}
         onClose={() => setIsShiftReportOpen(false)}
-        title="Day-End Shift Close & Z-Report"
+        title="Daily Settlement Z-Report"
+        maxWidth="460px"
       >
-        <div className="cafe-drawer-scroll">
-          <div className="printable-content" style={{ background: '#FFFFFF' }}>
-            <div className="cafe-zreport-header">
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 900, color: 'var(--cafe-espresso)' }}>
-                {settings?.restaurantName || 'Ajalkar Cafe & Bistro'}
-              </h3>
-              <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: 'var(--cafe-text-muted)' }}>
-                Daily Shift Settlement Summary • {new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })}
-              </p>
+        <div style={{ padding: '0 4px' }}>
+          <div style={{ fontSize: '0.82rem', color: '#7B6252', marginTop: '-4px', marginBottom: '16px' }}>
+            Date: {todayKey} • Shift Summary
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
+            {/* 1. REVENUE SUMMARY */}
+            <div
+              style={{
+                backgroundColor: '#FFF8F0',
+                borderRadius: '12px',
+                padding: '14px 16px',
+                border: '1px solid #F6EDE2',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.74rem',
+                  fontWeight: 800,
+                  color: '#8C5B3D',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px',
+                  marginBottom: '8px',
+                }}
+              >
+                REVENUE SUMMARY
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.88rem' }}>
+                <span style={{ color: '#7B6252' }}>Total Gross Sales</span>
+                <span style={{ fontWeight: 700, color: '#332218' }}>₹{totalRevenue.toLocaleString('en-IN')}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.88rem' }}>
+                <span style={{ color: '#7B6252' }}>Total Orders Closed</span>
+                <span style={{ fontWeight: 700, color: '#332218' }}>{todayCompletedOrdersCount}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.88rem' }}>
+                <span style={{ color: '#7B6252' }}>Average Bill Size</span>
+                <span style={{ fontWeight: 700, color: '#332218' }}>₹{averageBillValue.toLocaleString('en-IN')}</span>
+              </div>
             </div>
 
-            <div className="cafe-zreport-grid">
-              <div className="cafe-zreport-stat">
-                <span className="cafe-kpi-card__label">Total Gross Revenue</span>
-                <div style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--cafe-espresso)', marginTop: '2px' }}>
-                  ₹{totalRevenue.toLocaleString()}
-                </div>
+            {/* 2. TENDER SETTLEMENT */}
+            <div
+              style={{
+                backgroundColor: '#FFF8F0',
+                borderRadius: '12px',
+                padding: '14px 16px',
+                border: '1px solid #F6EDE2',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.74rem',
+                  fontWeight: 800,
+                  color: '#8C5B3D',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px',
+                  marginBottom: '8px',
+                }}
+              >
+                TENDER SETTLEMENT
               </div>
-              <div className="cafe-zreport-stat">
-                <span className="cafe-kpi-card__label">Orders Completed</span>
-                <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#10B981', marginTop: '2px' }}>
-                  {completedOrders.length} Bills
-                </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.88rem' }}>
+                <span style={{ color: '#7B6252' }}>UPI / QR Payments</span>
+                <span style={{ fontWeight: 700, color: '#332218' }}>₹{upiTotal.toLocaleString('en-IN')}</span>
               </div>
-              <div className="cafe-zreport-stat">
-                <span className="cafe-kpi-card__label">Outstanding Running Tab</span>
-                <div style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--cafe-caramel)', marginTop: '2px' }}>
-                  ₹{runningTabTotal.toLocaleString()}
-                </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.88rem' }}>
+                <span style={{ color: '#7B6252' }}>Card / POS Payments</span>
+                <span style={{ fontWeight: 700, color: '#332218' }}>₹{cardTotal.toLocaleString('en-IN')}</span>
               </div>
-              <div className="cafe-zreport-stat">
-                <span className="cafe-kpi-card__label">Floor Seated</span>
-                <div style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--cafe-espresso)', marginTop: '2px' }}>
-                  {occupiedTables} Tables
-                </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.88rem' }}>
+                <span style={{ color: '#7B6252' }}>Cash Collected in Till</span>
+                <span style={{ fontWeight: 700, color: '#332218' }}>₹{cashTotal.toLocaleString('en-IN')}</span>
               </div>
             </div>
 
-            {/* Payment Tender Breakdown */}
-            <div className="cafe-zreport-breakdown">
-              <h4 style={{ margin: '0 0 10px', fontSize: '0.92rem', fontWeight: 800, color: 'var(--cafe-espresso)' }}>
-                Payment Tender Breakdown
-              </h4>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div className="cafe-zreport-row">
-                  <span style={{ color: 'var(--cafe-text-body)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <QrCode size={14} color="#C18553" />
-                    <span>UPI Instant QR</span>
-                  </span>
-                  <strong>₹{upiTotal > 0 ? upiTotal.toLocaleString() : '0.00'}</strong>
-                </div>
-                <div className="cafe-zreport-row">
-                  <span style={{ color: 'var(--cafe-text-body)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <CreditCard size={14} color="#C18553" />
-                    <span>Card Terminal (POS)</span>
-                  </span>
-                  <strong>₹{cardTotal > 0 ? cardTotal.toLocaleString() : '0.00'}</strong>
-                </div>
-                <div className="cafe-zreport-row">
-                  <span style={{ color: 'var(--cafe-text-body)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    <Banknote size={14} color="#059669" />
-                    <span>Cash In Till</span>
-                  </span>
-                  <strong>₹{cashTotal > 0 ? cashTotal.toLocaleString() : '0.00'}</strong>
-                </div>
+            {/* 3. KITCHEN PERFORMANCE */}
+            <div
+              style={{
+                backgroundColor: '#FFF8F0',
+                borderRadius: '12px',
+                padding: '14px 16px',
+                border: '1px solid #F6EDE2',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.74rem',
+                  fontWeight: 800,
+                  color: '#8C5B3D',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px',
+                  marginBottom: '8px',
+                }}
+              >
+                KITCHEN PERFORMANCE
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.88rem' }}>
+                <span style={{ color: '#7B6252' }}>Total KOTs Generated</span>
+                <span style={{ fontWeight: 700, color: '#332218' }}>{todayKots.length}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.88rem' }}>
+                <span style={{ color: '#7B6252' }}>Pending in Kitchen</span>
+                <span style={{ fontWeight: 700, color: '#332218' }}>{pendingKOTCount}</span>
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '10px', marginTop: '8px' }} className="no-print">
+          {/* Action buttons */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <button
               type="button"
-              onClick={handleDownloadZReport}
-              className="cafe-btn cafe-btn--primary"
-              style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-            >
-              <Download size={16} />
-              Download Z-Report (PDF)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                showToast('success', 'Day-End shift reconciled and finalized');
-                setIsShiftReportOpen(false);
+              onClick={() => setIsShiftReportOpen(false)}
+              style={{
+                width: '100%',
+                padding: '13px 18px',
+                borderRadius: '12px',
+                backgroundColor: '#C18553',
+                color: '#FFFFFF',
+                border: 'none',
+                fontSize: '15px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                transition: 'background-color 0.15s ease',
               }}
-              className="cafe-btn cafe-btn--secondary"
-              style={{ flex: 1 }}
+              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#A5663D')}
+              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#C18553')}
             >
-              Close Shift
+              Close
             </button>
           </div>
         </div>
       </Modal>
-
-          </div>
+    </div>
   );
 };
 

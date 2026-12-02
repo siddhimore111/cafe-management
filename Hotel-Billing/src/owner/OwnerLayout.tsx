@@ -18,6 +18,7 @@ import {
 import { useRealTimeConnectionStatus } from '../services/realTimeSyncService';
 import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import { CafeLanguageSelector } from '../cafe/components/CafeLanguageSelector';
+import { getTrialInfo } from '../utils/trialUtils';
 import './ownerStyles.css';
 
 export const OwnerLayout: React.FC = () => {
@@ -27,11 +28,13 @@ export const OwnerLayout: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const isMainBranchAdmin = !selectedBranchId || Number(selectedBranchId) === 1;
+  const isMainBranchAdmin = !user?.roles?.some((r: string) => r.toUpperCase().includes('BRANCH'));
 
   // Mobile sidebar drawer state
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const { isConnected } = useRealTimeConnectionStatus();
+  const [, setEntitlementTick] = useState(0);
+  const [subscriptionAlert, setSubscriptionAlert] = useState<string | null>(null);
 
   // Load profile and theme from storage or fallbacks
   const [profile, setProfile] = useState<{
@@ -82,12 +85,21 @@ export const OwnerLayout: React.FC = () => {
 
   useEffect(() => {
     syncSettings();
+    const handleEntitlementRefresh = () => setEntitlementTick((t) => t + 1);
+    const handleSubRequired = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      setSubscriptionAlert(detail?.message || 'Subscription required or expired. Please renew your branch plan.');
+    };
     window.addEventListener('owner_profile_updated', syncSettings);
     window.addEventListener('owner_theme_updated', syncSettings);
+    window.addEventListener('ajalkar_trial_updated', handleEntitlementRefresh);
+    window.addEventListener('ajalkar_subscription_required', handleSubRequired);
 
     return () => {
       window.removeEventListener('owner_profile_updated', syncSettings);
       window.removeEventListener('owner_theme_updated', syncSettings);
+      window.removeEventListener('ajalkar_trial_updated', handleEntitlementRefresh);
+      window.removeEventListener('ajalkar_subscription_required', handleSubRequired);
     };
   }, []);
 
@@ -487,44 +499,71 @@ export const OwnerLayout: React.FC = () => {
               <CafeLanguageSelector variant="compact" />
 
               {/* Trial Pill (Admin Page) */}
-              {isMainBranchAdmin && (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    background: '#FEF3C7',
-                    border: '1px solid #FDE68A',
-                    padding: '5px 12px',
-                    borderRadius: '8px',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    color: '#92400E',
-                  }}
-                >
-                  <span style={{ color: '#D97706' }}>⚡</span>
-                  <span>{tr('28 Days Free Trial • 21 Days Left')}</span>
-                  <button
-                    type="button"
-                    onClick={() => navigate(activeIndustryCode === 'CAFE' ? '/cafe/plans' : activeIndustryCode === 'MESS' ? '/mess/plans-pricing' : '/hotel/plans')}
+              {isMainBranchAdmin && (() => {
+                const trial = getTrialInfo(user?.businessId);
+                return (
+                  <div
                     style={{
-                      background: '#D97706',
-                      color: '#FFFFFF',
-                      border: 'none',
-                      padding: '3px 9px',
-                      borderRadius: '5px',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      marginLeft: '4px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      background: trial.isExpiringSoon ? '#FEF2F2' : '#FEF3C7',
+                      border: `1px solid ${trial.isExpiringSoon ? '#FCA5A5' : '#FDE68A'}`,
+                      padding: '5px 12px',
+                      borderRadius: '8px',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      color: trial.isExpiringSoon ? '#991B1B' : '#92400E',
                     }}
                   >
-                    {t.nav?.renew || tr('Renew')}
-                  </button>
-                </div>
-              )}
+                    <span style={{ color: trial.isExpiringSoon ? '#DC2626' : '#D97706' }}>⚡</span>
+                    <span>
+                      {trial.subscriptionStatus === 'ACTIVE'
+                        ? trial.formattedStatus
+                        : language === 'mr'
+                        ? `२८ दिवस मोफत चाचणी • ${trial.daysRemaining} दिवस शिल्लक`
+                        : language === 'hi'
+                        ? `२८ दिन फ्री ट्रायल • ${trial.daysRemaining} दिन शेष`
+                        : trial.formattedStatus}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => navigate(activeIndustryCode === 'CAFE' ? '/cafe/plans' : activeIndustryCode === 'MESS' ? '/mess/plans-pricing' : '/hotel/plans')}
+                      style={{
+                        background: trial.isExpiringSoon ? '#DC2626' : '#D97706',
+                        color: '#FFFFFF',
+                        border: 'none',
+                        padding: '3px 9px',
+                        borderRadius: '5px',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        marginLeft: '4px',
+                      }}
+                    >
+                      {t.nav?.renew || tr('Renew')}
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           </div>
+
+          {subscriptionAlert && (
+            <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '10px', background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.88rem', fontWeight: 600 }}>{subscriptionAlert}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubscriptionAlert(null);
+                  navigate(activeIndustryCode === 'CAFE' ? '/cafe/plans' : activeIndustryCode === 'MESS' ? '/mess/plans-pricing' : '/hotel/plans');
+                }}
+                style={{ background: '#DC2626', color: '#FFFFFF', border: 'none', padding: '6px 14px', borderRadius: '7px', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Renew Plan Now
+              </button>
+            </div>
+          )}
 
           <Outlet />
         </main>

@@ -84,7 +84,7 @@ export class ErrorBoundary extends Component<Props, State> {
             </h2>
 
             <p style={{ fontSize: '0.9rem', color: '#475569', lineHeight: 1.5, marginBottom: '22px' }}>
-              We encountered an issue rendering this workspace view. You can reload the application or return to the business selection gateway.
+              We encountered an issue rendering this workspace view. You can reload the application or return to the registration setup page.
             </p>
 
             {this.state.error && (
@@ -146,7 +146,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 }}
               >
                 <Home size={16} />
-                <span>Choose Business</span>
+                <span>Go to Setup</span>
               </button>
             </div>
           </div>

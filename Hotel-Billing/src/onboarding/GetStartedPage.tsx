@@ -5,13 +5,11 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { onboardingService, OnboardingPayload } from '../services/onboardingService';
 import { cafeService } from '../services/cafeService';
-import { isOwnerUser } from '../routes/OwnerGuard';
 import { sanitizeMobileInput, isValidMobile } from '../utils/phoneUtils';
 import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import { CafeLanguageSelector } from '../cafe/components/CafeLanguageSelector';
 import {
   Building2,
-  UtensilsCrossed,
   Coffee,
   Check,
   ArrowRight,
@@ -37,7 +35,7 @@ import {
   Users,
 } from 'lucide-react';
 
-export type IndustryCode = 'HOTEL' | 'MESS' | 'CAFE';
+export type IndustryCode = 'CAFE';
 
 interface BusinessOption {
   id: IndustryCode;
@@ -55,40 +53,10 @@ interface BusinessOption {
 
 const BUSINESS_OPTIONS: BusinessOption[] = [
   {
-    id: 'HOTEL',
-    name: 'Hotel / Restaurant',
-    subtitle: 'Rooms, Dine-In Tables, KOT & POS',
-    description: 'Comprehensive management for Hotels & Restaurants with room check-in/out, dining table maps, kitchen KOT, food menus, and combined billing.',
-    icon: <Building2 size={32} />,
-    badge: 'Hotel & Restaurant Management',
-    themeColor: '#3366CC',
-    secondaryColor: '#B45309',
-    highlightColor: '#F59E0B',
-    lightBg: '#FFF7ED',
-    features: [
-      'Hotel Rooms & Guest Check-In/Out',
-      'Restaurant Dine-In Tables & Live KOT',
-      'Food & Beverage Billing & Invoices',
-    ],
-  },
-  {
-    id: 'MESS',
-    name: 'Mess & Dining',
-    subtitle: 'Subscription & Tiffin Service',
-    description: 'Manage monthly passes, daily meal attendance counters, tiffin route dispatch & menus.',
-    icon: <UtensilsCrossed size={32} />,
-    badge: 'Subscriptions & Tiffin',
-    themeColor: '#3366CC',
-    secondaryColor: '#166534',
-    highlightColor: '#22C55E',
-    lightBg: '#EBF7EE',
-    features: ['Monthly Subscriber Passes', 'Daily Attendance Counter', 'Tiffin Route Dispatcher'],
-  },
-  {
     id: 'CAFE',
     name: 'Cafe & Bistro',
     subtitle: 'Table POS & Fast Counter',
-    description: 'Visual table layout maps, high-speed touchscreen order counter, live KOT & thermal receipts.',
+    description: 'Visual table layout maps, high-speed touchscreen order counter, live KOT, GST billing & thermal receipts.',
     icon: <Coffee size={32} />,
     badge: 'Table POS & Kitchen',
     themeColor: '#A56F63',
@@ -110,96 +78,6 @@ interface PlanTier {
 }
 
 const INDUSTRY_PLANS: Record<IndustryCode, PlanTier[]> = {
-  HOTEL: [
-    {
-      id: 'hotel_starter',
-      name: 'Hotel Starter',
-      monthlyPrice: '₹1,499',
-      annualPrice: '₹1,199',
-      description: 'Ideal for small lodges, guesthouses, and homestays with up to 15 rooms.',
-      features: [
-        'Up to 15 Rooms Management',
-        'Front Desk & Guest Directory',
-        'Check-in / Check-out Workflow',
-        'Universal GST Billing & Invoicing',
-        'Daily Occupancy Statistics',
-      ],
-    },
-    {
-      id: 'hotel_pro',
-      name: 'Hotel Professional',
-      monthlyPrice: '₹2,999',
-      annualPrice: '₹2,399',
-      description: 'Best for standard hotels & multi-floor dining restaurants.',
-      isPopular: true,
-      features: [
-        'Up to 50 Rooms & Floor Grids',
-        'Integrated Room Service Billing',
-        'Housekeeping & Maintenance Tracker',
-        'Inventory & Linen Stock Deductions',
-        'Comprehensive Revenue Reports & KPIs',
-      ],
-    },
-    {
-      id: 'hotel_enterprise',
-      name: 'Hotel Enterprise',
-      monthlyPrice: '₹5,999',
-      annualPrice: '₹4,799',
-      description: 'Full capabilities for luxury resorts, hotel chains, and multi-property groups.',
-      features: [
-        'Unlimited Rooms & Banquet Halls',
-        'Multi-Building Floor Layouts',
-        'Multi-Tender Advanced Invoicing',
-        'Supplier Purchase Ledger & Auto-Reorder',
-        'Dedicated Priority 24/7 Support',
-      ],
-    },
-  ],
-  MESS: [
-    {
-      id: 'mess_starter',
-      name: 'Mess Basic',
-      monthlyPrice: '₹999',
-      annualPrice: '₹799',
-      description: 'Perfect for local dining messes with up to 50 active subscribers.',
-      features: [
-        'Up to 50 Active Members',
-        'Daily Meal Attendance Counter',
-        'Monthly & Weekly Pass Billing',
-        'Basic Weekly Menu Display',
-        'Payment Status Ledger',
-      ],
-    },
-    {
-      id: 'mess_pro',
-      name: 'Mess Pro & Tiffin',
-      monthlyPrice: '₹1,999',
-      annualPrice: '₹1,599',
-      description: 'Ideal for growing messes with delivery tiffin operations.',
-      isPopular: true,
-      features: [
-        'Up to 250 Active Subscribers',
-        'Tiffin Delivery Route Dispatcher',
-        'Automated Attendance Tracker',
-        'Weekly Breakfast/Lunch/Dinner Planner',
-        'Automated Monthly Invoicing & GST',
-      ],
-    },
-    {
-      id: 'mess_enterprise',
-      name: 'Catering Commercial',
-      monthlyPrice: '₹3,499',
-      annualPrice: '₹2,799',
-      description: 'Full-scale solution for commercial cloud kitchens & university catering.',
-      features: [
-        'Unlimited Subscribers & Routes',
-        'Multi-Kitchen Fleet Management',
-        'Bulk Order & Event Catering Ledger',
-        'Real-time WhatsApp Delivery Alerts',
-        'Ingredient Inventory Tracker',
-      ],
-    },
-  ],
   CAFE: [
     {
       id: 'cafe_starter',
@@ -248,10 +126,9 @@ const INDUSTRY_PLANS: Record<IndustryCode, PlanTier[]> = {
 };
 
 const STEPS = [
-  { step: 1, label: 'Choose Business' },
-  { step: 2, label: 'Business Registration Setup' },
-  { step: 3, label: 'Select Plan' },
-  { step: 4, label: 'Confirmation' },
+  { step: 1, label: 'Business Registration Setup' },
+  { step: 2, label: 'Select Plan' },
+  { step: 3, label: 'Confirmation' },
 ];
 
 /* ========================================================================
@@ -302,7 +179,7 @@ const maskGSTIN = (value: string) => {
 
 const validateBusinessName = (raw: string): string => {
   const v = trimFieldValue(raw);
-  if (!v) return 'Business / Enterprise name is required';
+  if (!v) return 'Business / Cafe Name is required';
   if (v.length < 2) return `Name is too short (${v.length}/2 min characters)`;
   if (v.length > 100) return 'Name cannot exceed 100 characters';
   if (!/^[A-Za-z]+(?: [A-Za-z]+)*$/.test(v)) return 'Only letters allowed with a single space between words';
@@ -313,7 +190,7 @@ const validateBusinessName = (raw: string): string => {
 
 const validateOwnerName = (raw: string): string => {
   const v = trimFieldValue(raw);
-  if (!v) return 'Owner / Proprietor name is required';
+  if (!v) return 'Username is required';
   if (v.length < 2) return `Name is too short (${v.length}/2 min characters)`;
   if (v.length > 80) return 'Name cannot exceed 80 characters';
   if (!/^[A-Za-z]+(?: [A-Za-z]+)*$/.test(v)) return 'Only letters allowed with a single space between words';
@@ -511,27 +388,14 @@ export const GetStartedPage: React.FC = () => {
   const { tr } = useCafeLanguage();
   const navigate = useNavigate();
 
-  // Wizard Step State
+  // Wizard Step State (1 = Business Registration Setup, 2 = Select Plan, 3 = Confirmation)
   const [currentStep, setCurrentStep] = useState<number>(() => {
-    if (queryStep >= 1 && queryStep <= 4) return queryStep;
-    if (isAuthenticated) return 2;
+    if (queryStep >= 1 && queryStep <= 3) return queryStep;
     return 1;
   });
 
-  // Step 1: Industry Selection
-  const [selectedIndustryType, setSelectedIndustryType] = useState<IndustryCode>(() => {
-    if (queryIndustry && ['HOTEL', 'MESS', 'CAFE'].includes(queryIndustry)) {
-      return queryIndustry;
-    }
-    const saved = localStorage.getItem('ajalkar_industry') as IndustryCode;
-    if (saved && ['HOTEL', 'MESS', 'CAFE'].includes(saved)) {
-      return saved;
-    }
-    if (business?.industryType && ['HOTEL', 'MESS', 'CAFE'].includes(business.industryType.toUpperCase())) {
-      return business.industryType.toUpperCase() as IndustryCode;
-    }
-    return 'HOTEL';
-  });
+  // Cafe-only platform
+  const [selectedIndustryType, setSelectedIndustryType] = useState<IndustryCode>('CAFE');
 
   // Step 2: Business Setup Form
   const [businessName, setBusinessName] = useState<string>('');
@@ -552,10 +416,7 @@ export const GetStartedPage: React.FC = () => {
 
   // Step 3: Plan Selection
   const [billingCycle, setBillingCycle] = useState<'MONTHLY' | 'ANNUAL'>('MONTHLY');
-  const [selectedPlanId, setSelectedPlanId] = useState<string>(() => {
-    const ind = (queryIndustry && ['HOTEL', 'MESS', 'CAFE'].includes(queryIndustry)) ? queryIndustry : 'HOTEL';
-    return ind === 'HOTEL' ? 'hotel_pro' : ind === 'MESS' ? 'mess_pro' : 'cafe_pro';
-  });
+  const [selectedPlanId, setSelectedPlanId] = useState<string>('cafe_pro');
 
   // Quick Login Modal State
   const [showLoginModal, setShowLoginModal] = useState<boolean>(false);
@@ -636,13 +497,17 @@ export const GetStartedPage: React.FC = () => {
 
   // Sync if URL query parameters change
   React.useEffect(() => {
-    if (queryIndustry && ['HOTEL', 'MESS', 'CAFE'].includes(queryIndustry)) {
-      setSelectedIndustryType(queryIndustry);
-      localStorage.setItem('ajalkar_industry', queryIndustry);
-      setIndustryCode(queryIndustry);
+    if (!searchParams.get('step')) {
+      navigate('/get-started?step=1', { replace: true });
+      return;
     }
-    if (queryStep >= 1 && queryStep <= 4) {
+    setSelectedIndustryType('CAFE');
+    localStorage.setItem('ajalkar_industry', 'CAFE');
+    setIndustryCode('CAFE');
+    if (queryStep >= 1 && queryStep <= 3) {
       setCurrentStep(queryStep);
+    } else {
+      setCurrentStep(1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
@@ -663,18 +528,12 @@ export const GetStartedPage: React.FC = () => {
       const res = await login(loginIdentifier.trim(), loginPassword, loginRemember);
       showToast('success', 'Logged in successfully!');
       setShowLoginModal(false);
-      const targetIndustry = (res?.business?.industryType || selectedIndustryType || 'CAFE').toUpperCase();
-      if (['HOTEL', 'MESS', 'CAFE'].includes(targetIndustry)) {
-        localStorage.setItem('ajalkar_industry', targetIndustry);
-        const isOwner = isOwnerUser(res?.user);
-        if (isOwner) {
-          navigate('/owner/dashboard', { replace: true });
-        } else {
-          navigate(`/${targetIndustry.toLowerCase()}/dashboard`, { replace: true });
-        }
-      } else {
-        showToast('info', 'Authenticated! You can now configure your business.');
+      if (res?.user?.userScope === 'PLATFORM') {
+        navigate('/superadmin/dashboard', { replace: true });
+        return;
       }
+      localStorage.setItem('ajalkar_industry', 'CAFE');
+      navigate('/cafe/dashboard', { replace: true });
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Invalid credentials. Please check your username and password.';
       showToast('error', msg);
@@ -685,72 +544,37 @@ export const GetStartedPage: React.FC = () => {
 
   const handleForgotPassword = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!forgotEmail.trim()) {
-      showToast('error', 'Please enter your registered email or mobile number');
+    const raw = forgotEmail.trim();
+    if (!raw) {
+      showToast('error', 'Please enter your registered email address');
+      return;
+    }
+    if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(raw)) {
+      showToast('error', 'Please enter a valid registered email address. Mobile numbers and usernames are not accepted.');
       return;
     }
     setForgotSent(true);
-    showToast('success', 'Password reset instructions sent to your email/mobile!');
+    showToast('success', 'Password reset instructions sent to your registered email!');
   };
 
   // Industry-specific Form Context
-  const getIndustryFormContext = (type: IndustryCode) => {
-    switch (type) {
-      case 'MESS':
-        return {
-          title: 'Mess Profile Information',
-          subtitle: 'Configure your dining hall, tiffin service, or student mess operational profile.',
-          badge: 'Mess & Meal Management',
-          icon: <UtensilsCrossed size={22} color="#3366CC" />,
-          businessNamePlaceholder: 'e.g. Annapurna Dining Mess & Tiffin Service',
-          ownerNamePlaceholder: 'e.g. Suresh Joshi',
-          emailPlaceholder: 'e.g. contact@annapurnamess.com',
-          addressPlaceholder: 'e.g. 14 Fergusson College Road, Near Boys Hostel',
-        };
-      case 'CAFE':
-        return {
-          title: 'Cafe & Bistro Profile Information',
-          subtitle: 'Set up your coffee shop, quick-service counter, or bistro profile.',
-          badge: 'Cafe & Table POS',
-          icon: <Coffee size={22} color="#A56F63" />,
-          businessNamePlaceholder: 'e.g. Brew & Roast Espresso Bistro',
-          ownerNamePlaceholder: 'e.g. Priya Sharma',
-          emailPlaceholder: 'e.g. hello@brewandroast.com',
-          addressPlaceholder: 'e.g. Shop 5, Green Glen Promenade, Koregaon Park',
-        };
-      case 'HOTEL':
-      default:
-        return {
-          title: 'Hotel & Restaurant Business Profile',
-          subtitle: 'Configure your hotel lodging, dining tables, KOT kitchen, and restaurant operations profile.',
-          badge: 'Hotel & Restaurant Management',
-          icon: <Building2 size={22} color="#3366CC" />,
-          businessNamePlaceholder: 'e.g. Grand Heritage Hotel & Restaurant',
-          ownerNamePlaceholder: 'e.g. Rajesh Patil',
-          emailPlaceholder: 'e.g. contact@grandheritage.com',
-          addressPlaceholder: 'e.g. 42 MG Road, Heritage Boulevard',
-        };
-    }
+  const getIndustryFormContext = (_type: IndustryCode) => {
+    return {
+      title: 'Cafe & Bistro Profile Information',
+      subtitle: 'Set up your coffee shop, quick-service counter, or bistro profile.',
+      badge: 'Cafe & Table POS',
+      icon: <Coffee size={22} color="#A56F63" />,
+      businessNamePlaceholder: 'e.g. Brew & Roast Espresso Bistro',
+      ownerNamePlaceholder: 'e.g. Priya Sharma',
+      emailPlaceholder: 'e.g. hello@brewandroast.com',
+      addressPlaceholder: 'e.g. Shop 5, Green Glen Promenade, Koregaon Park',
+    };
   };
 
   const currentFormContext = getIndustryFormContext(selectedIndustryType);
 
-  const handleSelectIndustry = (type: IndustryCode) => {
-    setSelectedIndustryType(type);
-    localStorage.setItem('ajalkar_industry', type);
-    setIndustryCode(type);
-    const defaultPlan = type === 'HOTEL' ? 'hotel_pro' : type === 'MESS' ? 'mess_pro' : 'cafe_pro';
-    setSelectedPlanId(defaultPlan);
-  };
-
-  const handleStep1Continue = () => {
-    localStorage.setItem('ajalkar_industry', selectedIndustryType);
-    setIndustryCode(selectedIndustryType);
-    setCurrentStep(2);
-  };
-
-  /** Full re-validation for Step 2. Marks all fields touched so errors render. */
-  const validateStep2 = () => {
+  /** Full re-validation for Step 1 (Business Registration Setup). Marks all fields touched so errors render. */
+  const validateStep1 = () => {
     const fields = ['businessName', 'ownerName', 'businessType', 'userRole', 'mobile', 'email', 'address', 'city', 'state', 'gstin'];
     if (!isAuthenticated) fields.push('adminPassword', 'confirmPassword');
 
@@ -773,26 +597,28 @@ export const GetStartedPage: React.FC = () => {
     return Object.keys(errors).length === 0;
   };
 
-  const handleStep2Continue = () => {
-    if (!validateStep2()) {
+  const handleStep1Continue = () => {
+    if (!validateStep1()) {
       showToast('error', 'Please fix the highlighted fields before continuing.');
+      return;
+    }
+    localStorage.setItem('ajalkar_industry', selectedIndustryType);
+    setIndustryCode(selectedIndustryType);
+    setCurrentStep(2);
+  };
+
+  const handleStep2Continue = () => {
+    if (!selectedPlanId) {
+      showToast('error', 'Please select a subscription plan.');
       return;
     }
     setCurrentStep(3);
   };
 
-  const handleStep3Continue = () => {
-    if (!selectedPlanId) {
-      showToast('error', 'Please select a subscription plan.');
-      return;
-    }
-    setCurrentStep(4);
-  };
-
   const handleFinalSubmit = async () => {
-    if (!validateStep2()) {
+    if (!validateStep1()) {
       showToast('error', 'Some details are still invalid. Please review and try again.');
-      setCurrentStep(2);
+      setCurrentStep(1);
       return;
     }
 
@@ -826,29 +652,66 @@ export const GetStartedPage: React.FC = () => {
       setSession(result.user, result.business, result.token);
       setIndustryContext(result.selectedIndustry);
       localStorage.setItem('ajalkar_industry', selectedIndustryType);
+      if (businessType) localStorage.setItem('ajalkar_business_type', businessType);
+      if (userRole) localStorage.setItem('ajalkar_user_role', userRole);
       setIndustryCode(selectedIndustryType);
 
-      // Initialize clean workspace for the new user (no existing dummy data)
+      // Initialize completely fresh workspace for new user (0 previous bills, 0 orders, 0 kots, 0 payments, 0 menu items)
       cafeService.initializeNewUserWorkspace({
-        businessName: payload.businessName,
-        ownerName: payload.ownerName,
-        mobile: payload.mobile,
-        email: payload.email,
-        address: payload.address,
-        city: payload.city,
-        state: payload.state,
-        gstin: payload.gstin,
-        businessType: payload.businessType,
+        businessName: businessName.trim() || 'My Business',
+        ownerName: ownerName.trim() || 'Owner',
+        mobile: mobile.trim() || '9876543210',
+        email: email.trim(),
+        address: address.trim() || '',
+        city: city.trim() || 'Pune',
+        state: state.trim() || 'Maharashtra',
+        gstin: gstin.trim() || undefined,
+        businessType: businessType || 'SINGLE',
+        businessId: result.business?.id,
+        branchId: result.user?.branchId,
       });
 
-      showToast('success', `🎉 Business "${result.business.name}" registered and activated successfully!`);
+      // Clear any previously soft-deleted branch IDs
+      localStorage.removeItem('ajalkar_cafe_deleted_branch_ids');
 
-      // If user chose Admin / Owner or Multiple branches, open the Admin Panel!
-      // If user chose Single User, open the single-user operational application!
-      const isOwner = userRole === 'ADMIN_OWNER' || businessType === 'MULTIPLE';
-      const targetRoute = isOwner
+      // If business type is MULTIPLE, seed initial HQ branch for multi-branch management
+      if (businessType === 'MULTIPLE') {
+        try {
+          const bizId = result.business?.id || 1;
+          const brId = result.user?.branchId || 1;
+          localStorage.setItem('ajalkar_owner_profile', JSON.stringify({
+            brandName: businessName.trim() || 'My Business',
+            ownerName: ownerName.trim() || 'Admin / Owner',
+            phone: mobile.trim() || '',
+            email: email.trim() || '',
+            address: address.trim() || 'Primary Location',
+          }));
+          const initialBranches = [
+            {
+              id: brId,
+              businessId: bizId,
+              branchName: `${businessName.trim() || 'Main Branch'} (HQ)`,
+              branchCode: 'HQ-01',
+              address: address.trim() || 'Primary Location',
+              city: city.trim() || 'Pune',
+              state: state.trim() || 'Maharashtra',
+              phone: mobile.trim() || '9876543210',
+              managerName: ownerName.trim() || 'General Manager',
+              status: 'ACTIVE',
+              adminUsername: result.user?.username || ownerName.trim() || 'admin',
+              adminPassword: adminPassword || 'Admin@123',
+            },
+          ];
+          localStorage.setItem(`ajalkar_cafe_branches_biz_${bizId}`, JSON.stringify(initialBranches));
+          localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(initialBranches));
+        } catch {}
+      }
+
+      showToast('success', `🎉 Business "${result.business.name}" registered and activated successfully! User ID / Username: "${result.user?.username || ownerName.trim()}".`);
+      const isMultiAdmin = (businessType === 'MULTIPLE' && userRole === 'ADMIN_OWNER') || businessType === 'MULTIPLE';
+      const targetRoute = isMultiAdmin
         ? '/owner/dashboard'
-        : `/${selectedIndustryType.toLowerCase()}/dashboard`;
+        : (result.dashboardRoute || `/${selectedIndustryType.toLowerCase()}/dashboard`);
       navigate(targetRoute, { replace: true });
     } catch (err: any) {
       console.error('Onboarding registration failed:', err);
@@ -977,7 +840,7 @@ export const GetStartedPage: React.FC = () => {
                 </span>
               </div>
               <span style={{ fontSize: '0.84rem', color: '#475569', fontWeight: 600, display: 'block', marginTop: '3px' }}>
-                Unified Multi-Industry Platform • Hotel | Mess | Cafe
+                Ajalkar Cafe Management Platform • Table POS & Kitchen
               </span>
             </div>
           </div>
@@ -1069,7 +932,7 @@ export const GetStartedPage: React.FC = () => {
             }}
           >
             <Sparkles size={13} color="#F59E0B" />
-            <span>UNIFIED RESTAURANT & LODGING PLATFORM</span>
+            <span>CAFE MANAGEMENT & BILLING PLATFORM</span>
           </div>
 
           <h1
@@ -1082,16 +945,14 @@ export const GetStartedPage: React.FC = () => {
               marginBottom: '6px',
             }}
           >
-            {currentStep === 1 && tr('Choose Your Business')}
-            {currentStep === 2 && currentFormContext.title}
-            {currentStep === 3 && `Select Your ${selectedBusinessOption?.name} Plan`}
-            {currentStep === 4 && tr('Confirm & Launch Workspace')}
+            {currentStep === 1 && currentFormContext.title}
+            {currentStep === 2 && `Select Your ${selectedBusinessOption?.name} Plan`}
+            {currentStep === 3 && tr('Confirm & Launch Workspace')}
           </h1>
           <p style={{ fontSize: '0.96rem', color: '#475569', textAlign: 'center', maxWidth: '620px' }}>
-            {currentStep === 1 && 'Select your industry type to launch your dedicated, isolated operational workspace'}
-            {currentStep === 2 && currentFormContext.subtitle}
-            {currentStep === 3 && `Pick an industry-tailored subscription plan for ${selectedBusinessOption?.name}`}
-            {currentStep === 4 && 'Review your business profile and subscription before launching your workspace'}
+            {currentStep === 1 && currentFormContext.subtitle}
+            {currentStep === 2 && `Pick an industry-tailored subscription plan for ${selectedBusinessOption?.name}`}
+            {currentStep === 3 && 'Review your business profile and subscription before launching your workspace'}
           </p>
         </div>
 
@@ -1191,212 +1052,9 @@ export const GetStartedPage: React.FC = () => {
         )}
 
         {/* ========================================================================= */}
-        {/* STEP 1: CHOOSE BUSINESS                                                   */}
+        {/* STEP 1: PROFESSIONAL BUSINESS REGISTRATION SETUP                          */}
         {/* ========================================================================= */}
         {currentStep === 1 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '36px' }}>
-            <div
-              role="radiogroup"
-              aria-label="Choose Your Business Type"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
-                gap: '24px',
-                width: '100%',
-              }}
-            >
-              {BUSINESS_OPTIONS.map((option) => {
-                const isSelected = selectedIndustryType === option.id;
-
-                return (
-                  <div
-                    key={option.id}
-                    role="radio"
-                    tabIndex={0}
-                    aria-checked={isSelected}
-                    onClick={() => handleSelectIndustry(option.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleSelectIndustry(option.id);
-                      }
-                    }}
-                    style={{
-                      backgroundColor: '#FFFFFF',
-                      borderRadius: '20px',
-                      border: isSelected ? `2.5px solid ${option.themeColor}` : '1.5px solid #E2E8F0',
-                      padding: '30px 24px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      cursor: 'pointer',
-                      transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-                      boxShadow: isSelected
-                        ? `0 16px 32px -6px ${option.themeColor}28, 0 4px 12px -2px rgba(15, 23, 42, 0.06)`
-                        : '0 2px 6px 0 rgba(15, 23, 42, 0.03)',
-                      transform: isSelected ? 'translateY(-4px)' : 'translateY(0)',
-                      position: 'relative',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    {isSelected && (
-                      <div
-                        style={{
-                          position: 'absolute',
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          height: '4px',
-                          backgroundColor: option.themeColor,
-                        }}
-                      />
-                    )}
-
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px' }}>
-                        <div
-                          style={{
-                            width: '56px',
-                            height: '56px',
-                            borderRadius: '14px',
-                            backgroundColor: isSelected ? option.lightBg : '#F8FAFC',
-                            color: isSelected ? option.themeColor : '#64748B',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            border: isSelected ? `1.5px solid ${option.themeColor}40` : '1px solid #E2E8F0',
-                            transition: 'all 0.2s ease',
-                          }}
-                        >
-                          {option.icon}
-                        </div>
-
-                        <div
-                          style={{
-                            width: '26px',
-                            height: '26px',
-                            borderRadius: '50%',
-                            border: isSelected ? `2px solid ${option.themeColor}` : '2px solid #CBD5E1',
-                            backgroundColor: isSelected ? option.themeColor : '#FFFFFF',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: '#FFFFFF',
-                            transition: 'all 0.2s ease',
-                          }}
-                        >
-                          {isSelected && <Check size={15} strokeWidth={3} />}
-                        </div>
-                      </div>
-
-                      <div style={{ marginBottom: '18px' }}>
-                        <span
-                          style={{
-                            fontSize: '0.72rem',
-                            fontWeight: 800,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.06em',
-                            color: option.themeColor,
-                            marginBottom: '4px',
-                            display: 'block',
-                          }}
-                        >
-                          {option.badge}
-                        </span>
-                        <h3 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary, #37352F)', marginBottom: '2px' }}>
-                          {option.name}
-                        </h3>
-                        <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#475569', marginBottom: '8px' }}>
-                          {option.subtitle}
-                        </div>
-                        <p style={{ fontSize: '0.88rem', color: '#475569', lineHeight: 1.5, marginBottom: '16px' }}>
-                          {option.description}
-                        </p>
-                      </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '22px' }}>
-                        {option.features.map((feat, fidx) => (
-                          <div key={fidx} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', color: '#334155' }}>
-                            <div
-                              style={{
-                                width: '16px',
-                                height: '16px',
-                                borderRadius: '50%',
-                                backgroundColor: option.lightBg,
-                                color: option.themeColor,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0,
-                              }}
-                            >
-                              <Check size={11} strokeWidth={3} />
-                            </div>
-                            <span>{feat}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        padding: '10px 14px',
-                        borderRadius: '12px',
-                        backgroundColor: isSelected ? option.themeColor : '#F8FAFC',
-                        color: isSelected ? '#FFFFFF' : '#475569',
-                        fontSize: '0.86rem',
-                        fontWeight: 700,
-                        textAlign: 'center',
-                        border: isSelected ? 'none' : '1px solid #E2E8F0',
-                        transition: 'all 0.15s ease',
-                      }}
-                    >
-                      {isSelected ? '✓ Selected Industry' : 'Click to Select'}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <button
-                type="button"
-                onClick={handleStep1Continue}
-                style={{
-                  minWidth: '320px',
-                  padding: '15px 34px',
-                  borderRadius: '13px',
-                  background: selectedBusinessOption
-                    ? `linear-gradient(135deg, ${selectedBusinessOption.themeColor} 0%, ${selectedBusinessOption.secondaryColor || selectedBusinessOption.themeColor} 100%)`
-                    : 'var(--primary, #3366CC)',
-                  color: '#FFFFFF',
-                  fontSize: '1.02rem',
-                  fontWeight: 800,
-                  border: 'none',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '10px',
-                  boxShadow: selectedBusinessOption?.themeColor
-                    ? `0 6px 18px ${selectedBusinessOption.themeColor}55`
-                    : '0 6px 18px rgba(9, 0, 64, 0.35)',
-                  transition: 'all 0.2s ease',
-                }}
-              >
-                <span>
-                  {`Continue to ${selectedBusinessOption?.name || 'Business'} Registration Setup`}
-                </span>
-                <ArrowRight size={18} />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ========================================================================= */}
-        {/* STEP 2: PROFESSIONAL BUSINESS SETUP                                       */}
-        {/* ========================================================================= */}
-        {currentStep === 2 && (
           <div
             className="card"
             style={{
@@ -1465,7 +1123,7 @@ export const GetStartedPage: React.FC = () => {
                   {/* Business Name */}
                   <div className="form-group">
                     <label className="form-label">
-                      <span>Business / Enterprise Name <span style={{ color: '#DC2626' }}>*</span></span>
+                      <span>Business / Cafe Name <span style={{ color: '#DC2626' }}>*</span></span>
                     </label>
                     <div className="input-with-icon">
                       <div className="input-icon">
@@ -1497,10 +1155,10 @@ export const GetStartedPage: React.FC = () => {
                     />
                   </div>
 
-                  {/* Owner Name */}
+                  {/* Owner / Username */}
                   <div className="form-group">
                     <label className="form-label">
-                      <span>Owner / Proprietor Name <span style={{ color: '#DC2626' }}>*</span></span>
+                      <span>Username <span style={{ color: '#DC2626' }}>*</span></span>
                     </label>
                     <div className="input-with-icon">
                       <div className="input-icon">
@@ -1536,12 +1194,12 @@ export const GetStartedPage: React.FC = () => {
                 {/* Business Type & Role Selection */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginTop: '20px' }}>
                   {/* Business Type */}
-                  <div className="form-group">
+                  <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label" style={{ marginBottom: '8px' }}>
                       <span>Business Type <span style={{ color: '#DC2626' }}>*</span></span>
                     </label>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                       {/* Option: Single */}
                       <button
                         type="button"
@@ -1557,7 +1215,8 @@ export const GetStartedPage: React.FC = () => {
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '10px',
+                          justifyContent: 'space-between',
+                          gap: '12px',
                           padding: '12px 14px',
                           borderRadius: '12px',
                           border: businessType === 'SINGLE'
@@ -1574,43 +1233,46 @@ export const GetStartedPage: React.FC = () => {
                           transition: 'all 0.18s ease',
                           boxShadow: businessType === 'SINGLE' ? `0 4px 12px ${selectedBusinessOption?.themeColor || '#C18553'}22` : 'none',
                           textAlign: 'left',
+                          width: '100%',
+                          boxSizing: 'border-box',
                         }}
                       >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              width: '36px',
+                              height: '36px',
+                              borderRadius: '8px',
+                              backgroundColor: businessType === 'SINGLE' ? (selectedBusinessOption?.themeColor || '#C18553') : '#F5F5F4',
+                              color: businessType === 'SINGLE' ? '#FFFFFF' : '#78716C',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <Store size={18} />
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: businessType === 'SINGLE' ? (selectedBusinessOption?.themeColor || '#37352F') : '#37352F' }}>
+                              Single
+                            </div>
+                            <div style={{ fontSize: '0.74rem', color: '#78716C', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              Single Outlet / Branch
+                            </div>
+                          </div>
+                        </div>
                         <div
                           style={{
-                            width: '34px',
-                            height: '34px',
-                            borderRadius: '8px',
-                            backgroundColor: businessType === 'SINGLE' ? (selectedBusinessOption?.themeColor || '#C18553') : '#F5F5F4',
-                            color: businessType === 'SINGLE' ? '#FFFFFF' : '#78716C',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
+                            width: '18px',
+                            height: '18px',
+                            borderRadius: '50%',
+                            border: businessType === 'SINGLE' ? `5px solid ${selectedBusinessOption?.themeColor || '#C18553'}` : '2px solid #CBD5E1',
+                            backgroundColor: '#FFFFFF',
                             flexShrink: 0,
+                            marginLeft: '8px',
                           }}
-                        >
-                          <Store size={18} />
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-                            <span style={{ fontWeight: 700, fontSize: '0.88rem', color: businessType === 'SINGLE' ? (selectedBusinessOption?.themeColor || '#37352F') : '#37352F' }}>
-                              Single
-                            </span>
-                            <div
-                              style={{
-                                width: '16px',
-                                height: '16px',
-                                borderRadius: '50%',
-                                border: businessType === 'SINGLE' ? `5px solid ${selectedBusinessOption?.themeColor || '#C18553'}` : '2px solid #CBD5E1',
-                                backgroundColor: '#FFFFFF',
-                                flexShrink: 0,
-                              }}
-                            />
-                          </div>
-                          <div style={{ fontSize: '0.72rem', color: '#78716C', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            Single Outlet / Branch
-                          </div>
-                        </div>
+                        />
                       </button>
 
                       {/* Option: Multiple */}
@@ -1628,7 +1290,8 @@ export const GetStartedPage: React.FC = () => {
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '10px',
+                          justifyContent: 'space-between',
+                          gap: '12px',
                           padding: '12px 14px',
                           borderRadius: '12px',
                           border: businessType === 'MULTIPLE'
@@ -1645,43 +1308,46 @@ export const GetStartedPage: React.FC = () => {
                           transition: 'all 0.18s ease',
                           boxShadow: businessType === 'MULTIPLE' ? `0 4px 12px ${selectedBusinessOption?.themeColor || '#C18553'}22` : 'none',
                           textAlign: 'left',
+                          width: '100%',
+                          boxSizing: 'border-box',
                         }}
                       >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              width: '36px',
+                              height: '36px',
+                              borderRadius: '8px',
+                              backgroundColor: businessType === 'MULTIPLE' ? (selectedBusinessOption?.themeColor || '#C18553') : '#F5F5F4',
+                              color: businessType === 'MULTIPLE' ? '#FFFFFF' : '#78716C',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <GitBranch size={18} />
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: businessType === 'MULTIPLE' ? (selectedBusinessOption?.themeColor || '#37352F') : '#37352F' }}>
+                              Multiple
+                            </div>
+                            <div style={{ fontSize: '0.74rem', color: '#78716C', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              Multi-Outlet Network
+                            </div>
+                          </div>
+                        </div>
                         <div
                           style={{
-                            width: '34px',
-                            height: '34px',
-                            borderRadius: '8px',
-                            backgroundColor: businessType === 'MULTIPLE' ? (selectedBusinessOption?.themeColor || '#C18553') : '#F5F5F4',
-                            color: businessType === 'MULTIPLE' ? '#FFFFFF' : '#78716C',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
+                            width: '18px',
+                            height: '18px',
+                            borderRadius: '50%',
+                            border: businessType === 'MULTIPLE' ? `5px solid ${selectedBusinessOption?.themeColor || '#C18553'}` : '2px solid #CBD5E1',
+                            backgroundColor: '#FFFFFF',
                             flexShrink: 0,
+                            marginLeft: '8px',
                           }}
-                        >
-                          <GitBranch size={18} />
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-                            <span style={{ fontWeight: 700, fontSize: '0.88rem', color: businessType === 'MULTIPLE' ? (selectedBusinessOption?.themeColor || '#37352F') : '#37352F' }}>
-                              Multiple
-                            </span>
-                            <div
-                              style={{
-                                width: '16px',
-                                height: '16px',
-                                borderRadius: '50%',
-                                border: businessType === 'MULTIPLE' ? `5px solid ${selectedBusinessOption?.themeColor || '#C18553'}` : '2px solid #CBD5E1',
-                                backgroundColor: '#FFFFFF',
-                                flexShrink: 0,
-                              }}
-                            />
-                          </div>
-                          <div style={{ fontSize: '0.72rem', color: '#78716C', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            Multi-Outlet Network
-                          </div>
-                        </div>
+                        />
                       </button>
                     </div>
 
@@ -1692,12 +1358,12 @@ export const GetStartedPage: React.FC = () => {
                   </div>
 
                   {/* Account Role */}
-                  <div className="form-group">
+                  <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label" style={{ marginBottom: '8px' }}>
                       <span>Role <span style={{ color: '#DC2626' }}>*</span></span>
                     </label>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                       {/* Option: Admin / Owner */}
                       <button
                         type="button"
@@ -1709,7 +1375,8 @@ export const GetStartedPage: React.FC = () => {
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '10px',
+                          justifyContent: 'space-between',
+                          gap: '12px',
                           padding: '12px 14px',
                           borderRadius: '12px',
                           border: userRole === 'ADMIN_OWNER'
@@ -1726,43 +1393,46 @@ export const GetStartedPage: React.FC = () => {
                           transition: 'all 0.18s ease',
                           boxShadow: userRole === 'ADMIN_OWNER' ? `0 4px 12px ${selectedBusinessOption?.themeColor || '#C18553'}22` : 'none',
                           textAlign: 'left',
+                          width: '100%',
+                          boxSizing: 'border-box',
                         }}
                       >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              width: '36px',
+                              height: '36px',
+                              borderRadius: '8px',
+                              backgroundColor: userRole === 'ADMIN_OWNER' ? (selectedBusinessOption?.themeColor || '#C18553') : '#F5F5F4',
+                              color: userRole === 'ADMIN_OWNER' ? '#FFFFFF' : '#78716C',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <ShieldCheck size={18} />
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: userRole === 'ADMIN_OWNER' ? (selectedBusinessOption?.themeColor || '#37352F') : '#37352F' }}>
+                              Admin / Owner
+                            </div>
+                            <div style={{ fontSize: '0.74rem', color: '#78716C', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              Full Centralized Control
+                            </div>
+                          </div>
+                        </div>
                         <div
                           style={{
-                            width: '34px',
-                            height: '34px',
-                            borderRadius: '8px',
-                            backgroundColor: userRole === 'ADMIN_OWNER' ? (selectedBusinessOption?.themeColor || '#C18553') : '#F5F5F4',
-                            color: userRole === 'ADMIN_OWNER' ? '#FFFFFF' : '#78716C',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
+                            width: '18px',
+                            height: '18px',
+                            borderRadius: '50%',
+                            border: userRole === 'ADMIN_OWNER' ? `5px solid ${selectedBusinessOption?.themeColor || '#C18553'}` : '2px solid #CBD5E1',
+                            backgroundColor: '#FFFFFF',
                             flexShrink: 0,
+                            marginLeft: '8px',
                           }}
-                        >
-                          <ShieldCheck size={18} />
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-                            <span style={{ fontWeight: 700, fontSize: '0.88rem', color: userRole === 'ADMIN_OWNER' ? (selectedBusinessOption?.themeColor || '#37352F') : '#37352F' }}>
-                              Admin / Owner
-                            </span>
-                            <div
-                              style={{
-                                width: '16px',
-                                height: '16px',
-                                borderRadius: '50%',
-                                border: userRole === 'ADMIN_OWNER' ? `5px solid ${selectedBusinessOption?.themeColor || '#C18553'}` : '2px solid #CBD5E1',
-                                backgroundColor: '#FFFFFF',
-                                flexShrink: 0,
-                              }}
-                            />
-                          </div>
-                          <div style={{ fontSize: '0.72rem', color: '#78716C', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            Full Centralized Control
-                          </div>
-                        </div>
+                        />
                       </button>
 
                       {/* Option: Single User */}
@@ -1776,7 +1446,8 @@ export const GetStartedPage: React.FC = () => {
                         style={{
                           display: 'flex',
                           alignItems: 'center',
-                          gap: '10px',
+                          justifyContent: 'space-between',
+                          gap: '12px',
                           padding: '12px 14px',
                           borderRadius: '12px',
                           border: userRole === 'SINGLE_USER'
@@ -1793,43 +1464,46 @@ export const GetStartedPage: React.FC = () => {
                           transition: 'all 0.18s ease',
                           boxShadow: userRole === 'SINGLE_USER' ? `0 4px 12px ${selectedBusinessOption?.themeColor || '#C18553'}22` : 'none',
                           textAlign: 'left',
+                          width: '100%',
+                          boxSizing: 'border-box',
                         }}
                       >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              width: '36px',
+                              height: '36px',
+                              borderRadius: '8px',
+                              backgroundColor: userRole === 'SINGLE_USER' ? (selectedBusinessOption?.themeColor || '#C18553') : '#F5F5F4',
+                              color: userRole === 'SINGLE_USER' ? '#FFFFFF' : '#78716C',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <User size={18} />
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: userRole === 'SINGLE_USER' ? (selectedBusinessOption?.themeColor || '#37352F') : '#37352F' }}>
+                              Single User
+                            </div>
+                            <div style={{ fontSize: '0.74rem', color: '#78716C', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              Counter / POS Operator
+                            </div>
+                          </div>
+                        </div>
                         <div
                           style={{
-                            width: '34px',
-                            height: '34px',
-                            borderRadius: '8px',
-                            backgroundColor: userRole === 'SINGLE_USER' ? (selectedBusinessOption?.themeColor || '#C18553') : '#F5F5F4',
-                            color: userRole === 'SINGLE_USER' ? '#FFFFFF' : '#78716C',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
+                            width: '18px',
+                            height: '18px',
+                            borderRadius: '50%',
+                            border: userRole === 'SINGLE_USER' ? `5px solid ${selectedBusinessOption?.themeColor || '#C18553'}` : '2px solid #CBD5E1',
+                            backgroundColor: '#FFFFFF',
                             flexShrink: 0,
+                            marginLeft: '8px',
                           }}
-                        >
-                          <User size={18} />
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-                            <span style={{ fontWeight: 700, fontSize: '0.88rem', color: userRole === 'SINGLE_USER' ? (selectedBusinessOption?.themeColor || '#37352F') : '#37352F' }}>
-                              Single User
-                            </span>
-                            <div
-                              style={{
-                                width: '16px',
-                                height: '16px',
-                                borderRadius: '50%',
-                                border: userRole === 'SINGLE_USER' ? `5px solid ${selectedBusinessOption?.themeColor || '#C18553'}` : '2px solid #CBD5E1',
-                                backgroundColor: '#FFFFFF',
-                                flexShrink: 0,
-                              }}
-                            />
-                          </div>
-                          <div style={{ fontSize: '0.72rem', color: '#78716C', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            Counter / POS Operator
-                          </div>
-                        </div>
+                        />
                       </button>
                     </div>
 
@@ -1850,7 +1524,7 @@ export const GetStartedPage: React.FC = () => {
                   {/* Mobile Number */}
                   <div className="form-group">
                     <label className="form-label">
-                      <span>Mobile Number <span style={{ color: '#DC2626' }}>*</span></span>
+                      <span>Contact Phone Number <span style={{ color: '#DC2626' }}>*</span></span>
                       <span style={{ fontSize: '0.75rem', color: '#78716C', fontWeight: 500 }}>{mobile.length}/10 digits</span>
                     </label>
                     <div className="input-with-prefix">
@@ -1884,7 +1558,7 @@ export const GetStartedPage: React.FC = () => {
                   {/* Business Email */}
                   <div className="form-group">
                     <label className="form-label">
-                      <span>Business Email Address <span style={{ color: '#DC2626' }}>*</span></span>
+                      <span>Email Address <span style={{ color: '#DC2626' }}>*</span></span>
                     </label>
                     <div className="input-with-icon">
                       <div className="input-icon">
@@ -1941,7 +1615,7 @@ export const GetStartedPage: React.FC = () => {
                   {/* Address */}
                   <div className="form-group">
                     <label className="form-label">
-                      <span>Operating Physical Address <span style={{ color: '#DC2626' }}>*</span></span>
+                      <span>Business Address <span style={{ color: '#DC2626' }}>*</span></span>
                       <span style={{ fontSize: '0.75rem', color: '#78716C', fontWeight: 500 }}>{address.length}/255</span>
                     </label>
                     <div className="input-with-icon">
@@ -2243,17 +1917,17 @@ export const GetStartedPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '36px', paddingTop: '20px', borderTop: '1px solid #E7E5E4' }}>
               <button
                 type="button"
-                onClick={() => setCurrentStep(1)}
+                onClick={() => navigate('/login?industry=cafe')}
                 className="btn btn-outline"
                 style={{ padding: '12px 22px', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}
               >
                 <ArrowLeft size={16} />
-                <span>Back to Business Selection</span>
+                <span>Back to Login</span>
               </button>
 
               <button
                 type="button"
-                onClick={handleStep2Continue}
+                onClick={handleStep1Continue}
                 style={{
                   padding: '14px 32px',
                   borderRadius: '12px',
@@ -2282,9 +1956,9 @@ export const GetStartedPage: React.FC = () => {
         )}
 
         {/* ========================================================================= */}
-        {/* STEP 3: INDUSTRY-SPECIFIC PLAN SELECTION                                  */}
+        {/* STEP 2: PLAN SELECTION                                                    */}
         {/* ========================================================================= */}
-        {currentStep === 3 && (
+        {currentStep === 2 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
             <div
               className="card"
@@ -2474,7 +2148,7 @@ export const GetStartedPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '12px' }}>
               <button
                 type="button"
-                onClick={() => setCurrentStep(2)}
+                onClick={() => setCurrentStep(1)}
                 className="btn btn-outline"
                 style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
               >
@@ -2484,7 +2158,7 @@ export const GetStartedPage: React.FC = () => {
 
               <button
                 type="button"
-                onClick={handleStep3Continue}
+                onClick={handleStep2Continue}
                 style={{
                   padding: '12px 28px',
                   borderRadius: '10px',
@@ -2513,9 +2187,9 @@ export const GetStartedPage: React.FC = () => {
         )}
 
         {/* ========================================================================= */}
-        {/* STEP 4: REVIEW & CONFIRMATION                                             */}
+        {/* STEP 3: REVIEW & CONFIRMATION                                             */}
         {/* ========================================================================= */}
-        {currentStep === 4 && (
+        {currentStep === 3 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
             <div
               className="card"
@@ -2613,7 +2287,8 @@ export const GetStartedPage: React.FC = () => {
                     {ownerName || user?.fullName || user?.username || 'Primary Administrator'}
                   </h4>
                   <div style={{ fontSize: '0.86rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                    <div><strong>Login Identifiers:</strong> Username, Email ({email || user?.email}), or Mobile ({mobile || user?.phone})</div>
+                    <div><strong>User ID / Username:</strong> <span style={{ color: selectedBusinessOption?.themeColor || '#2563EB', fontWeight: 700 }}>{ownerName.trim() || user?.username || 'Owner'}</span></div>
+                    <div><strong>Login Identifiers:</strong> Username ({ownerName.trim() || user?.username || 'Owner'}), Email ({email || user?.email}), or Mobile ({mobile || user?.phone})</div>
                     <div><strong>Access Level:</strong> {userRole === 'SINGLE_USER' ? 'Single User Operator (ROLE_USER)' : 'Master Admin / Owner (ROLE_OWNER)'}</div>
                     <div><strong>Branch Mode:</strong> {businessType === 'MULTIPLE' ? 'Multi-Branch Centralized Sync' : 'Single Standalone Branch'}</div>
                     <div><strong>Status:</strong> Ready to Launch</div>
@@ -2625,7 +2300,7 @@ export const GetStartedPage: React.FC = () => {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '20px', borderTop: '1px solid #E2E8F0' }}>
                 <button
                   type="button"
-                  onClick={() => setCurrentStep(3)}
+                  onClick={() => setCurrentStep(2)}
                   disabled={submitting}
                   className="btn btn-outline"
                   style={{ padding: '12px 22px', display: 'flex', alignItems: 'center', gap: '6px' }}
@@ -2753,14 +2428,10 @@ export const GetStartedPage: React.FC = () => {
                 </div>
                 <div>
                   <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--text-primary, #37352F)', marginBottom: '2px' }}>
-                    {`Login to ${selectedIndustryType === 'MESS' ? 'Mess' : selectedIndustryType === 'CAFE' ? 'Cafe' : 'Hotel'} Workspace`}
+                    Login to Cafe Workspace
                   </h3>
                   <p style={{ fontSize: '0.84rem', color: '#475569' }}>
-                    {selectedIndustryType === 'MESS'
-                      ? 'Access your active dining mess and meal passes dashboard'
-                      : selectedIndustryType === 'CAFE'
-                        ? 'Access your active cafe table POS and bistro dashboard'
-                        : 'Access your active hotel lodging and dining dashboard'}
+                    Access your active cafe table POS and bistro dashboard
                   </p>
                 </div>
               </div>
@@ -2778,7 +2449,7 @@ export const GetStartedPage: React.FC = () => {
                     <input
                       type="text"
                       className="form-control"
-                      placeholder="e.g. admin, owner@hotel.com, or 9876543210"
+                      placeholder="e.g. admin, owner@cafe.com, or 9876543210"
                       value={loginIdentifier}
                       onChange={(e) => setLoginIdentifier(e.target.value)}
                       required
@@ -2838,6 +2509,8 @@ export const GetStartedPage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setShowLoginModal(false);
+                      setForgotEmail('');
+                      setForgotSent(false);
                       setShowForgotModal(true);
                     }}
                     style={{ background: 'none', border: 'none', color: 'var(--text-primary, #37352F)', fontWeight: 700, cursor: 'pointer', fontSize: '0.82rem' }}
@@ -3007,23 +2680,24 @@ export const GetStartedPage: React.FC = () => {
               ) : (
                 <form onSubmit={handleForgotPassword} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   <p style={{ fontSize: '0.86rem', color: '#475569', lineHeight: 1.5 }}>
-                    Enter your registered email address or mobile number to receive password recovery instructions.
+                    Enter your registered email address to receive password recovery instructions.
                   </p>
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <label className="form-label" style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary, #37352F)' }}>
-                      Email Address or Mobile Number
+                      Registered Email Address
                     </label>
                     <div className="input-with-icon">
                       <div className="input-icon">
                         <Mail size={17} color="#64748B" />
                       </div>
                       <input
-                        type="text"
+                        type="email"
                         required
                         className="form-control"
-                        placeholder="e.g. admin@ajalkar.com or 9876543210"
+                        placeholder="e.g. admin@ajalkar.com"
                         value={forgotEmail}
-                        onChange={(e) => setForgotEmail(e.target.value)}
+                        autoComplete="email"
+                        onChange={(e) => setForgotEmail(e.target.value.replace(/\s/g, ''))}
                         autoFocus
                       />
                     </div>

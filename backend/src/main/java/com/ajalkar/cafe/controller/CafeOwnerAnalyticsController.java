@@ -36,18 +36,22 @@ public class CafeOwnerAnalyticsController {
     private final CafeUserRepository userRepository;
     private final CafeExpenseRepository expenseRepository;
     private final CafeMenuItemRepository menuItemRepository;
+    private final CafeTableRepository tableRepository;
     private final com.ajalkar.cafe.service.CafeRealTimeSyncService realTimeSyncService;
 
     @GetMapping("/dashboard")
     @Operation(summary = "Consolidated KPI Dashboard across all business branches")
     public ResponseEntity<ApiResponse<CafeOwnerAnalyticsDto.DashboardOverview>> getOwnerDashboard(
-            @RequestParam(defaultValue = "1") Long businessId
+            @RequestParam(required = false) Long businessId
     ) {
-        List<CafeBranch> branches = branchRepository.findByBusinessId(businessId);
+        com.ajalkar.cafe.security.SecurityUtils.requireAdminOrOwner("Only Multi-Branch Admin / Owner can view consolidated owner dashboard.");
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        List<CafeBranch> branches = branchRepository.findByBusinessId(effBusinessId);
+        Long defaultBranchId = !branches.isEmpty() ? branches.get(0).getId() : null;
         long activeBranches = branches.stream().filter(b -> "ACTIVE".equalsIgnoreCase(b.getStatus())).count();
 
-        List<CafeOrder> allOrders = orderRepository.findByBusinessId(businessId);
-        List<CafeBill> allBills = billRepository.findByBusinessId(businessId);
+        List<CafeOrder> allOrders = orderRepository.findByBusinessId(effBusinessId);
+        List<CafeBill> allBills = billRepository.findByBusinessId(effBusinessId);
         LocalDate today = LocalDate.now();
 
         List<CafeBill> todayPaidBills = allBills.stream()
@@ -85,14 +89,18 @@ public class CafeOwnerAnalyticsController {
 
         for (CafeBill b : todayPaidBills) {
             if (b.getGrandTotal() != null) {
-                Long brId = b.getBranchId() != null ? b.getBranchId() : 1L;
-                salesByBranch.put(brId, salesByBranch.getOrDefault(brId, BigDecimal.ZERO).add(b.getGrandTotal()));
+                Long brId = b.getBranchId() != null ? b.getBranchId() : defaultBranchId;
+                if (brId != null) {
+                    salesByBranch.put(brId, salesByBranch.getOrDefault(brId, BigDecimal.ZERO).add(b.getGrandTotal()));
+                }
             }
         }
 
         for (CafeOrder o : todayOrders) {
-            Long brId = o.getBranchId() != null ? o.getBranchId() : 1L;
-            ordersByBranch.put(brId, ordersByBranch.getOrDefault(brId, 0L) + 1L);
+            Long brId = o.getBranchId() != null ? o.getBranchId() : defaultBranchId;
+            if (brId != null) {
+                ordersByBranch.put(brId, ordersByBranch.getOrDefault(brId, 0L) + 1L);
+            }
         }
 
         List<CafeOwnerAnalyticsDto.BranchSalesSummary> rankings = branches.stream()
@@ -136,7 +144,7 @@ public class CafeOwnerAnalyticsController {
     @GetMapping("/sales")
     @Operation(summary = "Branch-wise sales breakdown with comparison")
     public ResponseEntity<ApiResponse<List<CafeOwnerAnalyticsDto.BranchSalesSummary>>> getBranchSales(
-            @RequestParam(defaultValue = "1") Long businessId
+            @RequestParam(required = false) Long businessId
     ) {
         ResponseEntity<ApiResponse<CafeOwnerAnalyticsDto.DashboardOverview>> dash = getOwnerDashboard(businessId);
         List<CafeOwnerAnalyticsDto.BranchSalesSummary> rankings = dash.getBody() != null && dash.getBody().getData() != null
@@ -148,7 +156,7 @@ public class CafeOwnerAnalyticsController {
     @GetMapping("/profit-analysis")
     @Operation(summary = "Defensible revenue vs purchases gross profit analysis per branch")
     public ResponseEntity<ApiResponse<CafeOwnerAnalyticsDto.ProfitAnalysisResponse>> getProfitAnalysis(
-            @RequestParam(defaultValue = "1") Long businessId
+            @RequestParam(required = false) Long businessId
     ) {
         ResponseEntity<ApiResponse<CafeOwnerAnalyticsDto.DashboardOverview>> dash = getOwnerDashboard(businessId);
         CafeOwnerAnalyticsDto.DashboardOverview d = dash.getBody() != null ? dash.getBody().getData() : null;
@@ -187,15 +195,17 @@ public class CafeOwnerAnalyticsController {
     @GetMapping("/staff")
     @Operation(summary = "Multi-branch staff directory aggregated across all outlets")
     public ResponseEntity<ApiResponse<List<CafeOwnerAnalyticsDto.StaffMemberResponse>>> getMultiBranchStaff(
-            @RequestParam(defaultValue = "1") Long businessId
+            @RequestParam(required = false) Long businessId
     ) {
-        List<CafeBranch> branches = branchRepository.findByBusinessId(businessId);
+        com.ajalkar.cafe.security.SecurityUtils.requireAdminOrOwner("Only Business Admin / Owner can view staff directory across branches.");
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        List<CafeBranch> branches = branchRepository.findByBusinessId(effBusinessId);
         Map<Long, String> branchNameMap = branches.stream()
                 .collect(Collectors.toMap(CafeBranch::getId, CafeBranch::getBranchName, (k1, k2) -> k1));
 
-        List<CafeUser> users = userRepository.findByBusinessId(businessId);
+        List<CafeUser> users = userRepository.findByBusinessId(effBusinessId);
         List<CafeOwnerAnalyticsDto.StaffMemberResponse> staff = users.stream().map(u -> {
-            Long bId = u.getBranchId() != null ? u.getBranchId() : 1L;
+            Long bId = u.getBranchId();
             return CafeOwnerAnalyticsDto.StaffMemberResponse.builder()
                     .id(u.getId())
                     .username(u.getUsername())
@@ -203,7 +213,7 @@ public class CafeOwnerAnalyticsController {
                     .role(u.getRole())
                     .active(u.getActive())
                     .branchId(bId)
-                    .branchName(branchNameMap.getOrDefault(bId, "Main Branch (HQ)"))
+                    .branchName(bId != null ? branchNameMap.getOrDefault(bId, "Branch #" + bId) : "All Branches (HQ)")
                     .phone(u.getPhone())
                     .email(u.getEmail())
                     .build();
@@ -215,9 +225,10 @@ public class CafeOwnerAnalyticsController {
     @GetMapping("/billing-performance")
     @Operation(summary = "Consolidated billing metrics and ticket turnaround per branch")
     public ResponseEntity<ApiResponse<CafeOwnerAnalyticsDto.PerformanceMetrics>> getBillingPerformance(
-            @RequestParam(defaultValue = "1") Long businessId
+            @RequestParam(required = false) Long businessId
     ) {
-        ResponseEntity<ApiResponse<CafeOwnerAnalyticsDto.DashboardOverview>> dash = getOwnerDashboard(businessId);
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        ResponseEntity<ApiResponse<CafeOwnerAnalyticsDto.DashboardOverview>> dash = getOwnerDashboard(effBusinessId);
         CafeOwnerAnalyticsDto.DashboardOverview d = dash.getBody() != null ? dash.getBody().getData() : null;
 
         List<CafeOwnerAnalyticsDto.BranchPerformanceItem> items = d != null && d.getBranchRankings() != null
@@ -243,7 +254,7 @@ public class CafeOwnerAnalyticsController {
                 .avgBillValue(overallAvg)
                 .completedOrders(d != null ? d.getTodayTotalOrders() : 0)
                 .totalBills(d != null ? d.getTodayTotalOrders() : 0)
-                .activeTables(branchesCount(businessId) * 8L)
+                .activeTables((long) tableRepository.findByBusinessId(effBusinessId).size())
                 .branchPerformance(items)
                 .build();
 
@@ -270,13 +281,14 @@ public class CafeOwnerAnalyticsController {
     @GetMapping("/reports")
     @Operation(summary = "Unified multi-branch reports and analytics with dynamic scope and timeframe")
     public ResponseEntity<ApiResponse<CafeOwnerAnalyticsDto.OwnerReportsResponse>> getOwnerReports(
-            @RequestParam(defaultValue = "1") Long businessId,
+            @RequestParam(required = false) Long businessId,
             @RequestParam(required = false) String branchId,
             @RequestParam(defaultValue = "Today") String timeframe,
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate
     ) {
-        List<CafeBranch> branches = branchRepository.findByBusinessId(businessId);
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        List<CafeBranch> branches = branchRepository.findByBusinessId(effBusinessId);
         Map<Long, CafeBranch> branchMap = branches.stream()
                 .collect(Collectors.toMap(CafeBranch::getId, b -> b, (k1, k2) -> k1));
 
@@ -285,12 +297,17 @@ public class CafeOwnerAnalyticsController {
         if (branchId != null && !branchId.isBlank() && !"ALL".equalsIgnoreCase(branchId.trim())) {
             try {
                 specificBranchId = Long.parseLong(branchId.trim());
-                if (branchMap.containsKey(specificBranchId)) {
-                    selectedBranchName = branchMap.get(specificBranchId).getBranchName();
-                } else {
-                    selectedBranchName = "Branch Outlet #" + specificBranchId;
-                }
             } catch (Exception ignored) {}
+        }
+        Long enforcedBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(specificBranchId);
+        if (enforcedBranchId != null) {
+            if (!branchMap.containsKey(enforcedBranchId)) {
+                throw new org.springframework.security.access.AccessDeniedException("Access denied: Branch does not belong to your business");
+            }
+            specificBranchId = enforcedBranchId;
+            selectedBranchName = branchMap.get(specificBranchId).getBranchName();
+        } else {
+            specificBranchId = null;
         }
 
         // Date range calculation
@@ -343,8 +360,8 @@ public class CafeOwnerAnalyticsController {
         final Long finalBranchId = specificBranchId;
 
         // Fetch DB Bills & Orders
-        List<CafeBill> allBills = billRepository.findByBusinessId(businessId);
-        List<CafeOrder> allOrders = orderRepository.findByBusinessId(businessId);
+        List<CafeBill> allBills = billRepository.findByBusinessId(effBusinessId);
+        List<CafeOrder> allOrders = orderRepository.findByBusinessId(effBusinessId);
 
         List<CafeBill> filteredBills = allBills.stream()
                 .filter(b -> b.getStatus() != null && "PAID".equalsIgnoreCase(b.getStatus().name()))
@@ -419,7 +436,7 @@ public class CafeOwnerAnalyticsController {
                     : BigDecimal.ZERO;
 
             Set<Long> filteredOrderIds = filteredBills.stream().map(CafeBill::getOrderId).filter(Objects::nonNull).collect(Collectors.toSet());
-            totalItemsDispensed = orderRepository.findByBusinessId(businessId).stream()
+            totalItemsDispensed = orderRepository.findByBusinessId(effBusinessId).stream()
                     .filter(o -> filteredOrderIds.contains(o.getId()))
                     .mapToLong(o -> o.getItems() != null ? o.getItems().stream().mapToLong(it -> it.getQuantity() != null ? it.getQuantity() : 1L).sum() : 0L)
                     .sum();
@@ -440,8 +457,8 @@ public class CafeOwnerAnalyticsController {
 
         // Expenses aggregation across selected branch or all branches
         List<CafeExpense> allExpenses = (specificBranchId != null)
-                ? expenseRepository.findByBusinessIdAndBranchId(businessId, specificBranchId)
-                : expenseRepository.findByBusinessId(businessId);
+                ? expenseRepository.findByBusinessIdAndBranchId(effBusinessId, specificBranchId)
+                : expenseRepository.findByBusinessId(effBusinessId);
 
         List<CafeExpense> rawExpenses = allExpenses.stream()
                 .filter(e -> {
@@ -528,7 +545,7 @@ public class CafeOwnerAnalyticsController {
 
         // REAL Star menu items extracted from actual orders associated with filteredBills
         Set<Long> billOrderIds = filteredBills.stream().map(CafeBill::getOrderId).filter(Objects::nonNull).collect(Collectors.toSet());
-        List<CafeOrder> relevantOrders = orderRepository.findByBusinessId(businessId).stream()
+        List<CafeOrder> relevantOrders = orderRepository.findByBusinessId(effBusinessId).stream()
                 .filter(o -> billOrderIds.contains(o.getId()))
                 .collect(Collectors.toList());
 
@@ -539,15 +556,11 @@ public class CafeOwnerAnalyticsController {
 
         // Expense vouchers
         List<CafeOwnerAnalyticsDto.ExpenseVoucherItem> expenseItems = rawExpenses.stream().map(e -> {
-            String bName = e.getBranchName();
-            if (bName == null || bName.isBlank()) {
-                if (e.getBranchId() != null && branchMap.containsKey(e.getBranchId())) {
-                    bName = branchMap.get(e.getBranchId()).getBranchName();
-                } else if (!branches.isEmpty()) {
-                    bName = branches.get(0).getBranchName();
-                } else {
-                    bName = "Main Branch (HQ)";
-                }
+            String bName = "Main Branch (HQ)";
+            if (e.getBranchId() != null && branchMap.containsKey(e.getBranchId())) {
+                bName = branchMap.get(e.getBranchId()).getBranchName();
+            } else if (!branches.isEmpty()) {
+                bName = branches.get(0).getBranchName();
             }
             return CafeOwnerAnalyticsDto.ExpenseVoucherItem.builder()
                     .id(e.getId())
@@ -594,19 +607,26 @@ public class CafeOwnerAnalyticsController {
     @GetMapping("/expenses")
     @Operation(summary = "Get expense vouchers filtered by branch")
     public ResponseEntity<ApiResponse<List<CafeOwnerAnalyticsDto.ExpenseVoucherItem>>> getExpenses(
-            @RequestParam(defaultValue = "1") Long businessId,
+            @RequestParam(required = false) Long businessId,
             @RequestParam(required = false) Long branchId
     ) {
-        List<CafeExpense> list = (branchId != null)
-                ? expenseRepository.findByBusinessIdAndBranchId(businessId, branchId)
-                : expenseRepository.findByBusinessId(businessId);
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(branchId);
+        Map<Long, String> branchNameMap = branchRepository.findByBusinessId(effBusinessId).stream()
+                .collect(Collectors.toMap(CafeBranch::getId, CafeBranch::getBranchName, (k1, k2) -> k1));
+        if (effBranchId != null && !branchNameMap.containsKey(effBranchId)) {
+            throw new org.springframework.security.access.AccessDeniedException("Access denied: Branch does not belong to your business");
+        }
+        List<CafeExpense> list = (effBranchId != null)
+                ? expenseRepository.findByBusinessIdAndBranchId(effBusinessId, effBranchId)
+                : expenseRepository.findByBusinessId(effBusinessId);
 
         List<CafeOwnerAnalyticsDto.ExpenseVoucherItem> dtos = list.stream().map(e ->
                 CafeOwnerAnalyticsDto.ExpenseVoucherItem.builder()
                         .id(e.getId())
                         .voucherCode(e.getVoucherCode())
                         .branchId(e.getBranchId())
-                        .branchName(e.getBranchName())
+                        .branchName(branchNameMap.getOrDefault(e.getBranchId(), "Branch #" + e.getBranchId()))
                         .expenseDate(e.getExpenseDate())
                         .category(e.getCategory())
                         .title(e.getTitle())
@@ -623,24 +643,33 @@ public class CafeOwnerAnalyticsController {
     @PostMapping("/expenses")
     @Operation(summary = "Create and record a new expense voucher")
     public ResponseEntity<ApiResponse<CafeOwnerAnalyticsDto.ExpenseVoucherItem>> createExpense(
-            @RequestParam(defaultValue = "1") Long businessId,
+            @RequestParam(required = false) Long businessId,
             @RequestBody CafeOwnerAnalyticsDto.ExpenseCreateRequest req
     ) {
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
         String code = req.getVoucherCode();
         if (code == null || code.isBlank()) {
             code = "EXP-" + System.currentTimeMillis() % 100000;
         }
 
-        String branchName = "Main Branch (HQ)";
-        if (req.getBranchId() != null) {
-            Optional<CafeBranch> ob = branchRepository.findById(req.getBranchId());
-            if (ob.isPresent()) branchName = ob.get().getBranchName();
+        Long targetBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(req.getBranchId());
+        List<CafeBranch> bizBranches = branchRepository.findByBusinessId(effBusinessId);
+        if (targetBranchId == null) {
+            if (bizBranches.isEmpty()) {
+                throw new IllegalStateException("No branches configured for business ID " + effBusinessId);
+            }
+            targetBranchId = bizBranches.get(0).getId();
         }
+        final Long resolvedTargetBranchId = targetBranchId;
+        CafeBranch resolvedBranch = bizBranches.stream()
+                .filter(b -> b.getId().equals(resolvedTargetBranchId))
+                .findFirst()
+                .orElseThrow(() -> new org.springframework.security.access.AccessDeniedException("Access denied: Branch does not belong to your business"));
+        String branchName = resolvedBranch.getBranchName();
 
         CafeExpense entity = CafeExpense.builder()
-                .businessId(businessId)
-                .branchId(req.getBranchId() != null ? req.getBranchId() : 1L)
-                .branchName(branchName)
+                .businessId(effBusinessId)
+                .branchId(resolvedBranch.getId())
                 .voucherCode(code)
                 .expenseDate(req.getExpenseDate() != null ? req.getExpenseDate() : LocalDate.now())
                 .category(req.getCategory() != null ? req.getCategory() : "General Expense")
@@ -657,7 +686,7 @@ public class CafeOwnerAnalyticsController {
                 .id(saved.getId())
                 .voucherCode(saved.getVoucherCode())
                 .branchId(saved.getBranchId())
-                .branchName(saved.getBranchName())
+                .branchName(branchName)
                 .expenseDate(saved.getExpenseDate())
                 .category(saved.getCategory())
                 .title(saved.getTitle())
@@ -670,13 +699,13 @@ public class CafeOwnerAnalyticsController {
         if (realTimeSyncService != null) {
             realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
                     .eventType("EXPENSE_CREATED")
-                    .businessId(businessId)
+                    .businessId(effBusinessId)
                     .branchId(saved.getBranchId())
-                    .branchName(saved.getBranchName())
+                    .branchName(branchName)
                     .entityId(String.valueOf(saved.getId()))
                     .action("CREATE")
                     .timestamp(System.currentTimeMillis())
-                    .message("Expense voucher " + saved.getVoucherCode() + " (₹" + saved.getAmount() + ") recorded for " + saved.getBranchName())
+                    .message("Expense voucher " + saved.getVoucherCode() + " (₹" + saved.getAmount() + ") recorded for " + branchName)
                     .payload(item)
                     .build());
         }
@@ -688,18 +717,23 @@ public class CafeOwnerAnalyticsController {
     @Operation(summary = "Delete an expense voucher by ID")
     public ResponseEntity<ApiResponse<Boolean>> deleteExpense(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "1") Long businessId
+            @RequestParam(required = false) Long businessId
     ) {
-        Optional<CafeExpense> exp = expenseRepository.findByIdAndBusinessId(id, businessId);
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        Optional<CafeExpense> exp = expenseRepository.findByIdAndBusinessId(id, effBusinessId);
         if (exp.isPresent()) {
             CafeExpense toDelete = exp.get();
+            com.ajalkar.cafe.security.SecurityUtils.validateBusinessAndBranchAccess(toDelete.getBusinessId(), toDelete.getBranchId());
+            String branchName = branchRepository.findByIdAndBusinessId(toDelete.getBranchId(), effBusinessId)
+                    .map(CafeBranch::getBranchName)
+                    .orElse("Branch #" + toDelete.getBranchId());
             expenseRepository.delete(toDelete);
             if (realTimeSyncService != null) {
                 realTimeSyncService.publishEvent(com.ajalkar.cafe.dto.RealTimeEventDto.builder()
                         .eventType("EXPENSE_DELETED")
-                        .businessId(businessId)
+                        .businessId(effBusinessId)
                         .branchId(toDelete.getBranchId())
-                        .branchName(toDelete.getBranchName())
+                        .branchName(branchName)
                         .entityId(String.valueOf(id))
                         .action("DELETE")
                         .timestamp(System.currentTimeMillis())
@@ -800,8 +834,10 @@ public class CafeOwnerAnalyticsController {
                 })
                 .collect(Collectors.toList()) : Collections.emptyList();
 
+        Long defaultBranchId = !branches.isEmpty() ? branches.get(0).getId() : null;
         Map<Long, List<CafeBill>> billsByBranch = periodBills.stream()
-                .collect(Collectors.groupingBy(b -> b.getBranchId() != null ? b.getBranchId() : 1L));
+                .filter(b -> b.getBranchId() != null || defaultBranchId != null)
+                .collect(Collectors.groupingBy(b -> b.getBranchId() != null ? b.getBranchId() : defaultBranchId));
 
         Map<Long, CafeBill> compBillByOrderId = allBills != null ? allBills.stream()
                 .filter(b -> b.getOrderId() != null)
@@ -821,7 +857,8 @@ public class CafeOwnerAnalyticsController {
                 .collect(Collectors.toList()) : Collections.emptyList();
 
         Map<Long, Long> ordersByBranch = periodOrders.stream()
-                .collect(Collectors.groupingBy(o -> o.getBranchId() != null ? o.getBranchId() : 1L, Collectors.counting()));
+                .filter(o -> o.getBranchId() != null || defaultBranchId != null)
+                .collect(Collectors.groupingBy(o -> o.getBranchId() != null ? o.getBranchId() : defaultBranchId, Collectors.counting()));
 
         BigDecimal totalSalesSum = (overallTotalSales != null && overallTotalSales.compareTo(BigDecimal.ZERO) > 0)
                 ? overallTotalSales
@@ -861,6 +898,7 @@ public class CafeOwnerAnalyticsController {
     }
 
     private long branchesCount(Long businessId) {
-        return branchRepository.countByBusinessId(businessId);
+        Long effBusinessId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        return branchRepository.countByBusinessId(effBusinessId);
     }
 }

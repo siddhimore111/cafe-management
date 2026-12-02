@@ -13,7 +13,7 @@ CREATE TABLE cafe_expenses (
     payment_mode VARCHAR(50),
     amount DECIMAL(12, 2) NOT NULL,
     notes VARCHAR(500),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME2 DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id)
 );
 

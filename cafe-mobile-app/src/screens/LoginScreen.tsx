@@ -258,12 +258,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
   };
 
   const handleForgotPassword = () => {
-    if (!forgotEmail.trim()) {
-      toast.warning('Please enter your registered email or mobile');
+    const raw = forgotEmail.trim();
+    if (!raw) {
+      toast.warning('Please enter your registered email address');
+      return;
+    }
+    if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(raw)) {
+      toast.warning('Please enter a valid registered email address. Mobile numbers and usernames are not accepted.');
       return;
     }
     setForgotSent(true);
-    toast.saved('Password reset instructions sent!');
+    toast.saved('Password reset instructions sent to your registered email!');
   };
 
   const activeCfg = INDUSTRY_CONFIG[selectedIndustry];
@@ -469,7 +474,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                     onPress={() => {
                       setFieldError('');
                       setPasswordError('');
-                      setForgotEmail(identifier.includes('@') ? identifier : '');
+                      // Clear fields completely - do not prefill from login
+                      setForgotEmail('');
                       setForgotSent(false);
                       setShowForgotModal(true);
                     }}
@@ -670,12 +676,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
             ) : (
               <View style={{ gap: 14 }}>
                 <Text style={styles.modalSubDesc}>
-                  Enter your registered email address or mobile number to receive account recovery instructions.
+                  Enter your registered email address to receive account recovery instructions.
                 </Text>
 
                 <View>
                   <Text style={[styles.fieldLabel, { marginBottom: 6 }]}>
-                    Email or Mobile Number
+                    Registered Email Address
                   </Text>
                   <TextInput
                     style={styles.modalInput}
@@ -684,6 +690,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToGetStarted
                     value={forgotEmail}
                     onChangeText={setForgotEmail}
                     autoCapitalize="none"
+                    keyboardType="email-address"
                   />
                 </View>
 

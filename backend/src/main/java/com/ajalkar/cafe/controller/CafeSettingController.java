@@ -29,7 +29,7 @@ public class CafeSettingController {
         return ResponseEntity.ok(settingService.getSettings(bId));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'USER')")
     @PutMapping
     public ResponseEntity<CafeSetting> updateSettings(
             @RequestParam(required = false) Long businessId,

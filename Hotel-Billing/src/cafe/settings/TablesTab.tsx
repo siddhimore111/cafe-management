@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { CafeSettingsConfig, CafeTable as CafeTableEntity } from '../../types';
 import { CafeTable as CafeDataTable, CafeBadge } from '../components';
-import { Plus, Trash2, RefreshCw } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 
 interface TablesTabProps {
   form: CafeSettingsConfig;
@@ -9,7 +9,6 @@ interface TablesTabProps {
   onChange: (updates: Partial<CafeSettingsConfig>) => void;
   onAddTable: (number: string, capacity: number, section: string) => Promise<void>;
   onDeleteTable: (id: number, number: string) => Promise<void>;
-  onSyncCount: () => void;
   t: any;
 }
 
@@ -19,22 +18,28 @@ export const TablesTab: React.FC<TablesTabProps> = ({
   onChange,
   onAddTable,
   onDeleteTable,
-  onSyncCount,
   t,
 }) => {
   const [newNumber, setNewNumber] = useState('');
   const [newCapacity, setNewCapacity] = useState(4);
   const [newSection, setNewSection] = useState('Main Hall');
+  const [isCustomSection, setIsCustomSection] = useState(false);
+  const [customSectionText, setCustomSectionText] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const finalNumber = newNumber.trim() || `${form.tablePrefix || 'T'}-${tables.length + 1}`;
+    const finalSection = (isCustomSection ? customSectionText.trim() : newSection.trim()) || 'Main Hall';
     setIsSubmitting(true);
     try {
-      await onAddTable(finalNumber, newCapacity, newSection);
+      await onAddTable(finalNumber, newCapacity, finalSection);
       setNewNumber('');
       setNewCapacity(form.defaultTableCapacity || 4);
+      if (isCustomSection) {
+        setIsCustomSection(false);
+        setCustomSectionText('');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -73,40 +78,6 @@ export const TablesTab: React.FC<TablesTabProps> = ({
             onChange={(e) => onChange({ defaultTableCapacity: Number(e.target.value) })}
           />
         </div>
-      </div>
-
-      {/* Sync Table Count Card */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '14px 18px',
-          borderRadius: '10px',
-          background: '#F8FAFC',
-          border: '1px solid var(--apple-border, #EEDFCF)',
-          flexWrap: 'wrap',
-          gap: '12px',
-        }}
-      >
-        <div>
-          <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#1E293B' }}>
-            Active Tables on Floor: <strong>{tables.length} configured</strong>
-          </div>
-          <div style={{ fontSize: '0.74rem', color: '#64748B' }}>
-            Floor layout syncs directly with Live POS and Table Management screen.
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={onSyncCount}
-          className="btn btn-secondary btn-sm"
-          style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-        >
-          <RefreshCw size={13} />
-          <span>Sync Table Count</span>
-        </button>
       </div>
 
       {/* Quick Add Table Form */}
@@ -154,20 +125,61 @@ export const TablesTab: React.FC<TablesTabProps> = ({
             />
           </div>
 
-          <div style={{ width: '160px' }}>
-            <label className="form-label" style={{ fontSize: '0.74rem' }}>Floor Section / Zone</label>
-            <select
-              className="select"
-              value={newSection}
-              onChange={(e) => setNewSection(e.target.value)}
-            >
-              <option value="Main Hall">Main Hall</option>
-              <option value="AC Section">AC Section</option>
-              <option value="Terrace">Terrace / Balcony</option>
-              <option value="Rooftop">Rooftop Lounge</option>
-              <option value="Garden">Garden Area</option>
-              <option value="Private Dining">Private Dining Room</option>
-            </select>
+          <div style={{ width: isCustomSection ? '210px' : '170px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <label className="form-label" style={{ fontSize: '0.74rem' }}>Dining Section / Zone</label>
+              {isCustomSection && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCustomSection(false);
+                    setNewSection('Main Hall');
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--cafe-primary, #934B2D)',
+                    fontSize: '0.7rem',
+                    cursor: 'pointer',
+                    textDecoration: 'underline',
+                    padding: 0,
+                  }}
+                >
+                  Standard List
+                </button>
+              )}
+            </div>
+            {!isCustomSection ? (
+              <select
+                className="select"
+                value={newSection}
+                onChange={(e) => {
+                  if (e.target.value === '__CUSTOM__') {
+                    setIsCustomSection(true);
+                    setCustomSectionText('');
+                  } else {
+                    setNewSection(e.target.value);
+                  }
+                }}
+              >
+                <option value="Main Hall">Main Hall</option>
+                <option value="AC Section">AC Section</option>
+                <option value="Terrace">Terrace / Balcony</option>
+                <option value="Rooftop">Rooftop Lounge</option>
+                <option value="Garden">Garden Area</option>
+                <option value="Private Dining">Private Dining Room</option>
+                <option value="__CUSTOM__">+ Custom Section...</option>
+              </select>
+            ) : (
+              <input
+                type="text"
+                className="input"
+                value={customSectionText}
+                onChange={(e) => setCustomSectionText(e.target.value)}
+                placeholder="e.g. 1st Floor, Balcony"
+                autoFocus
+              />
+            )}
           </div>
 
           <button
@@ -205,7 +217,7 @@ export const TablesTab: React.FC<TablesTabProps> = ({
           },
           {
             key: 'section',
-            header: 'Section / Zone',
+            header: 'Dining Section / Zone',
             render: (tbl) => <span style={{ color: '#64748B' }}>{tbl.section || 'Main Hall'}</span>,
           },
           {

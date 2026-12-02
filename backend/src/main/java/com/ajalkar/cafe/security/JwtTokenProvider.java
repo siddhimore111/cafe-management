@@ -39,7 +39,20 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(CafeUser user) {
-        return generateToken(user.getUsername(), user.getId(), user.getBusinessId(), user.getRole(), user.getFullName(), user.getBranchId());
+        return generateTokenWithSession(user, null);
+    }
+
+    public String generateTokenWithSession(CafeUser user, String jti) {
+        return generateTokenInternal(
+                user.getUsername(),
+                user.getId(),
+                user.getBusinessId(),
+                user.getRole(),
+                user.getFullName(),
+                user.getBranchId(),
+                user.getUserScope() != null ? user.getUserScope() : "BUSINESS",
+                jti
+        );
     }
 
     public String generateToken(String username, Long userId, Long businessId, String role, String fullName) {
@@ -47,6 +60,11 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(String username, Long userId, Long businessId, String role, String fullName, Long branchId) {
+        return generateTokenInternal(username, userId, businessId, role, fullName, branchId, "BUSINESS", null);
+    }
+
+    private String generateTokenInternal(String username, Long userId, Long businessId, String role,
+                                         String fullName, Long branchId, String userScope, String jti) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
@@ -58,14 +76,23 @@ public class JwtTokenProvider {
         var builder = Jwts.builder()
                 .subject(username)
                 .claim("userId", userId)
-                .claim("businessId", businessId != null ? businessId : 1L)
                 .claim("role", normalizedRole)
+                .claim("userScope", userScope != null ? userScope : "BUSINESS")
                 .claim("fullName", fullName != null ? fullName : username)
                 .issuedAt(now)
                 .expiration(expiryDate);
 
+        if (businessId != null) {
+            builder.claim("businessId", businessId);
+        } else if (!"PLATFORM".equalsIgnoreCase(userScope)) {
+            builder.claim("businessId", 1L);
+        }
+
         if (branchId != null) {
             builder.claim("branchId", branchId);
+        }
+        if (jti != null && !jti.isBlank()) {
+            builder.id(jti);
         }
 
         return builder.signWith(signingKey).compact();
@@ -108,11 +135,33 @@ public class JwtTokenProvider {
     }
 
     public Long getBusinessIdFromToken(String token) {
-        Object val = getClaims(token).get("businessId");
+        Claims claims = getClaims(token);
+        Object val = claims.get("businessId");
         if (val instanceof Number) {
             return ((Number) val).longValue();
         }
+        String scope = claims.get("userScope", String.class);
+        if ("PLATFORM".equalsIgnoreCase(scope)) {
+            return null;
+        }
         return 1L;
+    }
+
+    public String getUserScopeFromToken(String token) {
+        Object val = getClaims(token).get("userScope");
+        return val != null ? val.toString() : "BUSINESS";
+    }
+
+    public String getJtiFromToken(String token) {
+        return getClaims(token).getId();
+    }
+
+    public long getJwtExpirationMs() {
+        return jwtExpirationMs;
+    }
+
+    public long getRefreshExpirationMs() {
+        return refreshExpirationMs;
     }
 
     public String getRoleFromToken(String token) {

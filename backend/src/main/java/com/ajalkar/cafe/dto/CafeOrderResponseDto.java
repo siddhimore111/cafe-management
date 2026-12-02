@@ -35,7 +35,6 @@ public class CafeOrderResponseDto {
     private String notes;
     private String customerName;
     private String customerPhone;
-    private String deliveryAddress;
     private String billId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

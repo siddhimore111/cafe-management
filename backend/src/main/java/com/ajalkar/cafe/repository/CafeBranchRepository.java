@@ -12,5 +12,7 @@ public interface CafeBranchRepository extends JpaRepository<CafeBranch, Long> {
     List<CafeBranch> findByBusinessId(Long businessId);
     List<CafeBranch> findByBusinessIdAndStatus(Long businessId, String status);
     Optional<CafeBranch> findByIdAndBusinessId(Long id, Long businessId);
+    Optional<CafeBranch> findFirstByBusinessIdOrderByIdAsc(Long businessId);
+    Optional<CafeBranch> findFirstByBusinessIdAndStatusOrderByIdAsc(Long businessId, String status);
     long countByBusinessId(Long businessId);
 }

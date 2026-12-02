@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
 import { CafeLanguage } from '../cafeSettingsI18n';
 import {
-  Globe,
   Sparkles,
   Send,
-  Zap,
 } from 'lucide-react';
 import { translateDbText } from '../dbTranslate';
 
@@ -104,48 +102,6 @@ export const LanguageTab: React.FC<LanguageTabProps> = ({
             </div>
           );
         })}
-      </div>
-
-      {/* Automatic Translation Information */}
-      <div
-        style={{
-          padding: '20px',
-          borderRadius: '12px',
-          border: '1px solid #E2E8F0',
-          background: '#FFFFFF',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: '0.98rem', color: '#0F172A', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Globe size={18} color="#2563EB" />
-              <span>Automatic Translation</span>
-            </div>
-            <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '2px' }}>
-              Uses the built-in cafe glossary and online translation automatically. No API key setup is required.
-            </div>
-          </div>
-
-          <div
-            style={{
-              fontSize: '0.74rem',
-              padding: '3px 10px',
-              borderRadius: '999px',
-              background: '#DCFCE7',
-              color: '#166534',
-              fontWeight: 700,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
-            <Zap size={12} color="#16A34A" />
-            <span>Automatic</span>
-          </div>
-        </div>
       </div>
 
       {/* Live Dish Translation Playground / Simulator */}

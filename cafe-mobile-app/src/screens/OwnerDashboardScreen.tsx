@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,8 @@ import {
   TextInput,
   Platform,
   Alert,
+  BackHandler,
+  PanResponder,
   useColorScheme,
   Image,
   Share,
@@ -20,15 +22,17 @@ import * as Print from 'expo-print';
 import { ReportsScreen } from './ReportsScreen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Feather } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { useCafeLanguage } from '../utils/useCafeLanguage';
 import { branchService, ownerReportService, OwnerReportsResponse } from '../services/cafeApi';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeBranch, CreateBranchRequest } from '../types';
 import { toast } from '../services/cafeToastService';
 import { COLORS } from '../theme/cafeTheme';
 import { GsapScreenWrapper } from '../components/GsapScreenWrapper';
 import { BranchManagementView } from './BranchManagementScreen';
+import { downloadOrShareCsv } from '../utils/fileExportUtils';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -90,6 +94,64 @@ export const OwnerDashboardScreen: React.FC = () => {
 
   // Active module tab
   const [activeTab, setActiveTab] = useState<OwnerTab>('overview');
+  const activeTabRef = useRef<OwnerTab>('overview');
+  const tabScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const mainScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+    navigation.setOptions({ gestureEnabled: activeTab === 'overview' });
+  }, [activeTab, navigation]);
+
+  const handleReturnToOverview = useCallback(() => {
+    setActiveTab('overview');
+    tabScrollRef.current?.scrollTo({ x: 0, animated: true });
+    mainScrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (activeTabRef.current !== 'overview') {
+          handleReturnToOverview();
+          return true;
+        }
+        return false;
+      });
+      return () => sub.remove();
+    }, [handleReturnToOverview])
+  );
+
+  useEffect(() => {
+    const unsub = navigation.addListener('beforeRemove', (e: any) => {
+      if (activeTabRef.current === 'overview') return;
+      const actionType = e?.data?.action?.type;
+      const targetName = e?.data?.action?.payload?.name;
+      if (actionType === 'NAVIGATE' && (targetName === 'MainTabs' || targetName === 'POS')) {
+        return;
+      }
+      e.preventDefault();
+      handleReturnToOverview();
+    });
+    return unsub;
+  }, [navigation, handleReturnToOverview]);
+
+  const edgeSwipeResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_evt, gesture) =>
+        Platform.OS === 'ios' &&
+        activeTabRef.current !== 'overview' &&
+        gesture.x0 <= 36 &&
+        gesture.dx > 18 &&
+        Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.8,
+      onPanResponderRelease: (_evt, gesture) => {
+        if (gesture.dx > 45 && activeTabRef.current !== 'overview') {
+          handleReturnToOverview();
+        }
+      },
+    })
+  ).current;
 
   // Loading & refresh
   const [loading, setLoading] = useState(false);
@@ -248,40 +310,36 @@ export const OwnerDashboardScreen: React.FC = () => {
         themeMode: loadedMode,
       });
 
-      // Load Branches live from backend with local storage merge
+      // Load Branches live from backend strictly for this business
       try {
-        const rawBranches = await AsyncStorage.getItem('ajalkar_cafe_branches');
-        let localBranches: CafeBranch[] = [];
-        if (rawBranches) {
-          try {
-            const parsed = JSON.parse(rawBranches);
-            if (Array.isArray(parsed)) {
-              localBranches = parsed.filter((b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName));
-            }
-          } catch {}
-        }
+        const tenantKey = `@cafe_branches_biz_${businessId || 1}`;
+        await AsyncStorage.removeItem('ajalkar_cafe_branches').catch(() => {});
 
         let apiBranches: CafeBranch[] = [];
         try {
           const fetched = await branchService.getBranches(businessId);
           if (fetched && Array.isArray(fetched) && fetched.length > 0) {
-            apiBranches = fetched;
+            apiBranches = fetched.filter((b) => b.businessId == null || b.businessId === businessId || (!b.businessId && businessId === 1));
           }
         } catch (branchErr) {
           console.warn('API branches fetch failed, reading cache', branchErr);
         }
 
         if (apiBranches.length > 0) {
-          const missingFromApi = localBranches.filter(
-            (lb) => !apiBranches.some((b) => b.id === lb.id || (lb.branchCode && b.branchCode === lb.branchCode) || (b.branchName?.trim().toLowerCase() === lb.branchName?.trim().toLowerCase()))
-          );
-          const combined = [...apiBranches, ...missingFromApi];
-          setBranches(combined);
-          await AsyncStorage.setItem('ajalkar_cafe_branches', JSON.stringify(combined));
-        } else if (localBranches.length > 0) {
-          setBranches(localBranches);
+          setBranches(apiBranches);
+          await AsyncStorage.setItem(tenantKey, JSON.stringify(apiBranches));
         } else {
-          setBranches(DEFAULT_CAFE_BRANCHES);
+          let localBranches: CafeBranch[] = [];
+          try {
+            const rawBranches = await AsyncStorage.getItem(tenantKey);
+            if (rawBranches) {
+              const parsed = JSON.parse(rawBranches);
+              if (Array.isArray(parsed)) {
+                localBranches = parsed.filter((b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName) && (b.businessId === businessId || !b.businessId));
+              }
+            }
+          } catch {}
+          setBranches(localBranches);
         }
       } catch (branchErr) {
         console.warn('Branches merge failed, using fallback', branchErr);
@@ -298,12 +356,30 @@ export const OwnerDashboardScreen: React.FC = () => {
     loadInitialData(false);
   }, [loadInitialData]);
 
+  useRealTimeSync(
+    [
+      'BILL_CREATED',
+      'BILL_UPDATED',
+      'ORDER_CREATED',
+      'ORDER_UPDATED',
+      'PAYMENT_RECORDED',
+      'MENU_UPDATED',
+      'EXPENSE_CREATED',
+      'EXPENSE_DELETED',
+      'BRANCH_UPDATED',
+      'BRANCH_STATUS_CHANGED',
+      'SETTINGS_UPDATED',
+    ],
+    () => {
+      loadInitialData(true);
+    },
+    [loadInitialData]
+  );
+
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    toast.info('Synchronizing multi-branch intelligence...');
     try {
       await loadInitialData();
-      toast.success('Multi-branch data synced');
     } catch {
       toast.error('Failed to sync multi-branch data');
     } finally {
@@ -359,7 +435,7 @@ export const OwnerDashboardScreen: React.FC = () => {
 
       const updated = [...branches, newBranch];
       setBranches(updated);
-      await AsyncStorage.setItem('ajalkar_cafe_branches', JSON.stringify(updated));
+      await AsyncStorage.setItem(`@cafe_branches_biz_${businessId || 1}`, JSON.stringify(updated));
 
       try {
         await branchService.createBranch(businessId, branchForm);
@@ -414,7 +490,7 @@ export const OwnerDashboardScreen: React.FC = () => {
           : b
       );
       setBranches(updated);
-      await AsyncStorage.setItem('ajalkar_cafe_branches', JSON.stringify(updated));
+      await AsyncStorage.setItem(`@cafe_branches_biz_${businessId || 1}`, JSON.stringify(updated));
 
       setShowEditBranchModal(false);
       setEditingBranch(null);
@@ -440,7 +516,7 @@ export const OwnerDashboardScreen: React.FC = () => {
       b.id === branchId ? { ...b, status: nextStatus as 'ACTIVE' | 'INACTIVE' } : b
     );
     setBranches(updated);
-    await AsyncStorage.setItem('ajalkar_cafe_branches', JSON.stringify(updated));
+    await AsyncStorage.setItem(`@cafe_branches_biz_${businessId || 1}`, JSON.stringify(updated));
 
     try {
       await branchService.toggleBranchStatus(branchId, nextStatus, businessId);
@@ -959,11 +1035,13 @@ export const OwnerDashboardScreen: React.FC = () => {
         });
       }
 
-      await Share.share({
-        message: csv,
-        title: `All_Branches_Consolidated_Report_${new Date().toISOString().split('T')[0]}`,
-      });
-      toast.saved('All Branches Report (.csv) ready to share / save');
+      const fileName = `All_Branches_Consolidated_Report_${new Date().toISOString().split('T')[0]}.csv`;
+      const result = await downloadOrShareCsv(fileName, csv, 'Share or Save All Branches Consolidated Report');
+      if (result.success) {
+        toast.saved('All Branches Report (.csv) ready to share / save');
+      } else {
+        Alert.alert('Export Error', result.error || 'Could not export Excel / CSV');
+      }
     } catch (e: any) {
       console.warn('Excel export failed', e);
     }
@@ -1239,11 +1317,13 @@ export const OwnerDashboardScreen: React.FC = () => {
         });
       }
 
-      await Share.share({
-        message: csv,
-        title: `Cafe_Report_${bObj.branchName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}`,
-      });
-      toast.saved(`${bObj.branchName} Report (.csv) ready to share / save`);
+      const fileName = `Cafe_Report_${bObj.branchName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.csv`;
+      const result = await downloadOrShareCsv(fileName, csv, `Share or Save ${bObj.branchName} Report`);
+      if (result.success) {
+        toast.saved(`${bObj.branchName} Report (.csv) ready to share / save`);
+      } else {
+        Alert.alert('Export Error', result.error || 'Could not export Excel / CSV');
+      }
     } catch (e: any) {
       console.warn('Branch Excel export failed', e);
     }
@@ -1306,7 +1386,10 @@ export const OwnerDashboardScreen: React.FC = () => {
   }, [apiReportsData]);
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.canvas }]}>
+    <View
+      style={[styles.container, { backgroundColor: theme.canvas }]}
+      {...edgeSwipeResponder.panHandlers}
+    >
       {/* ========================================================================= */}
       {/* 1. EXECUTIVE TOPBAR (Matches Hotel-Billing OwnerLayout)                    */}
       {/* ========================================================================= */}
@@ -1326,25 +1409,35 @@ export const OwnerDashboardScreen: React.FC = () => {
           </View>
 
           <View style={{ flex: 1, minWidth: 0 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.headerBrandTitle} numberOfLines={1}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
+              <Text style={styles.headerBrandTitle} numberOfLines={1} ellipsizeMode="tail">
                 {profile.brandName}
               </Text>
               <View style={[styles.ownerBadge, { backgroundColor: theme.accent }]}>
                 <Text style={styles.ownerBadgeText}>{tr('Owner')}</Text>
               </View>
             </View>
-            <Text style={styles.headerSubtitle}>{tr('Multi-Branch Central')}</Text>
+            <Text style={styles.headerSubtitle} numberOfLines={1}>
+              {tr('Multi-Branch Central')}
+            </Text>
           </View>
         </View>
 
         <TouchableOpacity
-          onPress={() => navigation.navigate('MainTabs', { screen: 'Dashboard' })}
+          onPress={() => {
+            if (activeTab !== 'overview') {
+              handleReturnToOverview();
+            } else {
+              navigation.navigate('MainTabs', { screen: 'Dashboard' });
+            }
+          }}
           style={styles.returnPosBtn}
           activeOpacity={0.8}
         >
           <Feather name="arrow-left" size={13} color="#FEF3C7" />
-          <Text style={styles.returnPosText}>{tr('Return to POS')}</Text>
+          <Text style={styles.returnPosText}>
+            {activeTab !== 'overview' ? tr('Overview') : tr('Return to POS')}
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -1381,7 +1474,7 @@ export const OwnerDashboardScreen: React.FC = () => {
       {/* 2. THE 4 MODULE TABS (Overview, Branches, Reports, Settings)              */}
       {/* ========================================================================= */}
       <View style={[styles.moduleTabBar, { backgroundColor: theme.surface, borderBottomColor: theme.borderSubtle }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabScrollWrap}>
+        <ScrollView ref={tabScrollRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabScrollWrap}>
           {[
             { id: 'overview', label: tr('Overview'), icon: 'activity' },
             { id: 'branches', label: tr('Branch Management'), icon: 'git-branch', badge: `${branches.length}` },
@@ -1452,6 +1545,7 @@ export const OwnerDashboardScreen: React.FC = () => {
       {/* 3. MAIN SCROLLABLE MODULE VIEW                                            */}
       {/* ========================================================================= */}
       <ScrollView
+        ref={mainScrollRef}
         contentContainerStyle={[styles.mainScrollContent, { paddingBottom: 60 }]}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={theme.accent} />}
         showsVerticalScrollIndicator={false}
@@ -2856,7 +2950,7 @@ export const OwnerDashboardScreen: React.FC = () => {
 
                       {/* Central Owner Name */}
                       <View>
-                        <Text style={[styles.formLabel, { color: theme.textPrimary }]}>Central Owner / Admin Name *</Text>
+                        <Text style={[styles.formLabel, { color: theme.textPrimary }]}>Central Username / Admin Name *</Text>
                         <TextInput
                           style={[styles.formInput, { backgroundColor: theme.subtle, borderColor: theme.borderStrong, color: theme.textPrimary }]}
                           value={profile.ownerName}
@@ -3759,6 +3853,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
     borderBottomWidth: 1,
   },
   headerLeftWrap: {
@@ -3767,6 +3862,7 @@ const styles = StyleSheet.create({
     gap: 10,
     flex: 1,
     minWidth: 0,
+    overflow: 'hidden',
   },
   logoBox: {
     width: 34,
@@ -3787,6 +3883,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     color: '#F4F4F5',
+    flexShrink: 1,
   },
   headerSubtitle: {
     fontSize: 10,
@@ -3797,6 +3894,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
+    flexShrink: 0,
   },
   ownerBadgeText: {
     fontSize: 9,
@@ -3814,6 +3912,7 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     borderWidth: 1,
     borderColor: '#3F3F46',
+    flexShrink: 0,
   },
   returnPosText: {
     fontSize: 11,

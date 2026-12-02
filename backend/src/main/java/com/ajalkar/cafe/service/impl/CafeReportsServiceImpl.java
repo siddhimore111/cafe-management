@@ -30,17 +30,20 @@ public class CafeReportsServiceImpl implements CafeReportsService {
     private final CafeOrderRepository orderRepository;
     private final CafeMenuItemRepository menuItemRepository;
     private final com.ajalkar.cafe.repository.CafeBillRepository billRepository;
-    private final com.ajalkar.cafe.repository.CafeSupplierInvoiceRepository supplierInvoiceRepository;
     private final com.ajalkar.cafe.service.CafeSettingService settingService;
 
     @Override
     @Transactional(readOnly = true)
     public ZReportDto generateZReport(Long businessId, String dateStr) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(null);
         ZReportDto report = new ZReportDto();
         LocalDate targetDate = (dateStr == null || dateStr.isEmpty()) ? LocalDate.now() : LocalDate.parse(dateStr);
         
-        List<CafePayment> payments = paymentRepository.findByBusinessId(bId).stream()
+        List<CafePayment> rawPayments = (effBranchId != null)
+                ? paymentRepository.findByBusinessIdAndBranchId(bId, effBranchId)
+                : paymentRepository.findByBusinessId(bId);
+        List<CafePayment> payments = rawPayments.stream()
                 .filter(p -> "SUCCESS".equalsIgnoreCase(p.getStatus()))
                 .filter(p -> {
                     LocalDateTime dt = p.getCompletedAt() != null ? p.getCompletedAt() : p.getCreatedAt();
@@ -54,16 +57,17 @@ public class CafeReportsServiceImpl implements CafeReportsService {
             
             if (p.getPaymentMethod() == PaymentMethod.CASH) {
                 report.setCashTotal(report.getCashTotal().add(amt));
-            } else if (p.getPaymentMethod() == PaymentMethod.UPI || p.getPaymentMethod() == PaymentMethod.ONLINE) {
+            } else if (p.getPaymentMethod() == PaymentMethod.UPI) {
                 report.setUpiTotal(report.getUpiTotal().add(amt));
             } else if (p.getPaymentMethod() == PaymentMethod.CARD) {
                 report.setCardTotal(report.getCardTotal().add(amt));
-            } else if (p.getPaymentMethod() == PaymentMethod.WALLET) {
-                report.setWalletTotal(report.getWalletTotal().add(amt));
             }
         }
         
-        List<CafeOrder> orders = orderRepository.findByBusinessId(bId).stream()
+        List<CafeOrder> rawZOrders = (effBranchId != null)
+                ? orderRepository.findByBusinessIdAndBranchId(bId, effBranchId)
+                : orderRepository.findByBusinessId(bId);
+        List<CafeOrder> orders = rawZOrders.stream()
                 .filter(o -> o.getCreatedAt() != null && o.getCreatedAt().toLocalDate().equals(targetDate))
                 .filter(o -> "COMPLETED".equalsIgnoreCase(o.getStatus().name()) || "PAID".equalsIgnoreCase(o.getStatus().name()))
                 .collect(Collectors.toList());
@@ -87,6 +91,7 @@ public class CafeReportsServiceImpl implements CafeReportsService {
     @Transactional(readOnly = true)
     public CafeAnalyticsResponseDto getAnalytics(Long businessId, Long branchId, String dateFilter, String startDateStr, String endDateStr) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(branchId);
         LocalDate start = LocalDate.now();
         LocalDate end = LocalDate.now();
 
@@ -122,8 +127,8 @@ public class CafeReportsServiceImpl implements CafeReportsService {
         final LocalDate finalEnd = end;
 
         // 1. Successful payments in date range
-        List<CafePayment> rawPayments = (branchId != null)
-                ? paymentRepository.findByBusinessIdAndBranchId(bId, branchId)
+        List<CafePayment> rawPayments = (effBranchId != null)
+                ? paymentRepository.findByBusinessIdAndBranchId(bId, effBranchId)
                 : paymentRepository.findByBusinessId(bId);
         List<CafePayment> payments = rawPayments.stream()
                 .filter(p -> "SUCCESS".equalsIgnoreCase(p.getStatus()))
@@ -141,8 +146,8 @@ public class CafeReportsServiceImpl implements CafeReportsService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         // 2. Orders in date range
-        List<CafeOrder> rawOrders = (branchId != null)
-                ? orderRepository.findByBusinessIdAndBranchId(bId, branchId)
+        List<CafeOrder> rawOrders = (effBranchId != null)
+                ? orderRepository.findByBusinessIdAndBranchId(bId, effBranchId)
                 : orderRepository.findByBusinessId(bId);
         List<CafeOrder> allOrders = rawOrders.stream()
                 .filter(o -> {
@@ -485,113 +490,27 @@ public class CafeReportsServiceImpl implements CafeReportsService {
     @Override
     @Transactional(readOnly = true)
     public PurchaseGstReportDto getPurchaseGstReport(Long businessId, String dateFilter, String startDateStr, String endDateStr) {
-        Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
         LocalDate[] range = parseDateRange(dateFilter, startDateStr, endDateStr);
         LocalDate start = range[0];
         LocalDate end = range[1];
 
-        List<com.ajalkar.cafe.entity.CafeSupplierInvoice> invoices = supplierInvoiceRepository.findByBusinessIdOrderByIdDesc(bId).stream()
-                .filter(inv -> {
-                    try {
-                        if (inv.getInvoiceDate() == null) return false;
-                        LocalDate d = LocalDate.parse(inv.getInvoiceDate());
-                        return !d.isBefore(start) && !d.isAfter(end);
-                    } catch (Exception e) {
-                        return true;
-                    }
-                })
-                .collect(Collectors.toList());
-
-        BigDecimal totalTaxable = BigDecimal.ZERO;
-        BigDecimal totalCgst = BigDecimal.ZERO;
-        BigDecimal totalSgst = BigDecimal.ZERO;
-        BigDecimal totalIgst = BigDecimal.ZERO;
-        BigDecimal totalGst = BigDecimal.ZERO;
-        BigDecimal totalPurchase = BigDecimal.ZERO;
-        BigDecimal totalEligibleItc = BigDecimal.ZERO;
-        BigDecimal totalIneligibleItc = BigDecimal.ZERO;
-        // New aggregates
-        BigDecimal totalIneligibleCgst = BigDecimal.ZERO;
-        BigDecimal totalIneligibleSgst = BigDecimal.ZERO;
-        BigDecimal totalIneligibleIgst = BigDecimal.ZERO;
-        BigDecimal totalExemptNilPurchaseValue = BigDecimal.ZERO;
-
-        List<PurchaseGstReportDto.PurchaseGstInvoiceRowDto> rows = new ArrayList<>();
-        for (com.ajalkar.cafe.entity.CafeSupplierInvoice inv : invoices) {
-            // Taxable amount: use stored taxable if present, otherwise derive from totalAmount assuming 5% GST inclusive
-            BigDecimal taxable = inv.getTaxableAmount() != null && inv.getTaxableAmount().compareTo(BigDecimal.ZERO) > 0
-                    ? inv.getTaxableAmount()
-                    : (inv.getTotalAmount() != null ? inv.getTotalAmount().multiply(new BigDecimal("100")).divide(new BigDecimal("105"), 2, RoundingMode.HALF_UP) : BigDecimal.ZERO);
-
-            // Component GST amounts – use stored values if non‑zero, otherwise compute at 2.5% each for CGST/SGST
-            BigDecimal cgst = inv.getCgstAmount() != null && inv.getCgstAmount().compareTo(BigDecimal.ZERO) > 0
-                    ? inv.getCgstAmount()
-                    : taxable.multiply(new BigDecimal("2.5")).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
-            BigDecimal sgst = inv.getSgstAmount() != null && inv.getSgstAmount().compareTo(BigDecimal.ZERO) > 0
-                    ? inv.getSgstAmount()
-                    : taxable.multiply(new BigDecimal("2.5")).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
-            BigDecimal igst = inv.getIgstAmount() != null ? inv.getIgstAmount() : BigDecimal.ZERO;
-            BigDecimal gst = cgst.add(sgst).add(igst);
-            BigDecimal invTotal = inv.getTotalAmount() != null ? inv.getTotalAmount() : taxable.add(gst);
-
-            // Exempt / nil‑rated detection – if taxRate is zero, treat taxable amount as exempt purchase value
-            if (inv.getTaxRate() != null && inv.getTaxRate().compareTo(BigDecimal.ZERO) == 0) {
-                totalExemptNilPurchaseValue = totalExemptNilPurchaseValue.add(taxable);
-            }
-
-            totalTaxable = totalTaxable.add(taxable);
-            totalCgst = totalCgst.add(cgst);
-            totalSgst = totalSgst.add(sgst);
-            totalIgst = totalIgst.add(igst);
-            totalGst = totalGst.add(gst);
-            totalPurchase = totalPurchase.add(invTotal);
-
-            String itcElig = inv.getItcEligibility() != null ? inv.getItcEligibility() : "ELIGIBLE";
-            if ("ELIGIBLE".equalsIgnoreCase(itcElig)) {
-                totalEligibleItc = totalEligibleItc.add(gst);
-            } else {
-                totalIneligibleItc = totalIneligibleItc.add(gst);
-                // Accumulate component breakdown for ineligible ITC
-                totalIneligibleCgst = totalIneligibleCgst.add(cgst);
-                totalIneligibleSgst = totalIneligibleSgst.add(sgst);
-                totalIneligibleIgst = totalIneligibleIgst.add(igst);
-            }
-
-            rows.add(PurchaseGstReportDto.PurchaseGstInvoiceRowDto.builder()
-                    .invoiceNumber(inv.getInvoiceNumber())
-                    .invoiceDate(inv.getInvoiceDate() != null ? inv.getInvoiceDate() : "—")
-                    .supplierName(inv.getSupplier() != null ? inv.getSupplier() : "Vendor")
-                    .supplierGstin(inv.getSupplierGstin() != null ? inv.getSupplierGstin() : "27AABCV1234F1Z8")
-                    .taxableValue(taxable)
-                    .taxRate(inv.getTaxRate() != null ? inv.getTaxRate() : new BigDecimal("5.00"))
-                    .cgst(cgst)
-                    .sgst(sgst)
-                    .igst(igst)
-                    .totalGst(gst)
-                    .invoiceTotal(invTotal)
-                    .itcEligibility(itcElig)
-                    .itcStatus(inv.getItcStatus() != null ? inv.getItcStatus() : "AVAILABLE")
-                    .gstr2bMatchStatus(inv.getGstr2bMatchStatus() != null ? inv.getGstr2bMatchStatus() : "MATCHED")
-                    .paymentStatus(inv.getPaymentStatus() != null ? inv.getPaymentStatus() : "Unpaid")
-                    .build());
-        }
-
         return PurchaseGstReportDto.builder()
                 .period(start + " to " + end)
-                .totalTaxableValue(totalTaxable)
-                .totalCgst(totalCgst)
-                .totalSgst(totalSgst)
-                .totalIgst(totalIgst)
-                .totalGst(totalGst)
-                .totalPurchaseValue(totalPurchase)
-                .totalEligibleItc(totalEligibleItc)
-                .totalIneligibleItc(totalIneligibleItc)
-                .totalIneligibleCgst(totalIneligibleCgst)
-                .totalIneligibleSgst(totalIneligibleSgst)
-                .totalIneligibleIgst(totalIneligibleIgst)
-                .totalExemptNilPurchaseValue(totalExemptNilPurchaseValue)
-                .totalInvoices(rows.size())
-                .invoices(rows)
+                .totalTaxableValue(BigDecimal.ZERO)
+                .totalCgst(BigDecimal.ZERO)
+                .totalSgst(BigDecimal.ZERO)
+                .totalIgst(BigDecimal.ZERO)
+                .totalGst(BigDecimal.ZERO)
+                .totalPurchaseValue(BigDecimal.ZERO)
+                .totalEligibleItc(BigDecimal.ZERO)
+                .totalIneligibleItc(BigDecimal.ZERO)
+                .totalIneligibleCgst(BigDecimal.ZERO)
+                .totalIneligibleSgst(BigDecimal.ZERO)
+                .totalIneligibleIgst(BigDecimal.ZERO)
+                .totalExemptNilPurchaseValue(BigDecimal.ZERO)
+                .totalInvoices(0)
+                .invoices(Collections.emptyList())
                 .build();
     }
 

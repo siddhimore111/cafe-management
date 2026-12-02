@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  Image,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { CafeBill, CafeSettingsConfig, CafePaymentMethodConfig, PaymentMethod } from '../types';
@@ -61,6 +62,8 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
 }) => {
   const { user, selectedBranchId } = useAuth();
   const { language, tr, tDb } = useCafeLanguage();
+  const configuredUpiId = (settings?.upiId || '').trim();
+  const hasConfiguredUpi = Boolean(configuredUpiId && configuredUpiId.includes('@'));
   // Discount State
   const [discountType, setDiscountType] = useState<'PERCENT' | 'FLAT'>('PERCENT');
   const [discountValue, setDiscountValue] = useState<string>('');
@@ -75,6 +78,9 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
   // Processing state
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [validationError, setValidationError] = useState<string>('');
+
+  // Enlarged QR State
+  const [isQrZoomed, setIsQrZoomed] = useState<boolean>(false);
 
   // Printing state
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
@@ -242,8 +248,9 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
     if (effectiveMethodItems && effectiveMethodItems.length > 0) {
       const active = effectiveMethodItems.filter((m) => {
         if (!m.enabled) return false;
+        if (m.isCustom) return true;
         const lower = (m.name || '').toLowerCase();
-        return lower.includes('cash') || lower.includes('upi') || lower.includes('qr') || lower.includes('card') || lower.includes('pos');
+        return !(lower.includes('wallet') || lower.includes('due'));
       });
       if (active.length > 0) {
         return active.map((m) => {
@@ -267,7 +274,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
     if (Array.isArray(legacy) && legacy.length > 0) {
       const filteredLegacy = legacy.filter((name) => {
         const lower = (name || '').toLowerCase();
-        return lower.includes('cash') || lower.includes('upi') || lower.includes('qr') || lower.includes('card') || lower.includes('pos');
+        return !(lower.includes('wallet') || lower.includes('due'));
       });
       if (filteredLegacy.length > 0) {
         return filteredLegacy.map((name) => {
@@ -366,15 +373,15 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
     setIsProcessing(true);
 
     try {
-      let activeBillId = bill.id;
+      let activeBillId = String(bill.id || '');
 
       // Handle synthetic pending bill if needed
-      if (bill.id.startsWith('pending_')) {
+      if (!activeBillId || activeBillId.startsWith('pending_') || activeBillId.startsWith('bill_')) {
         try {
           if (bill.orderId) {
             const gen = await billService.generateBill(bill.orderId);
             if (gen && gen.id) {
-              activeBillId = gen.id;
+              activeBillId = String(gen.id);
             }
           }
         } catch (e) {
@@ -383,6 +390,12 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
       }
 
       const methodToSave = activeMethodObj?.label || selectedMethod;
+      const normalizedMethod: PaymentMethod = (() => {
+        const m = String(methodToSave || 'CASH').toUpperCase();
+        if (m.includes('UPI') || m.includes('QR')) return 'UPI';
+        if (m.includes('CARD') || m.includes('POS')) return 'CARD';
+        return 'CASH';
+      })();
 
       // 1. Process payment with full payload
       try {
@@ -393,7 +406,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
           orderId: bill.orderId,
           billId: activeBillId,
           amount: computed.grandTotal,
-          paymentMethod: methodToSave,
+          paymentMethod: normalizedMethod,
           transactionRef: transactionRef.trim() || undefined,
           customerName: bill.customerName || undefined,
           notes: paymentNotes.trim() || undefined,
@@ -404,7 +417,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
         });
       } catch (payErr) {
         console.warn('processPayment fallback to payBill:', payErr);
-        await billService.payBill(activeBillId, methodToSave).catch(() => null);
+        await billService.payBill(activeBillId, normalizedMethod).catch(() => null);
       }
 
       // 2. Free up table if occupied
@@ -442,7 +455,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
         serviceChargeAmount: computed.serviceChargeAmount,
         roundOff: computed.roundOff,
         grandTotal: computed.grandTotal,
-        paymentMethod: methodToSave,
+        paymentMethod: normalizedMethod,
         status: 'PAID',
         paidAt: new Date().toISOString(),
       };
@@ -496,7 +509,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
       serviceChargeAmount: computed.serviceChargeAmount,
       roundOff: computed.roundOff,
       grandTotal: computed.grandTotal,
-      paymentMethod: methodToPrint,
+      paymentMethod: selectedMethod,
     };
 
     if (onPrint) {
@@ -764,7 +777,7 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                     <TouchableOpacity
                       key={m.id}
                       style={[styles.methodTag, isSelected && styles.methodTagActive]}
-                      onPress={() => setSelectedMethod(m.id)}
+                      onPress={() => setSelectedMethod(m.id as PaymentMethod)}
                     >
                       <Feather
                         name={m.icon}
@@ -827,11 +840,97 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
                   <Feather name="smartphone" size={24} color="#1D4ED8" />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.upiTitle}>{tr('Scan Dynamic UPI QR')}</Text>
-                    <Text style={styles.upiSub}>
-                      VPA: {settings?.phone ? `${settings.phone}@upi` : 'cafe@okaxis'}
-                    </Text>
+                    {hasConfiguredUpi ? (
+                      <>
+                        <Text style={styles.upiSub}>
+                          VPA: {configuredUpiId}
+                        </Text>
+                        {settings?.accountHolderName ? (
+                          <Text style={[styles.upiSub, { color: '#475569', fontSize: 11, marginTop: 1 }]}>
+                            Payee: {settings.accountHolderName}
+                          </Text>
+                        ) : null}
+                        {settings?.bankName ? (
+                          <Text style={[styles.upiSub, { color: '#64748B', fontSize: 10, marginTop: 1 }]}>
+                            Bank: {settings.bankName}
+                          </Text>
+                        ) : null}
+                      </>
+                    ) : (
+                      <Text style={[styles.upiSub, { color: '#EA580C', fontSize: 11 }]}>
+                        {tr('UPI ID not configured')}
+                      </Text>
+                    )}
                   </View>
                 </View>
+
+                {hasConfiguredUpi ? (
+                  <TouchableOpacity
+                    activeOpacity={0.82}
+                    onPress={() => setIsQrZoomed(true)}
+                    style={{ alignItems: 'center', marginVertical: 6 }}
+                  >
+                    <View style={{
+                      position: 'relative',
+                      padding: 6,
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: 10,
+                      borderWidth: 1.5,
+                      borderColor: '#BFDBFE',
+                      shadowColor: '#1E3A8A',
+                      shadowOffset: { width: 0, height: 2 },
+                      shadowOpacity: 0.1,
+                      shadowRadius: 4,
+                      elevation: 2,
+                    }}>
+                      <Image
+                        source={{
+                          uri: `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
+                            `upi://pay?pa=${configuredUpiId}&pn=${encodeURIComponent(settings?.accountHolderName || settings?.restaurantName || 'Cafe')}&am=${computed.grandTotal.toFixed(2)}&cu=INR`
+                          )}`,
+                        }}
+                        style={{ width: 130, height: 130, borderRadius: 6, backgroundColor: '#FFFFFF' }}
+                        resizeMode="contain"
+                      />
+                      <View style={{
+                        position: 'absolute',
+                        bottom: 8,
+                        right: 8,
+                        backgroundColor: 'rgba(30, 58, 138, 0.85)',
+                        borderRadius: 10,
+                        padding: 4,
+                      }}>
+                        <Feather name="maximize-2" size={12} color="#FFFFFF" />
+                      </View>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
+                      <Feather name="zoom-in" size={12} color="#2563EB" />
+                      <Text style={{ fontSize: 11, color: '#2563EB', fontWeight: '700' }}>
+                        {tr('Tap QR to enlarge')}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    backgroundColor: '#FFF7ED',
+                    borderWidth: 1,
+                    borderColor: '#FDBA74',
+                    borderStyle: 'dashed',
+                    alignItems: 'center',
+                    marginVertical: 6,
+                    gap: 4,
+                  }}>
+                    <Feather name="alert-triangle" size={24} color="#EA580C" />
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#9A3412', textAlign: 'center' }}>
+                      {tr('Bank Details / UPI Not Configured')}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: '#7C2D12', textAlign: 'center', lineHeight: 15 }}>
+                      {tr('Please configure your UPI ID & Bank Details in Settings to enable customer QR payments.')}
+                    </Text>
+                  </View>
+                )}
                 <TextInput
                   style={styles.refInput}
                   placeholder={tr("Txn / UPI UTR Ref (Optional)")}
@@ -910,6 +1009,105 @@ export const SettleBillModal: React.FC<SettleBillModalProps> = ({
           </View>
         </View>
       </View>
+
+      {/* Enlarged Fullscreen UPI QR Modal */}
+      <Modal
+        visible={isQrZoomed}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsQrZoomed(false)}
+      >
+        <TouchableOpacity
+          style={styles.qrZoomBackdrop}
+          activeOpacity={1}
+          onPress={() => setIsQrZoomed(false)}
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            style={styles.qrZoomCard}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.qrZoomHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.qrZoomTitle}>{settings?.restaurantName || 'Cafe POS'}</Text>
+                <Text style={styles.qrZoomSubtitle}>Scan via PhonePe, Google Pay, Paytm, BHIM</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setIsQrZoomed(false)}
+                style={styles.qrZoomCloseBtn}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              >
+                <Feather name="x" size={20} color="#334155" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.qrZoomAmountBox}>
+              <Text style={styles.qrZoomAmountLabel}>Amount to Pay</Text>
+              <Text style={styles.qrZoomAmountVal}>₹{computed.grandTotal.toFixed(2)}</Text>
+            </View>
+
+            {hasConfiguredUpi ? (
+              <>
+                <View style={styles.qrZoomImageWrapper}>
+                  <Image
+                    source={{
+                      uri: `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(
+                        `upi://pay?pa=${configuredUpiId}&pn=${encodeURIComponent(settings?.accountHolderName || settings?.restaurantName || 'Cafe')}&am=${computed.grandTotal.toFixed(2)}&cu=INR`
+                      )}`,
+                    }}
+                    style={styles.qrZoomImage}
+                    resizeMode="contain"
+                  />
+                </View>
+
+                <View style={styles.qrZoomDetailsBox}>
+                  <Text style={styles.qrZoomVpaText}>
+                    UPI ID: <Text style={{ fontWeight: '700', color: '#1E293B' }}>{configuredUpiId}</Text>
+                  </Text>
+                  {settings?.accountHolderName ? (
+                    <Text style={styles.qrZoomPayeeText}>
+                      Payee: <Text style={{ fontWeight: '600', color: '#334155' }}>{settings.accountHolderName}</Text>
+                    </Text>
+                  ) : null}
+                  {settings?.bankName ? (
+                    <Text style={styles.qrZoomBankText}>
+                      Bank: {settings.bankName}
+                    </Text>
+                  ) : null}
+                </View>
+              </>
+            ) : (
+              <View style={{
+                padding: 20,
+                borderRadius: 14,
+                backgroundColor: '#FFF7ED',
+                borderWidth: 1.5,
+                borderColor: '#FDBA74',
+                borderStyle: 'dashed',
+                alignItems: 'center',
+                marginVertical: 16,
+                gap: 8,
+              }}>
+                <Feather name="alert-triangle" size={36} color="#EA580C" />
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#9A3412', textAlign: 'center' }}>
+                  {tr('Bank Details / UPI Not Configured')}
+                </Text>
+                <Text style={{ fontSize: 12, color: '#7C2D12', textAlign: 'center', lineHeight: 17 }}>
+                  {tr('Default QR is disabled. Please configure your UPI ID and Bank Details in Settings to enable dynamic customer QR payments.')}
+                </Text>
+              </View>
+            )}
+
+            <TouchableOpacity
+              style={styles.qrZoomDismissBtn}
+              onPress={() => setIsQrZoomed(false)}
+            >
+              <Feather name="check" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text style={styles.qrZoomDismissBtnText}>Done / Close</Text>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
     </Modal>
   );
 };
@@ -1470,6 +1668,127 @@ const styles = StyleSheet.create({
   confirmBtnText: {
     fontSize: 13,
     fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  qrZoomBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  qrZoomCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+    alignItems: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  qrZoomHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    width: '100%',
+    marginBottom: 12,
+  },
+  qrZoomTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  qrZoomSubtitle: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  qrZoomCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qrZoomAmountBox: {
+    width: '100%',
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  qrZoomAmountLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#1E40AF',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  qrZoomAmountVal: {
+    fontSize: 26,
+    fontWeight: '900',
+    color: '#1D4ED8',
+    marginTop: 2,
+  },
+  qrZoomImageWrapper: {
+    padding: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: '#E2E8F0',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 4,
+    marginBottom: 16,
+  },
+  qrZoomImage: {
+    width: 240,
+    height: 240,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+  },
+  qrZoomDetailsBox: {
+    width: '100%',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  qrZoomVpaText: {
+    fontSize: 13,
+    color: '#475569',
+  },
+  qrZoomPayeeText: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 3,
+  },
+  qrZoomBankText: {
+    fontSize: 11,
+    color: '#94A3B8',
+    marginTop: 2,
+  },
+  qrZoomDismissBtn: {
+    width: '100%',
+    backgroundColor: '#1E293B',
+    paddingVertical: 12,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qrZoomDismissBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
 });

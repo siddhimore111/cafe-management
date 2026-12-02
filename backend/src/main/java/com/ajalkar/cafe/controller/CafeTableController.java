@@ -23,6 +23,7 @@ public class CafeTableController {
     private final com.ajalkar.cafe.repository.CafeTableRepository tableRepository;
     private final com.ajalkar.cafe.repository.CafeOrderRepository orderRepository;
     private final com.ajalkar.cafe.repository.CafeBillRepository billRepository;
+    private final com.ajalkar.cafe.repository.CafeBranchRepository branchRepository;
 
     @GetMapping
     public ResponseEntity<List<CafeTable>> getAllTables(
@@ -30,31 +31,25 @@ public class CafeTableController {
             @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) String status) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
-        Long effBranchId = branchId != null ? branchId : 1L;
-        List<CafeTable> tables = tableRepository.findByBusinessIdAndBranchId(bId, effBranchId);
-
-        // If this branch has NO tables seeded yet, auto-seed default tables T1-T12 for this branch!
-        if (tables.isEmpty()) {
-            List<CafeTable> newTables = new java.util.ArrayList<>();
-            for (int i = 1; i <= 12; i++) {
-                String section = i <= 6 ? "Main Hall" : i <= 9 ? "Terrace" : "Private Dining";
-                int capacity = (i == 5 || i == 12) ? 6 : (i == 10) ? 8 : (i % 2 == 0) ? 4 : 2;
-                newTables.add(CafeTable.builder()
-                        .businessId(bId)
-                        .branchId(effBranchId)
-                        .tableNumber("T" + i)
-                        .seatingCapacity(capacity)
-                        .status(com.ajalkar.cafe.entity.enums.TableStatus.AVAILABLE)
-                        .section(section)
-                        .build());
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(branchId);
+        if (effBranchId != null) {
+            List<com.ajalkar.cafe.entity.CafeBranch> bizBranches = branchRepository.findByBusinessId(bId);
+            if (!bizBranches.isEmpty() && branchRepository.findByIdAndBusinessId(effBranchId, bId).isEmpty()) {
+                throw new org.springframework.security.access.AccessDeniedException("Access denied: Branch does not belong to your business");
             }
-            tables = tableRepository.saveAll(newTables);
         }
+        List<CafeTable> tables = effBranchId != null
+                ? tableRepository.findByBusinessIdAndBranchId(bId, effBranchId)
+                : tableRepository.findByBusinessId(bId);
 
         // Dynamically reconcile table statuses with active orders and unsettled bills so tables with active orders/bills are NEVER reported as AVAILABLE!
         try {
-            List<com.ajalkar.cafe.entity.CafeOrder> branchOrders = orderRepository.findByBusinessIdAndBranchId(bId, effBranchId);
-            List<com.ajalkar.cafe.entity.CafeBill> branchBills = billRepository.findByBusinessIdAndBranchId(bId, effBranchId);
+            List<com.ajalkar.cafe.entity.CafeOrder> branchOrders = effBranchId != null
+                    ? orderRepository.findByBusinessIdAndBranchId(bId, effBranchId)
+                    : orderRepository.findByBusinessId(bId);
+            List<com.ajalkar.cafe.entity.CafeBill> branchBills = effBranchId != null
+                    ? billRepository.findByBusinessIdAndBranchId(bId, effBranchId)
+                    : billRepository.findByBusinessId(bId);
 
             for (CafeTable table : tables) {
                 // Find active order for this table
@@ -125,14 +120,15 @@ public class CafeTableController {
         }
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'USER')")
     @PostMapping
     public ResponseEntity<CafeTable> createTable(@Valid @RequestBody CreateTableRequestDto request) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(request.getBusinessId());
         CafeTable table = new CafeTable();
         table.setBusinessId(bId);
-        if (request.getBranchId() != null) {
-            table.setBranchId(request.getBranchId());
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(request.getBranchId());
+        if (effBranchId != null) {
+            table.setBranchId(effBranchId);
         }
         table.setTableNumber(request.getTableNumber());
         table.setSeatingCapacity(request.getSeatingCapacity());
@@ -140,14 +136,15 @@ public class CafeTableController {
         return ResponseEntity.ok(tableService.createTable(table));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'USER')")
     @PutMapping("/{id}")
     public ResponseEntity<CafeTable> updateTable(@PathVariable Long id, @Valid @RequestBody CreateTableRequestDto request) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(request.getBusinessId());
         CafeTable table = new CafeTable();
         table.setBusinessId(bId);
-        if (request.getBranchId() != null) {
-            table.setBranchId(request.getBranchId());
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(request.getBranchId());
+        if (effBranchId != null) {
+            table.setBranchId(effBranchId);
         }
         table.setTableNumber(request.getTableNumber());
         table.setSeatingCapacity(request.getSeatingCapacity());
@@ -155,7 +152,7 @@ public class CafeTableController {
         return ResponseEntity.ok(tableService.updateTable(id, table));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'USER')")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteTable(@PathVariable Long id) {
         tableService.deleteTable(id);
@@ -191,9 +188,11 @@ public class CafeTableController {
     @PostMapping("/sync-count")
     public ResponseEntity<List<CafeTable>> syncTablesCount(
             @RequestParam(required = false) Long businessId,
+            @RequestParam(required = false) Long branchId,
             @RequestParam int targetCount,
             @RequestParam(required = false, defaultValue = "T") String prefix) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
-        return ResponseEntity.ok(tableService.syncTablesCount(bId, targetCount, prefix));
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(branchId);
+        return ResponseEntity.ok(tableService.syncTablesCount(bId, effBranchId, targetCount, prefix));
     }
 }

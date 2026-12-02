@@ -5,17 +5,17 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertCircle,
-  Cpu,
   CreditCard,
   Zap,
-  HelpCircle,
   Check,
-  ChevronDown,
-  ChevronUp,
   Flame,
-  ChefHat,
-  Volume2,
+  Coffee,
   Eye,
+  Wifi,
+  Bluetooth,
+  HardDrive,
+  Hash,
+  Tag,
 } from 'lucide-react';
 import { ReceiptPreview } from './ReceiptPreview';
 import {
@@ -33,41 +33,118 @@ interface PrinterTabProps {
   onOpenTestModal: () => void;
 }
 
+export type ThermalPrinterConnectionType = 'BLUETOOTH' | 'WIFI' | 'USB';
+
+interface WifiPrinterConfig {
+  ip: string;
+  port: number;
+  name: string;
+  connected: boolean;
+}
+
+const STORAGE_KEY_CONNECTION_TYPE = '@cafe_web_printer_connection_type';
+const STORAGE_KEY_WIFI_CONFIG = '@cafe_web_wifi_printer';
+const STORAGE_KEY_BT_DEVICE = '@cafe_web_bluetooth_printer';
+
 export const PrinterTab: React.FC<PrinterTabProps> = ({
   form,
   onChange,
   t,
   onOpenTestModal,
 }) => {
+  // Connection protocol state
+  const [connectionType, setConnectionType] = useState<ThermalPrinterConnectionType>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_CONNECTION_TYPE);
+      if (saved === 'BLUETOOTH' || saved === 'WIFI' || saved === 'USB') {
+        return saved;
+      }
+    } catch {
+      // fallback
+    }
+    return 'USB';
+  });
+
+  // Wi-Fi Configuration state
+  const [wifiConfig, setWifiConfig] = useState<WifiPrinterConfig>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_WIFI_CONFIG);
+      if (saved) {
+        return JSON.parse(saved);
+      }
+    } catch {
+      // fallback
+    }
+    return {
+      ip: '192.168.1.100',
+      port: 9100,
+      name: 'Counter Wi-Fi POS',
+      connected: false,
+    };
+  });
+
+  const [wifiIpInput, setWifiIpInput] = useState<string>(wifiConfig.ip);
+  const [wifiPortInput, setWifiPortInput] = useState<string>(String(wifiConfig.port));
+  const [wifiNameInput, setWifiNameInput] = useState<string>(wifiConfig.name);
+  const [testingWifi, setTestingWifi] = useState<boolean>(false);
+
+  // Bluetooth state
+  const [isPairingBt, setIsPairingBt] = useState<boolean>(false);
+  const [testingBt, setTestingBt] = useState<boolean>(false);
+  const [connectedBtDevice, setConnectedBtDevice] = useState<string | null>(() => {
+    return bluetoothPrinterService.getConnectedPrinterName() || localStorage.getItem(STORAGE_KEY_BT_DEVICE);
+  });
+
+  // USB Hardware scanner state
+  const [printers, setPrinters] = useState<CafePrinterDevice[]>([]);
+  const [isScanning, setIsScanning] = useState<boolean>(false);
+  const [testingReceipt, setTestingReceipt] = useState<boolean>(false);
+  const [testingKot, setTestingKot] = useState<boolean>(false);
+  const [testingDrawer, setTestingDrawer] = useState<boolean>(false);
+
+  // Notifications
+  const [testNotification, setTestNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  // Live Simulator state (Right column)
   const [paperPreview, setPaperPreview] = useState<'80mm' | '58mm'>(
     form.paperWidth || (form.receiptPrinter?.includes('58mm') ? '58mm' : '80mm')
   );
+  useEffect(() => {
+    if (form.paperWidth === '80mm' || form.paperWidth === '58mm') {
+      setPaperPreview(form.paperWidth);
+    }
+  }, [form.paperWidth]);
   const [orderMode, setOrderMode] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN');
   const [previewDocType, setPreviewDocType] = useState<'RECEIPT' | 'KOT'>('RECEIPT');
 
-  // Hardware scanner state
-  const [printers, setPrinters] = useState<CafePrinterDevice[]>([]);
-  const [isScanning, setIsScanning] = useState<boolean>(false);
-  const [lastScanned, setLastScanned] = useState<Date | null>(null);
-  const [testingPrinter, setTestingPrinter] = useState<string | null>(null);
-  const [testingKot, setTestingKot] = useState<boolean>(false);
-  const [testingDrawer, setTestingDrawer] = useState<boolean>(false);
-  const [testNotification, setTestNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-  const [showTroubleshooter, setShowTroubleshooter] = useState<boolean>(false);
-  const [isPairingBt, setIsPairingBt] = useState<boolean>(false);
-  const [connectedBtDevice, setConnectedBtDevice] = useState<string | null>(bluetoothPrinterService.getConnectedPrinterName());
+  // Protocol selection handler
+  const handleSelectConnectionType = (type: ThermalPrinterConnectionType) => {
+    setConnectionType(type);
+    try {
+      localStorage.setItem(STORAGE_KEY_CONNECTION_TYPE, type);
+    } catch (e) {
+      console.warn('Failed to save connection type to storage:', e);
+    }
+    setTestNotification({
+      type: 'success',
+      message: `Active thermal printer switched to ${type === 'BLUETOOTH' ? 'Bluetooth' : type === 'WIFI' ? 'Wi-Fi / LAN' : 'USB / Spooler'}.`,
+    });
+  };
 
+  // Bluetooth Pairing
   const handlePairBluetoothThermalPrinter = async () => {
     setIsPairingBt(true);
     setTestNotification(null);
     try {
       const dev = await bluetoothPrinterService.requestDeviceAndConnect();
       setConnectedBtDevice(dev.name);
+      try {
+        localStorage.setItem(STORAGE_KEY_BT_DEVICE, dev.name);
+      } catch {}
       setTestNotification({
         type: 'success',
         message: `Bluetooth Thermal Printer paired & connected: ${dev.name}!`,
       });
-      // Optionally auto set as receipt & KOT printer name
       onChange({
         receiptPrinter: dev.name,
         kotPrinterDevice: dev.name,
@@ -89,8 +166,9 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
     }
   };
 
+  // Test Bluetooth Print
   const handleTestBluetoothSlip = async () => {
-    setIsPairingBt(true);
+    setTestingBt(true);
     setTestNotification(null);
     try {
       const builder = new EscPosBuilder(paperPreview);
@@ -99,12 +177,12 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
       builder.textLine(form.restaurantName || (form as any).cafeName || 'BLUETOOTH PRINTER TEST');
       builder.doubleSize(false).bold(false);
       builder.divider('=');
-      builder.textLine(`Connected: ${bluetoothPrinterService.getConnectedPrinterName() || 'Thermal Printer'}`);
+      builder.textLine(`Connected: ${bluetoothPrinterService.getConnectedPrinterName() || connectedBtDevice || 'Thermal Printer'}`);
       builder.textLine(`Date: ${new Date().toLocaleString('en-IN')}`);
       builder.divider('-');
       builder.textLine('Bluetooth ESC/POS direct pairing OK!');
       builder.textLine('Kitchen KOT & Bills will print cleanly.');
-      builder.feed((form as any).feedLines ?? 3);
+      builder.feed(3);
       if (form.cutPaper ?? true) {
         builder.cut();
       }
@@ -116,22 +194,83 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
     } catch (err: any) {
       setTestNotification({
         type: 'error',
-        message: err?.message || 'Bluetooth test print failed.',
+        message: err?.message || 'Bluetooth test print failed. Please check connection.',
       });
     } finally {
-      setIsPairingBt(false);
+      setTestingBt(false);
     }
   };
 
+  // Save Wi-Fi Printer Configuration
+  const handleSaveWifiPrinter = () => {
+    const cleanIp = wifiIpInput.trim();
+    if (!cleanIp) {
+      setTestNotification({
+        type: 'error',
+        message: 'Please enter a valid IP address for the Wi-Fi printer.',
+      });
+      return;
+    }
+    const portNum = parseInt(wifiPortInput, 10) || 9100;
+    const cleanName = wifiNameInput.trim() || 'Counter Wi-Fi POS';
+    const updated: WifiPrinterConfig = {
+      ip: cleanIp,
+      port: portNum,
+      name: cleanName,
+      connected: true,
+    };
+    setWifiConfig(updated);
+    try {
+      localStorage.setItem(STORAGE_KEY_WIFI_CONFIG, JSON.stringify(updated));
+    } catch (e) {
+      console.warn('Failed to save Wi-Fi config to storage:', e);
+    }
+    setTestNotification({
+      type: 'success',
+      message: `Wi-Fi printer configured: ${cleanIp}:${portNum} (${cleanName})`,
+    });
+  };
+
+  // Test Wi-Fi Print
+  const handleTestWifiPrinter = async () => {
+    const cleanIp = wifiIpInput.trim();
+    if (!cleanIp) {
+      setTestNotification({
+        type: 'error',
+        message: 'Please configure and save a Wi-Fi printer IP first.',
+      });
+      return;
+    }
+    setTestingWifi(true);
+    setTestNotification(null);
+    try {
+      const portNum = parseInt(wifiPortInput, 10) || 9100;
+      const res = await triggerHardwareTestPrint({
+        printerName: `${wifiNameInput || 'Wi-Fi Thermal'} (${cleanIp}:${portNum})`,
+        paperWidth: paperPreview,
+        cutPaper: form.cutPaper ?? true,
+      });
+      setTestNotification({
+        type: 'success',
+        message: res.message || `Test slip dispatched to Wi-Fi printer ${cleanIp}:${portNum}!`,
+      });
+    } catch (err: any) {
+      setTestNotification({
+        type: 'error',
+        message: err?.response?.data?.message || err?.message || 'Failed to dispatch Wi-Fi test print.',
+      });
+    } finally {
+      setTestingWifi(false);
+    }
+  };
+
+  // Scan USB Hardware Printers
   const scanPrinters = async () => {
     setIsScanning(true);
     setTestNotification(null);
     try {
       const list = await getHardwarePrinters();
       setPrinters(list);
-      setLastScanned(new Date());
-
-      // If no receipt printer selected yet and a default printer exists, auto-select it
       if (!form.receiptPrinter && list.length > 0) {
         const defaultDevice = list.find((p) => p.isDefault) || list[0];
         onChange({ receiptPrinter: defaultDevice.name });
@@ -147,20 +286,21 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
     scanPrinters();
   }, []);
 
-  const handleQuickTestPrint = async (printerName: string) => {
-    setTestingPrinter(printerName);
+  // Quick Test Print for USB Receipt
+  const handleTestReceiptPrinter = async () => {
+    setTestingReceipt(true);
     setTestNotification(null);
+    const targetPrinter = form.receiptPrinter || 'Default Thermal (80mm)';
     try {
       const res = await triggerHardwareTestPrint({
-        printerName,
+        printerName: targetPrinter,
         paperWidth: paperPreview,
         cutPaper: form.cutPaper ?? true,
       });
-
       if (res.success) {
         setTestNotification({
           type: 'success',
-          message: `Test slip sent successfully to ${res.printerUsed || printerName}!`,
+          message: `Test slip sent successfully to ${res.printerUsed || targetPrinter}!`,
         });
       } else {
         setTestNotification({
@@ -174,25 +314,27 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
         message: err?.response?.data?.message || err?.message || 'Print error: device unavailable.',
       });
     } finally {
-      setTestingPrinter(null);
+      setTestingReceipt(false);
     }
   };
 
+  // Test Kitchen KOT Printer
   const handleTestKotSlipPrint = async () => {
     setTestingKot(true);
     setTestNotification(null);
-    const targetPrinter = form.kotPrinterDevice || form.receiptPrinter;
+    const targetPrinter = form.kotPrinterDevice === 'Same as Receipt Printer'
+      ? form.receiptPrinter
+      : form.kotPrinterDevice || form.receiptPrinter || 'Default Thermal (80mm)';
     try {
       const res = await triggerHardwareTestPrint({
         printerName: targetPrinter,
         paperWidth: paperPreview,
         cutPaper: form.cutPaper ?? true,
       });
-
       if (res.success) {
         setTestNotification({
           type: 'success',
-          message: `KOT sample ticket dispatched to ${res.printerUsed || targetPrinter || 'thermal printer'}!`,
+          message: `KOT sample ticket dispatched to ${res.printerUsed || targetPrinter || 'kitchen printer'}!`,
         });
       } else {
         setTestNotification({
@@ -210,10 +352,11 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
     }
   };
 
-    const handleTestCashDrawer = async (targetPrinter?: string) => {
+  // Test Cash Drawer Pulse
+  const handleTestCashDrawer = async () => {
     setTestingDrawer(true);
     setTestNotification(null);
-    const printer = targetPrinter || form.receiptPrinter;
+    const printer = form.receiptPrinter;
     try {
       const res = await kickCashDrawerHardware({ printerName: printer });
       if (res.success) {
@@ -237,33 +380,15 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
     }
   };
 
-  const isKotAutoPrintActive = (form.printKotWhenSent ?? true) && (form.kotPrinter ?? true);
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-      {/* Header Panel */}
+      {/* Top Header Section */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
         <div>
-          <h3 className="settings-panel-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 className="settings-panel-title" style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
             <span>{t.tabPrinter || 'Hardware & Printer Configuration'}</span>
-            <span
-              style={{
-                fontSize: '0.72rem',
-                padding: '2px 8px',
-                borderRadius: '12px',
-                background: printers.length > 0 ? '#DCFCE7' : '#FEE2E2',
-                color: printers.length > 0 ? '#166534' : '#991B1B',
-                fontWeight: 700,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
-            >
-              <Cpu size={12} />
-              {printers.length} OS Devices Found
-            </span>
           </h3>
-          <p className="settings-panel-subtitle">
+          <p className="settings-panel-subtitle" style={{ margin: '4px 0 0 0' }}>
             {t.printerSubtitle || 'Configure thermal receipt & KOT printers, roll width and auto-cut triggers.'}
           </p>
         </div>
@@ -271,21 +396,19 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           <button
             type="button"
-            onClick={scanPrinters}
-            disabled={isScanning}
-            className="btn btn-secondary btn-sm"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-            title="Rescan Windows Print Spooler for newly plugged USB printers"
-          >
-            <RefreshCw size={13} className={isScanning ? 'animate-spin' : ''} />
-            <span>{isScanning ? 'Scanning...' : 'Scan Hardware'}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onOpenTestModal}
             className="btn btn-primary btn-sm"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              backgroundColor: '#C18553',
+              borderColor: '#C18553',
+              color: '#FFFFFF',
+              fontWeight: 700,
+              padding: '8px 14px',
+              borderRadius: '8px',
+            }}
           >
             <Printer size={14} />
             <span>Launch Print Test</span>
@@ -293,7 +416,7 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
         </div>
       </div>
 
-      {/* Test Notification Banner */}
+      {/* Notification Banner */}
       {testNotification && (
         <div
           style={{
@@ -323,793 +446,848 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
         </div>
       )}
 
-      {/* 2-Column Split */}
+      {/* 2-Column Split: Config Left, Sticky Live Thermal Slip Simulator Right */}
       <div className="settings-split-grid">
-        {/* Left Column: Hardware Cards & Action Management */}
+        {/* Left Column: Mobile-Aligned Cohesive Cards */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          {/* Web Bluetooth Thermal Printer Direct Pairing Card */}
+
+          {/* CARD 1: Active Centralized Printer Status Banner */}
           <div
             style={{
               padding: '18px 20px',
               borderRadius: '12px',
-              border: '1.5px solid #BFDBFE',
-              background: 'linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 100%)',
-              boxShadow: '0 2px 4px rgba(37,99,235,0.06)',
+              border: '1.5px solid #C18553',
+              backgroundColor: '#FFFDF9',
+              boxShadow: '0 2px 6px rgba(193, 133, 83, 0.08)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
-              <div>
-                <div style={{ fontWeight: 800, fontSize: '0.96rem', color: '#1E3A8A', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Zap size={18} color="#2563EB" />
-                  <span>Bluetooth Thermal Printer (Direct Browser Pairing)</span>
-                  <span style={{ fontSize: '0.68rem', padding: '2px 8px', borderRadius: '999px', background: '#DBEAFE', color: '#1E40AF', fontWeight: 700 }}>
-                    Recommended
-                  </span>
-                </div>
-                <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '4px', lineHeight: 1.4 }}>
-                  Connect your Bluetooth POS printer (e.g., ManeMess, POS-58, POS-80, TVS, Epson). Instant 1-click printing without installing desktop drivers.
-                </div>
-                {connectedBtDevice && (
-                  <div style={{ marginTop: '8px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', background: '#DCFCE7', color: '#166534', padding: '3px 10px', borderRadius: '6px', fontWeight: 700 }}>
-                    <CheckCircle2 size={13} />
-                    <span>Connected Device: {connectedBtDevice}</span>
-                  </div>
-                )}
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={handlePairBluetoothThermalPrinter}
-                  disabled={isPairingBt}
-                  className="btn btn-sm"
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
+                <div
                   style={{
-                    background: '#2563EB',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    fontWeight: 700,
-                    borderRadius: '8px',
-                    padding: '8px 16px',
-                    fontSize: '0.8rem',
+                    width: '42px',
+                    height: '42px',
+                    borderRadius: '50%',
+                    backgroundColor: '#FAF0E4',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '6px',
-                    cursor: isPairingBt ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 2px 6px rgba(37,99,235,0.25)',
+                    justifyContent: 'center',
+                    flexShrink: 0,
                   }}
-                  title="Open Bluetooth device selection dialog"
                 >
-                  <Zap size={14} className={isPairingBt ? 'animate-spin' : ''} />
-                  <span>{isPairingBt ? 'Scanning Bluetooth...' : connectedBtDevice ? 'Re-Pair / Change Bluetooth Printer' : 'Pair Bluetooth Printer'}</span>
-                </button>
-
-                {connectedBtDevice && (
-                  <button
-                    type="button"
-                    onClick={handleTestBluetoothSlip}
-                    disabled={isPairingBt}
-                    className="btn btn-secondary btn-sm"
-                    style={{
-                      background: '#FFFFFF',
-                      border: '1px solid #CBD5E1',
-                      color: '#0F172A',
-                      fontWeight: 700,
-                      borderRadius: '8px',
-                      padding: '8px 14px',
-                      fontSize: '0.8rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                    }}
-                  >
-                    <Printer size={13} />
-                    <span>Test Slip</span>
-                  </button>
-                )}
+                  {connectionType === 'BLUETOOTH' ? (
+                    <Bluetooth size={20} color="#C18553" />
+                  ) : connectionType === 'WIFI' ? (
+                    <Wifi size={20} color="#C18553" />
+                  ) : (
+                    <HardDrive size={20} color="#C18553" />
+                  )}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                    <span style={{ fontSize: '1rem', fontWeight: 800, color: '#332218' }}>
+                      {connectionType === 'BLUETOOTH'
+                        ? 'Bluetooth Thermal'
+                        : connectionType === 'WIFI'
+                        ? 'Wi-Fi Network Thermal'
+                        : 'USB / POS Hardware'}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        color: '#218653',
+                        backgroundColor: '#EDF5EE',
+                        border: '1px solid #C6E7CE',
+                        padding: '2px 8px',
+                        borderRadius: '999px',
+                        letterSpacing: '0.4px',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
+                      }}
+                    >
+                      ACTIVE DEFAULT
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '0.80rem', color: '#7C6757', marginTop: '3px' }}>
+                    {connectionType === 'BLUETOOTH'
+                      ? connectedBtDevice || 'No Bluetooth device paired'
+                      : connectionType === 'WIFI'
+                      ? `${wifiConfig.name} (${wifiConfig.ip}:${wifiConfig.port})`
+                      : form.receiptPrinter || 'Default System Thermal'}
+                  </div>
+                </div>
               </div>
+            </div>
+
+            <div
+              style={{
+                backgroundColor: '#FAF0E4',
+                padding: '10px 12px',
+                borderRadius: '8px',
+                marginTop: '14px',
+                fontSize: '0.78rem',
+                color: '#332218',
+                lineHeight: 1.5,
+              }}
+            >
+              <strong style={{ fontWeight: 800 }}>Centralized Architecture: </strong>
+              All receipts from POS, Payments, and Kitchen KOT will automatically print using this active configuration. Other screens do not prompt or require reconnecting.
             </div>
           </div>
 
-          {/* Physical Hardware Detection Card */}
+          {/* CARD 2: Connection Protocol Selection */}
           <div
             style={{
               padding: '20px',
               borderRadius: '12px',
               border: '1px solid #E2E8F0',
-              background: '#FFFFFF',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
+              backgroundColor: '#FFFFFF',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#0F172A', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Cpu size={16} color="#3B82F6" />
-                  <span>Detected Physical & Spooler Printers</span>
-                </div>
-                <div style={{ fontSize: '0.74rem', color: '#64748B', marginTop: '2px' }}>
-                  {lastScanned ? `Last scanned at ${lastScanned.toLocaleTimeString()}` : 'Scans local Windows printers automatically'}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowTroubleshooter(!showTroubleshooter)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#2563EB',
-                  fontSize: '0.76rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                }}
-              >
-                <HelpCircle size={13} />
-                <span>Printer not showing?</span>
-                {showTroubleshooter ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-              </button>
+            <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#1E293B' }}>
+              Connection Protocol
+            </div>
+            <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '2px', marginBottom: '14px' }}>
+              Choose how your thermal printer connects to the cafe management system:
             </div>
 
-            {/* Troubleshooting Drawer */}
-            {showTroubleshooter && (
-              <div
-                style={{
-                  marginBottom: '16px',
-                  padding: '14px',
-                  borderRadius: '8px',
-                  background: '#F8FAFC',
-                  border: '1px solid #E2E8F0',
-                  fontSize: '0.8rem',
-                  color: '#334155',
-                  lineHeight: '1.5',
-                }}
-              >
-                <div style={{ fontWeight: 700, color: '#0F172A', marginBottom: '6px' }}>
-                  Quick Hardware Connection Checklist:
-                </div>
-                <ol style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <li>
-                    <strong>USB Cable & Power:</strong> Make sure the thermal printer's USB cable is firmly plugged into this PC and the printer power switch is ON.
-                  </li>
-                  <li>
-                    <strong>Windows Printer Driver:</strong> Open <em>Windows Settings → Bluetooth & devices → Printers & scanners</em>. If your printer is listed there (e.g. <code>POS-80</code>, <code>TVS RP-3200</code>, or <code>Generic / Text Only</code>), click <strong>Scan Hardware</strong> above.
-                  </li>
-                  <li>
-                    <strong>Virtual COM / POS Driver:</strong> Most thermal POS printers (Epson, TVS, Retsol, Xprinter) include a mini POS-80 driver CD/link. Installing it allows Windows to route print jobs directly.
-                  </li>
-                </ol>
-              </div>
-            )}
-
-            {/* Printers List */}
-            {printers.length === 0 ? (
-              <div
-                style={{
-                  padding: '24px',
-                  textAlign: 'center',
-                  background: '#F8FAFC',
-                  borderRadius: '8px',
-                  border: '1px dashed #CBD5E1',
-                }}
-              >
-                <AlertCircle size={28} color="#94A3B8" style={{ margin: '0 auto 8px' }} />
-                <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#475569' }}>
-                  {isScanning ? 'Scanning for connected devices...' : 'No printer devices detected yet'}
-                </div>
-                <div style={{ fontSize: '0.75rem', color: '#94A3B8', marginTop: '4px' }}>
-                  Plug in your USB thermal receipt printer and click "Scan Hardware" to link it.
-                </div>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {printers.map((p) => {
-                  const isCurrentReceipt = form.receiptPrinter === p.name;
-                  const isCurrentKot = form.kotPrinterDevice === p.name;
-                  const isTesting = testingPrinter === p.name;
-
-                  return (
-                    <div
-                      key={p.name}
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: '8px',
-                        border: isCurrentReceipt || isCurrentKot
-                          ? '1.5px solid #2563EB'
-                          : '1px solid #E2E8F0',
-                        background: isCurrentReceipt || isCurrentKot ? '#F0F7FF' : '#FFFFFF',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '10px',
-                        transition: 'all 0.15s ease',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                        <div
-                          style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '8px',
-                            background: isCurrentReceipt ? '#DBEAFE' : isCurrentKot ? '#FEF3C7' : '#F1F5F9',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                          }}
-                        >
-                          <Printer size={16} color={isCurrentReceipt ? '#2563EB' : isCurrentKot ? '#D97706' : '#64748B'} />
-                        </div>
-
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                            <span style={{ fontWeight: 750, fontSize: '0.88rem', color: '#1E293B' }}>
-                              {p.name}
-                            </span>
-                            {p.isDefault && (
-                              <span
-                                style={{
-                                  fontSize: '0.65rem',
-                                  padding: '1px 6px',
-                                  borderRadius: '999px',
-                                  background: '#FEF3C7',
-                                  color: '#92400E',
-                                  fontWeight: 700,
-                                }}
-                              >
-                                Default OS
-                              </span>
-                            )}
-                            {p.isThermalCandidate && (
-                              <span
-                                style={{
-                                  fontSize: '0.65rem',
-                                  padding: '1px 6px',
-                                  borderRadius: '999px',
-                                  background: '#DCFCE7',
-                                  color: '#166534',
-                                  fontWeight: 700,
-                                }}
-                              >
-                                Thermal / POS
-                              </span>
-                            )}
-                          </div>
-                          <div style={{ fontSize: '0.72rem', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px', flexWrap: 'wrap' }}>
-                            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10B981' }} />
-                            <span>Ready in Spooler</span>
-                            {isCurrentReceipt && <strong style={{ color: '#2563EB' }}>• Active Bill Device</strong>}
-                            {isCurrentKot && <strong style={{ color: '#D97706' }}>• Active KOT Device</strong>}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Action buttons */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          onClick={() => handleQuickTestPrint(p.name)}
-                          disabled={isTesting}
-                          className="btn btn-secondary btn-sm"
-                          style={{ fontSize: '0.72rem', padding: '3px 8px', height: '28px', display: 'flex', alignItems: 'center', gap: '4px' }}
-                          title="Print a diagnostic test slip to this printer"
-                        >
-                          <Zap size={11} color="#D97706" />
-                          <span>{isTesting ? 'Sending...' : 'Test Slip'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleTestCashDrawer(p.name)}
-                          disabled={testingDrawer}
-                          className="btn btn-secondary btn-sm"
-                          style={{ fontSize: '0.72rem', padding: '3px 8px', height: '28px', display: 'flex', alignItems: 'center', gap: '4px' }}
-                          title="Send RJ11 pulse to test cash drawer connected to this printer"
-                        >
-                          <CreditCard size={11} color="#16A34A" />
-                          <span>{testingDrawer ? 'Pulsing...' : 'Drawer'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => onChange({ receiptPrinter: p.name })}
-                          className={`btn btn-sm ${isCurrentReceipt ? 'btn-primary' : 'btn-secondary'}`}
-                          style={{ fontSize: '0.72rem', padding: '3px 9px', height: '28px', display: 'flex', alignItems: 'center', gap: '4px' }}
-                          title="Assign as customer bill printer"
-                        >
-                          {isCurrentReceipt ? <Check size={11} /> : null}
-                          <span>{isCurrentReceipt ? 'Bill Printer' : 'Set as Bill'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => onChange({ kotPrinterDevice: p.name })}
-                          className="btn btn-sm"
-                          style={{
-                            fontSize: '0.72rem',
-                            padding: '3px 9px',
-                            height: '28px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            background: isCurrentKot ? '#C18553' : '#F1F5F9',
-                            color: isCurrentKot ? '#FFFFFF' : '#475569',
-                            border: isCurrentKot ? '1px solid #A86D3E' : '1px solid #CBD5E1',
-                            fontWeight: 650,
-                          }}
-                          title="Assign as kitchen KOT printer"
-                        >
-                          {isCurrentKot ? <Check size={11} /> : <Flame size={11} />}
-                          <span>{isCurrentKot ? 'KOT Printer' : 'Set as KOT'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+              {[
+                { id: 'BLUETOOTH' as const, label: 'Bluetooth', icon: Bluetooth, desc: 'Wireless Android / Web' },
+                { id: 'WIFI' as const, label: 'Wi-Fi / LAN', icon: Wifi, desc: 'Port 9100 RAW' },
+                { id: 'USB' as const, label: 'USB / Spooler', icon: HardDrive, desc: 'Cable / Host POS' },
+              ].map((proto) => {
+                const isSelected = connectionType === proto.id;
+                const IconComponent = proto.icon;
+                return (
+                  <div
+                    key={proto.id}
+                    onClick={() => handleSelectConnectionType(proto.id)}
+                    style={{
+                      padding: '14px 10px',
+                      borderRadius: '10px',
+                      border: isSelected ? '2px solid #C18553' : '1.5px solid #E2E8F0',
+                      backgroundColor: isSelected ? '#FAF0E4' : '#FFFFFF',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '5px',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                      textAlign: 'center',
+                    }}
+                  >
+                    <IconComponent size={20} color={isSelected ? '#C18553' : '#64748B'} />
+                    <span style={{ fontSize: '0.84rem', fontWeight: 800, color: isSelected ? '#C18553' : '#1E293B' }}>
+                      {proto.label}
+                    </span>
+                    <span style={{ fontSize: '0.68rem', color: isSelected ? '#A06739' : '#64748B' }}>
+                      {proto.desc}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          {/* ========================================================================= */}
-          {/* SEND KOT ACTION & KITCHEN PRINTER SETUP CARD                              */}
-          {/* ========================================================================= */}
-          <div
-            style={{
-              padding: '20px',
-              borderRadius: '12px',
-              border: isKotAutoPrintActive ? '1.5px solid #C18553' : '1px solid #E2E8F0',
-              background: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-            }}
-          >
-            {/* Card Header with Status Badge */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
-              <div>
-                <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#1E293B', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Flame size={18} color="#C18553" />
-                  <span>Send KOT Action & Kitchen Printer Setup</span>
+          {/* CARD 3: Protocol-Specific Configuration */}
+
+          {/* 3A: BLUETOOTH CONFIGURATION */}
+          {connectionType === 'BLUETOOTH' && (
+            <div
+              style={{
+                padding: '20px',
+                borderRadius: '12px',
+                border: '1px solid #E2E8F0',
+                backgroundColor: '#FFFFFF',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+                  <Bluetooth size={18} color="#C18553" style={{ flexShrink: 0 }} />
+                  <span style={{ fontWeight: 800, fontSize: '0.96rem', color: '#1E293B', lineHeight: 1.3 }}>
+                    Bluetooth Thermal Printer Setup
+                  </span>
                 </div>
-                <div style={{ fontSize: '0.74rem', color: '#64748B', marginTop: '2px' }}>
-                  Manage what happens when the <strong>"Send KOT"</strong> button is clicked in Live POS.
+                <span
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 800,
+                    letterSpacing: '0.4px',
+                    color: connectedBtDevice ? '#218653' : '#C18553',
+                    backgroundColor: connectedBtDevice ? '#EDF5EE' : '#FAF0E4',
+                    border: `1px solid ${connectedBtDevice ? '#C6E7CE' : '#EED9C4'}`,
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  {connectedBtDevice ? 'CONNECTED' : 'NOT PAIRED'}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  backgroundColor: '#FAF0E4',
+                  padding: '12px 14px',
+                  borderRadius: '10px',
+                  margin: '10px 0 14px 0',
+                }}
+              >
+                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#332218' }}>
+                  Paired Device:{' '}
+                  <span style={{ fontWeight: 900, color: connectedBtDevice ? '#218653' : '#C18553' }}>
+                    {connectedBtDevice || 'No Bluetooth printer paired'}
+                  </span>
+                </div>
+                <div style={{ fontSize: '0.72rem', color: '#7C6757', marginTop: '3px' }}>
+                  Web Bluetooth GATT (Direct Browser Pairing)
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button
+                  type="button"
+                  onClick={handlePairBluetoothThermalPrinter}
+                  disabled={isPairingBt}
+                  className="btn btn-primary btn-sm"
                   style={{
-                    fontSize: '0.72rem',
-                    padding: '3px 10px',
-                    borderRadius: '12px',
-                    background: isKotAutoPrintActive ? '#DCFCE7' : '#F1F5F9',
-                    color: isKotAutoPrintActive ? '#166534' : '#64748B',
-                    fontWeight: 700,
-                    display: 'inline-flex',
+                    flex: 1,
+                    display: 'flex',
                     alignItems: 'center',
-                    gap: '4px',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    backgroundColor: '#C18553',
+                    borderColor: '#C18553',
+                    color: '#FFFFFF',
+                    fontWeight: 800,
+                    fontSize: '0.82rem',
+                    padding: '10px 14px',
+                    borderRadius: '8px',
                   }}
                 >
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: isKotAutoPrintActive ? '#16A34A' : '#94A3B8' }} />
-                  {isKotAutoPrintActive ? 'Instant Auto-Print Active' : 'Manual Print Only'}
-                </span>
+                  <Bluetooth size={15} className={isPairingBt ? 'animate-spin' : ''} />
+                  <span>
+                    {isPairingBt
+                      ? 'Scanning Bluetooth...'
+                      : connectedBtDevice
+                      ? 'Manage / Switch Printer'
+                      : 'Pair & Scan Printer'}
+                  </span>
+                </button>
 
                 <button
                   type="button"
-                  onClick={() => setPreviewDocType('KOT')}
-                  className="btn btn-sm btn-outline"
-                  style={{ fontSize: '0.72rem', padding: '3px 8px', height: '26px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                  title="Show KOT slip in live preview pane"
+                  onClick={handleTestBluetoothSlip}
+                  disabled={testingBt}
+                  className="btn btn-secondary btn-sm"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    backgroundColor: '#FFFFFF',
+                    border: '1.5px solid #E2E8F0',
+                    color: '#C18553',
+                    fontWeight: 800,
+                    fontSize: '0.82rem',
+                    padding: '10px 16px',
+                    borderRadius: '8px',
+                  }}
                 >
-                  <Eye size={12} />
-                  <span>Preview Ticket</span>
+                  <Printer size={15} color="#C18553" />
+                  <span>{testingBt ? 'Printing...' : 'Test Slip'}</span>
                 </button>
               </div>
             </div>
+          )}
 
-            {/* Primary Action Switch: Auto-Print on "Send KOT" */}
+          {/* 3B: WI-FI / LAN CONFIGURATION */}
+          {connectionType === 'WIFI' && (
             <div
               style={{
-                padding: '14px 16px',
-                borderRadius: '10px',
-                background: isKotAutoPrintActive ? '#FFFBF5' : '#F8FAFC',
-                border: isKotAutoPrintActive ? '1.5px solid #F6D8BC' : '1px solid #E2E8F0',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '16px',
-                transition: 'all 0.2s ease',
+                padding: '20px',
+                borderRadius: '12px',
+                border: '1px solid #E2E8F0',
+                backgroundColor: '#FFFFFF',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
               }}
             >
-              <div style={{ paddingRight: '12px' }}>
-                <div style={{ fontWeight: 750, fontSize: '0.90rem', color: '#1E293B', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <ChefHat size={16} color="#C18553" />
-                  <span>Auto-Print Thermal Ticket on "Send KOT" Click</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+                  <Wifi size={18} color="#C18553" style={{ flexShrink: 0 }} />
+                  <span style={{ fontWeight: 800, fontSize: '0.96rem', color: '#1E293B', lineHeight: 1.3 }}>
+                    Wi-Fi / LAN Network Thermal Printer
+                  </span>
                 </div>
-                <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '3px', lineHeight: 1.4 }}>
-                  When Cashier or Waiter taps <strong>Send KOT</strong> in Live POS, automatically fires an ESC/POS print job to the assigned thermal printer without showing browser dialogs.
-                </div>
-              </div>
-
-              <label
-                style={{
-                  position: 'relative',
-                  display: 'inline-block',
-                  width: '46px',
-                  height: '24px',
-                  flexShrink: 0,
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={form.printKotWhenSent ?? true}
-                  onChange={(e) => onChange({ printKotWhenSent: e.target.checked, kotPrinter: true })}
-                  style={{ opacity: 0, width: 0, height: 0 }}
-                />
                 <span
                   style={{
-                    position: 'absolute',
-                    cursor: 'pointer',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    backgroundColor: (form.printKotWhenSent ?? true) ? '#16A34A' : '#CBD5E1',
-                    borderRadius: '24px',
-                    transition: '0.2s',
+                    fontSize: '10px',
+                    fontWeight: 800,
+                    letterSpacing: '0.4px',
+                    color: wifiConfig.connected ? '#218653' : '#C18553',
+                    backgroundColor: wifiConfig.connected ? '#EDF5EE' : '#FAF0E4',
+                    border: `1px solid ${wifiConfig.connected ? '#C6E7CE' : '#EED9C4'}`,
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
                   }}
                 >
-                  <span
-                    style={{
-                      position: 'absolute',
-                      content: '""',
-                      height: '18px',
-                      width: '18px',
-                      left: (form.printKotWhenSent ?? true) ? '25px' : '3px',
-                      bottom: '3px',
-                      backgroundColor: 'white',
-                      borderRadius: '50%',
-                      transition: '0.2s',
-                      boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
-                    }}
-                  />
+                  {wifiConfig.connected ? 'CONFIGURED' : 'UNSAVED'}
                 </span>
-              </label>
-            </div>
+              </div>
 
-            {/* Dedicated Device Selection & Quick Test Slip */}
-            <div className="grid-2" style={{ marginBottom: '14px' }}>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span>Kitchen / KOT Thermal Device</span>
-                  {form.kotPrinterDevice && (
-                    <span style={{ fontSize: '0.68rem', color: '#16A34A', fontWeight: 700 }}>Dedicated Device</span>
-                  )}
-                </label>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <select
-                    className="select"
-                    style={{ flex: 1 }}
-                    value={form.kotPrinterDevice || ''}
-                    onChange={(e) => onChange({ kotPrinterDevice: e.target.value })}
+              <div style={{ fontSize: '0.78rem', color: '#64748B', lineHeight: 1.4, marginBottom: '14px' }}>
+                Direct network printing via TCP Port 9100. Ideal for kitchen tickets and wireless counter billing without host PC dependencies.
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {/* Printer IP Address */}
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" style={{ fontWeight: 700, fontSize: '0.82rem' }}>
+                    Printer IP Address *
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <Wifi size={16} color="#94A3B8" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+                    <input
+                      type="text"
+                      className="input"
+                      value={wifiIpInput}
+                      onChange={(e) => setWifiIpInput(e.target.value)}
+                      placeholder="e.g. 192.168.1.100"
+                      style={{ paddingLeft: '38px', borderRadius: '8px', fontSize: '0.84rem' }}
+                    />
+                  </div>
+                  <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '3px' }}>
+                    Local LAN static IP address assigned to the thermal printer
+                  </div>
+                </div>
+
+                {/* Port & Nickname */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label" style={{ fontWeight: 700, fontSize: '0.82rem' }}>
+                      Printer Port *
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <Hash size={16} color="#94A3B8" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+                      <input
+                        type="text"
+                        className="input"
+                        value={wifiPortInput}
+                        onChange={(e) => setWifiPortInput(e.target.value)}
+                        placeholder="9100"
+                        style={{ paddingLeft: '38px', borderRadius: '8px', fontSize: '0.84rem' }}
+                      />
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '3px' }}>
+                      Standard RAW ESC/POS port (usually 9100)
+                    </div>
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label" style={{ fontWeight: 700, fontSize: '0.82rem' }}>
+                      Printer Nickname
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <Tag size={16} color="#94A3B8" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+                      <input
+                        type="text"
+                        className="input"
+                        value={wifiNameInput}
+                        onChange={(e) => setWifiNameInput(e.target.value)}
+                        placeholder="Counter Wi-Fi POS"
+                        style={{ paddingLeft: '38px', borderRadius: '8px', fontSize: '0.84rem' }}
+                      />
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '3px' }}>
+                      Descriptive label for this printer
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
+                  <button
+                    type="button"
+                    onClick={handleSaveWifiPrinter}
+                    className="btn btn-primary btn-sm"
+                    style={{
+                      flex: 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      backgroundColor: '#C18553',
+                      borderColor: '#C18553',
+                      color: '#FFFFFF',
+                      fontWeight: 800,
+                      fontSize: '0.82rem',
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                    }}
                   >
-                    <option value="">Same as Bill Printer ({form.receiptPrinter || 'Default Spooler'})</option>
-                    {printers.map((p) => (
-                      <option key={p.name} value={p.name}>
-                        {p.name} {p.isDefault ? '(Default Windows)' : ''}
-                      </option>
-                    ))}
-                    {printers.length === 0 && (
-                      <option value="Thermal POS-80">Standard Thermal 80mm</option>
-                    )}
-                  </select>
+                    <Check size={16} />
+                    <span>Save Wi-Fi Printer</span>
+                  </button>
 
                   <button
                     type="button"
-                    onClick={handleTestKotSlipPrint}
-                    disabled={testingKot}
+                    onClick={handleTestWifiPrinter}
+                    disabled={testingWifi}
                     className="btn btn-secondary btn-sm"
                     style={{
-                      whiteSpace: 'nowrap',
-                      display: 'inline-flex',
+                      display: 'flex',
                       alignItems: 'center',
-                      gap: '4px',
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
+                      justifyContent: 'center',
+                      gap: '6px',
+                      backgroundColor: '#FFFFFF',
+                      border: '1.5px solid #E2E8F0',
                       color: '#C18553',
-                      borderColor: '#E8CFB8',
+                      fontWeight: 800,
+                      fontSize: '0.82rem',
+                      padding: '10px 16px',
+                      borderRadius: '8px',
                     }}
-                    title="Send a sample KOT ticket to verify thermal printer responsiveness"
                   >
-                    <Zap size={12} color="#C18553" />
-                    <span>{testingKot ? 'Printing...' : 'Test KOT'}</span>
+                    <Printer size={15} color="#C18553" />
+                    <span>{testingWifi ? 'Printing...' : 'Test Wi-Fi Print'}</span>
                   </button>
                 </div>
               </div>
-
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">{t.kotCopiesLabel || 'KOT Print Copies'}</label>
-                <select
-                  className="select"
-                  value={form.kotCopies || '1'}
-                  onChange={(e) => onChange({ kotCopies: e.target.value })}
-                >
-                  <option value="1">1 Copy (Kitchen / Chef Only)</option>
-                  <option value="2">2 Copies (Kitchen + Captain / Pantry)</option>
-                  <option value="3">3 Copies (Kitchen + Bar + Cashier)</option>
-                </select>
-              </div>
             </div>
+          )}
 
-            {/* Additional KOT Options */}
+          {/* 3C: USB / HOST POS CONFIGURATION */}
+          {connectionType === 'USB' && (
             <div
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: '10px',
-                paddingTop: '10px',
-                borderTop: '1px solid #F1F5F9',
-              }}
-            >
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  fontSize: '0.80rem',
-                  fontWeight: 600,
-                  color: '#334155',
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={form.cutPaper ?? true}
-                  onChange={(e) => onChange({ cutPaper: e.target.checked })}
-                  style={{ width: '16px', height: '16px' }}
-                />
-                <span>Auto-Cut Paper on KOT (ESC/POS)</span>
-              </label>
-
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  fontSize: '0.80rem',
-                  fontWeight: 600,
-                  color: '#334155',
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={form.kotPrinter ?? true}
-                  onChange={(e) => onChange({ kotPrinter: e.target.checked })}
-                  style={{ width: '16px', height: '16px' }}
-                />
-                <span>Enable KOT Subsystem in POS</span>
-              </label>
-
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  fontSize: '0.80rem',
-                  fontWeight: 600,
-                  color: '#334155',
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={form.kotSoundAlert ?? true}
-                  onChange={(e) => onChange({ kotSoundAlert: e.target.checked })}
-                  style={{ width: '16px', height: '16px' }}
-                />
-                <Volume2 size={14} color={(form.kotSoundAlert ?? true) ? '#16A34A' : '#94A3B8'} />
-                <span>Play Sound Alert on Send KOT</span>
-              </label>
-            </div>
-          </div>
-
-          {/* Customer Receipt Printer Profile Card */}
-          <div
-            style={{
-              padding: '20px',
-              borderRadius: '12px',
-              border: '1px solid var(--apple-border, #EEDFCF)',
-              background: '#FFFFFF',
-            }}
-          >
-            <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#1E293B', marginBottom: '14px' }}>
-              Customer Bill Receipt Printer Settings
-            </div>
-
-            <div className="grid-2" style={{ marginBottom: '14px' }}>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Selected Bill Hardware Printer</label>
-                <select
-                  className="select"
-                  value={form.receiptPrinter || (printers[0]?.name ?? 'Default Thermal (80mm)')}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    onChange({ receiptPrinter: val });
-                    setPaperPreview(val.includes('58mm') ? '58mm' : '80mm');
-                  }}
-                >
-                  {printers.map((p) => (
-                    <option key={p.name} value={p.name}>
-                      {p.name} {p.isDefault ? '(Default Windows)' : ''}
-                    </option>
-                  ))}
-                  {printers.length === 0 && (
-                    <>
-                      <option value="Default Thermal (80mm)">Standard 80mm Roll (3-Inch Thermal)</option>
-                      <option value="Thermal 58mm Compact">Compact 58mm Roll (2-Inch Thermal)</option>
-                      <option value="Browser Print Dialog">Browser Native Dialog (A4 / Desktop)</option>
-                    </>
-                  )}
-                </select>
-              </div>
-
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Paper Width Profile</label>
-                <select
-                  className="select"
-                  value={paperPreview}
-                  onChange={(e) => {
-                    const val = e.target.value as '80mm' | '58mm';
-                    setPaperPreview(val);
-                    onChange({ paperWidth: val });
-                  }}
-                >
-                  <option value="80mm">Standard 80mm Roll (3-Inch POS Receipt)</option>
-                  <option value="58mm">Compact 58mm Roll (2-Inch Handheld Receipt)</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid-2">
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">{t.receiptCopiesLabel || 'Receipt Print Copies'}</label>
-                <select
-                  className="select"
-                  value={form.receiptCopies || '1'}
-                  onChange={(e) => onChange({ receiptCopies: e.target.value })}
-                >
-                  <option value="1">1 Copy (Customer Receipt)</option>
-                  <option value="2">2 Copies (Customer + Merchant Copy)</option>
-                </select>
-              </div>
-
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Auto Paper-Cut & Cash Drawer</label>
-                <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={form.cutPaper ?? true}
-                      onChange={(e) => onChange({ cutPaper: e.target.checked })}
-                    />
-                    <span>Cut Paper</span>
-                  </label>
-
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      marginLeft: '8px',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={form.openCashDrawer ?? false}
-                      onChange={(e) => onChange({ openCashDrawer: e.target.checked })}
-                    />
-                    <span>Kick Cash Drawer</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => handleTestCashDrawer()}
-                    disabled={testingDrawer}
-                    className="btn btn-secondary btn-sm"
-                    style={{ fontSize: '0.72rem', padding: '2px 8px', height: '26px', display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: 'auto' }}
-                    title="Send a test RJ11 kick pulse to cash drawer"
-                  >
-                    <CreditCard size={12} color="#16A34A" />
-                    <span>{testingDrawer ? 'Pulsing...' : 'Test Drawer Kick'}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* POS Automation & Silent 1-Click Print */}
-          <div
-            style={{
-              padding: '20px',
-              borderRadius: '12px',
-              border: '1px solid var(--apple-border, #EEDFCF)',
-              background: '#FFFFFF',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '12px',
-            }}
-          >
-            <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#1E293B' }}>
-              Automation Rules & Silent POS Printing
-            </div>
-
-            {/* Direct Silent Thermal Print Toggle */}
-            <label
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '12px 14px',
-                borderRadius: '8px',
-                background: form.directPrintEnabled ? '#F0FDF4' : '#F8FAFC',
-                border: form.directPrintEnabled ? '1px solid #86EFAC' : '1px solid #E2E8F0',
-                cursor: 'pointer',
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0F172A', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Zap size={14} color="#16A34A" />
-                  <span>Direct Silent Thermal Print (Bypass Browser Dialog)</span>
-                </div>
-                <div style={{ fontSize: '0.74rem', color: '#64748B', marginTop: '2px' }}>
-                  When clicking "Print Receipt" or "Send KOT" in POS, routes directly to the hardware spooler without showing the browser print popup.
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={form.directPrintEnabled ?? true}
-                onChange={(e) => onChange({ directPrintEnabled: e.target.checked })}
-                style={{ width: '18px', height: '18px', marginLeft: '12px' }}
-              />
-            </label>
-
-            {/* Auto Print on Payment Settlement */}
-            <label
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '12px 14px',
-                borderRadius: '8px',
-                background: '#F8FAFC',
+                padding: '20px',
+                borderRadius: '12px',
                 border: '1px solid #E2E8F0',
-                cursor: 'pointer',
+                backgroundColor: '#FFFFFF',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
               }}
             >
-              <div>
-                <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>Auto-Print Receipt on Payment Settlement</div>
-                <div style={{ fontSize: '0.72rem', color: '#64748B' }}>
-                  Automatically triggers bill printout when cash/card/UPI payment is settled.
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+                  <HardDrive size={18} color="#C18553" style={{ flexShrink: 0 }} />
+                  <span style={{ fontWeight: 800, fontSize: '0.96rem', color: '#1E293B', lineHeight: 1.3 }}>
+                    Counter & Kitchen Hardware Printers
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={scanPrinters}
+                  disabled={isScanning}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    backgroundColor: '#FAF0E4',
+                    border: '1px solid #EEDFCF',
+                    color: '#C18553',
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  <RefreshCw size={12} className={isScanning ? 'animate-spin' : ''} />
+                  <span>{isScanning ? 'Scanning...' : 'Scan USB'}</span>
+                </button>
+              </div>
+
+              <div style={{ fontSize: '0.78rem', color: '#64748B', marginBottom: '14px' }}>
+                Printers connected via USB cable to the billing computer ({printers.length} detected).
+              </div>
+
+              {/* Customer Bill Receipt Printer Selection */}
+              <div style={{ marginBottom: '14px' }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#332218', marginBottom: '8px' }}>
+                  Customer Bill Receipt Printer
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  <div
+                    onClick={() => {
+                      onChange({ receiptPrinter: 'Default Thermal (80mm)' });
+                    }}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: '8px',
+                      border:
+                        !form.receiptPrinter || form.receiptPrinter === 'Default Thermal (80mm)'
+                          ? '1.5px solid #C18553'
+                          : '1px solid #E2E8F0',
+                      backgroundColor:
+                        !form.receiptPrinter || form.receiptPrinter === 'Default Thermal (80mm)'
+                          ? '#FAF0E4'
+                          : '#FFFFFF',
+                      fontSize: '0.80rem',
+                      fontWeight: 700,
+                      color:
+                        !form.receiptPrinter || form.receiptPrinter === 'Default Thermal (80mm)'
+                          ? '#C18553'
+                          : '#334155',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    Default System Thermal
+                  </div>
+
+                  {printers.map((p) => {
+                    const isSelected = form.receiptPrinter === p.name;
+                    return (
+                      <div
+                        key={p.name}
+                        onClick={() => {
+                          onChange({ receiptPrinter: p.name });
+                        }}
+                        style={{
+                          padding: '8px 14px',
+                          borderRadius: '8px',
+                          border: isSelected ? '1.5px solid #C18553' : '1px solid #E2E8F0',
+                          backgroundColor: isSelected ? '#FAF0E4' : '#FFFFFF',
+                          fontSize: '0.80rem',
+                          fontWeight: 700,
+                          color: isSelected ? '#C18553' : '#334155',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease',
+                        }}
+                      >
+                        {p.name} {p.isDefault ? '★' : ''}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-              <input
-                type="checkbox"
-                checked={form.printReceiptOnPayment ?? false}
-                onChange={(e) => onChange({ printReceiptOnPayment: e.target.checked })}
-                style={{ width: '16px', height: '16px', marginLeft: '12px' }}
-              />
-            </label>
+
+              {/* Kitchen Order Ticket (KOT) Printer Selection */}
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#332218', marginBottom: '8px' }}>
+                  Kitchen Order Ticket (KOT) Printer
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  <div
+                    onClick={() => {
+                      onChange({ kotPrinterDevice: 'Same as Receipt Printer' });
+                    }}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: '8px',
+                      border:
+                        !form.kotPrinterDevice || form.kotPrinterDevice === 'Same as Receipt Printer'
+                          ? '1.5px solid #C18553'
+                          : '1px solid #E2E8F0',
+                      backgroundColor:
+                        !form.kotPrinterDevice || form.kotPrinterDevice === 'Same as Receipt Printer'
+                          ? '#FAF0E4'
+                          : '#FFFFFF',
+                      fontSize: '0.80rem',
+                      fontWeight: 700,
+                      color:
+                        !form.kotPrinterDevice || form.kotPrinterDevice === 'Same as Receipt Printer'
+                          ? '#C18553'
+                          : '#334155',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    Same as Receipt Printer
+                  </div>
+
+                  {printers.map((p) => {
+                    const isSelected = form.kotPrinterDevice === p.name;
+                    return (
+                      <div
+                        key={p.name}
+                        onClick={() => {
+                          onChange({ kotPrinterDevice: p.name });
+                        }}
+                        style={{
+                          padding: '8px 14px',
+                          borderRadius: '8px',
+                          border: isSelected ? '1.5px solid #C18553' : '1px solid #E2E8F0',
+                          backgroundColor: isSelected ? '#FAF0E4' : '#FFFFFF',
+                          fontSize: '0.80rem',
+                          fontWeight: 700,
+                          color: isSelected ? '#C18553' : '#334155',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease',
+                        }}
+                      >
+                        {p.name}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Action Buttons Row */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+                <button
+                  type="button"
+                  onClick={handleTestReceiptPrinter}
+                  disabled={testingReceipt}
+                  className="btn btn-primary btn-sm"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    backgroundColor: '#C18553',
+                    borderColor: '#C18553',
+                    color: '#FFFFFF',
+                    fontWeight: 800,
+                    fontSize: '0.80rem',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                  }}
+                >
+                  <Printer size={15} />
+                  <span>{testingReceipt ? 'Printing...' : 'Test Receipt Printer'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleTestKotSlipPrint}
+                  disabled={testingKot}
+                  className="btn btn-secondary btn-sm"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    backgroundColor: '#FFFFFF',
+                    border: '1.5px solid #E2E8F0',
+                    color: '#332218',
+                    fontWeight: 800,
+                    fontSize: '0.80rem',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                  }}
+                >
+                  <Flame size={15} color="#C18553" />
+                  <span>{testingKot ? 'Printing...' : 'Test Kitchen Printer'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleTestCashDrawer}
+                  disabled={testingDrawer}
+                  className="btn btn-secondary btn-sm"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    backgroundColor: '#FFFFFF',
+                    border: '1.5px solid #E2E8F0',
+                    color: '#332218',
+                    fontWeight: 800,
+                    fontSize: '0.80rem',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                  }}
+                >
+                  <CreditCard size={15} color="#16A34A" />
+                  <span>{testingDrawer ? 'Pulsing...' : 'Test Cash Drawer'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* CARD 4: Universal Paper & Printing Preferences */}
+          <div
+            style={{
+              padding: '20px',
+              borderRadius: '12px',
+              border: '1px solid #E2E8F0',
+              backgroundColor: '#FFFFFF',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+            }}
+          >
+            <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#1E293B', marginBottom: '14px' }}>
+              Paper & Printing Preferences
+            </div>
+
+            {/* Paper Roll Width */}
+            <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#332218', marginBottom: '8px' }}>
+              Paper Roll Width
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
+              {[
+                { id: '58mm' as const, label: '58mm (2-Inch Mini)', desc: 'Handheld / Compact POS' },
+                { id: '80mm' as const, label: '80mm (3-Inch Standard)', desc: 'Standard Countertop POS' },
+              ].map((p) => {
+                const isSelected = (form.paperWidth || '80mm') === p.id;
+                return (
+                  <div
+                    key={p.id}
+                    onClick={() => {
+                      onChange({ paperWidth: p.id });
+                      setPaperPreview(p.id);
+                    }}
+                    style={{
+                      padding: '12px',
+                      borderRadius: '8px',
+                      border: isSelected ? '1.5px solid #C18553' : '1px solid #E2E8F0',
+                      backgroundColor: isSelected ? '#FAF0E4' : '#FFFFFF',
+                      textAlign: 'center',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <div style={{ fontSize: '0.84rem', fontWeight: 800, color: isSelected ? '#C18553' : '#1E293B' }}>
+                      {p.label}
+                    </div>
+                    <div style={{ fontSize: '0.70rem', color: isSelected ? '#A06739' : '#64748B', marginTop: '2px' }}>
+                      {p.desc}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Receipt Copies */}
+            <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#332218', marginBottom: '8px' }}>
+              Receipt Copies
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '16px' }}>
+              {[
+                { id: '1', label: '1 Copy (Customer Bill)' },
+                { id: '2', label: '2 Copies (Customer + Store Duplicate)' },
+              ].map((c) => {
+                const isSelected = (form.receiptCopies || '1') === c.id;
+                return (
+                  <div
+                    key={c.id}
+                    onClick={() => {
+                      onChange({ receiptCopies: c.id });
+                    }}
+                    style={{
+                      padding: '12px',
+                      borderRadius: '8px',
+                      border: isSelected ? '1.5px solid #C18553' : '1px solid #E2E8F0',
+                      backgroundColor: isSelected ? '#FAF0E4' : '#FFFFFF',
+                      textAlign: 'center',
+                      fontSize: '0.84rem',
+                      fontWeight: 800,
+                      color: isSelected ? '#C18553' : '#1E293B',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    {c.label}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* 6 Mobile-Style On/Off Switches */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', borderTop: '1px solid #F1F5F9', paddingTop: '14px' }}>
+              {[
+                {
+                  id: 'showReceiptOnPayment',
+                  label: 'Show Receipt upon Settle (POS & Payments)',
+                  desc: 'Controls whether the receipt modal popup is displayed right after bill settlement.',
+                  val: form.showReceiptOnPayment ?? true,
+                  toggle: () => onChange({ showReceiptOnPayment: !(form.showReceiptOnPayment ?? true) }),
+                },
+                {
+                  id: 'printReceiptOnPayment',
+                  label: 'Auto-Print Bill Upon Settle',
+                  desc: 'Automatically prints customer tax invoice when bill is paid.',
+                  val: Boolean(form.printReceiptOnPayment),
+                  toggle: () => onChange({ printReceiptOnPayment: !form.printReceiptOnPayment }),
+                },
+                {
+                  id: 'kotPrinter',
+                  label: 'Enable Kitchen KOT Printing',
+                  desc: 'Enables physical order ticket printing for chef/barista.',
+                  val: Boolean(form.kotPrinter ?? true),
+                  toggle: () => onChange({ kotPrinter: !(form.kotPrinter ?? true) }),
+                },
+                {
+                  id: 'printKotWhenSent',
+                  label: 'Auto-Print KOT on Order Place',
+                  desc: 'Automatically prints KOT ticket the moment an order is confirmed.',
+                  val: Boolean(form.printKotWhenSent ?? true),
+                  toggle: () => onChange({ printKotWhenSent: !(form.printKotWhenSent ?? true), kotPrinter: true }),
+                },
+                {
+                  id: 'cutPaper',
+                  label: 'Auto-Cut Paper After Print',
+                  desc: 'Sends ESC/POS guillotine paper cut signal to printer.',
+                  val: Boolean(form.cutPaper ?? true),
+                  toggle: () => onChange({ cutPaper: !(form.cutPaper ?? true) }),
+                },
+                {
+                  id: 'openCashDrawer',
+                  label: 'Open Cash Drawer on Settle',
+                  desc: 'Sends solenoid electrical kick pulse to pop the cash drawer.',
+                  val: Boolean(form.openCashDrawer),
+                  toggle: () => onChange({ openCashDrawer: !form.openCashDrawer }),
+                },
+              ].map((sw) => (
+                <div
+                  key={sw.id}
+                  onClick={sw.toggle}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '12px 14px',
+                    borderRadius: '8px',
+                    backgroundColor: sw.val ? '#FFFDF9' : '#F8FAFC',
+                    border: sw.val ? '1px solid #F1DEC9' : '1px solid #E2E8F0',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <div style={{ flex: 1, paddingRight: '12px' }}>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 750, color: '#1E293B' }}>{sw.label}</div>
+                    <div style={{ fontSize: '0.74rem', color: '#64748B', marginTop: '2px', lineHeight: 1.35 }}>{sw.desc}</div>
+                  </div>
+
+                  {/* Smooth Mobile-Style On/Off Toggle Switch */}
+                  <div
+                    style={{
+                      position: 'relative',
+                      width: '44px',
+                      height: '24px',
+                      borderRadius: '999px',
+                      backgroundColor: sw.val ? '#C18553' : '#CBD5E1',
+                      transition: 'background-color 0.2s ease',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: '3px',
+                        left: sw.val ? '23px' : '3px',
+                        width: '18px',
+                        height: '18px',
+                        borderRadius: '50%',
+                        backgroundColor: '#FFFFFF',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                        transition: 'left 0.2s ease',
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -1124,7 +1302,7 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#334155', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#332218', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Printer size={14} color="#C18553" />
                 Live Thermal Simulation
               </span>
@@ -1146,7 +1324,10 @@ export const PrinterTab: React.FC<PrinterTabProps> = ({
               form={form}
               paperSize={paperPreview}
               orderMode={orderMode}
-              onPaperSizeChange={(val) => { setPaperPreview(val); onChange({ paperWidth: val }); }}
+              onPaperSizeChange={(val) => {
+                setPaperPreview(val);
+                onChange({ paperWidth: val });
+              }}
               onOrderModeChange={setOrderMode}
               activeDocType={previewDocType}
               onDocTypeChange={setPreviewDocType}

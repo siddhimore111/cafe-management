@@ -22,6 +22,7 @@ public class CafeUserPrincipal implements UserDetails {
     private final String username;
     private final String password;
     private final String role;
+    private final String userScope;
     private final String fullName;
     private final String email;
     private final boolean active;
@@ -31,14 +32,19 @@ public class CafeUserPrincipal implements UserDetails {
         if (!roleStr.startsWith("ROLE_")) {
             roleStr = "ROLE_" + roleStr;
         }
+        String scope = user.getUserScope() != null ? user.getUserScope() : "BUSINESS";
+        Long resolvedBizId = "PLATFORM".equalsIgnoreCase(scope)
+                ? user.getBusinessId()
+                : (user.getBusinessId() != null ? user.getBusinessId() : 1L);
 
         return CafeUserPrincipal.builder()
                 .id(user.getId())
-                .businessId(user.getBusinessId() != null ? user.getBusinessId() : 1L)
+                .businessId(resolvedBizId)
                 .branchId(user.getBranchId())
                 .username(user.getUsername())
                 .password(user.getPassword())
                 .role(roleStr)
+                .userScope(scope)
                 .fullName(user.getFullName())
                 .email(user.getEmail())
                 .active(Boolean.TRUE.equals(user.getActive()))
@@ -53,6 +59,16 @@ public class CafeUserPrincipal implements UserDetails {
             String raw = this.role.startsWith("ROLE_") ? this.role.substring(5) : this.role;
             if (!this.role.equals(raw)) {
                 authorities.add(new SimpleGrantedAuthority(raw));
+            }
+            if ("ADMIN_OWNER".equalsIgnoreCase(raw) || "OWNER".equalsIgnoreCase(raw) || "ADMIN".equalsIgnoreCase(raw)) {
+                authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+                authorities.add(new SimpleGrantedAuthority("ADMIN"));
+                authorities.add(new SimpleGrantedAuthority("ROLE_OWNER"));
+                authorities.add(new SimpleGrantedAuthority("OWNER"));
+            } else if ("SINGLE_USER".equalsIgnoreCase(raw) || "USER".equalsIgnoreCase(raw)) {
+                authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
+                authorities.add(new SimpleGrantedAuthority("USER"));
+                authorities.add(new SimpleGrantedAuthority("SINGLE_USER"));
             }
         } else {
             authorities.add(new SimpleGrantedAuthority("ROLE_USER"));

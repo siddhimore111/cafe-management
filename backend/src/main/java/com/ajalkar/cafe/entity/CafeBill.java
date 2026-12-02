@@ -27,8 +27,7 @@ public class CafeBill {
     private Long businessId = 1L;
 
     @Column(name = "branch_id")
-    @Builder.Default
-    private Long branchId = 1L;
+    private Long branchId;
 
     @Column(nullable = false, unique = true)
     private String billNumber;
@@ -46,9 +45,6 @@ public class CafeBill {
 
     private String customerName;
     private String customerPhone;
-
-    @Column(length = 500)
-    private String deliveryAddress;
 
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal subtotal;

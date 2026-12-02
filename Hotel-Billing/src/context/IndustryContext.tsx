@@ -3,7 +3,7 @@ import { Industry } from '../types';
 import { industryService } from '../services/industryService';
 import api from '../services/api';
 
-export type IndustryCode = 'HOTEL' | 'MESS' | 'CAFE';
+export type IndustryCode = 'CAFE';
 
 interface IndustryContextType {
   selectedIndustry: Industry | null;
@@ -27,22 +27,6 @@ const DEFAULT_INDUSTRIES: Industry[] = [
     icon: 'coffee',
     active: true,
   },
-  {
-    id: 1,
-    code: 'HOTEL',
-    name: 'Hotel & Restaurant',
-    description: 'Hotel and restaurant dining management',
-    icon: 'hotel',
-    active: true,
-  },
-  {
-    id: 2,
-    code: 'MESS',
-    name: 'Mess',
-    description: 'Mess and meal management',
-    icon: 'utensils',
-    active: true,
-  },
 ];
 
 const IndustryContext = createContext<IndustryContextType | undefined>(undefined);
@@ -50,13 +34,10 @@ const IndustryContext = createContext<IndustryContextType | undefined>(undefined
 export const IndustryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [industries, setIndustries] = useState<Industry[]>(DEFAULT_INDUSTRIES);
   
-  // Hydrate persistent selection from localStorage
+  // Hydrate persistent selection strictly to CAFE
   const [selectedIndustry, setSelectedIndustry] = useState<Industry | null>(() => {
-    const savedCode = localStorage.getItem('ajalkar_industry') as IndustryCode;
-    if (savedCode && ['HOTEL', 'MESS', 'CAFE'].includes(savedCode)) {
-      return DEFAULT_INDUSTRIES.find((i) => i.code === savedCode) || DEFAULT_INDUSTRIES[0];
-    }
-    return null;
+    localStorage.setItem('ajalkar_industry', 'CAFE');
+    return DEFAULT_INDUSTRIES[0];
   });
 
   const [availableModules, setAvailableModules] = useState<string[]>([]);
@@ -105,27 +86,13 @@ export const IndustryProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     // api.defaults.headers.common['X-Industry-Id'] = upper;
   };
 
-  const selectAndLockIndustry = async (code: IndustryCode): Promise<string> => {
+  const selectAndLockIndustry = async (_code?: string): Promise<string> => {
     setLoading(true);
-    const upperCode = code.toUpperCase() as IndustryCode;
     try {
-      const res = await industryService.selectIndustry(upperCode);
-      const ind = industries.find((i) => i.code === upperCode) || {
-        id: upperCode === 'HOTEL' ? 1 : upperCode === 'MESS' ? 2 : 3,
-        code: upperCode,
-        name: res.selectedIndustry?.name || (upperCode === 'HOTEL' ? 'Hotel & Restaurant' : upperCode === 'MESS' ? 'Mess' : 'Cafe'),
-        description: res.selectedIndustry?.description || '',
-        icon: res.selectedIndustry?.icon || 'grid',
-        active: true,
-      };
-
-      setIndustryContext(ind, res.availableModules || []);
-      return res.dashboardRoute || `/${upperCode.toLowerCase()}/dashboard`;
-    } catch (err: any) {
-      const savedCode = (localStorage.getItem('ajalkar_industry') as IndustryCode) || 'CAFE';
-      const ind = industries.find((i) => i.code === savedCode) || DEFAULT_INDUSTRIES[0];
-      setIndustryContext(ind, []);
-      throw err;
+      const ind = DEFAULT_INDUSTRIES[0];
+      setSelectedIndustry(ind);
+      localStorage.setItem('ajalkar_industry', 'CAFE');
+      return '/cafe/dashboard';
     } finally {
       setLoading(false);
     }

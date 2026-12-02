@@ -259,17 +259,20 @@ class ThermalPrinterManager {
     if (connectionType === 'BLUETOOTH') {
       const btDevice = bluetoothThermalService.getConnectedPrinter();
       const isConnected = Boolean(btDevice?.connected || (this.config.bluetooth.deviceName && this.config.bluetooth.connected));
-      if (!isConnected && !btDevice) {
-        throw new Error('Printer not connected. Please pair and connect a Bluetooth thermal printer in Settings.');
+      if (isConnected || btDevice) {
+        try {
+          await requestBluetoothPermissions();
+          const res = await bluetoothThermalService.printBill(bill, paymentInfo, settings);
+          return {
+            success: res.success,
+            printerName: res.printerName,
+            copies: res.copies,
+            message: `Invoice #${bill.billNumber} dispatched to ${res.printerName}`,
+          };
+        } catch (btErr) {
+          console.warn('[ThermalPrinterManager] Bluetooth bill print failed, trying USB/system fallback:', btErr);
+        }
       }
-      await requestBluetoothPermissions();
-      const res = await bluetoothThermalService.printBill(bill, paymentInfo, settings);
-      return {
-        success: res.success,
-        printerName: res.printerName,
-        copies: res.copies,
-        message: `Invoice #${bill.billNumber} dispatched to ${res.printerName}`,
-      };
     }
 
     // 2. WI-FI / NETWORK PRINTER
@@ -373,17 +376,20 @@ class ThermalPrinterManager {
     if (connectionType === 'BLUETOOTH') {
       const btDevice = bluetoothThermalService.getConnectedPrinter();
       const isConnected = Boolean(btDevice?.connected || (this.config.bluetooth.deviceName && this.config.bluetooth.connected));
-      if (!isConnected && !btDevice) {
-        throw new Error('Printer not connected. Please pair and connect a Bluetooth thermal printer in Settings.');
+      if (isConnected || btDevice) {
+        try {
+          await requestBluetoothPermissions();
+          const res = await bluetoothThermalService.printKot(kot, settings);
+          return {
+            success: res.success,
+            printerName: res.printerName,
+            copies: res.copies,
+            message: `Kitchen ticket ${kotTitle} dispatched to ${res.printerName}`,
+          };
+        } catch (btErr) {
+          console.warn('[ThermalPrinterManager] Bluetooth KOT print failed, trying USB/system fallback:', btErr);
+        }
       }
-      await requestBluetoothPermissions();
-      const res = await bluetoothThermalService.printKot(kot, settings);
-      return {
-        success: res.success,
-        printerName: res.printerName,
-        copies: res.copies,
-        message: `Kitchen ticket ${kotTitle} dispatched to ${res.printerName}`,
-      };
     }
 
     // 2. WI-FI

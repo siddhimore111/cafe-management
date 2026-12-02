@@ -1,8 +1,6 @@
 spring:
   application:
     name: hotel-backend
-  profiles:
-    active: ${SPRING_PROFILES_ACTIVE:dev}
 
   # ============================================================
   # DATABASE - MICROSOFT SQL SERVER 2022
@@ -19,9 +17,11 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+    show-sql: false
     open-in-view: false
     properties:
       hibernate:
+        format_sql: false
         jdbc:
           time_zone: Asia/Kolkata
 
@@ -33,6 +33,21 @@ spring:
     locations: classpath:db/migration
     baseline-on-migrate: true
     validate-on-migrate: false
+
+  # ============================================================
+  # EMAIL CONFIGURATION (GMAIL / SMTP)
+  # ============================================================
+  mail:
+    host: ${SPRING_MAIL_HOST:smtp.gmail.com}
+    port: ${SPRING_MAIL_PORT:587}
+    username: ${SPRING_MAIL_USERNAME:omchaudhari553@gmail.com}
+    password: ${SPRING_MAIL_PASSWORD:rcok jodn lbbi ygpi}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
 
   # ============================================================
   # JACKSON
@@ -73,6 +88,16 @@ app:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   integration-secret: ${INTEGRATION_SECRET:cafe_integration_secret_12345}
   seed-demo-data: ${SEED_DEMO_DATA:false}
+  encryption-key: ${APP_ENCRYPTION_KEY:ajalkar_cafe_platform_aes_secret_32b}
+  superadmin:
+    bootstrap-email: ${SUPER_ADMIN_EMAIL:superadmin@ajalkar.com}
+    bootstrap-username: ${SUPER_ADMIN_USERNAME:superadmin}
+    bootstrap-password: ${SUPER_ADMIN_PASSWORD:SuperAdmin@2026!}
+    bootstrap-name: ${SUPER_ADMIN_NAME:Platform Super Admin}
+  razorpay:
+    key-id: ${RAZORPAY_KEY_ID:}
+    key-secret: ${RAZORPAY_KEY_SECRET:}
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
 
 # ============================================================
 # SWAGGER / OPENAPI
@@ -85,6 +110,9 @@ springdoc:
 # ACTUATOR
 # ============================================================
 management:
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:

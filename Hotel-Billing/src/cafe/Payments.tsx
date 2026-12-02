@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { createPortal } from 'react-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { cafeService } from '../services/cafeService';
 import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafePayment, CafeBill, CafeSettingsConfig } from '../types';
@@ -34,6 +35,7 @@ import {
   FileSpreadsheet,
   Share2,
   UtensilsCrossed,
+  Maximize2,
 } from 'lucide-react';
 import { translateDbText } from './dbTranslate';
 import { shareBillReceiptPdf } from './sharePdf';
@@ -83,6 +85,9 @@ export const Payments: React.FC = () => {
   const [payments, setPayments] = useState<CafePayment[]>([]);
   const [bills, setBills] = useState<CafeBill[]>([]);
   const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
+  const navigate = useNavigate();
+  const configuredUpiId = (settings?.upiId || '').trim();
+  const hasConfiguredUpi = Boolean(configuredUpiId && configuredUpiId.includes('@'));
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const isRefreshingRef = React.useRef(false);
@@ -109,6 +114,7 @@ export const Payments: React.FC = () => {
   const [paymentNotes, setPaymentNotes] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentFormErrors, setPaymentFormErrors] = useState<Record<string, string>>({});
+  const [isQrZoomed, setIsQrZoomed] = useState<boolean>(false);
 
   // View Receipt Modal
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
@@ -144,12 +150,12 @@ export const Payments: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const loadData = async (): Promise<boolean> => {
+  const loadData = async (forceSettingsRefresh = false): Promise<boolean> => {
     try {
       const [payList, billList, sett] = await Promise.all([
         cafeService.getPayments(undefined, effectiveBranchId),
         cafeService.getBills(undefined, effectiveBranchId),
-        cafeService.getSettings(),
+        cafeService.getSettings(forceSettingsRefresh),
       ]);
       const branchPays = Array.isArray(payList)
         ? payList.filter((p) => ((p as any).branchId != null ? Number((p as any).branchId) : 1) === effectiveBranchId)
@@ -201,10 +207,7 @@ export const Payments: React.FC = () => {
     setIsRefreshing(true);
     hasUserSelectedTab.current = false;
     try {
-      const ok = await loadData();
-      if (ok) {
-        showToast('success', 'Payments & bills data refreshed');
-      }
+      await loadData();
     } catch (err: any) {
       console.error('Failed to refresh payments', err);
       showToast('error', err?.message || 'Failed to refresh payments');
@@ -217,33 +220,65 @@ export const Payments: React.FC = () => {
   useEffect(() => {
     loadData();
 
-    const handleUpdate = () => {
+    // Auto-polling interval: continuously keeps Web in sync with Mobile and backend database
+    const interval = setInterval(() => {
       loadData();
+    }, 3500);
+
+    const handleUpdate = () => {
+      loadData(true);
     };
 
     window.addEventListener('cafe_data_updated', handleUpdate);
     window.addEventListener('cafe_settings_updated', handleUpdate);
     window.addEventListener('cafe_branch_changed', handleUpdate);
     return () => {
+      clearInterval(interval);
       window.removeEventListener('cafe_data_updated', handleUpdate);
       window.removeEventListener('cafe_settings_updated', handleUpdate);
       window.removeEventListener('cafe_branch_changed', handleUpdate);
     };
   }, [effectiveBranchId]);
 
-  // Real-time synchronization when bills or payments are modified
+  // Real-time synchronization when bills, orders, payments or tables are modified
   useRealTimeSync(
-    ['BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED'],
+    ['BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'ORDER_CREATED', 'ORDER_UPDATED', 'TABLE_UPDATED', 'SETTINGS_UPDATED', 'BRANCH_UPDATED'],
     (event) => {
       if (!event.branchId || !effectiveBranchId || Number(event.branchId) === Number(effectiveBranchId)) {
-        loadData();
+        loadData(event.eventType === 'SETTINGS_UPDATED');
       }
     },
     [effectiveBranchId]
   );
 
-  // Filter available payment method tags strictly based on Cafe Settings (CASH, UPI, CARD only)
+  // Available payment methods synced from Cafe Settings (defaults + enabled custom methods)
   const availablePaymentMethods = useMemo(() => {
+    const getSlot = (nameOrId: string, isCustom?: boolean): 'CASH' | 'UPI' | 'CARD' | null => {
+      const l = (nameOrId || '').trim().toLowerCase();
+      if (l === 'cash') return 'CASH';
+      if (l === 'upi') return 'UPI';
+      if (l === 'card') return 'CARD';
+      if (isCustom) return null;
+      if (l === 'cash in till') return 'CASH';
+      if (l === 'upi / qr' || l === 'upi / qr code') return 'UPI';
+      if (l === 'card / pos' || l === 'card (pos machine)') return 'CARD';
+      return null;
+    };
+
+    const configuredItems = Array.isArray(settings?.paymentMethodItems) && settings.paymentMethodItems.length > 0
+      ? settings.paymentMethodItems.filter((m) => m.enabled)
+      : null;
+
+    if (configuredItems && configuredItems.length > 0) {
+      return configuredItems.map((m) => {
+        const slot = getSlot(m.id || m.name, m.isCustom);
+        if (slot === 'CASH') return { id: 'CASH', label: m.name || 'Cash', icon: <Banknote size={17} /> };
+        if (slot === 'UPI') return { id: 'UPI', label: m.name || 'UPI / QR', icon: <QrCode size={17} /> };
+        if (slot === 'CARD') return { id: 'CARD', label: m.name || 'Card / POS', icon: <CreditCard size={17} /> };
+        return { id: m.id || m.name.toUpperCase().replace(/\s+/g, '_'), label: m.name, icon: <Tag size={17} /> };
+      });
+    }
+
     const tagList = Array.isArray(settings?.paymentMethods) && settings?.paymentMethods.length > 0
       ? settings.paymentMethods
       : Array.isArray(settings?.onlinePaymentMethods) && settings?.onlinePaymentMethods.length > 0
@@ -251,19 +286,13 @@ export const Payments: React.FC = () => {
       : [];
 
     if (tagList.length > 0) {
-      const filtered = tagList
-        .map((tag) => {
-          const t = tag.toUpperCase();
-          if (t.includes('CASH')) return { id: 'CASH', label: tag, icon: <Banknote size={17} /> };
-          if (t.includes('UPI') || t.includes('QR')) return { id: 'UPI', label: tag, icon: <QrCode size={17} /> };
-          if (t.includes('CARD') || t.includes('POS')) return { id: 'CARD', label: tag, icon: <CreditCard size={17} /> };
-          return null;
-        })
-        .filter((item): item is NonNullable<typeof item> => item !== null);
-
-      if (filtered.length > 0) {
-        return filtered;
-      }
+      return tagList.map((tag) => {
+        const slot = getSlot(tag);
+        if (slot === 'CASH') return { id: 'CASH', label: tag, icon: <Banknote size={17} /> };
+        if (slot === 'UPI') return { id: 'UPI', label: tag, icon: <QrCode size={17} /> };
+        if (slot === 'CARD') return { id: 'CARD', label: tag, icon: <CreditCard size={17} /> };
+        return { id: tag.toUpperCase().replace(/\s+/g, '_'), label: tag, icon: <Tag size={17} /> };
+      });
     }
 
     const list: { id: string; label: string; icon: React.ReactNode }[] = [];
@@ -389,7 +418,7 @@ export const Payments: React.FC = () => {
         billId: selectedBillToPay.id,
         branchId: effectiveBranchId,
         amount: computedModalBill.grandTotal,
-        paymentMethod: selectedMethod,
+        paymentMethod: selectedMethod as any,
         transactionRef: transactionRef.trim() || undefined,
         customerName: selectedBillToPay.customerName,
         notes: paymentNotes,
@@ -445,35 +474,26 @@ export const Payments: React.FC = () => {
       // 3. Invalidate in-flight dedupe cache so fresh data is fetched
       cafeService.clearCache();
 
-      // Auto-print receipt directly to physical thermal printer if configured
-      if (settings?.printReceiptOnPayment && res.bill?.id) {
-        const paperWidth = (settings?.paperWidth as any) || (settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm');
-        const copies = settings?.receiptCopies ? parseInt(settings.receiptCopies.replace(/\D/g, '')) || 1 : 1;
-        printBillHardware(res.bill.id, {
-          printerName: settings?.receiptPrinter,
-          paperWidth,
-          copies,
-          cutPaper: settings?.cutPaper ?? true,
-          openCashDrawer: selectedMethod === 'CASH' && (settings?.openCashDrawer ?? false),
-        })
-          .then((printRes) => {
-            if (printRes?.success) {
-              showToast('success', `Receipt auto-printed on ${printRes.printerUsed || 'thermal printer'}`);
-            }
-          })
-          .catch((err) => console.warn('Payments auto-print error:', err));
-      }
-
-      // Open receipt for printing / viewing
+      // Do NOT open receipt preview modal or trigger auto-print/PDF after settlement
       setActiveReceiptBill(res.bill);
       setActiveReceiptPayment(res.payment);
-      setIsReceiptModalOpen(true);
+      setIsReceiptModalOpen(false);
 
       // Dispatch global event so LivePOS and Kitchen KOT immediately clear this settled order
       window.dispatchEvent(new Event('cafe_data_updated'));
 
       await loadData();
-      setActiveTab('ALL');
+      // Only switch to ALL tab if all pending bills are cleared
+      const remainingPending = bills.filter(
+        (b) => b.id !== (res.bill?.id || selectedBillToPay.id) && (b.status === 'BILL_REQUESTED' || (b.status as string) === 'PENDING')
+      );
+      if (activeTab === 'PENDING') {
+        if (remainingPending.length === 0) {
+          setActiveTab('ALL');
+        } else {
+          setActiveTab('PENDING');
+        }
+      }
     } catch (err: any) {
       showToast('error', err?.message || 'Payment processing failed');
     } finally {
@@ -579,31 +599,45 @@ export const Payments: React.FC = () => {
   // Export All Over Payment Reports - CSV
   const handleExportCSV = () => {
     try {
-      if (!payments || payments.length === 0) {
-        showToast('error', 'No payments data available to export');
+      const exportTargetPayments = isMethodFilterActive || discountFilter !== 'ALL' || searchQuery.trim()
+        ? filteredPayments
+        : dateFilteredPayments;
+
+      const exportTargetPendingBills = activeTab === 'COMPLETED'
+        ? []
+        : (searchQuery.trim() ? displayedPendingBills : pendingBills);
+
+      const totalEntries = exportTargetPayments.length + exportTargetPendingBills.length;
+      if (totalEntries === 0) {
+        showToast('error', `No billing or payment records found for ${dateFilterLabel.toLowerCase()} to export`);
         return;
       }
 
-      const cashPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CASH') && p.status === 'SUCCESS');
-      const upiPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('UPI') && p.status === 'SUCCESS');
-      const cardPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CARD') && p.status === 'SUCCESS');
+      const cashPayments = exportTargetPayments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CASH') && p.status === 'SUCCESS');
+      const upiPayments = exportTargetPayments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('UPI') && p.status === 'SUCCESS');
+      const cardPayments = exportTargetPayments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CARD') && p.status === 'SUCCESS');
 
       const cashTotal = cashPayments.reduce((s, p) => s + (p.amount || 0), 0);
       const upiTotal = upiPayments.reduce((s, p) => s + (p.amount || 0), 0);
       const cardTotal = cardPayments.reduce((s, p) => s + (p.amount || 0), 0);
 
+      const successfulPayments = exportTargetPayments.filter((p) => p.status === 'SUCCESS');
+      const periodTotalCollected = successfulPayments.reduce((s, p) => s + (p.amount || 0), 0);
+
       const rows: (string | number)[][] = [
-        ['ALL OVER PAYMENTS & RECONCILIATION REPORT'],
+        ['PAYMENTS & RECONCILIATION REPORT'],
         ['Establishment', settings?.restaurantName || 'AJALKAR CAFE & BISTRO'],
         ['Address', settings?.address || 'Premises'],
         ['GSTIN', settings?.gst || settings?.gstNumber || 'N/A'],
+        ['Filter Period', dateFilterLabel],
         ['Generated At', new Date().toLocaleString('en-IN')],
         [],
         ['1. EXECUTIVE PAYMENTS SUMMARY'],
         ['Metric', 'Value'],
-        ['Total Payments Logged', payments.length],
-        ['Successful / Settled Payments', todaySuccessfulPayments.length],
-        ['Total Settled Revenue (INR)', totalCollected.toFixed(2)],
+        ['Total Records Logged', totalEntries],
+        ['Successful / Settled Payments', successfulPayments.length],
+        ['Pending Unsettled Bills', exportTargetPendingBills.length],
+        ['Total Settled Revenue (INR)', periodTotalCollected.toFixed(2)],
         ['Pending Unsettled Bills Amount (INR)', pendingAmount.toFixed(2)],
         [],
         ['2. TENDER METHOD BREAKDOWN'],
@@ -627,7 +661,7 @@ export const Payments: React.FC = () => {
           'Transaction Ref',
           'Notes',
         ],
-        ...payments.map((p) => [
+        ...exportTargetPayments.map((p) => [
           p.paymentId || p.id || '-',
           p.orderNumber || '-',
           p.billNumber || '-',
@@ -637,9 +671,23 @@ export const Payments: React.FC = () => {
           (p.amount || 0).toFixed(2),
           p.tenderedAmount != null ? p.tenderedAmount.toFixed(2) : '-',
           p.changeAmount != null ? p.changeAmount.toFixed(2) : '-',
-          p.status || '-',
+          p.status || 'PAID',
           p.transactionRef || '-',
           p.notes || '-',
+        ]),
+        ...exportTargetPendingBills.map((b) => [
+          b.billNumber || b.id || '-',
+          b.orderNumber || '-',
+          b.billNumber || '-',
+          b.createdAt ? new Date(b.createdAt).toLocaleString('en-IN') : '-',
+          b.tableNumber ? `Table ${b.tableNumber}` : b.customerName || 'Counter',
+          b.paymentMethod || 'PENDING',
+          (b.grandTotal || 0).toFixed(2),
+          '-',
+          '-',
+          'PENDING',
+          '-',
+          b.notes || 'Pending Settlement',
         ]),
       ];
 
@@ -657,13 +705,14 @@ export const Payments: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.setAttribute('href', url);
-      const filename = `Payments_Report_${new Date().toISOString().split('T')[0]}_${Date.now()}.csv`;
+      const cleanScope = dateFilterLabel.replace(/\s+/g, '_');
+      const filename = `Payments_Report_${cleanScope}_${new Date().toISOString().split('T')[0]}_${Date.now()}.csv`;
       link.setAttribute('download', filename);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      showToast('success', `📥 Payments Report CSV downloaded successfully! (${filename})`);
+      showToast('success', `📥 Payments Report CSV (${dateFilterLabel}) downloaded successfully!`);
     } catch (err: any) {
       console.error('Failed to export CSV:', err);
       showToast('error', 'Failed to export CSV: ' + (err?.message || 'Error'));
@@ -673,36 +722,42 @@ export const Payments: React.FC = () => {
   // Export All Over Payment Reports - PDF
   const handleExportPDF = () => {
     try {
-      if (!payments || payments.length === 0) {
-        showToast('error', 'No payments data available to export');
+      const exportTargetPayments = isMethodFilterActive || discountFilter !== 'ALL' || searchQuery.trim()
+        ? filteredPayments
+        : dateFilteredPayments;
+
+      const exportTargetPendingBills = activeTab === 'COMPLETED'
+        ? []
+        : (searchQuery.trim() ? displayedPendingBills : pendingBills);
+
+      const totalEntries = exportTargetPayments.length + exportTargetPendingBills.length;
+      if (totalEntries === 0) {
+        showToast('error', `No billing or payment records found for ${dateFilterLabel.toLowerCase()} to export`);
         return;
       }
 
-      const cashPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CASH') && p.status === 'SUCCESS');
-      const upiPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('UPI') && p.status === 'SUCCESS');
-      const cardPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CARD') && p.status === 'SUCCESS');
-      const walletPayments = payments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('WALLET') && p.status === 'SUCCESS');
+      const cashPayments = exportTargetPayments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CASH') && p.status === 'SUCCESS');
+      const upiPayments = exportTargetPayments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('UPI') && p.status === 'SUCCESS');
+      const cardPayments = exportTargetPayments.filter((p) => (p.paymentMethod || '').toUpperCase().includes('CARD') && p.status === 'SUCCESS');
 
-      const cashTotal = cashPayments.reduce((s, p) => s + (p.amount || 0), 0);
-      const upiTotal = upiPayments.reduce((s, p) => s + (p.amount || 0), 0);
-      const cardTotal = cardPayments.reduce((s, p) => s + (p.amount || 0), 0);
-      const walletTotal = walletPayments.reduce((s, p) => s + (p.amount || 0), 0);
+      const successfulPayments = exportTargetPayments.filter((p) => p.status === 'SUCCESS');
+      const periodTotalCollected = successfulPayments.reduce((s, p) => s + (p.amount || 0), 0);
 
       const filename = exportPaymentsReportPdf({
-        payments,
+        payments: exportTargetPayments,
+        pendingBills: exportTargetPendingBills,
         settings,
-        totalCollected,
-        todaySuccessfulPayments,
+        totalCollected: periodTotalCollected,
+        todaySuccessfulPayments: successfulPayments,
         pendingAmount,
         pendingBillsCount: pendingBills.length,
         cashPayments,
         upiPayments,
         cardPayments,
-        walletPayments,
-        dateFilterLabel: dateFilter,
+        dateFilterLabel,
       });
 
-      showToast('success', `📥 Payments Report PDF downloaded successfully! (${filename})`);
+      showToast('success', `📥 Payments Report (${dateFilterLabel}) PDF downloaded successfully! (${filename})`);
     } catch (err: any) {
       console.error('Failed to export PDF:', err);
       showToast('error', 'Failed to generate PDF: ' + (err?.message || 'Error'));
@@ -711,18 +766,23 @@ export const Payments: React.FC = () => {
 
   // Helper: check if date falls in selected filter
   const isDateInFilter = (dateString?: string): boolean => {
-    if (!dateString) return true;
-    const date = new Date(dateString);
-    if (isNaN(date.getTime())) return true;
+    if (dateFilter === 'ALL') return true;
+    if (!dateString) return false;
+    let sanitized = dateString.replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1');
+    let date = new Date(sanitized);
+    if (isNaN(date.getTime())) {
+      date = new Date(dateString);
+      if (isNaN(date.getTime())) return false;
+    }
 
     const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
     const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
-
-    if (dateFilter === 'ALL') return true;
+    const targetKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
     if (dateFilter === 'TODAY') {
-      return date >= startOfToday && date <= endOfToday;
+      return targetKey === todayKey;
     }
 
     if (dateFilter === 'YESTERDAY') {
@@ -810,8 +870,8 @@ export const Payments: React.FC = () => {
           setActiveTab('PENDING');
         }
       } else {
-        // If bills are NOT pending and user hasn't chosen a tab, open all bills
-        if (!hasUserSelectedTab.current) {
+        // If all pending bills are cleared, open all bills
+        if (activeTab === 'PENDING' || !hasUserSelectedTab.current) {
           setActiveTab('ALL');
         }
       }
@@ -1500,7 +1560,7 @@ export const Payments: React.FC = () => {
               render: (p) => (
                 <div>
                   <span style={{ fontWeight: 700, color: 'var(--apple-text-primary)', fontSize: '0.90rem' }}>
-                    {p.tableNumber ? `Table ${p.tableNumber}` : 'Counter / Delivery'}
+                    {p.tableNumber ? `Table ${p.tableNumber}` : 'Takeaway / Counter'}
                   </span>
                   <div style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary)' }}>
                     {p.customerName || 'Walk-in'}
@@ -2064,6 +2124,156 @@ export const Payments: React.FC = () => {
               )}
             </div>
 
+            {/* Dynamic UPI QR Standee Box when UPI is selected */}
+            {selectedMethod === 'UPI' && computedModalBill && (
+              <div
+                style={{
+                  background: '#F8F2EB',
+                  border: '1.5px solid #DEC3AA',
+                  borderRadius: '10px',
+                  padding: '14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '10px',
+                  textAlign: 'center',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#8C5B3D', fontWeight: 750, fontSize: '0.88rem' }}>
+                  <QrCode size={18} />
+                  <span>Scan Dynamic UPI QR</span>
+                </div>
+
+                {hasConfiguredUpi ? (
+                  <>
+                    <div
+                      onClick={() => setIsQrZoomed(true)}
+                      style={{
+                        background: '#FFFFFF',
+                        padding: '8px',
+                        borderRadius: '10px',
+                        border: '1.5px solid #DEC3AA',
+                        boxShadow: '0 2px 6px rgba(51, 34, 24, 0.08)',
+                        cursor: 'pointer',
+                        position: 'relative',
+                        transition: 'transform 0.15s ease',
+                      }}
+                      title="Click QR to enlarge fullscreen"
+                    >
+                      <img
+                        src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
+                          `upi://pay?pa=${configuredUpiId}&pn=${encodeURIComponent(settings?.accountHolderName || settings?.restaurantName || 'Cafe')}&am=${computedModalBill.grandTotal.toFixed(2)}&cu=INR`
+                        )}`}
+                        alt="Counter UPI QR"
+                        width={130}
+                        height={130}
+                        style={{ display: 'block' }}
+                      />
+                      <div
+                        style={{
+                          position: 'absolute',
+                          bottom: '4px',
+                          right: '4px',
+                          backgroundColor: 'rgba(51, 34, 24, 0.85)',
+                          color: '#FFFFFF',
+                          borderRadius: '4px',
+                          padding: '2px 4px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '2px',
+                          fontSize: '0.62rem',
+                        }}
+                      >
+                        <Maximize2 size={10} />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsQrZoomed(true)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#8C5B3D',
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: 0,
+                      }}
+                    >
+                      <Maximize2 size={11} />
+                      <span>Click QR to Enlarge Fullscreen</span>
+                    </button>
+
+                    <div style={{ fontSize: '0.82rem', color: '#332218' }}>
+                      <div>Pay Amount: <strong style={{ fontSize: '1rem', color: '#C18553' }}>₹{computedModalBill.grandTotal.toFixed(2)}</strong></div>
+                      <div style={{ color: '#64748B', fontSize: '0.74rem', marginTop: '2px' }}>UPI ID: {configuredUpiId}</div>
+                      {settings?.accountHolderName && (
+                        <div style={{ color: '#64748B', fontSize: '0.72rem', marginTop: '1px' }}>Payee: {settings.accountHolderName}</div>
+                      )}
+                      {settings?.bankName && (
+                        <div style={{ color: '#64748B', fontSize: '0.72rem', marginTop: '1px' }}>Bank: {settings.bankName}</div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div
+                    style={{
+                      padding: '16px 12px',
+                      borderRadius: '10px',
+                      background: '#FFF7ED',
+                      border: '1.5px dashed #FDBA74',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '8px',
+                      maxWidth: '280px',
+                    }}
+                  >
+                    <AlertCircle size={28} color="#EA580C" />
+                    <div style={{ fontWeight: 750, fontSize: '0.86rem', color: '#9A3412' }}>
+                      Bank Details / UPI Not Set
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: '#7C2D12', lineHeight: 1.4 }}>
+                      Customer QR payment enable करण्यासाठी Settings मध्ये जाऊन Bank Details आणि UPI ID भरा.
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/cafe/settings?tab=bank')}
+                      style={{
+                        marginTop: '4px',
+                        backgroundColor: '#EA580C',
+                        color: '#FFFFFF',
+                        border: 'none',
+                        padding: '6px 14px',
+                        borderRadius: '8px',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        boxShadow: '0 2px 4px rgba(234, 88, 12, 0.2)',
+                      }}
+                    >
+                      Configure Bank Details
+                    </button>
+                  </div>
+                )}
+
+                <div style={{ width: '100%', marginTop: '2px' }}>
+                  <input
+                    type="text"
+                    className="input"
+                    value={transactionRef}
+                    onChange={(e) => setTransactionRef(e.target.value)}
+                    placeholder="UPI Ref / UTR (Optional, e.g. 403928...)"
+                    style={{ fontSize: '0.82rem', background: '#FFFFFF' }}
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label" style={{ fontSize: '0.78rem', color: 'var(--apple-text-secondary)' }}>Settlement Notes (Optional)</label>
               <input
@@ -2097,6 +2307,189 @@ export const Payments: React.FC = () => {
           </div>
         )}
       </Modal>
+
+      {/* Fullscreen Enlarged UPI QR Modal (Portaled to document.body on top of all modals) */}
+      {isQrZoomed && computedModalBill && typeof document !== 'undefined' && createPortal(
+        <div
+          onClick={() => setIsQrZoomed(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000000,
+            backgroundColor: 'rgba(15, 23, 42, 0.88)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+            animation: 'fadeIn 0.2s ease',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              backgroundColor: '#FFFFFF',
+              borderRadius: '20px',
+              padding: '24px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.4)',
+              position: 'relative',
+              zIndex: 1000001,
+            }}
+          >
+            {/* Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: '14px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0F172A' }}>
+                  {settings?.restaurantName || 'Cafe POS'} - UPI Pay
+                </h3>
+                <span style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                  Scan via GPay, PhonePe, Paytm, BHIM
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsQrZoomed(false)}
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '50%',
+                  border: 'none',
+                  backgroundColor: '#F1F5F9',
+                  color: '#475569',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Amount Banner */}
+            <div
+              style={{
+                width: '100%',
+                backgroundColor: '#EFF6FF',
+                border: '1.5px solid #BFDBFE',
+                borderRadius: '12px',
+                padding: '10px 16px',
+                textAlign: 'center',
+                marginBottom: '16px',
+              }}
+            >
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#1E40AF', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                Total Bill Amount
+              </div>
+              <div style={{ fontSize: '1.85rem', fontWeight: 900, color: '#1D4ED8', marginTop: '2px' }}>
+                ₹{computedModalBill.grandTotal.toFixed(2)}
+              </div>
+            </div>
+
+            {hasConfiguredUpi ? (
+              <>
+                {/* High-Res QR Image */}
+                <div
+                  style={{
+                    padding: '14px',
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: '16px',
+                    border: '2px solid #E2E8F0',
+                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
+                    marginBottom: '16px',
+                  }}
+                >
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=340x340&data=${encodeURIComponent(
+                      `upi://pay?pa=${configuredUpiId}&pn=${encodeURIComponent(settings?.accountHolderName || settings?.restaurantName || 'Cafe')}&am=${computedModalBill.grandTotal.toFixed(2)}&cu=INR`
+                    )}`}
+                    alt="Enlarged UPI QR"
+                    width={270}
+                    height={270}
+                    style={{ display: 'block', borderRadius: '8px' }}
+                  />
+                </div>
+
+                {/* Payee Info */}
+                <div style={{ textAlign: 'center', marginBottom: '16px', width: '100%' }}>
+                  <div style={{ fontSize: '0.88rem', color: '#475569' }}>
+                    UPI ID: <strong style={{ color: '#0F172A' }}>{configuredUpiId}</strong>
+                  </div>
+                  {settings?.accountHolderName && (
+                    <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '3px' }}>
+                      Payee: <strong>{settings.accountHolderName}</strong>
+                    </div>
+                  )}
+                  {settings?.bankName && (
+                    <div style={{ fontSize: '0.75rem', color: '#94A3B8', marginTop: '2px' }}>
+                      Bank: {settings.bankName}
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div
+                style={{
+                  padding: '24px 16px',
+                  margin: '16px 0',
+                  borderRadius: '16px',
+                  background: '#FFF7ED',
+                  border: '2px dashed #FDBA74',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '12px',
+                  textAlign: 'center',
+                }}
+              >
+                <AlertCircle size={44} color="#EA580C" />
+                <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#9A3412' }}>
+                  Bank Details / UPI Not Configured
+                </div>
+                <div style={{ fontSize: '0.82rem', color: '#7C2D12', maxWidth: '300px', lineHeight: 1.45 }}>
+                  Customer QR payment enable करण्यासाठी कृपया Settings मध्ये जाऊन तुमचे Bank Details आणि UPI ID भरा.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsQrZoomed(false);
+                    navigate('/cafe/settings?tab=bank');
+                  }}
+                  style={{
+                    marginTop: '8px',
+                    backgroundColor: '#EA580C',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    padding: '9px 20px',
+                    borderRadius: '8px',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    boxShadow: '0 2px 6px rgba(234, 88, 12, 0.25)',
+                  }}
+                >
+                  Configure in Settings
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsQrZoomed(false)}
+              className="cafe-btn cafe-btn--primary"
+              style={{ width: '100%', padding: '12px', fontSize: '0.9rem', borderRadius: '10px' }}
+            >
+              Done / Close
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* PRINT RECEIPT / TAX INVOICE MODAL */}
       <Modal
@@ -2202,13 +2595,6 @@ export const Payments: React.FC = () => {
                   )}
                 </div>
               </div>
-
-              {/* Delivery info if delivery */}
-              {activeReceiptBill.deliveryAddress && (
-                <div style={{ padding: '6px 0', fontSize: '0.75rem', color: '#475569', borderBottom: '1px dashed #94A3B8' }}>
-                  <strong>Delivery Address:</strong> {activeReceiptBill.deliveryAddress}
-                </div>
-              )}
 
               {/* Items List */}
               <div style={{ padding: '12px 0', borderBottom: '1px dashed #94A3B8' }}>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,9 +12,13 @@ import {
   Alert,
   Modal,
   Share,
+  Image,
+  Platform,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../context/AuthContext';
 import { settingsService, tableService } from '../services/cafeApi';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeSettingsConfig, CafeTable, CafePaymentMethodConfig } from '../types';
 import { CafeHeader } from '../components/CafeHeader';
 import { toast } from '../services/cafeToastService';
@@ -59,6 +63,7 @@ import {
 } from '../services/thermalPrinterManager';
 import { CafeLanguage, translateDbText } from '../utils/dbTranslate';
 import { useCafeLanguage, getStoredCafeLanguage, setStoredCafeLanguage } from '../utils/useCafeLanguage';
+import { ReceiptPreview } from '../components/ReceiptPreview';
 
 export type SettingsTab =
   | 'business'
@@ -67,8 +72,6 @@ export type SettingsTab =
   | 'receipt'
   | 'printer'
   | 'tables'
-  | 'pos'
-  | 'orders'
   | 'language'
   | 'account'
   | 'plans';
@@ -105,8 +108,6 @@ const SETTINGS_CATEGORIES: TabCategory[] = [
     tabs: [
       { id: 'printer', label: 'Hardware & Thermal Printer', icon: 'printer' },
       { id: 'tables', label: 'Tables & Floor Layout', icon: 'grid' },
-      { id: 'pos', label: 'POS Preferences', icon: 'shopping-bag' },
-      { id: 'orders', label: 'Orders & Kitchen KOT', icon: 'sliders' },
       { id: 'account', label: 'Security & Data Reset', icon: 'shield' },
     ],
   },
@@ -151,12 +152,21 @@ const INDIAN_STATES = [
 ];
 
 const GST_PRESETS = [
-  { label: '0% (Exempt)', rate: 0, cgst: 0, sgst: 0 },
-  { label: '5% (Standard Cafe / Rest.)', rate: 5, cgst: 2.5, sgst: 2.5 },
-  { label: '12% (Packaged Bakery)', rate: 12, cgst: 6, sgst: 6 },
-  { label: '18% (AC Dining / Catering)', rate: 18, cgst: 9, sgst: 9 },
+  { label: '0% (Exempted)', rate: 0, cgst: 0, sgst: 0 },
+  { label: '5% (Standard Cafe / Restaurant)', rate: 5, cgst: 2.5, sgst: 2.5 },
+  { label: '12% (Packaged Goods / Bakery)', rate: 12, cgst: 6, sgst: 6 },
+  { label: '18% (AC Dining & Catering)', rate: 18, cgst: 9, sgst: 9 },
   { label: '28% (Aerated Drinks)', rate: 28, cgst: 14, sgst: 14 },
 ];
+
+/**
+ * Cleans numeric decimal TextInput input without blocking backspacing or typing a decimal point.
+ */
+const parseDecimalInput = (raw: string): { text: string; num: number } => {
+  const cleaned = raw.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+  const num = cleaned === '' || cleaned === '.' ? 0 : (parseFloat(cleaned) || 0);
+  return { text: cleaned, num };
+};
 
 const DEFAULT_PAYMENT_METHODS: CafePaymentMethodConfig[] = [
   { id: 'cash', name: 'Cash in Till', enabled: true, isCustom: false },
@@ -178,9 +188,13 @@ const getPaymentMethodVisual = (name: string) => {
 };
 
 export const SettingsScreen: React.FC = () => {
-  const { businessId, user, logout, isOwner, selectedBranchId } = useAuth();
-  const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : user?.branchId != null ? Number(user.branchId) : 1;
-  const isMainBranchAdmin = isOwner && (effectiveBranchId === 1 || !user?.branchId);
+  const { businessId, user, logout, isOwner, isSingleUser, isBranchUser, selectedBranchId, branches } = useAuth();
+  const hqBranchId = branches?.[0]?.id;
+  const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : user?.branchId != null ? Number(user.branchId) : (hqBranchId ?? 1);
+  const isMainBranchAdmin = isOwner && (selectedBranchId == null || !user?.branchId || effectiveBranchId === Number(user?.branchId) || effectiveBranchId === Number(hqBranchId) || effectiveBranchId === 1);
+  // Upgrade Plan and Bank Details are allowed for Single Users and Central Admin/Owner.
+  // They are strictly hidden for branch accounts/outlets.
+  const canAccessPlansAndBank = !isBranchUser;
   const { language, changeLanguage, tr, tDb } = useCafeLanguage();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('business');
@@ -190,6 +204,7 @@ export const SettingsScreen: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+  const lastLocalSaveAtRef = useRef<number>(0);
 
   // Universal Thermal Printer Manager State
   const [printerConfig, setPrinterConfig] = useState<UniversalPrinterConfig>(thermalPrinterManager.getConfig());
@@ -210,12 +225,33 @@ export const SettingsScreen: React.FC = () => {
   const [activeServerUrl, setActiveServerUrl] = useState<string>('');
   const [testingServer, setTestingServer] = useState<boolean>(false);
 
+  // Tax & Service Charge Input State
+  const [totalGstInput, setTotalGstInput] = useState<string>('5');
+  const [cgstInput, setCgstInput] = useState<string>('2.5');
+  const [sgstInput, setSgstInput] = useState<string>('2.5');
+  const [serviceChargeInput, setServiceChargeInput] = useState<string>('0');
+
+  const syncTaxInputsFromConfig = useCallback((cfg?: Partial<CafeSettingsConfig> | null) => {
+    const gst = Number(cfg?.gstRate ?? cfg?.taxRate ?? 5);
+    const isSplit = cfg?.splitGst ?? true;
+    const cgst = cfg?.cgstRate !== undefined ? Number(cfg.cgstRate) : (isSplit ? Number((gst / 2).toFixed(2)) : 0);
+    const sgst = cfg?.sgstRate !== undefined ? Number(cfg.sgstRate) : (isSplit ? Number((gst / 2).toFixed(2)) : 0);
+    const sc = Number(cfg?.serviceChargeRate ?? cfg?.serviceCharge ?? 0);
+    setTotalGstInput(String(gst));
+    setCgstInput(String(cgst));
+    setSgstInput(String(sgst));
+    setServiceChargeInput(String(sc));
+  }, []);
+
   // Modals
   const [btModalVisible, setBtModalVisible] = useState<boolean>(false);
   const [connectedBtDevice, setConnectedBtDevice] = useState<BluetoothPrinterDevice | null>(null);
   const [addMethodModalVisible, setAddMethodModalVisible] = useState<boolean>(false);
   const [newMethodName, setNewMethodName] = useState<string>('');
   const [statePickerVisible, setStatePickerVisible] = useState<boolean>(false);
+  const [currencyModalVisible, setCurrencyModalVisible] = useState<boolean>(false);
+  const [dateFormatModalVisible, setDateFormatModalVisible] = useState<boolean>(false);
+  const [timezoneModalVisible, setTimezoneModalVisible] = useState<boolean>(false);
   const [addTableModalVisible, setAddTableModalVisible] = useState<boolean>(false);
   const [passwordModalVisible, setPasswordModalVisible] = useState<boolean>(false);
   const [resetModalVisible, setResetModalVisible] = useState<boolean>(false);
@@ -233,6 +269,8 @@ export const SettingsScreen: React.FC = () => {
 
   // Live Receipt Preview Mode
   const [previewPaperWidth, setPreviewPaperWidth] = useState<'80mm' | '58mm'>('80mm');
+  const [previewDocType, setPreviewDocType] = useState<'RECEIPT' | 'KOT'>('RECEIPT');
+  const [previewOrderMode, setPreviewOrderMode] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN');
 
   // Plan & Subscription Upgrade State
   const [billingCycle, setBillingCycle] = useState<'MONTHLY' | 'ANNUAL'>('MONTHLY');
@@ -256,6 +294,18 @@ export const SettingsScreen: React.FC = () => {
   const handleSelectLanguage = async (lang: CafeLanguage) => {
     setSelectedLanguage(lang);
     await changeLanguage(lang);
+    if (form) {
+      const updatedLangForm = { ...form, language: lang };
+      setForm(updatedLangForm);
+      lastLocalSaveAtRef.current = Date.now();
+      try {
+        const saved = await settingsService.updateSettings(businessId, updatedLangForm, { language: lang });
+        setForm(saved);
+        setSavedForm(saved);
+      } catch (e) {
+        console.warn('Could not sync language setting to backend:', e);
+      }
+    }
     toast.saved(`Language set to ${lang}`);
   };
 
@@ -379,11 +429,12 @@ export const SettingsScreen: React.FC = () => {
     try {
       const [fetchedSettings, fetchedTables] = await Promise.all([
         settingsService.getSettings(businessId),
-        tableService.getTables(businessId).catch(() => []),
+        tableService.getTables(businessId, undefined, undefined, true).catch(() => []),
       ]);
       setForm(fetchedSettings);
       setSavedForm(fetchedSettings);
       setTables(fetchedTables);
+      syncTaxInputsFromConfig(fetchedSettings);
       if (fetchedSettings?.paperWidth) {
         setPreviewPaperWidth(fetchedSettings.paperWidth);
       }
@@ -412,10 +463,109 @@ export const SettingsScreen: React.FC = () => {
     setForm((prev) => (prev ? { ...prev, ...updates } : null));
   };
 
+  const handlePickLogo = async () => {
+    try {
+      if (Platform.OS === 'web') {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.onchange = (e: any) => {
+          const file = e.target?.files?.[0];
+          if (!file) return;
+          if (file.size > 2 * 1024 * 1024) {
+            Alert.alert('Logo Size', 'Logo size must be less than 2MB');
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === 'string') {
+              updateField({ logo: reader.result });
+              toast.saved('Logo uploaded');
+            }
+          };
+          reader.readAsDataURL(file);
+        };
+        input.click();
+        return;
+      }
+
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Denied', 'Camera roll / photo library permission is required to select a cafe logo.');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets?.[0]) {
+        const asset = result.assets[0];
+        const base64Logo = asset.base64 ? `data:image/jpeg;base64,${asset.base64}` : asset.uri;
+        updateField({ logo: base64Logo });
+        toast.saved('Logo selected');
+      }
+    } catch (err: any) {
+      Alert.alert('Image Error', err?.message || 'Could not pick logo image');
+    }
+  };
+
+  const getCurrencyDisplay = (val?: string) => {
+    const c = val || '';
+    if (c.includes('USD') || c.includes('$')) return 'US Dollar ($)';
+    if (c.includes('EUR') || c.includes('€')) return 'Euro (€)';
+    if (c.includes('AED') || c.includes('د.إ')) return 'UAE Dirham (AED)';
+    return 'Indian Rupee (₹)';
+  };
+
+  const getDateFormatDisplay = (val?: string) => {
+    if (val === 'DD/MM/YYYY') return '27/10/2026 (DD/MM/YYYY)';
+    if (val === 'YYYY-MM-DD') return '2026-10-27 (YYYY-MM-DD)';
+    return '27 Oct 2026 (DD MMM YYYY)';
+  };
+
+  const getTimezoneDisplay = (val?: string) => {
+    if (val === 'Asia/Dubai') return 'Asia/Dubai (GST +4:00)';
+    if (val === 'UTC') return 'UTC (Coordinated Universal Time)';
+    return 'Asia/Kolkata (IST +5:30)';
+  };
+
   const isDirty = useMemo(() => {
     if (!form || !savedForm) return false;
     return JSON.stringify(form) !== JSON.stringify(savedForm);
   }, [form, savedForm]);
+
+  useRealTimeSync(
+    ['SETTINGS_UPDATED', 'TABLE_UPDATED', 'TABLES_SEEDED', 'BRANCH_UPDATED'],
+    (evt) => {
+      if (evt.eventType === 'SETTINGS_UPDATED') {
+        if (isDirty) return;
+        if (Date.now() - lastLocalSaveAtRef.current < 1500) return;
+      }
+      loadData();
+    },
+    [loadData, isDirty]
+  );
+
+  const isLegacyDeprecatedMethod = (name: string, isCustom?: boolean) => {
+    if (isCustom) return false;
+    const lower = (name || '').toLowerCase();
+    return lower.includes('wallet') || lower.includes('due');
+  };
+
+  const getDefaultPaymentSlot = (nameOrId: string, isCustom?: boolean): 'cash' | 'upi' | 'card' | null => {
+    const l = (nameOrId || '').trim().toLowerCase();
+    if (l === 'cash' || l === 'upi' || l === 'card') return l;
+    if (isCustom) return null;
+    if (l === 'cash in till') return 'cash';
+    if (l === 'upi / qr' || l === 'upi / qr code') return 'upi';
+    if (l === 'card / pos' || l === 'card (pos machine)') return 'card';
+    return null;
+  };
 
   // Payment Methods Handling
   const paymentMethodsList = useMemo(() => {
@@ -424,21 +574,25 @@ export const SettingsScreen: React.FC = () => {
       rawList = form.paymentMethodItems;
     } else {
       const legacy = form?.paymentMethods || form?.onlinePaymentMethods || ['Cash in Till', 'UPI / QR Code', 'Card (POS Machine)'];
-      const defaults = DEFAULT_PAYMENT_METHODS.map((d) => ({
-        ...d,
-        enabled: legacy.some(
-          (l) =>
-            l.toLowerCase().includes(d.id.toLowerCase()) ||
-            d.name.toLowerCase().includes(l.toLowerCase()) ||
-            (d.id === 'cash' && form?.enableCash) ||
-            (d.id === 'upi' && form?.enableUPI)
-        ),
-      }));
+      const defaults = DEFAULT_PAYMENT_METHODS.map((d) => {
+        const flag =
+          d.id === 'cash'
+            ? (form?.cashEnabled ?? form?.enableCash)
+            : d.id === 'upi'
+            ? (form?.upiEnabled ?? form?.enableUPI)
+            : d.id === 'card'
+            ? (form?.cardEnabled ?? form?.enableCard)
+            : undefined;
+        return {
+          ...d,
+          enabled: flag !== undefined ? Boolean(flag) : legacy.some((l) => getDefaultPaymentSlot(l) === d.id),
+        };
+      });
 
       const extraCustom = legacy
-        .filter((legName) => !DEFAULT_PAYMENT_METHODS.some((d) => d.name.toLowerCase() === legName.toLowerCase()))
+        .filter((legName) => !getDefaultPaymentSlot(legName))
         .map((legName) => ({
-          id: `custom_${legName.toLowerCase().replace(/\s+/g, '_')}`,
+          id: `custom_${legName.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
           name: legName,
           enabled: true,
           isCustom: true,
@@ -447,34 +601,15 @@ export const SettingsScreen: React.FC = () => {
       rawList = [...defaults, ...extraCustom];
     }
 
-    // Filter strictly to Cash, UPI, and Card
-    return rawList.filter((m) => {
-      const lower = (m.name || '').toLowerCase();
-      return (
-        lower.includes('cash') ||
-        lower.includes('upi') ||
-        lower.includes('qr') ||
-        lower.includes('card') ||
-        lower.includes('pos')
-      );
-    });
-  }, [form?.paymentMethodItems, form?.paymentMethods, form?.onlinePaymentMethods, form?.enableCash, form?.enableUPI]);
+    return rawList.filter((m) => !isLegacyDeprecatedMethod(m.name || '', m.isCustom));
+  }, [form?.paymentMethodItems, form?.paymentMethods, form?.onlinePaymentMethods, form?.enableCash, form?.enableUPI, form?.enableCard, form?.cashEnabled, form?.upiEnabled, form?.cardEnabled]);
 
   const updatePaymentMethodsList = (newList: CafePaymentMethodConfig[]) => {
-    const filteredList = newList.filter((m) => {
-      const lower = (m.name || '').toLowerCase();
-      return (
-        lower.includes('cash') ||
-        lower.includes('upi') ||
-        lower.includes('qr') ||
-        lower.includes('card') ||
-        lower.includes('pos')
-      );
-    });
+    const filteredList = newList.filter((m) => !isLegacyDeprecatedMethod(m.name || '', m.isCustom));
     const activeNames = filteredList.filter((m) => m.enabled).map((m) => m.name);
-    const hasCash = filteredList.some((m) => m.enabled && m.name.toLowerCase().includes('cash'));
-    const hasUpi = filteredList.some((m) => m.enabled && (m.name.toUpperCase().includes('UPI') || m.name.toUpperCase().includes('QR')));
-    const hasCard = filteredList.some((m) => m.enabled && (m.name.toUpperCase().includes('CARD') || m.name.toUpperCase().includes('POS')));
+    const hasCash = filteredList.some((m) => m.enabled && getDefaultPaymentSlot(m.id || m.name, m.isCustom) === 'cash');
+    const hasUpi = filteredList.some((m) => m.enabled && getDefaultPaymentSlot(m.id || m.name, m.isCustom) === 'upi');
+    const hasCard = filteredList.some((m) => m.enabled && getDefaultPaymentSlot(m.id || m.name, m.isCustom) === 'card');
 
     updateField({
       paymentMethodItems: filteredList,
@@ -483,15 +618,12 @@ export const SettingsScreen: React.FC = () => {
       enableCash: hasCash,
       enableUPI: hasUpi,
       enableCard: hasCard,
+      cashEnabled: hasCash,
+      upiEnabled: hasUpi,
+      cardEnabled: hasCard,
       enableWallet: false,
       enableDue: false,
     });
-
-    // Also persist immediately to AsyncStorage for instant synchronization across all app screens
-    AsyncStorage.setItem(
-      `@cafe_payment_methods_${businessId || 1}`,
-      JSON.stringify(filteredList)
-    ).catch((err) => console.warn('Could not persist payment methods locally:', err));
   };
 
   const handleTogglePaymentMethod = (id: string) => {
@@ -513,6 +645,12 @@ export const SettingsScreen: React.FC = () => {
   const handleDeletePaymentMethod = (method: CafePaymentMethodConfig) => {
     if (paymentMethodsList.length <= 1) {
       toast.warning('You must have at least one payment method.');
+      return;
+    }
+
+    const remainingActive = paymentMethodsList.filter((m) => m.enabled && m.id !== method.id);
+    if (method.enabled && remainingActive.length === 0) {
+      toast.warning('Cannot delete the last active payment method. Enable another method first.');
       return;
     }
 
@@ -724,30 +862,69 @@ export const SettingsScreen: React.FC = () => {
       toast.warning('SGST rate must be between 0% and 20%.');
       return;
     }
+    const scRate = form.serviceChargeRate ?? form.serviceCharge;
+    if (scRate !== undefined && !isValidPercentage(scRate, 0, 25)) {
+      toast.warning('Service Charge rate must be between 0% and 25%.');
+      return;
+    }
 
     setSaving(true);
     try {
-      const formToSave = {
+      const formToSave: any = {
         ...form,
         paymentMethodItems: paymentMethodsList,
       };
-
-      try {
-        await AsyncStorage.setItem(
-          `@cafe_payment_methods_${businessId || 1}`,
-          JSON.stringify(paymentMethodsList)
-        );
-      } catch (err) {
-        console.warn('AsyncStorage payment methods error:', err);
+      if (!canAccessPlansAndBank) {
+        delete formToSave.bankName;
+        delete formToSave.accountHolderName;
+        delete formToSave.accountNumber;
+        delete formToSave.ifscCode;
+        delete formToSave.upiId;
+        delete formToSave.bankPhoneNumber;
       }
 
-      const updated = await settingsService.updateSettings(businessId, formToSave);
+      // Send only changed fields over HTTP to make Save instant (skips re-uploading unchanged base64 logo)
+      const dirtyPatch: Partial<CafeSettingsConfig> = {};
+      if (savedForm) {
+        for (const key of Object.keys(formToSave) as Array<keyof CafeSettingsConfig>) {
+          if (JSON.stringify(formToSave[key]) !== JSON.stringify((savedForm as any)[key])) {
+            (dirtyPatch as any)[key] = formToSave[key];
+          }
+        }
+      }
+      if (
+        dirtyPatch.paymentMethodItems !== undefined ||
+        dirtyPatch.paymentMethods !== undefined ||
+        dirtyPatch.onlinePaymentMethods !== undefined ||
+        dirtyPatch.cashEnabled !== undefined ||
+        dirtyPatch.upiEnabled !== undefined ||
+        dirtyPatch.cardEnabled !== undefined ||
+        dirtyPatch.enableCash !== undefined ||
+        dirtyPatch.enableUPI !== undefined ||
+        dirtyPatch.enableCard !== undefined
+      ) {
+        dirtyPatch.paymentMethodItems = paymentMethodsList;
+        dirtyPatch.paymentMethods = formToSave.paymentMethods;
+        dirtyPatch.onlinePaymentMethods = formToSave.onlinePaymentMethods;
+        dirtyPatch.cashEnabled = formToSave.cashEnabled;
+        dirtyPatch.upiEnabled = formToSave.upiEnabled;
+        dirtyPatch.cardEnabled = formToSave.cardEnabled;
+        dirtyPatch.walletEnabled = false;
+      }
+
+      lastLocalSaveAtRef.current = Date.now();
+      const updated = await settingsService.updateSettings(
+        businessId,
+        formToSave,
+        Object.keys(dirtyPatch).length > 0 ? dirtyPatch : undefined
+      );
       const fullUpdated = {
         ...updated,
-        paymentMethodItems: paymentMethodsList,
+        paymentMethodItems: updated.paymentMethodItems || paymentMethodsList,
       };
       setForm(fullUpdated);
       setSavedForm(fullUpdated);
+      syncTaxInputsFromConfig(fullUpdated);
       toast.saved('Settings saved successfully');
     } catch (e: any) {
       toast.error(e.message || 'Could not save settings');
@@ -758,6 +935,13 @@ export const SettingsScreen: React.FC = () => {
 
   const handleDiscard = () => {
     setForm(savedForm);
+    syncTaxInputsFromConfig(savedForm);
+    if (Array.isArray(savedForm?.paymentMethodItems)) {
+      AsyncStorage.setItem(
+        `@cafe_payment_methods_${businessId || 1}`,
+        JSON.stringify(savedForm.paymentMethodItems)
+      ).catch(() => {});
+    }
     toast.info('Changes discarded');
   };
 
@@ -768,16 +952,16 @@ export const SettingsScreen: React.FC = () => {
     ]);
   };
 
+  const allTabs = useMemo(() => {
+    return SETTINGS_CATEGORIES.flatMap((c) => c.tabs).filter((tab) => {
+      if (tab.id === 'plans' && !canAccessPlansAndBank) return false;
+      return true;
+    });
+  }, [canAccessPlansAndBank]);
+
   if (loading && !refreshing) {
     return <SettingsSkeleton />;
   }
-
-  const allTabs = useMemo(() => {
-    return SETTINGS_CATEGORIES.flatMap((c) => c.tabs).filter((tab) => {
-      if (tab.id === 'plans' && !isMainBranchAdmin) return false;
-      return true;
-    });
-  }, [isMainBranchAdmin]);
 
   return (
     <View style={styles.container}>
@@ -785,15 +969,10 @@ export const SettingsScreen: React.FC = () => {
         title="Settings & System Preferences"
         rightAction={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {isDirty ? (
+            {isDirty && (
               <View style={styles.unsavedPill}>
                 <View style={styles.unsavedDot} />
                 <Text style={styles.unsavedPillText}>{'Unsaved Changes'}</Text>
-              </View>
-            ) : (
-              <View style={styles.syncedPill}>
-                <Feather name="check" size={11} color="#059669" />
-                <Text style={styles.syncedPillText}>{'Synced'}</Text>
               </View>
             )}
 
@@ -849,34 +1028,91 @@ export const SettingsScreen: React.FC = () => {
           {activeTab === 'business' && form && (
             <View style={styles.sectionWrap}>
               <View style={[styles.panelCard, SHADOWS.card]}>
-                <Text style={styles.panelTitle}>{"Store Profile & Identity"}</Text>
+                <Text style={styles.panelTitle}>{"Business & Café Profile"}</Text>
+                <Text style={styles.panelSubtitle}>
+                  {"Manage brand details, receipt headers, official contacts, and business identifiers printed on customer bills."}
+                </Text>
 
-                <ThemedValidatedInput
-                  label="Cafe / Restaurant Name *"
-                  value={form.restaurantName}
-                  onChangeText={(val) => updateField({ restaurantName: val })}
-                  placeholder="e.g. Artisan Cafe & Bistro"
-                  error={!form.restaurantName?.trim() ? "Restaurant name is required" : null}
-                  isValid={Boolean(form.restaurantName?.trim())}
-                  required
-                  leftIcon="coffee"
-                />
+                {/* Brand Identity & Logo Card (Exact Web Match) */}
+                <View style={styles.brandLogoCard}>
+                  <View style={styles.logoBoxWrapper}>
+                    {form.logo ? (
+                      <View style={styles.logoImgContainer}>
+                        <Image
+                          source={{ uri: form.logo }}
+                          style={styles.logoImg}
+                          resizeMode="contain"
+                        />
+                        <TouchableOpacity
+                          style={styles.logoRemoveBtn}
+                          onPress={() => updateField({ logo: '' })}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          activeOpacity={0.8}
+                        >
+                          <Feather name="x" size={12} color="#FFFFFF" />
+                        </TouchableOpacity>
+                      </View>
+                    ) : (
+                      <TouchableOpacity
+                        style={styles.logoUploadPlaceholder}
+                        onPress={handlePickLogo}
+                        activeOpacity={0.7}
+                      >
+                        <Feather name="upload" size={20} color={COLORS.textSecondary} />
+                        <Text style={styles.logoUploadText}>Upload</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
 
-                <ThemedValidatedInput
-                  label="Tagline / Motto"
-                  value={form.tagline || ''}
-                  onChangeText={(val) => updateField({ tagline: val })}
-                  placeholder="e.g. Good Food, Better Mood"
-                  leftIcon="tag"
-                />
+                  <View style={styles.logoMetaWrap}>
+                    <Text style={styles.logoTitle}>Brand & Logo Identity</Text>
+                    <Text style={styles.logoDesc}>
+                      Recommended 256×256 PNG or JPG. Used on bill receipts, reports and POS.
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.logoActionBtn}
+                      onPress={handlePickLogo}
+                      activeOpacity={0.8}
+                    >
+                      <Feather name="image" size={13} color={COLORS.primary} />
+                      <Text style={styles.logoActionBtnText}>
+                        {form.logo ? 'Change Logo' : 'Select File'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
 
+                {/* Row 1: Business / Cafe Name * | Username / Admin Name */}
                 <View style={styles.row2}>
                   <ThemedValidatedInput
-                    label="Phone (10-digit) *"
+                    label="Business / Cafe Name *"
+                    value={form.restaurantName}
+                    onChangeText={(val) => updateField({ restaurantName: val })}
+                    placeholder="e.g. CAFE MASTANI"
+                    error={!form.restaurantName?.trim() ? "Business / Cafe name is required" : null}
+                    isValid={Boolean(form.restaurantName?.trim())}
+                    required
+                    leftIcon="coffee"
+                    containerStyle={{ flex: 1 }}
+                  />
+                  <ThemedValidatedInput
+                    label="Username / Admin Name"
+                    value={form.ownerName || ''}
+                    onChangeText={(val) => updateField({ ownerName: val })}
+                    placeholder="Admin"
+                    leftIcon="user"
+                    containerStyle={{ flex: 1 }}
+                  />
+                </View>
+
+                {/* Row 2: Contact Phone Number * | Email Address */}
+                <View style={styles.row2}>
+                  <ThemedValidatedInput
+                    label="Contact Phone Number *"
                     value={form.phone || ''}
                     onChangeText={(val) => updateField({ phone: val })}
                     keyboardType="phone-pad"
-                    placeholder="9876543210"
+                    placeholder="8623007623"
                     maxLength={10}
                     error={form.phone && !isValidPhone(form.phone) ? "Enter a valid 10-digit mobile number" : (!form.phone?.trim() ? "Phone number is required" : null)}
                     isValid={Boolean(form.phone && isValidPhone(form.phone))}
@@ -885,12 +1121,12 @@ export const SettingsScreen: React.FC = () => {
                     containerStyle={{ flex: 1 }}
                   />
                   <ThemedValidatedInput
-                    label="Support Email"
+                    label="Email Address"
                     value={form.email || ''}
                     onChangeText={(val) => updateField({ email: val })}
                     keyboardType="email-address"
                     autoCapitalize="none"
-                    placeholder="contact@cafe.com"
+                    placeholder="cafe@ajalkar.com"
                     error={form.email && !isValidEmail(form.email) ? "Enter a valid email address" : null}
                     isValid={Boolean(form.email && isValidEmail(form.email))}
                     leftIcon="mail"
@@ -898,99 +1134,243 @@ export const SettingsScreen: React.FC = () => {
                   />
                 </View>
 
+                {/* Row 3: Business Address */}
                 <ThemedValidatedInput
-                  label="Street Address"
+                  label="Business Address"
                   value={form.address || ''}
                   onChangeText={(val) => updateField({ address: val })}
-                  placeholder="Shop #, Street, Locality"
+                  placeholder="Main High Street, Pune"
                   leftIcon="map-pin"
                   multiline
                 />
 
-                <View style={styles.row2}>
-                  <ThemedValidatedInput
-                    label="City"
-                    value={form.city || ''}
-                    onChangeText={(val) => updateField({ city: val })}
-                    placeholder="e.g. Pune, Mumbai"
-                    leftIcon="map-pin"
-                    containerStyle={{ flex: 1 }}
-                  />
-                  <ThemedValidatedInput
-                    label="Pincode"
-                    value={form.pincode || ''}
-                    onChangeText={(val) => updateField({ pincode: val })}
-                    keyboardType="numeric"
-                    maxLength={6}
-                    placeholder="411001"
-                    error={form.pincode && !/^\d{6}$/.test(form.pincode.trim()) ? "Enter a valid 6-digit pincode" : null}
-                    isValid={Boolean(form.pincode && /^\d{6}$/.test(form.pincode.trim()))}
-                    leftIcon="hash"
-                    containerStyle={{ flex: 1 }}
-                  />
-                </View>
-
-                {/* State & GST State Code Picker */}
+                {/* Row 4: State / UT (dropdown) */}
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{"State & GST State Code"}</Text>
+                  <Text style={styles.inputLabel}>{"State / UT"}</Text>
                   <TouchableOpacity
                     style={styles.pickerSelector}
                     onPress={() => setStatePickerVisible(true)}
                   >
                     <Text style={styles.pickerSelectorText}>
-                      {form.state ? `${form.state}` : 'Select Indian State / UT'}
+                      {form.state ? `${form.state}${form.stateCode ? ` (${form.stateCode})` : ''}` : 'Select Indian State / UT'}
                     </Text>
                     <Feather name="chevron-down" size={16} color={COLORS.textSecondary} />
                   </TouchableOpacity>
                 </View>
 
-                {/* FSSAI License Number */}
-                <ThemedValidatedInput
-                  label="FSSAI Food License Number"
-                  value={form.fssaiNumber || ''}
-                  onChangeText={(val) => updateField({ fssaiNumber: val })}
-                  keyboardType="numeric"
-                  maxLength={14}
-                  placeholder="14-digit FSSAI number"
-                  error={form.fssaiNumber && !/^\d{14}$/.test(form.fssaiNumber.trim()) ? "Enter a valid 14-digit fssai license number" : null}
-                  isValid={Boolean(form.fssaiNumber && /^\d{14}$/.test(form.fssaiNumber.trim()))}
-                  helperText={"Mandatory for legal restaurant food safety compliance."}
-                  leftIcon="shield"
-                />
+                {/* GST State Code & PIN / Postal Code */}
+                <View style={styles.row2}>
+                  <ThemedValidatedInput
+                    label="GST State Code"
+                    value={form.stateCode || ''}
+                    onChangeText={(val) => updateField({ stateCode: val.replace(/\D/g, '').slice(0, 2) })}
+                    keyboardType="numeric"
+                    maxLength={2}
+                    placeholder="27"
+                    leftIcon="hash"
+                    containerStyle={{ flex: 1 }}
+                  />
+                  <ThemedValidatedInput
+                    label="PIN / Postal Code"
+                    value={form.pin || form.pincode || ''}
+                    onChangeText={(val) => {
+                      const clean = val.replace(/\D/g, '').slice(0, 6);
+                      updateField({ pin: clean, pincode: clean });
+                    }}
+                    keyboardType="numeric"
+                    maxLength={6}
+                    placeholder="411001"
+                    error={(form.pin || form.pincode) && !/^\d{6}$/.test((form.pin || form.pincode || '').trim()) ? "Enter a valid 6-digit PIN code" : null}
+                    isValid={Boolean((form.pin || form.pincode) && /^\d{6}$/.test((form.pin || form.pincode || '').trim()))}
+                    leftIcon="map-pin"
+                    containerStyle={{ flex: 1 }}
+                  />
+                </View>
 
-                {/* Currency Symbol */}
+                {/* Row 5: Regional Formats as Dropdowns (Base Currency, Standard Date & Timestamp, Timezone) */}
                 <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{"Currency Symbol"}</Text>
-                  <View style={styles.presetWrap}>
-                    {['₹', '$', '€', 'AED'].map((cur) => (
+                  <Text style={styles.inputLabel}>{"Base Currency"}</Text>
+                  <TouchableOpacity
+                    style={styles.pickerSelector}
+                    onPress={() => setCurrencyModalVisible(true)}
+                  >
+                    <Text style={styles.pickerSelectorText}>
+                      {getCurrencyDisplay(form.currency)}
+                    </Text>
+                    <Feather name="chevron-down" size={16} color={COLORS.textSecondary} />
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>{"Standard Date & Timestamp"}</Text>
+                  <TouchableOpacity
+                    style={styles.pickerSelector}
+                    onPress={() => setDateFormatModalVisible(true)}
+                  >
+                    <Text style={styles.pickerSelectorText}>
+                      {getDateFormatDisplay(form.dateFormat)}
+                    </Text>
+                    <Feather name="chevron-down" size={16} color={COLORS.textSecondary} />
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>{"Timezone"}</Text>
+                  <TouchableOpacity
+                    style={styles.pickerSelector}
+                    onPress={() => setTimezoneModalVisible(true)}
+                  >
+                    <Text style={styles.pickerSelectorText}>
+                      {getTimezoneDisplay(form.timezone)}
+                    </Text>
+                    <Feather name="chevron-down" size={16} color={COLORS.textSecondary} />
+                  </TouchableOpacity>
+                </View>
+
+                {/* ================= BANK DETAILS CARD ================= */}
+                {canAccessPlansAndBank && (
+                  <View style={[styles.panelCard, SHADOWS.card, { marginTop: 16 }]}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                      <Text style={styles.panelTitle}>{"Bank Details"}</Text>
+                      <View style={{
+                        paddingHorizontal: 8,
+                        paddingVertical: 2,
+                        borderRadius: 4,
+                        borderWidth: 1,
+                        borderColor: '#CBD5E1',
+                        backgroundColor: '#F1F5F9',
+                      }}>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#64748B', letterSpacing: 0.5 }}>
+                          OPTIONAL
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={{ fontSize: 12, color: COLORS.textSecondary, marginBottom: 16 }}>
+                      Bank account information for billing, payouts, and payment references.
+                    </Text>
+
+                    {/* 1. Bank Name */}
+                    <ThemedValidatedInput
+                      label="Bank Name"
+                      value={form.bankName || ''}
+                      onChangeText={(val) => updateField({ bankName: val })}
+                      placeholder="e.g. HDFC Bank, SBI, ICICI"
+                      leftIcon="credit-card"
+                    />
+
+                    {/* 2. Account Holder Name */}
+                    <ThemedValidatedInput
+                      label="Account Holder Name"
+                      value={form.accountHolderName || ''}
+                      onChangeText={(val) => updateField({ accountHolderName: val })}
+                      placeholder="e.g. Rahul Sharma / Business Name"
+                      error={form.accountHolderName && !/^[a-zA-Z\s.]{2,70}$/.test(form.accountHolderName.trim()) ? "Only letters, spaces and dots allowed (2-70 characters)" : null}
+                      isValid={Boolean(form.accountHolderName && /^[a-zA-Z\s.]{2,70}$/.test(form.accountHolderName.trim()))}
+                      leftIcon="user"
+                    />
+
+                    {/* 3. Account Number */}
+                    <ThemedValidatedInput
+                      label="Account Number"
+                      value={form.accountNumber || ''}
+                      onChangeText={(val) => updateField({ accountNumber: val.replace(/\D/g, '').slice(0, 18) })}
+                      keyboardType="numeric"
+                      maxLength={18}
+                      placeholder="e.g. 123456789012"
+                      error={form.accountNumber && !/^\d{9,18}$/.test(form.accountNumber.trim()) ? "Account number must be 9 to 18 numeric digits" : null}
+                      isValid={Boolean(form.accountNumber && /^\d{9,18}$/.test(form.accountNumber.trim()))}
+                      leftIcon="hash"
+                    />
+
+                    {/* 4. IFSC Code */}
+                    <ThemedValidatedInput
+                      label="IFSC Code"
+                      value={form.ifscCode || ''}
+                      onChangeText={(val) => updateField({ ifscCode: val.toUpperCase().trim() })}
+                      autoCapitalize="characters"
+                      maxLength={11}
+                      placeholder="e.g. SBIN0001234"
+                      error={form.ifscCode && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(form.ifscCode.trim()) ? "Invalid IFSC Code (e.g. SBIN0001234)" : null}
+                      isValid={Boolean(form.ifscCode && /^[A-Z]{4}0[A-Z0-9]{6}$/.test(form.ifscCode.trim()))}
+                      leftIcon="file-text"
+                    />
+
+                    {/* 5. UPI ID / VPA */}
+                    <ThemedValidatedInput
+                      label="UPI ID / VPA"
+                      value={form.upiId || ''}
+                      onChangeText={(val) => updateField({ upiId: val.trim() })}
+                      autoCapitalize="none"
+                      placeholder="e.g. cafe@upi / business@okaxis"
+                      error={form.upiId && !/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(form.upiId.trim()) ? "Invalid UPI ID / VPA format" : null}
+                      isValid={Boolean(form.upiId && /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(form.upiId.trim()))}
+                      leftIcon="pocket"
+                    />
+
+                    {/* 6. Bank Registered Phone Number */}
+                    <ThemedValidatedInput
+                      label="Bank Registered Phone Number"
+                      value={form.bankPhoneNumber || ''}
+                      onChangeText={(val) => updateField({ bankPhoneNumber: val.replace(/\D/g, '').slice(0, 10) })}
+                      keyboardType="phone-pad"
+                      maxLength={10}
+                      placeholder="e.g. 9876543210"
+                      error={form.bankPhoneNumber && !/^[6-9]\d{9}$/.test(form.bankPhoneNumber.trim()) ? "Must be a 10-digit mobile number" : null}
+                      isValid={Boolean(form.bankPhoneNumber && /^[6-9]\d{9}$/.test(form.bankPhoneNumber.trim()))}
+                      leftIcon="phone"
+                    />
+
+                    {/* Action Buttons */}
+                    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 8 }}>
                       <TouchableOpacity
-                        key={cur}
-                        style={[
-                          styles.presetPill,
-                          (form.currency || '₹') === cur && styles.presetPillActive,
-                        ]}
-                        onPress={() => updateField({ currency: cur })}
+                        style={{
+                          paddingHorizontal: 16,
+                          paddingVertical: 10,
+                          borderRadius: 8,
+                          borderWidth: 1,
+                          borderColor: '#CBD5E1',
+                          backgroundColor: '#FFFFFF',
+                        }}
+                        onPress={() => {
+                          updateField({
+                            bankName: '',
+                            accountHolderName: '',
+                            accountNumber: '',
+                            ifscCode: '',
+                            upiId: '',
+                            bankPhoneNumber: '',
+                          });
+                          toast.info('Bank details fields reset.');
+                        }}
                       >
-                        <Text
-                          style={[
-                            styles.presetPillText,
-                            (form.currency || '₹') === cur && styles.presetPillTextActive,
-                          ]}
-                        >
-                          {cur}
+                        <Text style={{ fontSize: 13, color: '#334155', fontWeight: '600' }}>Reset Section</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={{
+                          paddingHorizontal: 20,
+                          paddingVertical: 10,
+                          borderRadius: 8,
+                          backgroundColor: '#8B4513',
+                        }}
+                        onPress={handleSave}
+                        disabled={saving}
+                      >
+                        <Text style={{ fontSize: 13, color: '#FFFFFF', fontWeight: '700' }}>
+                          {saving ? 'Saving...' : 'Save Changes'}
                         </Text>
                       </TouchableOpacity>
-                    ))}
+                    </View>
                   </View>
-                </View>
+                )}
               </View>
             </View>
           )}
 
           {/* ========================================================================= */}
-          {/* UPGRADE PLAN & SUBSCRIPTION TAB (Strictly Main Branch Admin)              */}
+          {/* UPGRADE PLAN & SUBSCRIPTION TAB (Strictly Single User & Main Branch Admin) */}
           {/* ========================================================================= */}
-          {activeTab === 'plans' && isMainBranchAdmin && (
+          {activeTab === 'plans' && canAccessPlansAndBank && (
             <View style={styles.sectionWrap}>
               {/* 1. Current Active Plan Summary Card */}
               <View style={[styles.panelCard, styles.planHeroCard, SHADOWS.card]}>
@@ -1361,127 +1741,303 @@ export const SettingsScreen: React.FC = () => {
           {/* ========================================================================= */}
           {activeTab === 'tax' && form && (
             <View style={styles.sectionWrap}>
+              {/* CARD 1: Goods & Services Tax (GST) */}
               <View style={[styles.panelCard, SHADOWS.card]}>
-                <Text style={styles.panelTitle}>{"GST & Tax Scheme Configuration"}</Text>
-
-                {/* Master GST Switch */}
-                <View style={styles.switchRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{"Enable GST Billing"}</Text>
-                    <Text style={styles.switchSub}>{"Calculate and print CGST/SGST breakdown on customer invoices."}</Text>
+                {/* Master GST Switch Row */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, flexShrink: 1 }}>
+                    <View
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 10,
+                        backgroundColor: (form.gstEnabled ?? form.gstRegistered ?? true) ? '#ECFDF5' : '#F1F5F9',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Feather
+                        name="percent"
+                        size={18}
+                        color={(form.gstEnabled ?? form.gstRegistered ?? true) ? '#059669' : '#64748B'}
+                      />
+                    </View>
+                    <View style={{ flex: 1, flexShrink: 1 }}>
+                      <Text style={[styles.panelTitle, { fontSize: 15 }]}>{"Goods & Services Tax (GST)"}</Text>
+                      <Text style={{ fontSize: 11, color: COLORS.textSecondary, marginTop: 2, lineHeight: 15 }}>
+                        {"Automatically compute GST on all order tickets and invoices"}
+                      </Text>
+                    </View>
                   </View>
                   <Switch
-                    value={form.gstRegistered ?? true}
-                    onValueChange={(val) => updateField({ gstRegistered: val })}
-                    trackColor={{ false: '#E2E8F0', true: COLORS.success }}
+                    value={form.gstEnabled ?? form.gstRegistered ?? true}
+                    onValueChange={(val) => updateField({ gstRegistered: val, gstEnabled: val })}
+                    trackColor={{ false: '#E2E8F0', true: '#218653' }}
                     thumbColor={COLORS.surface}
                   />
                 </View>
 
-                {form.gstRegistered && (
-                  <>
+                {(form.gstEnabled ?? form.gstRegistered ?? true) && (
+                  <View style={{ marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: '#F1F5F9' }}>
                     <ThemedValidatedInput
-                      label="GSTIN (15-character Alphanumeric)"
-                      value={form.gstin || ''}
-                      onChangeText={(val) => updateField({ gstin: val.toUpperCase() })}
+                      label="GSTIN Identification Number"
+                      value={form.gstNumber || form.gstin || ''}
+                      onChangeText={(val) => {
+                        const up = val.toUpperCase();
+                        updateField({ gstin: up, gstNumber: up, gst: up });
+                      }}
                       placeholder="e.g. 27ABCDE1234F1Z5"
                       autoCapitalize="characters"
                       maxLength={15}
-                      error={form.gstin && !isValidGstin(form.gstin) ? "Enter a valid 15-character gstin" : null}
-                      isValid={Boolean(form.gstin && isValidGstin(form.gstin))}
+                      error={(form.gstNumber || form.gstin) && !isValidGstin(form.gstNumber || form.gstin || '') ? "Enter a valid 15-character gstin" : null}
+                      isValid={Boolean((form.gstNumber || form.gstin) && isValidGstin(form.gstNumber || form.gstin || ''))}
                       leftIcon="file-text"
+                      helperText="15-character alphanumeric GST registration number"
                     />
 
                     {/* GST Registration Scheme */}
-                    <Text style={styles.inputLabel}>{"GST Registration Scheme:"}</Text>
-                    <View style={styles.presetWrap}>
+                    <Text style={styles.inputLabel}>{"GST Registration Scheme"}</Text>
+                    <View style={{ gap: 8, marginBottom: 12 }}>
                       {[
-                        { label: 'Regular Taxpayer (CGST+SGST)', val: 'REGULAR' as const },
-                        { label: 'Composition Scheme', val: 'COMPOSITION' as const },
-                      ].map((scheme) => (
-                        <TouchableOpacity
-                          key={scheme.val}
-                          style={[
-                            styles.presetPill,
-                            (form.registrationType || 'REGULAR') === scheme.val && styles.presetPillActive,
-                            { flex: 1, alignItems: 'center' },
-                          ]}
-                          onPress={() => updateField({ registrationType: scheme.val })}
-                        >
-                          <Text
-                            style={[
-                              styles.presetPillText,
-                              (form.registrationType || 'REGULAR') === scheme.val && styles.presetPillTextActive,
-                            ]}
-                          >
-                            {scheme.label}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-
-                    {form.registrationType === 'COMPOSITION' && (
-                      <View style={styles.compositionNotice}>
-                        <Feather name="info" size={16} color="#B45309" />
-                        <Text style={styles.compositionNoticeText}>
-                          Under the Composition Scheme, cafes pay flat 1% or 5% turnover tax. Invoices state:
-                          "Composition taxable person, not eligible to collect tax on supplies".
-                        </Text>
-                      </View>
-                    )}
-
-                    {/* GST Presets */}
-                    <Text style={styles.inputLabel}>{"Standard GST Tax Rate:"}</Text>
-                    <View style={styles.presetWrap}>
-                      {GST_PRESETS.map((p) => {
-                        const isSelected = form.taxRate === p.rate;
+                        { label: 'Regular Taxpayer (CGST + SGST with Input Credit)', val: 'REGULAR' as const },
+                        { label: 'Composition Scheme (Flat rate, No Input Credit)', val: 'COMPOSITION' as const },
+                      ].map((scheme) => {
+                        const isSelected = (form.registrationType || 'REGULAR') === scheme.val;
                         return (
                           <TouchableOpacity
-                            key={p.rate}
-                            style={[styles.presetPill, isSelected && styles.presetPillActive]}
-                            onPress={() =>
+                            key={scheme.val}
+                            style={[
+                              styles.presetPill,
+                              isSelected && styles.presetPillActive,
+                              { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, paddingHorizontal: 12 },
+                            ]}
+                            onPress={() => {
+                              const nextSplit = scheme.val !== 'COMPOSITION';
+                              const baseRate = Number(form.gstRate ?? form.taxRate ?? 5);
+                              const half = Number((baseRate / 2).toFixed(2));
                               updateField({
-                                taxRate: p.rate,
-                                cgstRate: p.cgst,
-                                sgstRate: p.sgst,
-                              })
-                            }
+                                registrationType: scheme.val,
+                                compositionRate: scheme.val === 'COMPOSITION' ? 1.0 : form.compositionRate,
+                                splitGst: nextSplit,
+                                ...(nextSplit ? { cgstRate: half, sgstRate: half } : { cgstRate: 0, sgstRate: 0 }),
+                              });
+                              setCgstInput(String(nextSplit ? half : 0));
+                              setSgstInput(String(nextSplit ? half : 0));
+                            }}
                           >
-                            <Text style={[styles.presetPillText, isSelected && styles.presetPillTextActive]}>
-                              {p.label}
+                            <Text style={[styles.presetPillText, isSelected && styles.presetPillTextActive, { flex: 1 }]}>
+                              {scheme.label}
                             </Text>
+                            {isSelected && <Feather name="check-circle" size={14} color={COLORS.primary} />}
                           </TouchableOpacity>
                         );
                       })}
                     </View>
 
-                    {/* CGST / SGST Equal Split Preview */}
-                    <View style={styles.taxSplitRow}>
-                      <View style={styles.taxSplitBox}>
-                        <Text style={styles.taxSplitVal}>{form.cgstRate ?? (form.taxRate / 2)}%</Text>
-                        <Text style={styles.taxSplitLbl}>{"CGST (Central)"}</Text>
+                    {form.registrationType === 'COMPOSITION' ? (
+                      <View style={styles.compositionNotice}>
+                        <Feather name="info" size={16} color="#B45309" />
+                        <Text style={styles.compositionNoticeText}>
+                          {"Under the Composition Scheme, restaurants typically pay a flat 1% or 5% turnover tax. Tax invoices will clearly state: \"Composition taxable person, not eligible to collect tax on supplies\"."}
+                        </Text>
                       </View>
-                      <View style={styles.taxSplitBox}>
-                        <Text style={styles.taxSplitVal}>{form.sgstRate ?? (form.taxRate / 2)}%</Text>
-                        <Text style={styles.taxSplitLbl}>{"SGST (State)"}</Text>
-                      </View>
-                      <View style={styles.taxSplitBox}>
-                        <Text style={styles.taxSplitVal}>{form.taxRate}%</Text>
-                        <Text style={styles.taxSplitLbl}>{"Total GST"}</Text>
-                      </View>
-                    </View>
-                  </>
-                )}
+                    ) : (
+                      <>
+                        {/* Popular Tax Presets */}
+                        <Text style={styles.inputLabel}>{"Popular Tax Presets (Click to apply):"}</Text>
+                        <View style={styles.presetWrap}>
+                          {GST_PRESETS.map((p) => {
+                            const isSelected = (form.gstRate ?? form.taxRate) === p.rate;
+                            const isSplit = form.splitGst ?? true;
+                            return (
+                              <TouchableOpacity
+                                key={p.rate}
+                                style={[
+                                  styles.presetPill,
+                                  isSelected && styles.presetPillActive,
+                                  { flexDirection: 'row', alignItems: 'center', gap: 5 },
+                                ]}
+                                onPress={() => {
+                                  const nextCgst = isSplit ? p.cgst : 0;
+                                  const nextSgst = isSplit ? p.sgst : 0;
+                                  updateField({
+                                    taxRate: p.rate,
+                                    gstRate: p.rate,
+                                    cgstRate: nextCgst,
+                                    sgstRate: nextSgst,
+                                    igstRate: p.rate,
+                                  });
+                                  setTotalGstInput(String(p.rate));
+                                  setCgstInput(String(nextCgst));
+                                  setSgstInput(String(nextSgst));
+                                }}
+                              >
+                                {isSelected && <Feather name="check-circle" size={12} color="#059669" />}
+                                <Text style={[styles.presetPillText, isSelected && styles.presetPillTextActive]}>
+                                  {p.label}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
 
-                {/* Additional Tax Switches */}
+                        {/* Split GST & Editable Rates Card */}
+                        <View
+                          style={{
+                            padding: 12,
+                            borderRadius: RADIUS.md,
+                            backgroundColor: '#F8FAFC',
+                            borderWidth: 1,
+                            borderColor: '#E2E8F0',
+                            marginTop: 8,
+                          }}
+                        >
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                            <View style={{ flex: 1, flexShrink: 1 }}>
+                              <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.textPrimary }}>
+                                {"Split GST into CGST & SGST (Indian Restaurant Standard)"}
+                              </Text>
+                              <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2, lineHeight: 15 }}>
+                                {"Equally split central and state GST (e.g., 5% becomes 2.5% CGST + 2.5% SGST)"}
+                              </Text>
+                            </View>
+                            <Switch
+                              value={form.splitGst ?? true}
+                              onValueChange={(nextSplit) => {
+                                const curGst = Number(form.gstRate ?? form.taxRate ?? 0);
+                                const half = Number((curGst / 2).toFixed(2));
+                                const nextCgst = nextSplit ? half : 0;
+                                const nextSgst = nextSplit ? half : 0;
+                                updateField({
+                                  splitGst: nextSplit,
+                                  cgstRate: nextCgst,
+                                  sgstRate: nextSgst,
+                                });
+                                setCgstInput(String(nextCgst));
+                                setSgstInput(String(nextSgst));
+                              }}
+                              trackColor={{ false: '#CBD5E1', true: COLORS.primary }}
+                              thumbColor={COLORS.surface}
+                            />
+                          </View>
+
+                          {/* Editable Total GST / CGST / SGST Inputs */}
+                          <View style={{ flexDirection: 'row', gap: 8 }}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={[styles.inputLabel, { fontSize: 11, marginBottom: 4 }]}>{"Total GST (%)"}</Text>
+                              <TextInput
+                                style={styles.textInput}
+                                keyboardType="decimal-pad"
+                                value={totalGstInput}
+                                onChangeText={(val) => {
+                                  const { text, num } = parseDecimalInput(val);
+                                  setTotalGstInput(text);
+                                  const isSplit = form.splitGst ?? true;
+                                  const half = Number((num / 2).toFixed(2));
+                                  updateField({
+                                    gstRate: num,
+                                    taxRate: num,
+                                    igstRate: num,
+                                    ...(isSplit ? { cgstRate: half, sgstRate: half } : {}),
+                                  });
+                                  if (isSplit) {
+                                    setCgstInput(String(half));
+                                    setSgstInput(String(half));
+                                  }
+                                }}
+                                onBlur={() => {
+                                  const clamped = Math.min(40, Math.max(0, parseFloat(totalGstInput) || 0));
+                                  const isSplit = form.splitGst ?? true;
+                                  const half = Number((clamped / 2).toFixed(2));
+                                  setTotalGstInput(String(clamped));
+                                  updateField({
+                                    gstRate: clamped,
+                                    taxRate: clamped,
+                                    igstRate: clamped,
+                                    ...(isSplit ? { cgstRate: half, sgstRate: half } : {}),
+                                  });
+                                  if (isSplit) {
+                                    setCgstInput(String(half));
+                                    setSgstInput(String(half));
+                                  }
+                                }}
+                                placeholder="5"
+                                placeholderTextColor={COLORS.textPlaceholder}
+                              />
+                            </View>
+
+                            <View style={{ flex: 1 }}>
+                              <Text style={[styles.inputLabel, { fontSize: 11, marginBottom: 4 }]}>{"CGST Rate (%)"}</Text>
+                              <TextInput
+                                style={[
+                                  styles.textInput,
+                                  (form.splitGst ?? true) && { backgroundColor: '#EDF2F7', color: '#64748B' },
+                                ]}
+                                keyboardType="decimal-pad"
+                                editable={!(form.splitGst ?? true)}
+                                value={cgstInput}
+                                onChangeText={(val) => {
+                                  const { text, num } = parseDecimalInput(val);
+                                  setCgstInput(text);
+                                  updateField({ cgstRate: num });
+                                }}
+                                onBlur={() => {
+                                  const clamped = Math.min(20, Math.max(0, parseFloat(cgstInput) || 0));
+                                  setCgstInput(String(clamped));
+                                  updateField({ cgstRate: clamped });
+                                }}
+                                placeholder="2.5"
+                                placeholderTextColor={COLORS.textPlaceholder}
+                              />
+                            </View>
+
+                            <View style={{ flex: 1 }}>
+                              <Text style={[styles.inputLabel, { fontSize: 11, marginBottom: 4 }]}>{"SGST Rate (%)"}</Text>
+                              <TextInput
+                                style={[
+                                  styles.textInput,
+                                  (form.splitGst ?? true) && { backgroundColor: '#EDF2F7', color: '#64748B' },
+                                ]}
+                                keyboardType="decimal-pad"
+                                editable={!(form.splitGst ?? true)}
+                                value={sgstInput}
+                                onChangeText={(val) => {
+                                  const { text, num } = parseDecimalInput(val);
+                                  setSgstInput(text);
+                                  updateField({ sgstRate: num });
+                                }}
+                                onBlur={() => {
+                                  const clamped = Math.min(20, Math.max(0, parseFloat(sgstInput) || 0));
+                                  setSgstInput(String(clamped));
+                                  updateField({ sgstRate: clamped });
+                                }}
+                                placeholder="2.5"
+                                placeholderTextColor={COLORS.textPlaceholder}
+                              />
+                            </View>
+                          </View>
+                        </View>
+                      </>
+                    )}
+                  </View>
+                )}
+              </View>
+
+              {/* CARD 2: Pricing Behavior & Additional Surcharges */}
+              <View style={[styles.panelCard, SHADOWS.card]}>
+                <Text style={styles.panelTitle}>{"Pricing Behavior & Additional Surcharges"}</Text>
+
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{"Tax-Inclusive Menu Prices"}</Text>
-                    <Text style={styles.switchSub}>{"Menu item prices already include GST taxes."}</Text>
+                    <Text style={styles.switchLabel}>{"Tax Inclusive Menu Pricing"}</Text>
+                    <Text style={styles.switchSub}>
+                      {"When enabled, menu item prices already include GST. When disabled, GST is added on top at checkout."}
+                    </Text>
                   </View>
                   <Switch
-                    value={form.taxInclusive ?? false}
-                    onValueChange={(val) => updateField({ taxInclusive: val })}
+                    value={form.taxInclusivePricing ?? form.taxInclusive ?? false}
+                    onValueChange={(val) => updateField({ taxInclusive: val, taxInclusivePricing: val })}
                     trackColor={{ false: '#E2E8F0', true: COLORS.primary }}
                     thumbColor={COLORS.surface}
                   />
@@ -1489,8 +2045,10 @@ export const SettingsScreen: React.FC = () => {
 
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{"Auto Round-Off Grand Total"}</Text>
-                    <Text style={styles.switchSub}>Rounds bill totals to the nearest ₹1 (e.g. ₹410.50 → ₹411).</Text>
+                    <Text style={styles.switchLabel}>{"Round Off Final Bill Total"}</Text>
+                    <Text style={styles.switchSub}>
+                      {"Automatically rounds the final payable amount to the nearest whole Rupee (₹)."}
+                    </Text>
                   </View>
                   <Switch
                     value={form.roundOff ?? true}
@@ -1502,12 +2060,22 @@ export const SettingsScreen: React.FC = () => {
 
                 <View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{"Apply Service Charge"}</Text>
-                    <Text style={styles.switchSub}>Optional dine-in service surcharge (e.g. 5%).</Text>
+                    <Text style={styles.switchLabel}>{"Service Charge (Dine-in Surcharge)"}</Text>
+                    <Text style={styles.switchSub}>
+                      {"Optional percentage applied to dine-in orders for staff service."}
+                    </Text>
                   </View>
                   <Switch
                     value={form.serviceChargeEnabled ?? false}
-                    onValueChange={(val) => updateField({ serviceChargeEnabled: val })}
+                    onValueChange={(val) => {
+                      const currentSc = Number(form.serviceChargeRate ?? form.serviceCharge ?? 0);
+                      if (val && currentSc === 0) {
+                        setServiceChargeInput('5');
+                        updateField({ serviceChargeEnabled: true, serviceCharge: 5, serviceChargeRate: 5 });
+                      } else {
+                        updateField({ serviceChargeEnabled: val });
+                      }
+                    }}
                     trackColor={{ false: '#E2E8F0', true: COLORS.primary }}
                     thumbColor={COLORS.surface}
                   />
@@ -1518,12 +2086,23 @@ export const SettingsScreen: React.FC = () => {
                     <Text style={styles.inputLabel}>Service Charge Rate (%)</Text>
                     <TextInput
                       style={styles.textInput}
-                      keyboardType="numeric"
-                      value={String(form.serviceCharge || 5)}
-                      onChangeText={(val) => updateField({ serviceCharge: parseFloat(val) || 0 })}
-                      placeholder="5"
+                      keyboardType="decimal-pad"
+                      value={serviceChargeInput}
+                      onChangeText={(val) => {
+                        const { text, num } = parseDecimalInput(val);
+                        setServiceChargeInput(text);
+                        updateField({ serviceCharge: num, serviceChargeRate: num });
+                      }}
+                      onBlur={() => {
+                        const raw = parseFloat(serviceChargeInput) || 0;
+                        const clamped = Math.min(25, Math.max(0, raw));
+                        setServiceChargeInput(String(clamped));
+                        updateField({ serviceCharge: clamped, serviceChargeRate: clamped });
+                      }}
+                      placeholder="e.g. 5"
                       placeholderTextColor={COLORS.textPlaceholder}
                     />
+                    <Text style={styles.fieldHint}>{"Enter dine-in service charge percentage (0% to 25%)."}</Text>
                   </View>
                 )}
               </View>
@@ -1535,41 +2114,13 @@ export const SettingsScreen: React.FC = () => {
           {/* ========================================================================= */}
           {activeTab === 'payments' && form && (
             <View style={styles.sectionWrap}>
-              {/* Dynamic UPI QR Setup Card */}
-              <View style={[styles.panelCard, SHADOWS.card]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                  <Feather name="smartphone" size={18} color="#2563EB" />
-                  <Text style={styles.panelTitle}>{"Dynamic UPI QR Gateway"}</Text>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{"UPI VPA ID (Virtual Payment Address)"}</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    value={form.upiId || ''}
-                    onChangeText={(val) => updateField({ upiId: val })}
-                    placeholder="e.g. 9876543210@upi or business@okhdfcbank"
-                    autoCapitalize="none"
-                    placeholderTextColor={COLORS.textPlaceholder}
-                  />
-                  <Text style={styles.fieldHint}>{"Customers scan this QR on phone to pay via GPay, PhonePe, Paytm, BHIM."}</Text>
-                </View>
-              </View>
-
               {/* Payment Methods Card */}
               <View style={[styles.panelCard, SHADOWS.card]}>
                 <View style={styles.tenderHeaderRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.panelTitle}>{"Payment Tenders"}</Text>
+                    <Text style={[styles.panelSubtitle, { marginTop: 2 }]}>{"Official payment options accepted: Cash, UPI, and Card"}</Text>
                   </View>
-                  <TouchableOpacity
-                    style={styles.addTenderHeaderBtn}
-                    onPress={() => setAddMethodModalVisible(true)}
-                    activeOpacity={0.8}
-                  >
-                    <Feather name="plus" size={13} color={COLORS.textOnPrimary} />
-                    <Text style={styles.addTenderHeaderBtnText}>{"Add Method"}</Text>
-                  </TouchableOpacity>
                 </View>
 
                 {paymentMethodsList.map((m) => {
@@ -1599,13 +2150,13 @@ export const SettingsScreen: React.FC = () => {
                         <Switch
                           value={m.enabled}
                           onValueChange={() => handleTogglePaymentMethod(m.id)}
-                          trackColor={{ false: '#E2E8F0', true: visual.color }}
+                          trackColor={{ false: '#CBD5E1', true: visual.color }}
                           thumbColor={COLORS.surface}
                         />
                         <TouchableOpacity
                           style={styles.deleteTenderBtn}
                           onPress={() => handleDeletePaymentMethod(m)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          hitSlop={{ top: 6, bottom: 6, left: 0, right: 6 }}
                           activeOpacity={0.7}
                         >
                           <Feather name="trash-2" size={14} color={COLORS.error} />
@@ -1732,16 +2283,33 @@ export const SettingsScreen: React.FC = () => {
                   />
                 </View>
 
-                {/* Bill Printout Toggles */}
-                <Text style={[styles.inputLabel, { marginTop: SPACING.xs }]}>{"Printout Options:"}</Text>
+                {/* Visible Elements on Bill Printout (Exact Web Match) */}
+                <Text style={[styles.inputLabel, { marginTop: SPACING.xs }]}>{"Visible Elements on Bill Printout"}</Text>
                 {[
-                  { key: 'showReceiptOnPayment' as const, label: 'Show Receipt Modal upon Settlement', val: form.showReceiptOnPayment ?? true },
-                  { key: 'showGstin' as const, label: 'Print GSTIN on Bill', val: form.showGstin ?? true },
-                  { key: 'showAddressContact' as const, label: 'Print Contact & Address', val: form.showAddressContact ?? true },
-                  { key: 'showTaxBreakdown' as const, label: 'Print CGST/SGST Breakdown', val: form.showTaxBreakdown ?? true },
+                  {
+                    key: 'showGstin' as const,
+                    label: 'Print GSTIN Number',
+                    desc: 'Print business GST identification number on customer receipt',
+                    val: form.showGstin ?? true,
+                  },
+                  {
+                    key: 'showAddressContact' as const,
+                    label: 'Print Contact Details & Address',
+                    desc: 'Print cafe street address, contact phone and email',
+                    val: form.showAddressContact ?? true,
+                  },
+                  {
+                    key: 'showTaxBreakdown' as const,
+                    label: 'Detailed Tax Breakdown Table',
+                    desc: 'Show individual CGST & SGST percentage and tax amounts',
+                    val: form.showTaxBreakdown ?? true,
+                  },
                 ].map((item) => (
                   <View key={item.key} style={styles.switchRow}>
-                    <Text style={styles.switchLabel}>{item.label}</Text>
+                    <View style={{ flex: 1, paddingRight: 10 }}>
+                      <Text style={styles.switchLabel}>{item.label}</Text>
+                      <Text style={styles.switchSub}>{item.desc}</Text>
+                    </View>
                     <Switch
                       value={item.val}
                       onValueChange={(val) => updateField({ [item.key]: val })}
@@ -1752,82 +2320,20 @@ export const SettingsScreen: React.FC = () => {
                 ))}
               </View>
 
-              {/* Live Interactive Thermal Slip Preview */}
+              {/* Live Interactive Thermal Slip Preview (Matching Web Exactly) */}
               <View style={[styles.panelCard, SHADOWS.card]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-                  <Feather name="eye" size={16} color={COLORS.primary} />
-                  <Text style={styles.panelTitle}>Live Thermal Slip Preview ({previewPaperWidth})</Text>
-                </View>
-
-                <View style={[styles.thermalReceiptPaper, previewPaperWidth === '58mm' && { maxWidth: 260 }]}>
-                  <Text style={styles.receiptCafeTitle}>{form.restaurantName || 'CAFE NAME'}</Text>
-                  {form.showAddressContact && (
-                    <Text style={styles.receiptMetaSmall}>{form.address || 'Street Address, City'}</Text>
-                  )}
-                  {form.showGstin && form.gstin ? (
-                    <Text style={styles.receiptMetaSmall}>GSTIN: {form.gstin}</Text>
-                  ) : null}
-                  {form.fssaiNumber ? (
-                    <Text style={styles.receiptMetaSmall}>FSSAI: {form.fssaiNumber}</Text>
-                  ) : null}
-                  {form.receiptHeader ? (
-                    <Text style={styles.receiptSubHeader}>{form.receiptHeader}</Text>
-                  ) : null}
-
-                  <View style={styles.receiptDashedLine} />
-
-                  <View style={styles.receiptRow}>
-                    <Text style={styles.receiptMetaSmall}>Inv: {form.invoicePrefix || 'INV'}-{form.nextInvoice || 1001}</Text>
-                    <Text style={styles.receiptMetaSmall}>{"Table: T-1 (Dine-In)"}</Text>
-                  </View>
-                  <View style={styles.receiptRow}>
-                    <Text style={styles.receiptMetaSmall}>{new Date().toLocaleDateString()}</Text>
-                    <Text style={styles.receiptMetaSmall}>{new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-                  </View>
-
-                  <View style={styles.receiptDashedLine} />
-
-                  {/* Sample Items */}
-                  <View style={styles.receiptItemRow}>
-                    <Text style={[styles.receiptItemText, { flex: 1 }]}>{"Artisan Cappuccino x2"}</Text>
-                    <Text style={styles.receiptItemText}>{"₹320.00"}</Text>
-                  </View>
-                  <View style={styles.receiptItemRow}>
-                    <Text style={[styles.receiptItemText, { flex: 1 }]}>{"Paneer Tikka Sandwich x1"}</Text>
-                    <Text style={styles.receiptItemText}>{"₹190.00"}</Text>
-                  </View>
-
-                  <View style={styles.receiptDashedLine} />
-
-                  <View style={styles.receiptRow}>
-                    <Text style={styles.receiptMetaSmall}>{"Subtotal:"}</Text>
-                    <Text style={styles.receiptMetaSmall}>{"₹510.00"}</Text>
-                  </View>
-                  {form.showTaxBreakdown && (
-                    <>
-                      <View style={styles.receiptRow}>
-                        <Text style={styles.receiptMetaSmall}>CGST (2.5%):</Text>
-                        <Text style={styles.receiptMetaSmall}>{"₹12.75"}</Text>
-                      </View>
-                      <View style={styles.receiptRow}>
-                        <Text style={styles.receiptMetaSmall}>SGST (2.5%):</Text>
-                        <Text style={styles.receiptMetaSmall}>{"₹12.75"}</Text>
-                      </View>
-                    </>
-                  )}
-                  <View style={styles.receiptRowBold}>
-                    <Text style={styles.receiptBoldText}>{"GRAND TOTAL:"}</Text>
-                    <Text style={styles.receiptBoldText}>{"₹535.50"}</Text>
-                  </View>
-
-                  <View style={styles.receiptDashedLine} />
-
-                  {form.receiptFooter ? (
-                    <Text style={styles.receiptFooterText}>{form.receiptFooter}</Text>
-                  ) : (
-                    <Text style={styles.receiptFooterText}>Thank you! Please visit again.</Text>
-                  )}
-                </View>
+                <ReceiptPreview
+                  form={form}
+                  paperSize={previewPaperWidth}
+                  onPaperSizeChange={(w) => {
+                    setPreviewPaperWidth(w);
+                    updateField({ paperWidth: w });
+                  }}
+                  orderMode={previewOrderMode}
+                  onOrderModeChange={setPreviewOrderMode}
+                  activeDocType={previewDocType}
+                  onDocTypeChange={setPreviewDocType}
+                />
               </View>
             </View>
           )}
@@ -1840,8 +2346,8 @@ export const SettingsScreen: React.FC = () => {
               {/* Active Centralized Printer Status Banner */}
               <View style={[styles.panelCard, SHADOWS.card, { backgroundColor: '#FFFDF9', borderColor: COLORS.primary, borderWidth: 1.5 }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#FAF0E4', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#FAF0E4', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                       <Feather
                         name={
                           printerConfig.connectionType === 'BLUETOOTH'
@@ -1854,9 +2360,9 @@ export const SettingsScreen: React.FC = () => {
                         color={COLORS.primary}
                       />
                     </View>
-                    <View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={[styles.panelTitle, { marginBottom: 0 }]}>
+                    <View style={{ flex: 1, flexShrink: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                        <Text style={[styles.panelTitle, { marginBottom: 0, flexShrink: 1 }]}>
                           {printerConfig.connectionType === 'BLUETOOTH'
                             ? 'Bluetooth Thermal'
                             : printerConfig.connectionType === 'WIFI'
@@ -1868,6 +2374,9 @@ export const SettingsScreen: React.FC = () => {
                           paddingVertical: 2,
                           borderRadius: RADIUS.pill,
                           backgroundColor: '#EDF5EE',
+                          borderWidth: 1,
+                          borderColor: '#C6E7CE',
+                          flexShrink: 0,
                         }}>
                           <Text style={{ fontSize: 10, fontWeight: '800', color: '#218653' }}>ACTIVE DEFAULT</Text>
                         </View>
@@ -1937,18 +2446,23 @@ export const SettingsScreen: React.FC = () => {
               {/* 1. BLUETOOTH SETUP SECTION */}
               {printerConfig.connectionType === 'BLUETOOTH' && (
                 <View style={[styles.panelCard, SHADOWS.card]}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, flexShrink: 1 }}>
                       <Feather name="bluetooth" size={18} color={COLORS.primary} />
-                      <Text style={styles.panelTitle}>{"Bluetooth Thermal Printer Setup"}</Text>
+                      <Text style={[styles.panelTitle, { flex: 1, flexShrink: 1, fontSize: 15, lineHeight: 20 }]}>
+                        {"Bluetooth Thermal Printer Setup"}
+                      </Text>
                     </View>
                     <View style={{
-                      paddingHorizontal: 8,
-                      paddingVertical: 3,
+                      paddingHorizontal: 10,
+                      paddingVertical: 4,
                       borderRadius: RADIUS.pill,
                       backgroundColor: connectedBtDevice ? '#EDF5EE' : '#FAF0E4',
+                      borderWidth: 1,
+                      borderColor: connectedBtDevice ? '#C6E7CE' : '#EED9C4',
+                      flexShrink: 0,
                     }}>
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: connectedBtDevice ? '#218653' : '#C18553' }}>
+                      <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 0.4, color: connectedBtDevice ? '#218653' : '#C18553' }}>
                         {connectedBtDevice ? 'CONNECTED' : 'NOT PAIRED'}
                       </Text>
                     </View>
@@ -2020,18 +2534,23 @@ export const SettingsScreen: React.FC = () => {
               {/* 2. WI-FI / NETWORK PRINTER SETUP SECTION */}
               {printerConfig.connectionType === 'WIFI' && (
                 <View style={[styles.panelCard, SHADOWS.card]}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, flexShrink: 1 }}>
                       <Feather name="wifi" size={18} color={COLORS.primary} />
-                      <Text style={styles.panelTitle}>{"Wi-Fi / LAN Network Thermal Printer"}</Text>
+                      <Text style={[styles.panelTitle, { flex: 1, flexShrink: 1, fontSize: 15, lineHeight: 20 }]}>
+                        {"Wi-Fi / LAN Network Thermal Printer"}
+                      </Text>
                     </View>
                     <View style={{
-                      paddingHorizontal: 8,
-                      paddingVertical: 3,
+                      paddingHorizontal: 10,
+                      paddingVertical: 4,
                       borderRadius: RADIUS.pill,
                       backgroundColor: printerConfig.wifi.connected ? '#EDF5EE' : '#FAF0E4',
+                      borderWidth: 1,
+                      borderColor: printerConfig.wifi.connected ? '#C6E7CE' : '#EED9C4',
+                      flexShrink: 0,
                     }}>
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: printerConfig.wifi.connected ? '#218653' : '#C18553' }}>
+                      <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 0.4, color: printerConfig.wifi.connected ? '#218653' : '#C18553' }}>
                         {printerConfig.wifi.connected ? 'CONFIGURED' : 'UNSAVED'}
                       </Text>
                     </View>
@@ -2125,10 +2644,12 @@ export const SettingsScreen: React.FC = () => {
               {/* 3. USB / HOST POS SETUP SECTION */}
               {printerConfig.connectionType === 'USB' && (
                 <View style={[styles.panelCard, SHADOWS.card]}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, flexShrink: 1 }}>
                       <Feather name="hard-drive" size={18} color={COLORS.primary} />
-                      <Text style={styles.panelTitle}>{"Counter & Kitchen Hardware Printers"}</Text>
+                      <Text style={[styles.panelTitle, { flex: 1, flexShrink: 1, fontSize: 15, lineHeight: 20 }]}>
+                        {"Counter & Kitchen Hardware Printers"}
+                      </Text>
                     </View>
                     <TouchableOpacity
                       style={{
@@ -2141,6 +2662,7 @@ export const SettingsScreen: React.FC = () => {
                         borderRadius: RADIUS.pill,
                         borderWidth: 1,
                         borderColor: COLORS.border,
+                        flexShrink: 0,
                       }}
                       onPress={scanPrinters}
                       disabled={loadingPrinters}
@@ -2403,6 +2925,7 @@ export const SettingsScreen: React.FC = () => {
                           borderColor: isSelected ? COLORS.primary : COLORS.border,
                           backgroundColor: isSelected ? '#FAF0E4' : COLORS.surface,
                           alignItems: 'center',
+                          justifyContent: 'center',
                         }}
                         onPress={async () => {
                           updateField({ receiptCopies: c.id });
@@ -2410,7 +2933,7 @@ export const SettingsScreen: React.FC = () => {
                           setPrinterConfig(thermalPrinterManager.getConfig());
                         }}
                       >
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: isSelected ? COLORS.primary : COLORS.textPrimary }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: isSelected ? COLORS.primary : COLORS.textPrimary, textAlign: 'center' }}>
                           {c.label}
                         </Text>
                       </TouchableOpacity>
@@ -2601,147 +3124,7 @@ export const SettingsScreen: React.FC = () => {
           )}
 
           {/* ========================================================================= */}
-          {/* 7. POS PREFERENCES TAB                                                    */}
-          {/* ========================================================================= */}
-          {activeTab === 'pos' && form && (
-            <View style={styles.sectionWrap}>
-              <View style={[styles.panelCard, SHADOWS.card]}>
-                <Text style={styles.panelTitle}>{"POS Terminal Behavior"}</Text>
-
-                <Text style={styles.inputLabel}>{"Default Order Mode on Launch:"}</Text>
-                <View style={styles.presetWrap}>
-                  {(['DINE_IN', 'TAKEAWAY'] as const).map((type) => (
-                    <TouchableOpacity
-                      key={type}
-                      style={[
-                        styles.presetPill,
-                        form.defaultOrderType === type && styles.presetPillActive,
-                        { flex: 1, alignItems: 'center' },
-                      ]}
-                      onPress={() => updateField({ defaultOrderType: type })}
-                    >
-                      <Text
-                        style={[
-                          styles.presetPillText,
-                          form.defaultOrderType === type && styles.presetPillTextActive,
-                        ]}
-                      >
-                        {type.replace('_', ' ')}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-
-                <View style={styles.switchRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{"Quick Payment Settle Mode"}</Text>
-                    <Text style={styles.switchSub}>{"Bypasses confirmation dialogs for rapid cashier checkout."}</Text>
-                  </View>
-                  <Switch
-                    value={form.enableNetBanking ?? false}
-                    onValueChange={(val) => updateField({ enableNetBanking: val })}
-                    trackColor={{ false: '#E2E8F0', true: COLORS.primary }}
-                    thumbColor={COLORS.surface}
-                  />
-                </View>
-              </View>
-            </View>
-          )}
-
-          {/* ========================================================================= */}
-          {/* 8. ORDERS & KITCHEN KOT TAB                                               */}
-          {/* ========================================================================= */}
-          {activeTab === 'orders' && form && (
-            <View style={styles.sectionWrap}>
-              <View style={[styles.panelCard, SHADOWS.card]}>
-                <Text style={styles.panelTitle}>{"Orders & Kitchen Workflow"}</Text>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{"Order Number Prefix"}</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    value={form.orderPrefix || 'ORD'}
-                    onChangeText={(val) => updateField({ orderPrefix: val.toUpperCase() })}
-                    placeholder="e.g. ORD"
-                    autoCapitalize="characters"
-                    placeholderTextColor={COLORS.textPlaceholder}
-                  />
-                </View>
-
-                {/* Station Routing */}
-                <Text style={styles.inputLabel}>{"Kitchen Station Routing:"}</Text>
-                <View style={styles.presetWrap}>
-                  {(['ALL', 'KITCHEN', 'BAR'] as const).map((st) => (
-                    <TouchableOpacity
-                      key={st}
-                      style={[
-                        styles.presetPill,
-                        (form.kotStation || 'ALL') === st && styles.presetPillActive,
-                        { flex: 1, alignItems: 'center' },
-                      ]}
-                      onPress={() => updateField({ kotStation: st })}
-                    >
-                      <Text
-                        style={[
-                          styles.presetPillText,
-                          (form.kotStation || 'ALL') === st && styles.presetPillTextActive,
-                        ]}
-                      >
-                        {st}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-
-                {/* Enabled Channels */}
-                <Text style={[styles.inputLabel, { marginTop: SPACING.sm }]}>{"Active Dining Channels:"}</Text>
-                {[
-                  { key: 'dineInEnabled' as const, label: 'Enable Dine-In Service', val: form.dineInEnabled !== false },
-                  { key: 'takeawayEnabled' as const, label: 'Enable Takeaway / Parcel Orders', val: form.takeawayEnabled !== false },
-                ].map((item) => (
-                  <View key={item.key} style={styles.switchRow}>
-                    <Text style={styles.switchLabel}>{item.label}</Text>
-                    <Switch
-                      value={item.val}
-                      onValueChange={(val) => updateField({ [item.key]: val })}
-                      trackColor={{ false: '#E2E8F0', true: COLORS.primary }}
-                      thumbColor={COLORS.surface}
-                    />
-                  </View>
-                ))}
-
-                {/* Audio chime & delay warning */}
-                <View style={styles.switchRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.switchLabel}>{"Kitchen Audio Alert Chime"}</Text>
-                    <Text style={styles.switchSub}>{"Plays bell alert sound on kitchen screen when new order arrives."}</Text>
-                  </View>
-                  <Switch
-                    value={form.kitchenSoundEnabled ?? true}
-                    onValueChange={(val) => updateField({ kitchenSoundEnabled: val })}
-                    trackColor={{ false: '#E2E8F0', true: COLORS.primary }}
-                    thumbColor={COLORS.surface}
-                  />
-                </View>
-
-                <View style={[styles.inputGroup, { marginTop: SPACING.md }]}>
-                  <Text style={styles.inputLabel}>{"KOT Delay Warning Threshold (Minutes)"}</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    keyboardType="numeric"
-                    value={String(form.orderDelayThresholdMins || 15)}
-                    onChangeText={(val) => updateField({ orderDelayThresholdMins: parseInt(val, 10) || 15 })}
-                    placeholder="15"
-                    placeholderTextColor={COLORS.textPlaceholder}
-                  />
-                  <Text style={styles.fieldHint}>{"Orders pending longer than this threshold highlight in yellow on kitchen queue."}</Text>
-                </View>
-              </View>
-            </View>
-          )}
-
-          {/* ========================================================================= */}
-          {/* 9. SECURITY & DATA RESET TAB (Account)                                    */}
+          {/* 7. SECURITY & DATA RESET TAB (Account)                                    */}
           {/* ========================================================================= */}
           {activeTab === 'account' && form && (
             <View style={styles.sectionWrap}>
@@ -2912,27 +3295,6 @@ export const SettingsScreen: React.FC = () => {
               leftIcon="credit-card"
             />
 
-            <Text style={[styles.inputLabel, { marginTop: 4 }]}>{"Quick Suggestions:"}</Text>
-            <View style={styles.suggestionChipsWrap}>
-              {[
-                'Sodexo / Meal Card',
-                'Swiggy / Zomato Pay',
-                'Loyalty Reward Points',
-                'Bank Transfer / NEFT',
-                'Cheque Payment',
-                'Gift Voucher',
-              ].map((sugg) => (
-                <TouchableOpacity
-                  key={sugg}
-                  style={styles.suggestionChip}
-                  onPress={() => setNewMethodName(sugg)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.suggestionChipText}>{sugg}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
             <View style={styles.modalBtnRow}>
               <TouchableOpacity
                 style={styles.modalCancelBtn}
@@ -3000,10 +3362,10 @@ export const SettingsScreen: React.FC = () => {
               />
 
               <ThemedValidatedInput
-                label="Floor Section"
+                label="Dining Section / Zone"
                 value={newTableSection}
                 onChangeText={setNewTableSection}
-                placeholder="Main Hall"
+                placeholder="e.g. Main Hall, AC Section, Terrace"
                 leftIcon="map"
                 containerStyle={{ flex: 1 }}
               />
@@ -3058,7 +3420,7 @@ export const SettingsScreen: React.FC = () => {
                   key={st.code}
                   style={styles.stateItemRow}
                   onPress={() => {
-                    updateField({ state: `${st.name} (${st.code})` });
+                    updateField({ state: st.name, stateCode: st.code });
                     setStatePickerVisible(false);
                   }}
                 >
@@ -3068,6 +3430,139 @@ export const SettingsScreen: React.FC = () => {
                   </View>
                 </TouchableOpacity>
               ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Base Currency Modal */}
+      <Modal
+        visible={currencyModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCurrencyModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { maxHeight: '60%' }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{"Select Base Currency"}</Text>
+              <TouchableOpacity onPress={() => setCurrencyModalVisible(false)}>
+                <Feather name="x" size={18} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ marginTop: 8 }}>
+              {[
+                { key: 'INR (₹)', label: 'Indian Rupee (₹)', symbol: '₹' },
+                { key: 'USD ($)', label: 'US Dollar ($)', symbol: '$' },
+                { key: 'EUR (€)', label: 'Euro (€)', symbol: '€' },
+                { key: 'AED (د.إ)', label: 'UAE Dirham (AED)', symbol: 'AED' },
+              ].map((cur) => {
+                const isSelected = (form?.currency || 'INR (₹)').includes(cur.symbol);
+                return (
+                  <TouchableOpacity
+                    key={cur.key}
+                    style={styles.stateItemRow}
+                    onPress={() => {
+                      updateField({ currency: cur.key });
+                      setCurrencyModalVisible(false);
+                    }}
+                  >
+                    <Text style={[styles.stateItemName, isSelected && { color: COLORS.primary }]}>
+                      {cur.label}
+                    </Text>
+                    {isSelected && <Feather name="check" size={16} color={COLORS.primary} />}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Standard Date & Timestamp Modal */}
+      <Modal
+        visible={dateFormatModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setDateFormatModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { maxHeight: '60%' }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{"Select Date Format"}</Text>
+              <TouchableOpacity onPress={() => setDateFormatModalVisible(false)}>
+                <Feather name="x" size={18} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ marginTop: 8 }}>
+              {[
+                { key: 'DD MMM YYYY', label: '27 Oct 2026 (DD MMM YYYY)' },
+                { key: 'DD/MM/YYYY', label: '27/10/2026 (DD/MM/YYYY)' },
+                { key: 'YYYY-MM-DD', label: '2026-10-27 (YYYY-MM-DD)' },
+              ].map((df) => {
+                const isSelected = (form?.dateFormat || 'DD MMM YYYY') === df.key;
+                return (
+                  <TouchableOpacity
+                    key={df.key}
+                    style={styles.stateItemRow}
+                    onPress={() => {
+                      updateField({ dateFormat: df.key });
+                      setDateFormatModalVisible(false);
+                    }}
+                  >
+                    <Text style={[styles.stateItemName, isSelected && { color: COLORS.primary }]}>
+                      {df.label}
+                    </Text>
+                    {isSelected && <Feather name="check" size={16} color={COLORS.primary} />}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Timezone Modal */}
+      <Modal
+        visible={timezoneModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setTimezoneModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { maxHeight: '60%' }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{"Select Timezone"}</Text>
+              <TouchableOpacity onPress={() => setTimezoneModalVisible(false)}>
+                <Feather name="x" size={18} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ marginTop: 8 }}>
+              {[
+                { key: 'Asia/Kolkata', label: 'Asia/Kolkata (IST +5:30)' },
+                { key: 'Asia/Dubai', label: 'Asia/Dubai (GST +4:00)' },
+                { key: 'UTC', label: 'UTC (Coordinated Universal Time)' },
+              ].map((tz) => {
+                const isSelected = (form?.timezone || 'Asia/Kolkata') === tz.key;
+                return (
+                  <TouchableOpacity
+                    key={tz.key}
+                    style={styles.stateItemRow}
+                    onPress={() => {
+                      updateField({ timezone: tz.key });
+                      setTimezoneModalVisible(false);
+                    }}
+                  >
+                    <Text style={[styles.stateItemName, isSelected && { color: COLORS.primary }]}>
+                      {tz.label}
+                    </Text>
+                    {isSelected && <Feather name="check" size={16} color={COLORS.primary} />}
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
           </View>
         </View>
@@ -3249,22 +3744,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#B45309',
   },
-  syncedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: RADIUS.pill,
-  },
-  syncedPillText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#047857',
-  },
   logoutHeaderBtn: {
     padding: SPACING.sm,
     backgroundColor: COLORS.errorBg,
@@ -3342,6 +3821,100 @@ const styles = StyleSheet.create({
     marginTop: 2,
     marginBottom: SPACING.md,
     lineHeight: 16,
+  },
+  brandLogoCard: {
+    padding: 16,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: '#EEDFCF',
+    backgroundColor: '#FAFAFA',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    marginBottom: SPACING.md,
+  },
+  logoBoxWrapper: {
+    position: 'relative',
+  },
+  logoImgContainer: {
+    width: 84,
+    height: 84,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoImg: {
+    width: '100%',
+    height: '100%',
+  },
+  logoRemoveBtn: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#EF4444',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 3,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 3,
+  },
+  logoUploadPlaceholder: {
+    width: 84,
+    height: 84,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoUploadText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#64748B',
+    marginTop: 4,
+  },
+  logoMetaWrap: {
+    flex: 1,
+  },
+  logoTitle: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  logoDesc: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+    lineHeight: 15,
+  },
+  logoActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: RADIUS.md,
+  },
+  logoActionBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
   },
   row2: {
     flexDirection: 'row',
@@ -3542,10 +4115,10 @@ const styles = StyleSheet.create({
   tenderRowActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 16,
   },
   deleteTenderBtn: {
-    padding: 6,
+    padding: 8,
     borderRadius: RADIUS.sm,
     backgroundColor: COLORS.errorBg,
   },

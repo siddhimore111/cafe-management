@@ -6,6 +6,8 @@ export interface OnboardingPayload {
   industryType: 'HOTEL' | 'MESS' | 'CAFE';
   businessName: string;
   ownerName: string;
+  businessType?: 'SINGLE' | 'MULTIPLE';
+  userRole?: 'ADMIN_OWNER' | 'SINGLE_USER';
   mobile: string;
   email: string;
   address: string;
@@ -44,9 +46,7 @@ export const onboardingService = {
       payload.adminPassword && payload.adminPassword.length >= 6
         ? payload.adminPassword
         : 'Admin@123';
-    const cleanUsername = cleanEmail.includes('@')
-      ? cleanEmail.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '')
-      : 'admin';
+    const cleanUsername = cleanOwnerName;
 
     const registerPayload = {
       fullName: cleanOwnerName,
@@ -56,6 +56,12 @@ export const onboardingService = {
       password: cleanPassword,
       phone: cleanPhone,
       industryType: payload.industryType,
+      businessType: payload.businessType || 'SINGLE',
+      userRole: payload.userRole || 'ADMIN_OWNER',
+      role: payload.userRole || 'ADMIN_OWNER',
+      address: payload.address ? payload.address.trim() : undefined,
+      city: payload.city ? payload.city.trim() : undefined,
+      state: payload.state ? payload.state.trim() : undefined,
     };
 
     let token = '';
@@ -73,8 +79,9 @@ export const onboardingService = {
           id: resUser.id || 1,
           username: resUser.username || cleanUsername,
           fullName: resUser.fullName || cleanOwnerName,
-          role: (resUser as any).role || (resUser as any).roles?.[0] || 'ADMIN',
+          role: resUser.userRole || (resUser as any).role || (resUser as any).roles?.[0] || payload.userRole || 'ADMIN_OWNER',
           businessId,
+          branchId: resUser.branchId || null,
         };
       } else {
         throw new Error('Invalid authentication response received from server');

@@ -7,14 +7,23 @@ import { SignupPage } from '../auth/SignupPage';
 import { GetStartedPage } from '../onboarding/GetStartedPage';
 import { IndustryGuard, SharedModuleGuard } from './IndustryGuard';
 import { OwnerGuard, isOwnerUser } from './OwnerGuard';
+import { SuperAdminGuard } from './SuperAdminGuard';
+import { SuperAdminLayout } from '../layouts/SuperAdminLayout';
+import { SuperAdminLoginPage } from '../pages/superadmin/auth/SuperAdminLoginPage';
+import { BusinessesPage } from '../pages/superadmin/businesses/BusinessesPage';
+import { BusinessDetailPage } from '../pages/superadmin/businesses/BusinessDetailPage';
+import { BranchesPage } from '../pages/superadmin/branches/BranchesPage';
+import { SubscriptionPlansPage } from '../pages/superadmin/subscriptions/SubscriptionPlansPage';
+import { SubscriptionsPage } from '../pages/superadmin/subscriptions/SubscriptionsPage';
+import { PaymentsPage } from '../pages/superadmin/payments/PaymentsPage';
+import { UsersRolesPage } from '../pages/superadmin/users/UsersRolesPage';
+import { DashboardPage } from '../pages/superadmin/dashboard/DashboardPage';
+import { BranchSalesPage } from '../pages/superadmin/analytics/BranchSalesPage';
+import { ReportsAnalyticsPage } from '../pages/superadmin/analytics/ReportsAnalyticsPage';
+import { SupportPage } from '../pages/superadmin/operations/SupportPage';
+import { PlatformSettingsPage } from '../pages/superadmin/operations/PlatformSettingsPage';
 
-// Hotel Operational Modules
-import { HotelDashboard } from '../hotel/HotelDashboard';
-import { Tables } from '../hotel/Tables';
-import { BookingManagement } from '../hotel/BookingManagement';
-import { GuestDirectory } from '../hotel/GuestDirectory';
-
-// Hotel Admin / Owner Suite
+// Owner Suite (Cafe Multi-Branch Admin)
 import { OwnerDashboard } from '../owner/OwnerDashboard';
 import { BranchManagementModule } from '../owner/BranchManagementModule';
 import { BranchSalesModule } from '../owner/BranchSalesModule';
@@ -24,14 +33,7 @@ import { OwnerReportsModule } from '../owner/OwnerReportsModule';
 import { OwnerSettingsModule } from '../owner/OwnerSettingsModule';
 import { OwnerLayout } from '../owner/OwnerLayout';
 
-// Mess Module
-import { MessDashboard } from '../mess/MessDashboard';
-import { MealPlans } from '../mess/MealPlans';
-import { DailyAttendance } from '../mess/DailyAttendance';
-import { TiffinDispatch } from '../mess/TiffinDispatch';
-import { WeeklyMenu } from '../mess/WeeklyMenu';
-
-// Cafe Module
+// Cafe Module (Primary Product)
 import { CafeDashboard } from '../cafe/CafeDashboard';
 import { TableLayout } from '../cafe/TableLayout';
 import { LivePOS } from '../cafe/LivePOS';
@@ -62,20 +64,24 @@ const DynamicRootRedirect: React.FC = () => {
     user = rawUser ? JSON.parse(rawUser) : null;
   } catch {}
 
+  const rawBusiness = localStorage.getItem('ajalkar_business');
+  let business: any = null;
+  try {
+    business = rawBusiness ? JSON.parse(rawBusiness) : null;
+  } catch {}
+
+  const storedUserRole = localStorage.getItem('ajalkar_user_role');
+  const storedBizType = localStorage.getItem('ajalkar_business_type');
   const isOwner = isOwnerUser(user);
+  const isMultiAdmin =
+    isOwner &&
+    (user?.userRole === 'ADMIN_OWNER' || storedUserRole === 'ADMIN_OWNER' || business?.businessType === 'MULTIPLE' || storedBizType === 'MULTIPLE');
 
   if (token) {
-    if (isOwner) {
+    if (isMultiAdmin) {
       return <Navigate to="/owner/dashboard" replace />;
     }
-    if (['HOTEL', 'MESS', 'CAFE'].includes(savedIndustry)) {
-      return <Navigate to={`/${savedIndustry.toLowerCase()}/dashboard`} replace />;
-    }
     return <Navigate to="/cafe/dashboard" replace />;
-  }
-
-  if (['HOTEL', 'MESS', 'CAFE'].includes(savedIndustry)) {
-    return <Navigate to={`/login?industry=${savedIndustry.toLowerCase()}`} replace />;
   }
 
   return <Navigate to="/login?industry=cafe" replace />;
@@ -84,10 +90,35 @@ const DynamicRootRedirect: React.FC = () => {
 export const AppRoutes: React.FC = () => {
   return (
     <Routes>
-      {/* Explicit Industry Login Aliases */}
+      {/* Super Admin Routes */}
+      <Route path="/superadmin/login" element={<SuperAdminLoginPage />} />
+      <Route
+        path="/superadmin"
+        element={
+          <SuperAdminGuard>
+            <SuperAdminLayout />
+          </SuperAdminGuard>
+        }
+      >
+        <Route index element={<Navigate to="/superadmin/dashboard" replace />} />
+        <Route path="dashboard" element={<DashboardPage />} />
+        <Route path="businesses" element={<BusinessesPage />} />
+        <Route path="businesses/:id" element={<BusinessDetailPage />} />
+        <Route path="branches" element={<BranchesPage />} />
+        <Route path="subscriptions" element={<SubscriptionsPage />} />
+        <Route path="plans" element={<SubscriptionPlansPage />} />
+        <Route path="payments" element={<PaymentsPage />} />
+        <Route path="users" element={<UsersRolesPage />} />
+        <Route path="branch-sales" element={<BranchSalesPage />} />
+        <Route path="reports" element={<ReportsAnalyticsPage />} />
+        <Route path="support" element={<SupportPage />} />
+        <Route path="settings" element={<PlatformSettingsPage />} />
+      </Route>
+
+      {/* Cafe Login Aliases (Hotel/Mess redirect cleanly to Cafe) */}
       <Route path="/cafe/login" element={<Navigate to="/login?industry=cafe" replace />} />
-      <Route path="/hotel/login" element={<Navigate to="/login?industry=hotel" replace />} />
-      <Route path="/mess/login" element={<Navigate to="/login?industry=mess" replace />} />
+      <Route path="/hotel/login" element={<Navigate to="/login?industry=cafe" replace />} />
+      <Route path="/mess/login" element={<Navigate to="/login?industry=cafe" replace />} />
 
       {/* Auth Routes */}
       <Route element={<AuthLayout />}>
@@ -122,130 +153,8 @@ export const AppRoutes: React.FC = () => {
         <Route path="/owner/settings" element={<OwnerSettingsModule />} />
       </Route>
 
-      {/* Application Operational Protected Layout (Image 1 Reference) */}
+      {/* Application Operational Protected Layout */}
       <Route element={<MainLayout />}>
-
-        {/* ================= HOTEL STRICT 10 OPERATIONAL MODULES ================= */}
-        {/* 1. Hotel Dashboard */}
-        <Route
-          path="/hotel/dashboard"
-          element={
-            <IndustryGuard requiredIndustry="HOTEL">
-              <HotelDashboard />
-            </IndustryGuard>
-          }
-        />
-        {/* 2. KOT Management */}
-        <Route
-          path="/hotel/kot"
-          element={
-            <IndustryGuard requiredIndustry="HOTEL">
-              <KitchenKOT />
-            </IndustryGuard>
-          }
-        />
-        {/* 4. Tables Management */}
-        <Route
-          path="/hotel/Tables"
-          element={
-            <IndustryGuard requiredIndustry="HOTEL">
-              <Tables />
-            </IndustryGuard>
-          }
-        />
-        {/* 10. GST Reports */}
-        <Route
-          path="/hotel/gst-reports"
-          element={
-            <IndustryGuard requiredIndustry="HOTEL">
-              <CafeGstReportsSection />
-            </IndustryGuard>
-          }
-        />
-
-        {/* Existing hotel operational subroutes preserved for compatibility */}
-        <Route
-          path="/hotel/bookings"
-          element={
-            <IndustryGuard requiredIndustry="HOTEL">
-              <BookingManagement />
-            </IndustryGuard>
-          }
-        />
-        <Route
-          path="/hotel/guests"
-          element={
-            <IndustryGuard requiredIndustry="HOTEL">
-              <GuestDirectory />
-            </IndustryGuard>
-          }
-        />
-        <Route
-          path="/hotel/plans"
-          element={
-            <IndustryGuard requiredIndustry="HOTEL">
-              <PricingPlansModule />
-            </IndustryGuard>
-          }
-        />
-        <Route
-          path="/purchase/purchasedashboard"
-          element={
-            <IndustryGuard requiredIndustry="HOTEL">
-              <PurchaseDashboard />
-            </IndustryGuard>
-          }
-        />
-
-        {/* ================= MESS MODULE (Strictly Isolated) ================= */}
-        <Route
-          path="/mess/dashboard"
-          element={
-            <IndustryGuard requiredIndustry="MESS">
-              <MessDashboard />
-            </IndustryGuard>
-          }
-        />
-        <Route
-          path="/mess/plans"
-          element={
-            <IndustryGuard requiredIndustry="MESS">
-              <MealPlans />
-            </IndustryGuard>
-          }
-        />
-        <Route
-          path="/mess/attendance"
-          element={
-            <IndustryGuard requiredIndustry="MESS">
-              <DailyAttendance />
-            </IndustryGuard>
-          }
-        />
-        <Route
-          path="/mess/tiffin"
-          element={
-            <IndustryGuard requiredIndustry="MESS">
-              <TiffinDispatch />
-            </IndustryGuard>
-          }
-        />
-        <Route
-          path="/mess/menu"
-          element={
-            <IndustryGuard requiredIndustry="MESS">
-              <WeeklyMenu />
-            </IndustryGuard>
-          }
-        />
-        <Route
-          path="/mess/plans-pricing"
-          element={
-            <IndustryGuard requiredIndustry="MESS">
-              <PricingPlansModule />
-            </IndustryGuard>
-          }
-        />
 
         {/* ================= CAFE MODULE ================= */}
         <Route
@@ -407,14 +316,17 @@ export const AppRoutes: React.FC = () => {
         <Route path="/admin/dashboard" element={<Navigate to="/owner/dashboard" replace />} />
         <Route path="/admin/cafe" element={<Navigate to="/cafe/dashboard" replace />} />
         <Route path="/admin-panel" element={<Navigate to="/owner/dashboard" replace />} />
-        <Route path="/hotel" element={<Navigate to="/hotel/dashboard" replace />} />
-        <Route path="/mess" element={<Navigate to="/mess/dashboard" replace />} />
+        <Route path="/hotel" element={<Navigate to="/cafe/dashboard" replace />} />
+        <Route path="/hotel/*" element={<Navigate to="/cafe/dashboard" replace />} />
+        <Route path="/mess" element={<Navigate to="/cafe/dashboard" replace />} />
+        <Route path="/mess/*" element={<Navigate to="/cafe/dashboard" replace />} />
         <Route path="/cafe" element={<Navigate to="/cafe/dashboard" replace />} />
       </Route>
 
-      {/* Root & Catch-all: Route dynamically based on permanent selection */}
-      <Route path="/" element={<DynamicRootRedirect />} />
-      <Route path="*" element={<DynamicRootRedirect />} />
+      {/* Default landing page: Business Registration Setup (Get Started Step 1) */}
+      <Route index element={<Navigate to="/get-started?step=1" replace />} />
+      <Route path="/" element={<Navigate to="/get-started?step=1" replace />} />
+      <Route path="*" element={<Navigate to="/get-started?step=1" replace />} />
     </Routes>
   );
 };

@@ -51,6 +51,7 @@ public class SecurityConfig {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf.disable())
+            .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint(authenticationEntryPoint)
@@ -60,23 +61,54 @@ public class SecurityConfig {
                 // Allow all OPTIONS preflight requests unconditionally
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                // Public authentication and docs endpoints
-                .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/login/**", "/api/auth/register/**").permitAll()
-                .requestMatchers("/auth/login", "/auth/register", "/auth/login/**", "/auth/register/**").permitAll()
+                // Public authentication, dev console, and docs endpoints
+                .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/auth/logout", "/api/auth/login/**", "/api/auth/register/**", "/api/auth/forgot-password/**").permitAll()
+                .requestMatchers("/api/superadmin/auth/login", "/api/superadmin/auth/refresh", "/api/superadmin/auth/forgot-password/**").permitAll()
+                .requestMatchers("/api/payments/webhook", "/api/platform/maintenance-status", "/api/plans/cafe").permitAll()
+                .requestMatchers("/auth/login", "/auth/register", "/auth/login/**", "/auth/register/**", "/auth/forgot-password/**").permitAll()
                 .requestMatchers("/api/cafe/branches/status/**", "/api/owner/branches/status/**", "/api/v1/owner/branches/status/**").permitAll()
                 .requestMatchers("/api/realtime/**").permitAll()
                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                .requestMatchers("/h2-console/**").permitAll()
 
-                // Explicit role authorizations
-                .requestMatchers(HttpMethod.GET, "/api/owner/branches", "/api/v1/owner/branches", "/api/cafe/branches").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN")
-                .requestMatchers("/api/cafe/branches/**").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN")
-                .requestMatchers("/api/owner/**", "/api/v1/owner/**").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_MANAGER", "MANAGER")
-                .requestMatchers(HttpMethod.GET, "/api/auth/users").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_MANAGER", "MANAGER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN", "ROLE_CASHIER", "CASHIER")
-                .requestMatchers("/api/cafe/reports/**").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_MANAGER", "MANAGER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN", "ROLE_CASHIER", "CASHIER")
-                .requestMatchers(HttpMethod.PUT, "/api/cafe/settings").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN")
-                .requestMatchers("/api/cafe/purchase/**").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_MANAGER", "MANAGER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/cafe/**").hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_MANAGER", "MANAGER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN")
+                // Centralized Super Admin endpoints (strictly platform roles only)
+                .requestMatchers("/api/superadmin/**")
+                    .hasAnyAuthority("ROLE_SUPER_ADMIN", "SUPER_ADMIN", "ROLE_PLATFORM_ADMIN", "PLATFORM_ADMIN",
+                                     "ROLE_PLATFORM_SUPPORT", "PLATFORM_SUPPORT", "ROLE_PLATFORM_FINANCE", "PLATFORM_FINANCE",
+                                     "ROLE_PLATFORM_ANALYST", "PLATFORM_ANALYST")
+
+                // Explicit role authorizations - permit all valid cafe roles across management and analytics
+                .requestMatchers("/api/owner/branches/**", "/api/v1/owner/branches/**", "/api/cafe/branches/**", "/api/branches/**",
+                                 "/api/owner/branches", "/api/v1/owner/branches", "/api/cafe/branches", "/api/branches")
+                    .hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN",
+                                     "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN", "ROLE_BRANCH_STAFF", "BRANCH_STAFF",
+                                     "ROLE_MANAGER", "MANAGER", "ROLE_CASHIER", "CASHIER", "ROLE_USER", "USER", "ROLE_SUPER_ADMIN", "SUPER_ADMIN")
+                .requestMatchers("/api/owner/**", "/api/v1/owner/**")
+                    .hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_BUSINESS_OWNER", "BUSINESS_OWNER",
+                                     "ROLE_BUSINESS_ADMIN", "BUSINESS_ADMIN", "ROLE_CAFE_ADMIN", "CAFE_ADMIN",
+                                     "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN", "ROLE_BRANCH_STAFF", "BRANCH_STAFF",
+                                     "ROLE_MANAGER", "MANAGER", "ROLE_CASHIER", "CASHIER", "ROLE_WAITER", "WAITER",
+                                     "ROLE_USER", "USER", "ROLE_SUPER_ADMIN", "SUPER_ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/auth/users")
+                    .hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_MANAGER", "MANAGER",
+                                     "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN",
+                                     "ROLE_CASHIER", "CASHIER", "ROLE_USER", "USER", "ROLE_SUPER_ADMIN", "SUPER_ADMIN")
+                .requestMatchers("/api/cafe/reports/**")
+                    .hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_MANAGER", "MANAGER",
+                                     "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN",
+                                     "ROLE_CASHIER", "CASHIER", "ROLE_USER", "USER", "ROLE_SUPER_ADMIN", "SUPER_ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/cafe/settings")
+                    .hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_CAFE_ADMIN", "CAFE_ADMIN",
+                                     "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN", "ROLE_USER", "USER", "ROLE_SUPER_ADMIN", "SUPER_ADMIN")
+                .requestMatchers("/api/cafe/purchase/**")
+                    .hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_MANAGER", "MANAGER",
+                                     "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN",
+                                     "ROLE_USER", "USER", "ROLE_SUPER_ADMIN", "SUPER_ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/cafe/**")
+                    .hasAnyAuthority("ROLE_ADMIN", "ADMIN", "ROLE_OWNER", "OWNER", "ROLE_MANAGER", "MANAGER",
+                                     "ROLE_CAFE_ADMIN", "CAFE_ADMIN", "ROLE_BRANCH_ADMIN", "BRANCH_ADMIN",
+                                     "ROLE_USER", "USER", "ROLE_SUPER_ADMIN", "SUPER_ADMIN")
 
                 // All other /api/** endpoints require authentication
                 .requestMatchers("/api/**").authenticated()
@@ -91,26 +123,11 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        List<String> allowedOrigins = new ArrayList<>(Arrays.asList(
-                "http://localhost:5173",
-                "http://127.0.0.1:5173",
-                "http://localhost:3000",
-                "http://127.0.0.1:3000"
-        ));
-
-        if (appProperties.getFrontendUrl() != null && !appProperties.getFrontendUrl().isBlank()) {
-            String customUrl = appProperties.getFrontendUrl().trim();
-            if (!allowedOrigins.contains(customUrl)) {
-                allowedOrigins.add(customUrl);
-            }
-        }
-
         configuration.setAllowedOriginPatterns(Arrays.asList(
                 "http://localhost:*",
                 "http://127.0.0.1:*",
                 "*"
         ));
-        configuration.setAllowedOrigins(allowedOrigins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"));
         configuration.setAllowedHeaders(Arrays.asList("*"));
         configuration.setExposedHeaders(Arrays.asList("Authorization", "Content-Disposition"));

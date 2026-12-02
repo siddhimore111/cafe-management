@@ -3,25 +3,86 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthUser, CafeBranch } from '../types';
 import { APP_STORAGE_KEYS } from '../config/api';
 import { authService, branchService } from '../services/cafeApi';
-import { setCachedToken } from '../services/apiClient';
+import { setCachedToken, isTokenValid, ensureAuthToken } from '../services/apiClient';
 import { toast } from '../services/cafeToastService';
 import { realTimeSyncService } from '../services/realTimeSyncService';
+
+export const isBranchUserRole = (user: AuthUser | null): boolean => {
+  if (!user) return false;
+  const role = String(user.role || '').toUpperCase().trim();
+  const userRole = String((user as any).userRole || '').toUpperCase().trim();
+  const rolesArr = Array.isArray((user as any).roles)
+    ? (user as any).roles.map((r: any) => String(r).toUpperCase().trim())
+    : [];
+  const allRoles = [role, userRole, ...rolesArr].filter(Boolean);
+  return allRoles.some(
+    (r) =>
+      r.includes('BRANCH') ||
+      r.includes('CASHIER') ||
+      r.includes('WAITER') ||
+      r.includes('KITCHEN') ||
+      r.includes('STAFF')
+  );
+};
+
+export const isSingleUserRole = (user: AuthUser | null): boolean => {
+  if (!user) return false;
+  if (isBranchUserRole(user)) return false;
+
+  const role = String(user.role || '').toUpperCase().trim();
+  const userRole = String((user as any).userRole || '').toUpperCase().trim();
+  const rolesArr = Array.isArray((user as any).roles)
+    ? (user as any).roles.map((r: any) => String(r).toUpperCase().trim())
+    : [];
+  const allRoles = [role, userRole, ...rolesArr].filter(Boolean);
+  const businessType = String((user as any).businessType || '').toUpperCase().trim();
+
+  return (
+    allRoles.some(
+      (r) =>
+        r.includes('SINGLE_USER') ||
+        r === 'SINGLE' ||
+        r.includes('ROLE_SINGLE_USER')
+    ) || businessType === 'SINGLE'
+  );
+};
 
 export const isOwnerUser = (user: AuthUser | null): boolean => {
   if (!user) return false;
   const username = String(user.username || '').toLowerCase().trim();
-  const role = String(user.role || '').toUpperCase();
+  const role = String(user.role || '').toUpperCase().trim();
+  const userRole = String((user as any).userRole || '').toUpperCase().trim();
+  const rolesArr = Array.isArray((user as any).roles)
+    ? (user as any).roles.map((r: any) => String(r).toUpperCase().trim())
+    : [];
+  const allRoles = [role, userRole, ...rolesArr].filter(Boolean);
 
-  // Branch accounts are strictly NOT owners
-  if (role.includes('BRANCH') || (user.branchId && user.branchId > 0 && username !== 'admin' && username !== 'owner')) {
+  if (
+    allRoles.some(
+      (r) =>
+        r.includes('BRANCH') ||
+        r.includes('SINGLE_USER') ||
+        r === 'USER' ||
+        r === 'ROLE_USER' ||
+        r.includes('CASHIER') ||
+        r.includes('WAITER') ||
+        r.includes('KITCHEN') ||
+        r.includes('STAFF') ||
+        r.includes('CAFE_ADMIN')
+    )
+  ) {
     return false;
   }
 
-  if (username === 'admin' || username === 'owner') {
+  if (
+    allRoles.some((r) =>
+      ['ADMIN', 'ROLE_ADMIN', 'OWNER', 'ROLE_OWNER', 'ADMIN_OWNER', 'ROLE_ADMIN_OWNER', 'SUPER_ADMIN', 'ROLE_SUPER_ADMIN'].includes(r)
+    )
+  ) {
     return true;
   }
 
-  return role === 'ADMIN' || role === 'OWNER';
+  return username === 'admin' || username === 'owner';
 };
 
 interface AuthContextType {
@@ -29,6 +90,8 @@ interface AuthContextType {
   token: string | null;
   loading: boolean;
   isOwner: boolean;
+  isSingleUser: boolean;
+  isBranchUser: boolean;
   businessId: number;
   branchId: number;
   selectedBranchId: number | null; // null = all branches (Owner view)
@@ -48,6 +111,8 @@ const AuthContext = createContext<AuthContextType>({
   token: null,
   loading: true,
   isOwner: false,
+  isSingleUser: false,
+  isBranchUser: false,
   businessId: 1,
   branchId: 1,
   selectedBranchId: null,
@@ -70,28 +135,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [branches, setBranches] = useState<CafeBranch[]>([]);
 
   const isOwner = useMemo(() => isOwnerUser(user), [user]);
+  const isSingleUser = useMemo(() => isSingleUserRole(user), [user]);
+  const isBranchUser = useMemo(() => isBranchUserRole(user), [user]);
 
-  const effectiveBranchId = user?.branchId || selectedBranchId || 1;
+  const effectiveBranchId = isOwner
+    ? (selectedBranchId ?? user?.branchId ?? branches?.[0]?.id ?? 1)
+    : (user?.branchId ?? selectedBranchId ?? branches?.[0]?.id ?? 1);
   const selectedBranchName = useMemo(() => {
     const found = branches.find((b) => b.id === effectiveBranchId);
     if (found) return found.branchName;
-    if (effectiveBranchId === 1) return 'Main Branch (HQ)';
-    return `Branch #${effectiveBranchId}`;
+    if (branches?.[0]?.branchName) return branches[0].branchName;
+    return effectiveBranchId === 1 ? 'Main Branch (HQ)' : `Branch #${effectiveBranchId}`;
   }, [branches, effectiveBranchId]);
 
   const refreshBranches = async (): Promise<CafeBranch[]> => {
+    const bizId = user?.businessId || 1;
+    const tenantKey = `@cafe_branches_biz_${bizId}`;
     try {
-      const list = await branchService.getBranches(user?.businessId || 1);
+      const list = await branchService.getBranches(bizId);
       if (Array.isArray(list) && list.length > 0) {
         setBranches(list);
-        await AsyncStorage.setItem('ajalkar_cafe_branches', JSON.stringify(list));
+        await AsyncStorage.setItem(tenantKey, JSON.stringify(list));
+        await AsyncStorage.removeItem('ajalkar_cafe_branches').catch(() => {});
         return list;
       }
     } catch (e) {
       console.warn('Failed to fetch branches from backend:', e);
     }
     try {
-      const raw = await AsyncStorage.getItem('ajalkar_cafe_branches');
+      const raw = await AsyncStorage.getItem(tenantKey);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -104,21 +176,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const switchBranch = async (id: number | null) => {
-    setSelectedBranchId(id);
-    if (id != null) {
-      await AsyncStorage.setItem('@cafe_selected_branch_id', String(id));
+    const targetId = !isOwner && user?.branchId ? user.branchId : id;
+    setSelectedBranchId(targetId);
+    if (targetId != null) {
+      await AsyncStorage.setItem('@cafe_selected_branch_id', String(targetId));
     } else {
       await AsyncStorage.removeItem('@cafe_selected_branch_id');
     }
-    realTimeSyncService.updateBranch(id);
+    realTimeSyncService.updateBranch(isOwner ? null : targetId);
     realTimeSyncService.dispatchLocal({
       eventType: 'BRANCH_UPDATED',
       businessId: user?.businessId || 1,
-      branchId: id,
+      branchId: targetId,
       action: 'UPDATE',
       timestamp: Date.now(),
     });
-    const targetName = branches.find((b) => b.id === id)?.branchName || (id === 1 ? 'Main Branch (HQ)' : `Branch #${id}`);
+    const targetName = branches.find((b) => b.id === targetId)?.branchName || (targetId === 1 ? 'Main Branch (HQ)' : `Branch #${targetId}`);
     toast.success(`Active outlet: ${targetName}`);
   };
 
@@ -127,7 +200,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const storedToken = await AsyncStorage.getItem(APP_STORAGE_KEYS.TOKEN);
       const storedUser = await AsyncStorage.getItem(APP_STORAGE_KEYS.USER);
 
-      if (storedToken && storedUser) {
+      if (storedToken && storedUser && isTokenValid(storedToken)) {
         const parsed = JSON.parse(storedUser);
         setToken(storedToken);
         setCachedToken(storedToken);
@@ -180,6 +253,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           businessId: 1,
         };
         setUser(defaultAdmin);
+        setCachedToken('dev_admin_offline_token');
         setToken('dev_admin_offline_token');
       }
     } catch (e) {
@@ -252,24 +326,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const data = await authService.login(username.trim(), password);
       setToken(data.token);
       setCachedToken(data.token);
-      const resolvedRole = (data.user as any)?.role || (data.user as any)?.roles?.[0] || 'ADMIN';
+      const resolvedRole = (data.user as any)?.userRole || (data.user as any)?.role || (data.user as any)?.roles?.[0] || 'ADMIN';
       const branchId = (data.user as any)?.branchId;
       const userObj: AuthUser = {
         id: data.user.id || 1,
         username: data.user.username || username.trim(),
         fullName: data.user.fullName || username.trim(),
         role: resolvedRole as any,
+        userRole: (data.user as any)?.userRole,
+        roles: (data.user as any)?.roles,
         businessId: data.user.businessId || 1,
         branchId: branchId,
-      };
+        businessType: (data as any)?.business?.businessType,
+      } as any;
       setUser(userObj);
-      if (branchId) {
+      if (!isOwnerUser(userObj) && branchId) {
         setSelectedBranchId(branchId);
-      } else if (userObj.username === 'admin' || userObj.username === 'owner') {
-        setSelectedBranchId(null);
+      } else if (isOwnerUser(userObj)) {
+        setSelectedBranchId(branchId ?? null);
       }
 
       await AsyncStorage.removeItem('ajalkar_logged_out');
+      await AsyncStorage.removeItem('ajalkar_cafe_branches').catch(() => {});
+      setBranches([]);
       await AsyncStorage.setItem(APP_STORAGE_KEYS.TOKEN, data.token);
       await AsyncStorage.setItem(APP_STORAGE_KEYS.USER, JSON.stringify(userObj));
       return true;
@@ -357,34 +436,81 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(userObj);
     setToken(authToken);
     setCachedToken(authToken);
+    setBranches([]);
     if (userObj.branchId) {
       setSelectedBranchId(userObj.branchId);
     }
     await AsyncStorage.removeItem('ajalkar_logged_out');
+    await AsyncStorage.removeItem('ajalkar_cafe_branches').catch(() => {});
     await AsyncStorage.setItem(APP_STORAGE_KEYS.TOKEN, authToken);
     await AsyncStorage.setItem(APP_STORAGE_KEYS.USER, JSON.stringify(userObj));
+    try {
+      const fresh = await branchService.getBranches(userObj.businessId || 1);
+      if (Array.isArray(fresh)) setBranches(fresh);
+    } catch {}
   };
 
   const logout = async () => {
     realTimeSyncService.disconnect();
+    const prevBizId = user?.businessId;
     setUser(null);
     setToken(null);
     setCachedToken(null);
     setSelectedBranchId(null);
+    setBranches([]);
     await AsyncStorage.setItem('ajalkar_logged_out', 'true');
     await AsyncStorage.removeItem(APP_STORAGE_KEYS.TOKEN);
     await AsyncStorage.removeItem(APP_STORAGE_KEYS.USER);
     await AsyncStorage.removeItem('@cafe_selected_branch_id');
+    await AsyncStorage.removeItem('ajalkar_cafe_branches').catch(() => {});
+    if (prevBizId) {
+      await AsyncStorage.removeItem(`@cafe_branches_biz_${prevBizId}`).catch(() => {});
+    }
   };
 
   useEffect(() => {
     if (token) {
       refreshBranches();
-      realTimeSyncService.connect(token, user?.businessId || 1, selectedBranchId);
+      // Only connect with a real JWT — offline/mock tokens are rejected by backend SSE endpoint
+      const isRealToken = token && !token.startsWith('dev_') && !token.startsWith('admin_dev_') && !token.startsWith('local_branch_');
+      if (isRealToken) {
+        // Multi-branch owners subscribe at business scope (branchId=null) so they receive real-time events from ALL branches
+        realTimeSyncService.connect(token, user?.businessId || 1, isOwner ? null : (user?.branchId ?? selectedBranchId));
+      } else {
+        // For offline tokens, still start polling (backend /realtime/poll doesn't require auth)
+        realTimeSyncService.connect(undefined, user?.businessId || 1, isOwner ? null : (user?.branchId ?? selectedBranchId));
+      }
     } else {
       realTimeSyncService.disconnect();
     }
-  }, [token, user?.businessId, selectedBranchId]);
+  }, [token, user?.businessId, user?.branchId, selectedBranchId, isOwner]);
+
+  // Auto-upgrade offline dev/admin token to a live backend JWT once server becomes reachable
+  useEffect(() => {
+    if (!token || (!token.startsWith('dev_') && !token.startsWith('admin_dev_'))) {
+      return;
+    }
+
+    let cancelled = false;
+    const upgradeToken = async () => {
+      try {
+        const liveToken = await ensureAuthToken(undefined, true);
+        if (!cancelled && liveToken && isTokenValid(liveToken)) {
+          setCachedToken(liveToken);
+          setToken(liveToken);
+          await AsyncStorage.setItem(APP_STORAGE_KEYS.TOKEN, liveToken);
+          realTimeSyncService.dispatchReconnectSync();
+        }
+      } catch {}
+    };
+
+    upgradeToken();
+    const timer = setInterval(upgradeToken, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [token]);
 
   useEffect(() => {
     const unsub = realTimeSyncService.subscribe(['BRANCH_UPDATED', 'BRANCH_STATUS_CHANGED'], () => {
@@ -400,6 +526,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         token,
         loading,
         isOwner,
+        isSingleUser,
+        isBranchUser,
         businessId: user?.businessId || 1,
         branchId: user?.branchId || 1,
         selectedBranchId,

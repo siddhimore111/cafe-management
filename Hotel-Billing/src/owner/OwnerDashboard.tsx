@@ -6,6 +6,7 @@ import { ownerService, DashboardOverview, BranchSalesSummary } from '../services
 import { cafeService } from '../services/cafeService';
 import { CafeBranch, CafeBill } from '../types';
 import { useRealTimeSync } from '../services/realTimeSyncService';
+import { DUMMY_BRANCH_NAMES } from './BranchManagementModule';
 import {
   LayoutDashboard,
   TrendingUp,
@@ -24,7 +25,6 @@ import {
   Power,
   PowerOff,
   Eye,
-  X,
   CreditCard,
   QrCode,
   Banknote,
@@ -59,7 +59,7 @@ interface StarItemDisplay {
 
 export const OwnerDashboard: React.FC = () => {
   const { business } = useAuth();
-  const businessId = business?.id || 1;
+  const businessId = business?.id;
   const navigate = useNavigate();
   const { tr, tDb } = useCafeLanguage();
 
@@ -68,7 +68,7 @@ export const OwnerDashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [accentColor, setAccentColor] = useState<string>('#C18553');
-  const [brandName, setBrandName] = useState<string>('AJALKAR Cafe & Bistro');
+  const [brandName, setBrandName] = useState<string>(() => business?.name || 'Cafe & Bistro');
   const [dashboardData, setDashboardData] = useState<DashboardOverview | null>(null);
   const [branchSalesMap, setBranchSalesMap] = useState<Record<number, { sales: number; orders: number }>>({});
   const [weeklyTrends, setWeeklyTrends] = useState<DailyTrend[]>([]);
@@ -77,7 +77,12 @@ export const OwnerDashboard: React.FC = () => {
   const [peakInsight, setPeakInsight] = useState<string>('Real-time footfall from customer bills');
   const [starItems, setStarItems] = useState<StarItemDisplay[]>([]);
   const [allRecentBills, setAllRecentBills] = useState<CafeBill[]>([]);
-  const [liveAlert, setLiveAlert] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (business?.name) {
+      setBrandName(business.name);
+    }
+  }, [business?.name]);
 
   // Load real data from backend
   const loadData = async (showLoading = true) => {
@@ -90,16 +95,16 @@ export const OwnerDashboard: React.FC = () => {
       try {
         const res = await branchService.getBranches(businessId);
         if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
-          fetchedBranches = res.data;
+          fetchedBranches = res.data.filter((b) => (b.businessId === businessId || (!b.businessId && businessId === 1)) && !DUMMY_BRANCH_NAMES.includes(b.branchName));
           setBranches(fetchedBranches);
         } else {
           // If empty in API, check local fallback
-          const raw = localStorage.getItem('ajalkar_cafe_branches');
+          const raw = localStorage.getItem(`ajalkar_cafe_branches_biz_${businessId}`);
           if (raw) {
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed) && parsed.length > 0) {
-              fetchedBranches = parsed;
-              setBranches(parsed);
+              fetchedBranches = parsed.filter((b: CafeBranch) => (b.businessId === businessId || (!b.businessId && businessId === 1)) && !DUMMY_BRANCH_NAMES.includes(b.branchName));
+              setBranches(fetchedBranches);
             }
           }
         }
@@ -135,7 +140,7 @@ export const OwnerDashboard: React.FC = () => {
       // 3. Fetch real bills from central database
       let realBills: CafeBill[] = [];
       try {
-        const bills = await cafeService.getBills();
+        const bills = await cafeService.getBills(undefined, undefined, businessId);
         if (Array.isArray(bills)) {
           realBills = bills;
           // Sort bills by creation date descending so newest bills show up first
@@ -321,14 +326,6 @@ export const OwnerDashboard: React.FC = () => {
     ],
     (event) => {
       console.log('[RealTime Dashboard] Live event arrived:', event);
-      const bName = event.branchName || `Branch #${event.branchId || 'HQ'}`;
-      const alertMsg = event.message || `Activity synchronized from ${bName}`;
-      setLiveAlert(alertMsg);
-
-      setTimeout(() => {
-        setLiveAlert((prev) => (prev === alertMsg ? null : prev));
-      }, 5000);
-
       loadData(false);
     }
   );
@@ -381,51 +378,6 @@ export const OwnerDashboard: React.FC = () => {
 
   return (
     <div className="owner-dashboard-wrapper">
-      {/* Real-time live banner */}
-      {liveAlert && (
-        <div
-          style={{
-            position: 'sticky',
-            top: '12px',
-            zIndex: 99,
-            backgroundColor: '#064E3B',
-            color: '#A7F3D0',
-            border: '1px solid #059669',
-            padding: '12px 18px',
-            borderRadius: '10px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            boxShadow: '0 4px 14px rgba(5, 150, 105, 0.25)',
-            marginBottom: '16px',
-            animation: 'fadeIn 0.25s ease',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span
-              style={{
-                width: '10px',
-                height: '10px',
-                borderRadius: '50%',
-                backgroundColor: '#10B981',
-                boxShadow: '0 0 10px #10B981',
-                display: 'inline-block',
-              }}
-            />
-            <span style={{ fontWeight: 650, fontSize: '0.90rem' }}>
-              ⚡ Real-Time Synchronized: {liveAlert}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setLiveAlert(null)}
-            style={{ background: 'none', border: 'none', color: '#A7F3D0', cursor: 'pointer' }}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      )}
-
       {/* 1. Header Box */}
       <div className="owner-header">
         <div className="owner-title-group">

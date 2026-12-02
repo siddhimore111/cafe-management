@@ -23,4 +23,7 @@ public class UserDto {
     private String phone;
     private Boolean active;
     private List<String> roles;
+    private String userRole;
+    private String userScope;
+    private List<String> permissions;
 }

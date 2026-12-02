@@ -318,6 +318,8 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
   // Step 2: Form fields
   const [businessName, setBusinessName] = useState('Boutique Cafe');
   const [ownerName, setOwnerName] = useState('');
+  const [businessType, setBusinessType] = useState<'SINGLE' | 'MULTIPLE'>('SINGLE');
+  const [userRole, setUserRole] = useState<'ADMIN_OWNER' | 'SINGLE_USER'>('ADMIN_OWNER');
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
@@ -358,21 +360,21 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
     }
     const trimmedOwner = ownerName.trim();
     if (trimmedOwner.length < 2) {
-      toast.warning('Owner / Proprietor name must be at least 2 characters.');
+      toast.warning('Username must be at least 2 characters.');
       return;
     }
     const cleanMobile = mobile.trim().replace(/\D/g, '');
     if (cleanMobile.length !== 10 || !/^[6-9]/.test(cleanMobile)) {
-      toast.warning('Please enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.');
+      toast.warning('Please enter a valid 10-digit contact phone number starting with 6, 7, 8 or 9.');
       return;
     }
     const cleanEmail = email.trim();
     if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
-      toast.warning('Please enter a valid business email address.');
+      toast.warning('Please enter a valid email address.');
       return;
     }
     if (address.trim().length < 4) {
-      toast.warning('Please enter your operating address (min 4 characters).');
+      toast.warning('Please enter your business address (min 4 characters).');
       return;
     }
     if (city.trim().length < 2) {
@@ -430,6 +432,8 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
         industryType: selectedIndustry,
         businessName: businessName.trim(),
         ownerName: ownerName.trim(),
+        businessType,
+        userRole,
         mobile: mobile.trim(),
         email: email.trim(),
         address: address.trim(),
@@ -442,7 +446,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
       };
 
       const res = await onboardingService.completeOnboarding(payload);
-      toast.saved(`Welcome to ${businessName.trim()}! Terminal ready.`);
+      toast.saved(`Welcome to ${businessName.trim()}! User ID: ${res.user?.username || ownerName.trim()}`);
       await setSession(res.user, res.token);
     } catch (e: any) {
       toast.error(e?.message || 'Could not complete setup. Please retry.');
@@ -694,11 +698,11 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
 
               {/* Form Inputs */}
               <ThemedValidatedInput
-                label={tr("Business Name") + " *"}
+                label={tr("Business / Cafe Name") + " *"}
                 value={businessName}
                 onChangeText={setBusinessName}
-                placeholder="e.g. Ajalkar Boutique Cafe"
-                error={!businessName.trim() ? "Business name is required" : businessName.trim().length < 2 ? "Minimum 2 characters required" : null}
+                placeholder="e.g. AJALKAR Cafe & Bistro"
+                error={!businessName.trim() ? "Business / Cafe Name is required" : businessName.trim().length < 2 ? "Minimum 2 characters required" : null}
                 isValid={Boolean(businessName.trim().length >= 2)}
                 required
                 forceValidate={step2Submitted}
@@ -706,20 +710,150 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
               />
 
               <ThemedValidatedInput
-                label={tr("Owner Name") + " *"}
+                label={tr("Username") + " *"}
                 value={ownerName}
                 onChangeText={setOwnerName}
                 placeholder="e.g. Om More"
-                error={!ownerName.trim() ? "Owner name is required" : ownerName.trim().length < 2 ? "Minimum 2 characters required" : null}
+                error={!ownerName.trim() ? "Username is required" : ownerName.trim().length < 2 ? "Minimum 2 characters required" : null}
                 isValid={Boolean(ownerName.trim().length >= 2)}
                 required
                 forceValidate={step2Submitted}
                 leftIcon="user"
               />
 
+              {/* Business Type Selection */}
+              <View style={styles.selectorSection}>
+                <Text style={styles.selectorFieldLabel}>
+                  {tr("Business Type")} <Text style={{ color: '#EF4444' }}>*</Text>
+                </Text>
+                <View style={styles.selectorGrid}>
+                  <TouchableOpacity
+                    style={[
+                      styles.selectorCard,
+                      businessType === 'SINGLE' && styles.selectorCardActive,
+                    ]}
+                    onPress={() => setBusinessType('SINGLE')}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.selectorIconBox, businessType === 'SINGLE' && styles.selectorIconBoxActive]}>
+                      <Feather name="home" size={18} color={businessType === 'SINGLE' ? '#FFFFFF' : COLORS.textSecondary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.selectorTitleRow}>
+                        <Text style={[styles.selectorTitle, businessType === 'SINGLE' && styles.selectorTitleActive]}>
+                          {tr("Single Outlet")}
+                        </Text>
+                        <View style={[styles.selectorRadioCircle, businessType === 'SINGLE' && styles.selectorRadioCircleActive]}>
+                          {businessType === 'SINGLE' && <View style={styles.selectorRadioInner} />}
+                        </View>
+                      </View>
+                      <Text style={styles.selectorDesc}>
+                        {tr("Single branch / standalone location")}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.selectorCard,
+                      businessType === 'MULTIPLE' && styles.selectorCardActive,
+                    ]}
+                    onPress={() => {
+                      setBusinessType('MULTIPLE');
+                      setUserRole('ADMIN_OWNER');
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.selectorIconBox, businessType === 'MULTIPLE' && styles.selectorIconBoxActive]}>
+                      <Feather name="layers" size={18} color={businessType === 'MULTIPLE' ? '#FFFFFF' : COLORS.textSecondary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.selectorTitleRow}>
+                        <Text style={[styles.selectorTitle, businessType === 'MULTIPLE' && styles.selectorTitleActive]}>
+                          {tr("Multi-Outlet")}
+                        </Text>
+                        <View style={[styles.selectorRadioCircle, businessType === 'MULTIPLE' && styles.selectorRadioCircleActive]}>
+                          {businessType === 'MULTIPLE' && <View style={styles.selectorRadioInner} />}
+                        </View>
+                      </View>
+                      <Text style={styles.selectorDesc}>
+                        {tr("Multiple branches & centralized control")}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Account Role Selection */}
+              <View style={styles.selectorSection}>
+                <Text style={styles.selectorFieldLabel}>
+                  {tr("Account Role")} <Text style={{ color: '#EF4444' }}>*</Text>
+                </Text>
+                <View style={styles.selectorGrid}>
+                  <TouchableOpacity
+                    style={[
+                      styles.selectorCard,
+                      userRole === 'ADMIN_OWNER' && styles.selectorCardActive,
+                    ]}
+                    onPress={() => setUserRole('ADMIN_OWNER')}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.selectorIconBox, userRole === 'ADMIN_OWNER' && styles.selectorIconBoxActive]}>
+                      <Feather name="shield" size={18} color={userRole === 'ADMIN_OWNER' ? '#FFFFFF' : COLORS.textSecondary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.selectorTitleRow}>
+                        <Text style={[styles.selectorTitle, userRole === 'ADMIN_OWNER' && styles.selectorTitleActive]}>
+                          {tr("Admin / Owner")}
+                        </Text>
+                        <View style={[styles.selectorRadioCircle, userRole === 'ADMIN_OWNER' && styles.selectorRadioCircleActive]}>
+                          {userRole === 'ADMIN_OWNER' && <View style={styles.selectorRadioInner} />}
+                        </View>
+                      </View>
+                      <Text style={styles.selectorDesc}>
+                        {tr("Full owner and branch management access")}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.selectorCard,
+                      userRole === 'SINGLE_USER' && styles.selectorCardActive,
+                      businessType === 'MULTIPLE' && { opacity: 0.5 },
+                    ]}
+                    onPress={() => {
+                      if (businessType === 'MULTIPLE') {
+                        toast.warning('Multi-branch accounts require Admin / Owner role.');
+                        return;
+                      }
+                      setUserRole('SINGLE_USER');
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.selectorIconBox, userRole === 'SINGLE_USER' && styles.selectorIconBoxActive]}>
+                      <Feather name="user" size={18} color={userRole === 'SINGLE_USER' ? '#FFFFFF' : COLORS.textSecondary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.selectorTitleRow}>
+                        <Text style={[styles.selectorTitle, userRole === 'SINGLE_USER' && styles.selectorTitleActive]}>
+                          {tr("Single User")}
+                        </Text>
+                        <View style={[styles.selectorRadioCircle, userRole === 'SINGLE_USER' && styles.selectorRadioCircleActive]}>
+                          {userRole === 'SINGLE_USER' && <View style={styles.selectorRadioInner} />}
+                        </View>
+                      </View>
+                      <Text style={styles.selectorDesc}>
+                        {tr("Counter & POS billing operator")}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
               <View style={styles.formRow}>
                 <ThemedValidatedInput
-                  label={tr("Mobile Number") + " *"}
+                  label={tr("Contact Phone Number") + " *"}
                   value={mobile}
                   onChangeText={(t) => setMobile(t.replace(/\D/g, '').slice(0, 10))}
                   placeholder="9876543210"
@@ -750,7 +884,7 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
               </View>
 
               <ThemedValidatedInput
-                label={tr("Address") + " *"}
+                label={tr("Business Address") + " *"}
                 value={address}
                 onChangeText={setAddress}
                 placeholder="Shop 12, Main Street, Near City Center"
@@ -1090,12 +1224,27 @@ export const GetStartedScreen: React.FC<GetStartedScreenProps> = ({ onNavigateTo
                 {/* Key-Value Details */}
                 <View style={styles.summaryGrid}>
                   <View style={styles.summaryCol}>
-                    <Text style={styles.summaryColLabel}>{tr("Owner Name")}</Text>
-                    <Text style={styles.summaryColVal}>{ownerName || 'Manager'}</Text>
+                    <Text style={styles.summaryColLabel}>{tr("Owner Name (User ID)")}</Text>
+                    <Text style={[styles.summaryColVal, { color: COLORS.primary, fontWeight: '700' }]}>{ownerName.trim() || 'Admin'}</Text>
                   </View>
                   <View style={styles.summaryCol}>
-                    <Text style={styles.summaryColLabel}>{tr("Mobile Number")}</Text>
+                    <Text style={styles.summaryColLabel}>{tr("Contact Phone Number")}</Text>
                     <Text style={styles.summaryColVal}>+91 {mobile}</Text>
+                  </View>
+                </View>
+
+                <View style={[styles.summaryGrid, { marginTop: 10 }]}>
+                  <View style={styles.summaryCol}>
+                    <Text style={styles.summaryColLabel}>{tr("Business Type")}</Text>
+                    <Text style={styles.summaryColVal}>
+                      {businessType === 'MULTIPLE' ? tr("Multi-Outlet Network") : tr("Single Outlet / Branch")}
+                    </Text>
+                  </View>
+                  <View style={styles.summaryCol}>
+                    <Text style={styles.summaryColLabel}>{tr("Account Role")}</Text>
+                    <Text style={styles.summaryColVal}>
+                      {userRole === 'ADMIN_OWNER' ? tr("Admin / Owner (Full Access)") : tr("Single User Operator")}
+                    </Text>
                   </View>
                 </View>
 
@@ -1720,5 +1869,80 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     fontSize: 13,
     fontWeight: '700',
+  },
+
+  /* Business Type & Role Selectors */
+  selectorSection: {
+    marginBottom: 16,
+  },
+  selectorFieldLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 8,
+  },
+  selectorGrid: {
+    gap: 10,
+  },
+  selectorCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+    gap: 12,
+  },
+  selectorCardActive: {
+    borderColor: COLORS.primary,
+    backgroundColor: '#FFFBEB',
+  },
+  selectorIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectorIconBoxActive: {
+    backgroundColor: COLORS.primary,
+  },
+  selectorTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+  selectorTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  selectorTitleActive: {
+    color: COLORS.primary,
+  },
+  selectorDesc: {
+    fontSize: 11,
+    color: '#64748B',
+  },
+  selectorRadioCircle: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectorRadioCircleActive: {
+    borderColor: COLORS.primary,
+  },
+  selectorRadioInner: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    backgroundColor: COLORS.primary,
   },
 });

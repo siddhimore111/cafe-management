@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/cafe/reports")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'BRANCH_STAFF', 'CASHIER')")
+@PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN', 'BRANCH_STAFF', 'CASHIER', 'USER')")
 public class CafeReportsController {
 
     private final CafeReportsService reportsService;
@@ -102,5 +102,59 @@ public class CafeReportsController {
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
         return ResponseEntity.ok(reportsService.getGstr3bSummary(businessId, dateFilter, startDate, endDate));
+    }
+
+    private final com.ajalkar.cafe.service.CafeDailyBackupScheduler backupScheduler;
+    private final com.ajalkar.cafe.service.CafeDailyReportDataService dailyReportDataService;
+    private final com.ajalkar.cafe.service.CafeDailyReportPdfGenerator dailyReportPdfGenerator;
+    private final com.ajalkar.cafe.service.CafeDailyReportExcelGenerator dailyReportExcelGenerator;
+
+    /**
+     * Manual trigger endpoint for testing or immediate daily backup & report email dispatch.
+     * Accessible by Admins and Branch Managers.
+     */
+    @PostMapping("/daily-backup/trigger")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'MANAGER', 'CAFE_ADMIN', 'BRANCH_ADMIN')")
+    public ResponseEntity<java.util.Map<String, Object>> triggerDailyBackup(
+            @RequestParam(required = false) String date) {
+        java.time.LocalDate targetDate = (date != null && !date.isBlank()) ? java.time.LocalDate.parse(date) : java.time.LocalDate.now();
+        java.util.Map<String, Object> result = backupScheduler.executeDailyBackup(targetDate);
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * Preview/download the compiled Daily PDF report directly in browser.
+     */
+    @GetMapping(value = "/daily-backup/preview/pdf", produces = "application/pdf")
+    public ResponseEntity<byte[]> previewDailyReportPdf(
+            @RequestParam(required = false) Long businessId,
+            @RequestParam(required = false) Long branchId,
+            @RequestParam(required = false) String date) {
+        java.time.LocalDate targetDate = (date != null && !date.isBlank()) ? java.time.LocalDate.parse(date) : java.time.LocalDate.now();
+        com.ajalkar.cafe.dto.DailyReportDataDto data = dailyReportDataService.compileDailyReport(businessId, branchId, targetDate);
+        byte[] pdfBytes = dailyReportPdfGenerator.generatePdfReport(data);
+
+        String filename = "Daily_Report_" + targetDate + "_" + data.getBranchName().replaceAll("[^a-zA-Z0-9_-]", "_") + ".pdf";
+        return ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
+                .body(pdfBytes);
+    }
+
+    /**
+     * Preview/download the compiled Daily Excel (XLSX) report directly in browser.
+     */
+    @GetMapping(value = "/daily-backup/preview/excel", produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    public ResponseEntity<byte[]> previewDailyReportExcel(
+            @RequestParam(required = false) Long businessId,
+            @RequestParam(required = false) Long branchId,
+            @RequestParam(required = false) String date) {
+        java.time.LocalDate targetDate = (date != null && !date.isBlank()) ? java.time.LocalDate.parse(date) : java.time.LocalDate.now();
+        com.ajalkar.cafe.dto.DailyReportDataDto data = dailyReportDataService.compileDailyReport(businessId, branchId, targetDate);
+        byte[] excelBytes = dailyReportExcelGenerator.generateExcelReport(data);
+
+        String filename = "Daily_Report_" + targetDate + "_" + data.getBranchName().replaceAll("[^a-zA-Z0-9_-]", "_") + ".xlsx";
+        return ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .body(excelBytes);
     }
 }

@@ -1,13 +1,44 @@
 {
   "expo": {
-    "name": "cafe-mobile-app",
+    "name": "Ajalkar Cafe POS",
     "slug": "cafe-mobile-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "scheme": "cafebilling",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ajalkar.cafebilling",
+      "buildNumber": "1.0.0",
+      "requireFullScreen": false,
+      "userInterfaceStyle": "light",
+      "infoPlist": {
+        "NSBluetoothAlwaysUsageDescription": "Ajalkar Cafe POS requires Bluetooth access to connect and print to thermal receipt printers.",
+        "NSBluetoothPeripheralUsageDescription": "Ajalkar Cafe POS requires Bluetooth to print customer bills and kitchen order tickets.",
+        "NSCameraUsageDescription": "Ajalkar Cafe POS requires camera access to scan QR codes for payments and orders.",
+        "NSPhotoLibraryUsageDescription": "Ajalkar Cafe POS requires photo library access to export receipt invoices.",
+        "NSLocalNetworkUsageDescription": "Ajalkar Cafe POS connects to Wi-Fi thermal printers and local cafe servers on your network.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true,
+          "NSAllowsLocalNetworking": true
+        },
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true,
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIRequiresFullScreen": false,
+        "UISupportedInterfaceOrientations": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ],
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationPortraitUpsideDown",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ]
+      }
     },
     "android": {
       "package": "com.ajalkar.cafebilling",
@@ -28,11 +59,13 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
     },
     "plugins": [
       "expo-font",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-sharing"
     ]
   }
 }

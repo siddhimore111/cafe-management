@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { isOwnerUser } from '../routes/OwnerGuard';
+import { isOwnerUser, isBranchUser } from '../routes/OwnerGuard';
+import { getTrialInfo } from '../utils/trialUtils';
 import { branchService } from '../services/branchService';
 import { CafeBranch } from '../types';
 import { useIndustry } from '../context/IndustryContext';
-import { cafeService } from '../services/cafeService';
+import { cafeService, getActiveBusinessId } from '../services/cafeService';
 import { CafeTable, CafeMenuItem, CafeOrder, CafeBill } from '../types';
 import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import { CafeLanguageSelector } from '../cafe/components/CafeLanguageSelector';
@@ -50,6 +51,7 @@ export const Navbar: React.FC = () => {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const { selectedBranchId, setSelectedBranchId } = useAuth();
+  const activeBizId = business?.id || user?.businessId || getActiveBusinessId() || 1;
   const [branches, setBranches] = useState<CafeBranch[]>([]);
   const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
   const [branchNameFallback, setBranchNameFallback] = useState<string>('');
@@ -87,7 +89,7 @@ export const Navbar: React.FC = () => {
   // Load real cafe data when in CAFE mode
   const loadData = async () => {
     try {
-      const bRes = await branchService.getBranches(business?.id || 1);
+      const bRes = await branchService.getBranches(activeBizId);
       if (bRes?.data && bRes.data.length > 0) {
         let branchList = bRes.data;
         const rawDel = typeof localStorage !== 'undefined' ? localStorage.getItem('ajalkar_cafe_deleted_branch_ids') : null;
@@ -100,40 +102,46 @@ export const Navbar: React.FC = () => {
           } catch {}
         }
         setBranches(branchList);
-        if (selectedBranchId && !branchList.some((b: any) => b.id === selectedBranchId)) {
-          const fallbackId = user?.branchId || 1;
+        const isSelectedValid = selectedBranchId ? branchList.some((b: any) => b.id === selectedBranchId) : false;
+        if (!isSelectedValid) {
+          const fallbackBranch = (user?.branchId ? branchList.find((b: any) => b.id === user.branchId) : null) || branchList[0];
+          const fallbackId = fallbackBranch ? fallbackBranch.id : 1;
           setSelectedBranchId(fallbackId);
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem('ajalkar_selected_branch_id', String(fallbackId));
           }
         }
       } else {
-        const rawLocal = typeof localStorage !== 'undefined' ? localStorage.getItem('ajalkar_cafe_branches') : null;
+        const tenantKey = `ajalkar_cafe_branches_biz_${activeBizId}`;
+        const rawLocal = typeof localStorage !== 'undefined' ? localStorage.getItem(tenantKey) : null;
         if (rawLocal) {
           try {
             const parsed = JSON.parse(rawLocal);
             if (Array.isArray(parsed) && parsed.length > 0) {
-              setBranches(parsed);
+              const filtered = parsed.filter((b: any) => b.businessId === activeBizId || (!b.businessId && activeBizId === 1));
+              setBranches(filtered);
             }
           } catch {}
         }
       }
     } catch (e) {
-      const rawLocal = typeof localStorage !== 'undefined' ? localStorage.getItem('ajalkar_cafe_branches') : null;
+      const tenantKey = `ajalkar_cafe_branches_biz_${activeBizId}`;
+      const rawLocal = typeof localStorage !== 'undefined' ? localStorage.getItem(tenantKey) : null;
       if (rawLocal) {
         try {
           const parsed = JSON.parse(rawLocal);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            setBranches(parsed);
+            const filtered = parsed.filter((b: any) => b.businessId === activeBizId || (!b.businessId && activeBizId === 1));
+            setBranches(filtered);
           }
         } catch {}
       }
     }
 
-    const effBranchId = user?.branchId || selectedBranchId;
-    if (effBranchId) {
+    const effBranchId = isOwner ? (selectedBranchId || user?.branchId) : (user?.branchId || selectedBranchId);
+    if (effBranchId && (!branches.length || branches.some((b: any) => b.id === Number(effBranchId)))) {
       try {
-        const statusRes = await branchService.getBranchStatus(Number(effBranchId), business?.id || 1);
+        const statusRes = await branchService.getBranchStatus(Number(effBranchId), activeBizId);
         if (statusRes?.data?.branchName) {
           setBranchNameFallback(statusRes.data.branchName);
         }
@@ -142,9 +150,9 @@ export const Navbar: React.FC = () => {
     if (activeIndustryCode === 'CAFE') {
       try {
         const [t, m, o, b] = await Promise.all([
-          cafeService.getTables(1, undefined, effBranchId ? Number(effBranchId) : undefined),
-          cafeService.getMenuItems(1, undefined, effBranchId ? Number(effBranchId) : undefined),
-          cafeService.getOrders(1, undefined, effBranchId ? Number(effBranchId) : undefined),
+          cafeService.getTables(activeBizId, undefined, effBranchId ? Number(effBranchId) : undefined),
+          cafeService.getMenuItems(activeBizId, undefined, effBranchId ? Number(effBranchId) : undefined),
+          cafeService.getOrders(activeBizId, undefined, effBranchId ? Number(effBranchId) : undefined),
           cafeService.getBills(undefined, effBranchId ? Number(effBranchId) : undefined),
         ]);
         setTables(t);
@@ -161,8 +169,32 @@ export const Navbar: React.FC = () => {
     loadData();
     const refresh = () => loadData();
     window.addEventListener('cafe_data_updated', refresh);
-    return () => window.removeEventListener('cafe_data_updated', refresh);
-  }, [activeIndustryCode]);
+    window.addEventListener('cafe_branch_changed', refresh);
+    window.addEventListener('cafe_branch_created', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('cafe_data_updated', refresh);
+      window.removeEventListener('cafe_branch_changed', refresh);
+      window.removeEventListener('cafe_branch_created', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, [activeIndustryCode, activeBizId]);
+
+  // Purge any foreign/stale branch name from localStorage or admin user object
+  useEffect(() => {
+    if (typeof localStorage !== 'undefined') {
+      const storedBranchName = localStorage.getItem('ajalkar_branch_name');
+      if (storedBranchName && branches.length > 0 && !branches.some((b) => b.branchName === storedBranchName)) {
+        localStorage.removeItem('ajalkar_branch_name');
+      }
+      if (user && isOwner && user.branchName && branches.length > 0) {
+        if (!branches.some((b) => b.branchName === user.branchName)) {
+          const cleanUser = { ...user, branchName: branches[0]?.branchName || 'Main Branch (HQ)' };
+          localStorage.setItem('ajalkar_user', JSON.stringify(cleanUser));
+        }
+      }
+    }
+  }, [branches, user, isOwner]);
 
   // Format roles gracefully (e.g. 'ROLE_OWNER' -> 'Owner', 'ROLE_ADMIN' -> 'Administrator')
   const formatRole = (role?: string) => {
@@ -179,32 +211,51 @@ export const Navbar: React.FC = () => {
   const isCafe = activeIndustryCode === 'CAFE';
   const isHotel = activeIndustryCode === 'HOTEL';
 
-  const defaultName = isMess ? 'MK Mess' : isCafe ? 'MG Cafe' : 'Grand Hotel & Restaurant';
-
   const getDisplayName = () => {
-    if (business?.name) {
-      if (isHotel && business.name.toLowerCase().includes('mess')) {
-        return business.name.replace(/mess/gi, 'Hotel & Restaurant');
-      }
-      if (isMess && business.name.toLowerCase().includes('hotel')) {
-        return business.name.replace(/hotel/gi, 'Mess');
-      }
-      return business.name;
+    // Strictly show user's personal name, never restaurant/business brand name
+    if (user?.fullName && user.fullName.trim() && !user.fullName.toLowerCase().includes('cafe & bistro')) {
+      return user.fullName.trim();
     }
-    if (user?.fullName) return user.fullName;
-    return defaultName;
+    if (user?.username && user.username.trim() && !user.username.toLowerCase().includes('cafe & bistro')) {
+      return user.username.trim();
+    }
+    if (business?.ownerName && business.ownerName.trim() && !business.ownerName.toLowerCase().includes('cafe & bistro')) {
+      return business.ownerName.trim();
+    }
+    return 'User';
   };
 
   const displayName = getDisplayName();
   const roleTitle = formatRole(user?.roles?.[0]);
-  const avatarLetter = (displayName || (isCafe ? 'M' : isMess ? 'M' : 'H')).trim().charAt(0).toUpperCase();
+  const avatarLetter = (displayName || 'U').trim().charAt(0).toUpperCase();
 
 
 
   // Generate real notifications based on active application state
   const notifications: NotificationItem[] = useMemo(() => {
+    const isBranch = isBranchUser(user);
+    const trial = getTrialInfo(user?.businessId);
+
     if (activeIndustryCode === 'CAFE') {
       const items: NotificationItem[] = [];
+
+      // 0. Daily Free Trial Expiry Reminder: strictly for primary users (not branch users) when 10 days or fewer remain
+      if (!isBranch && trial.isExpiringSoon) {
+        items.push({
+          id: `trial-daily-reminder-${trial.daysRemaining}`,
+          title: trial.isExpired
+            ? (language === 'mr' ? 'मोफत चाचणी संपली आहे!' : language === 'hi' ? 'फ्री ट्रायल समाप्त हो गया!' : 'Free Trial Expired!')
+            : (language === 'mr' ? `मोफत चाचणी: ${trial.daysRemaining} दिवस शिल्लक!` : language === 'hi' ? `फ्री ट्रायल: ${trial.daysRemaining} दिन शेष!` : `Free Trial: ${trial.daysRemaining} Days Left!`),
+          description: language === 'mr'
+            ? `तुमच्या २८ दिवसांच्या मोफत चाचणीचे फक्त ${trial.daysRemaining} दिवस शिल्लक आहेत. अखंड सेवा व बिलिंगसाठी कृपया आजच प्लॅन अपग्रेड करा.`
+            : language === 'hi'
+            ? `आपकी २८ दिनों की फ्री ट्रायल में केवल ${trial.daysRemaining} दिन शेष हैं। निर्बाध सेवा के लिए तुरंत प्लान अपग्रेड करें।`
+            : `Your 28-day free trial will expire in ${trial.daysRemaining} day${trial.daysRemaining === 1 ? '' : 's'}. Upgrade now to ensure uninterrupted cafe billing.`,
+          time: language === 'mr' ? 'दैनिक सूचना (Daily Alert)' : 'Daily Reminder',
+          type: trial.daysRemaining <= 3 ? 'urgent' : 'warning',
+          route: '/cafe/plans',
+        });
+      }
 
       // 1. Tables awaiting bill settlement
       tables
@@ -269,17 +320,33 @@ export const Navbar: React.FC = () => {
     }
 
     // Default notifications for other industries
-    return [
-      {
-        id: 'sys-1',
-        title: 'System Operational',
-        description: `Logged in as ${roleTitle} (${displayName})`,
-        time: 'Active',
-        type: 'info',
-        route: activeIndustryCode === 'HOTEL' ? '/hotel/dashboard' : '/mess/dashboard',
-      },
-    ];
-  }, [activeIndustryCode, tables, orders, menuItems, bills, roleTitle, displayName]);
+    const defaultItems: NotificationItem[] = [];
+    if (!isBranch && trial.isExpiringSoon) {
+      defaultItems.push({
+        id: `trial-daily-reminder-${trial.daysRemaining}`,
+        title: trial.isExpired
+          ? (language === 'mr' ? 'मोफत चाचणी संपली आहे!' : language === 'hi' ? 'फ्री ट्रायल समाप्त हो गया!' : 'Free Trial Expired!')
+          : (language === 'mr' ? `मोफत चाचणी: ${trial.daysRemaining} दिवस शिल्लक!` : language === 'hi' ? `फ्री ट्रायल: ${trial.daysRemaining} दिन शेष!` : `Free Trial: ${trial.daysRemaining} Days Left!`),
+        description: language === 'mr'
+          ? `तुमच्या २८ दिवसांच्या मोफत चाचणीचे फक्त ${trial.daysRemaining} दिवस शिल्लक आहेत. अखंड सेवेसाठी कृपया आजच प्लॅन अपग्रेड करा.`
+          : language === 'hi'
+          ? `आपकी २८ दिनों की फ्री ट्रायल में केवल ${trial.daysRemaining} दिन शेष हैं। निर्बाध सेवा के लिए तुरंत प्लान अपग्रेड करें।`
+          : `Your 28-day free trial will expire in ${trial.daysRemaining} day${trial.daysRemaining === 1 ? '' : 's'}. Upgrade now to ensure uninterrupted operations.`,
+        time: language === 'mr' ? 'दैनिक सूचना (Daily Alert)' : 'Daily Reminder',
+        type: trial.daysRemaining <= 3 ? 'urgent' : 'warning',
+        route: '/cafe/plans',
+      });
+    }
+    defaultItems.push({
+      id: 'sys-1',
+      title: 'System Operational',
+      description: `Logged in as ${roleTitle} (${displayName})`,
+      time: 'Active',
+      type: 'info',
+      route: '/cafe/dashboard',
+    });
+    return defaultItems;
+  }, [activeIndustryCode, tables, orders, menuItems, bills, roleTitle, displayName, user, language]);
 
   // Real search results across modules & records
   const searchResults = useMemo(() => {
@@ -291,16 +358,13 @@ export const Navbar: React.FC = () => {
     // System Navigation modules
     const navModules = [
       { label: 'Cafe Overview', sublabel: 'Dashboard & live floor metrics', route: '/cafe/dashboard', industry: 'CAFE', icon: <Coffee size={14} /> },
-      { label: 'Floor Table Layout', sublabel: 'Seating, sections & table management', route: '/cafe/tables', industry: 'CAFE', icon: <Grid size={14} /> },
       { label: 'Live POS Billing', sublabel: 'New order, cart & table ordering', route: '/cafe/pos', industry: 'CAFE', icon: <Coffee size={14} /> },
-      { label: 'Menu & Pricing', sublabel: 'Dishes, drinks, pricing & availability', route: '/cafe/menu', industry: 'CAFE', icon: <Coffee size={14} /> },
-      { label: 'Kitchen / KOT', sublabel: 'Live kitchen tickets & slip printing', route: '/cafe/kitchen', industry: 'CAFE', icon: <Flame size={14} /> },
+      { label: 'Floor Table Layout', sublabel: 'Seating, sections & table management', route: '/cafe/tables', industry: 'CAFE', icon: <Grid size={14} /> },
       { label: 'Cafe Payments', sublabel: 'Settlement, invoices & payment logs', route: '/cafe/payments', industry: 'CAFE', icon: <CreditCard size={14} /> },
+      { label: 'Kitchen / KOT', sublabel: 'Live kitchen tickets & slip printing', route: '/cafe/kitchen', industry: 'CAFE', icon: <Flame size={14} /> },
+      { label: 'Menu & Pricing', sublabel: 'Dishes, drinks, pricing & availability', route: '/cafe/menu', industry: 'CAFE', icon: <Coffee size={14} /> },
       { label: 'Cafe Reports', sublabel: 'Sales, GST, Z-Report & analytics', route: '/cafe/reports', industry: 'CAFE', icon: <Building2 size={14} /> },
       { label: 'Cafe Settings', sublabel: 'Taxes, receipt printer & floor setup', route: '/cafe/settings', industry: 'CAFE', icon: <Settings size={14} /> },
-      { label: 'Hotel Overview', sublabel: 'Hotel rooms & occupancy', route: '/hotel/dashboard', industry: 'HOTEL', icon: <Building2 size={14} /> },
-      { label: 'Bookings & Check-in', sublabel: 'Guest bookings & calendar', route: '/hotel/bookings', industry: 'HOTEL', icon: <Building2 size={14} /> },
-      { label: 'Mess Dashboard', sublabel: 'Mess subscriptions & meals', route: '/mess/dashboard', industry: 'MESS', icon: <UtensilsCrossed size={14} /> },
     ];
 
     navModules
@@ -369,12 +433,7 @@ export const Navbar: React.FC = () => {
   };
 
   const getNavbarTheme = () => {
-    const placeholder =
-      activeIndustryCode === 'MESS'
-        ? tr('Search members, meals, invoices, pages...')
-        : activeIndustryCode === 'CAFE'
-        ? tr('Search tables, menu items, orders, modules...')
-        : tr('Search rooms, bookings, guests, invoices...');
+    const placeholder = tr('Search tables, menu items, orders, modules...');
 
     return {
       bg: '#FFFFFF',
@@ -405,41 +464,20 @@ export const Navbar: React.FC = () => {
 
   const handleSignOut = () => {
     setIsProfileOpen(false);
-    const ind = (
-      activeIndustryCode ||
-      business?.industryType ||
-      (window.location.pathname.startsWith('/cafe') ? 'CAFE' : window.location.pathname.startsWith('/mess') ? 'MESS' : 'HOTEL')
-    ).toLowerCase();
     logout();
-    navigate(`/login?industry=${ind}`, { replace: true });
+    navigate('/login?industry=cafe', { replace: true });
   };
 
-  // Resolve current active branch name
+  // Resolve current active branch strictly within the active business
   const effectiveBranchId = selectedBranchId || user?.branchId;
   const activeBranch =
     branches.find((b) => b.id === effectiveBranchId) ||
     branches.find((b) => b.id === user?.branchId) ||
-    (typeof window !== 'undefined'
-      ? (() => {
-          try {
-            const raw = localStorage.getItem('ajalkar_cafe_branches');
-            if (raw) {
-              const parsed = JSON.parse(raw);
-              if (Array.isArray(parsed)) {
-                return parsed.find((b: any) => b.id === effectiveBranchId || b.id === user?.branchId);
-              }
-            }
-          } catch {}
-          return null;
-        })()
-      : null);
+    branches[0];
 
   const displayBranchName =
     activeBranch?.branchName ||
-    user?.branchName ||
-    branchNameFallback ||
-    (typeof window !== 'undefined' ? localStorage.getItem('ajalkar_branch_name') : null) ||
-    (user?.branchId ? `Branch #${user.branchId}` : 'Main Branch');
+    (isOwner ? (branches[0]?.branchName || 'Main Branch (HQ)') : (user?.branchName || 'Main Branch (HQ)'));
 
   return (
     <header
@@ -634,29 +672,35 @@ export const Navbar: React.FC = () => {
 
       {/* 2. RIGHT SIDE: Top Badges, Dropdowns, Bell, Profile box, Logout (Image 1 reference) */}
       <div className="navbar-right" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        {/* Trial Pill (Visible strictly on Admin / Plans pages for Main Branch Admin) */}
-        {isAdminPage && isOwner && (effectiveBranchId === 1 || !user?.branchId) && (
+        {/* Trial Pill (Visible strictly on Admin / Plans pages for primary account owner, never branch users) */}
+        {isAdminPage && !isBranchUser(user) && (
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              background: '#FEF3C7',
-              border: '1px solid #FDE68A',
+              background: getTrialInfo(user?.businessId).isExpiringSoon ? '#FEF2F2' : '#FEF3C7',
+              border: `1px solid ${getTrialInfo(user?.businessId).isExpiringSoon ? '#FCA5A5' : '#FDE68A'}`,
               padding: '5px 10px',
               borderRadius: '8px',
               fontSize: '0.78rem',
               fontWeight: 600,
-              color: '#92400E',
+              color: getTrialInfo(user?.businessId).isExpiringSoon ? '#991B1B' : '#92400E',
             }}
           >
-            <span style={{ color: '#D97706' }}>⚡</span>
-            <span>28 Days Free Trial • 21 Days Left</span>
+            <span style={{ color: getTrialInfo(user?.businessId).isExpiringSoon ? '#DC2626' : '#D97706' }}>⚡</span>
+            <span>
+              {language === 'mr'
+                ? `२८ दिवस मोफत चाचणी • ${getTrialInfo(user?.businessId).daysRemaining} दिवस शिल्लक`
+                : language === 'hi'
+                ? `२८ दिन फ्री ट्रायल • ${getTrialInfo(user?.businessId).daysRemaining} दिन शेष`
+                : `28 Days Free Trial • ${getTrialInfo(user?.businessId).daysRemaining} Days Left`}
+            </span>
             <button
               type="button"
-              onClick={() => navigate(activeIndustryCode === 'CAFE' ? '/cafe/plans' : activeIndustryCode === 'MESS' ? '/mess/plans-pricing' : '/hotel/plans')}
+              onClick={() => navigate('/cafe/plans')}
               style={{
-                background: '#D97706',
+                background: getTrialInfo(user?.businessId).isExpiringSoon ? '#DC2626' : '#D97706',
                 color: '#FFFFFF',
                 border: 'none',
                 padding: '2px 7px',
@@ -667,14 +711,14 @@ export const Navbar: React.FC = () => {
                 marginLeft: '2px',
               }}
             >
-              Renew
+              {language === 'mr' ? 'नूतनीकरण' : 'Renew'}
             </button>
           </div>
         )}
 
-        {/* Branch Switcher (Owner can switch, Branch account locked to outlet) */}
+        {/* Branch Switcher (Dropdown only when multiple branches exist; static badge when single branch) */}
         <div style={{ position: 'relative' }}>
-          {isOwner ? (
+          {isOwner && branches.length > 1 ? (
             <button
               type="button"
               onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
@@ -702,21 +746,21 @@ export const Navbar: React.FC = () => {
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
-                background: '#F1F5F9',
-                border: '1px solid #CBD5E1',
+                background: isOwner ? '#FEF3C7' : '#F1F5F9',
+                border: isOwner ? '1px solid #FCD34D' : '1px solid #CBD5E1',
                 padding: '6px 11px',
                 borderRadius: '8px',
                 fontSize: '0.78rem',
                 fontWeight: 700,
-                color: '#334155',
+                color: isOwner ? '#92400E' : '#334155',
                 cursor: 'default',
               }}
             >
-              <Building2 size={13} color="#64748B" />
+              <Building2 size={13} color={isOwner ? '#D97706' : '#64748B'} />
               <span>{displayBranchName}</span>
             </div>
           )}
-          {isOwner && isBranchDropdownOpen && (
+          {isOwner && branches.length > 1 && isBranchDropdownOpen && (
             <div
               style={{
                 position: 'absolute',
@@ -737,7 +781,7 @@ export const Navbar: React.FC = () => {
               <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
                 {branches.length === 0 ? (
                   <div style={{ padding: '10px 12px', fontSize: '0.80rem', color: '#64748B' }}>
-                    Main Branch (Default)
+                    Main Branch (HQ)
                   </div>
                 ) : (
                   branches.map((b) => {
@@ -754,8 +798,6 @@ export const Navbar: React.FC = () => {
                           window.dispatchEvent(new Event('cafe_data_updated'));
                           if (window.location.pathname.startsWith('/owner')) {
                             navigate('/cafe/dashboard');
-                          } else {
-                            window.location.reload();
                           }
                         }}
                         style={{
@@ -1034,21 +1076,6 @@ export const Navbar: React.FC = () => {
               >
                 {displayName}
               </span>
-              <span
-                style={{
-                  fontSize: '0.68rem',
-                  fontWeight: 600,
-                  color: '#64748B',
-                  background: '#F1F5F9',
-                  border: '1px solid #E2E8F0',
-                  padding: '2px 7px',
-                  borderRadius: '6px',
-                  letterSpacing: '0.01em',
-                  lineHeight: '1.2',
-                }}
-              >
-                {roleTitle}
-              </span>
               <ChevronDown
                 size={13}
                 color="#64748B"
@@ -1079,58 +1106,14 @@ export const Navbar: React.FC = () => {
             >
               <div style={{ padding: '12px 18px', borderBottom: '1px solid #F1F5F9' }}>
                 <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#0F172A' }}>
-                  {user?.fullName || displayName}
+                  {displayName}
                 </div>
                 <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '2px' }}>
-                  {user?.email || (user?.username ? `${user.username}@ajalkar.com` : 'admin@ajalkar.com')}
-                </div>
-                <div style={{ display: 'inline-block', marginTop: '6px' }}>
-                  <span
-                    style={{
-                      fontSize: '0.7rem',
-                      fontWeight: 800,
-                      padding: '2px 8px',
-                      borderRadius: '999px',
-                      background: navTheme.chipBg,
-                      color: navTheme.chipText,
-                      border: `1px solid ${navTheme.chipBorder}`,
-                    }}
-                  >
-                    {activeIndustryCode} · {roleTitle}
-                  </span>
+                  {user?.email || (user?.username ? `${user.username}@ajalkar.com` : 'user@ajalkar.com')}
                 </div>
               </div>
 
               <div style={{ padding: '6px 0' }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsProfileOpen(false);
-                    localStorage.setItem('ajalkar_industry', 'CAFE');
-                    window.location.href = '/cafe/dashboard';
-                  }}
-                  style={{
-                    width: '100%',
-                    padding: '10px 18px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    background: 'none',
-                    border: 'none',
-                    textAlign: 'left',
-                    fontSize: '0.84rem',
-                    fontWeight: 700,
-                    color: '#C18553',
-                    cursor: 'pointer',
-                    transition: 'background-color 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#FFFBEB')}
-                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                >
-                  <Coffee size={16} />
-                  <span>{tr('Open Cafe POS & Web')}</span>
-                </button>
-
                 <button
                   type="button"
                   onClick={() => {

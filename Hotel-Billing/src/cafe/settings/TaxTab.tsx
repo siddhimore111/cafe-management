@@ -8,6 +8,60 @@ interface TaxTabProps {
   t: any;
 }
 
+interface ToggleSwitchProps {
+  checked: boolean;
+  onToggle: (next: boolean) => void;
+  activeColor?: string;
+  ariaLabel: string;
+}
+
+/**
+ * Mobile-aligned smooth sliding On/Off toggle switch.
+ */
+const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
+  checked,
+  onToggle,
+  activeColor = '#C18553',
+  ariaLabel,
+}) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={ariaLabel}
+    onClick={(e) => {
+      e.stopPropagation();
+      onToggle(!checked);
+    }}
+    style={{
+      position: 'relative',
+      width: '44px',
+      height: '24px',
+      borderRadius: '999px',
+      border: 'none',
+      padding: 0,
+      backgroundColor: checked ? activeColor : '#CBD5E1',
+      transition: 'background-color 0.2s ease',
+      cursor: 'pointer',
+      flexShrink: 0,
+    }}
+  >
+    <span
+      style={{
+        position: 'absolute',
+        top: '2px',
+        left: checked ? '22px' : '2px',
+        width: '20px',
+        height: '20px',
+        borderRadius: '50%',
+        backgroundColor: '#FFFFFF',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+        transition: 'left 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+      }}
+    />
+  </button>
+);
+
 const GST_PRESETS = [
   { label: '0% (Exempted)', rate: 0, cgst: 0, sgst: 0 },
   { label: '5% (Standard Cafe / Restaurant)', rate: 5, cgst: 2.5, sgst: 2.5 },
@@ -57,7 +111,10 @@ export const TaxTab: React.FC<TaxTabProps> = ({ form, onChange, t }) => {
           background: '#FFFFFF',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div
+          onClick={() => onChange({ gstEnabled: !isGstEnabled })}
+          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '14px', cursor: 'pointer' }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             <div
               style={{
@@ -83,26 +140,12 @@ export const TaxTab: React.FC<TaxTabProps> = ({ form, onChange, t }) => {
             </div>
           </div>
 
-          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={isGstEnabled}
-              onChange={(e) => onChange({ gstEnabled: e.target.checked })}
-              style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-            />
-            <span
-              style={{
-                fontWeight: 700,
-                fontSize: '0.8rem',
-                padding: '3px 10px',
-                borderRadius: '999px',
-                backgroundColor: isGstEnabled ? '#DCFCE7' : '#F1F5F9',
-                color: isGstEnabled ? '#15803D' : '#64748B',
-              }}
-            >
-              {isGstEnabled ? 'Active' : 'Disabled'}
-            </span>
-          </label>
+          <ToggleSwitch
+            checked={isGstEnabled}
+            onToggle={(next) => onChange({ gstEnabled: next })}
+            activeColor="#218653"
+            ariaLabel="Enable GST Billing"
+          />
         </div>
 
         {isGstEnabled && (
@@ -224,11 +267,9 @@ export const TaxTab: React.FC<TaxTabProps> = ({ form, onChange, t }) => {
                         Equally split central and state GST (e.g., 5% becomes 2.5% CGST + 2.5% SGST)
                       </div>
                     </div>
-                    <input
-                      type="checkbox"
+                    <ToggleSwitch
                       checked={form.splitGst ?? true}
-                      onChange={(e) => {
-                        const nextSplit = e.target.checked;
+                      onToggle={(nextSplit) => {
                         const half = Number(((form.gstRate || 0) / 2).toFixed(2));
                         onChange({
                           splitGst: nextSplit,
@@ -236,7 +277,7 @@ export const TaxTab: React.FC<TaxTabProps> = ({ form, onChange, t }) => {
                           sgstRate: nextSplit ? half : 0,
                         });
                       }}
-                      style={{ width: '16px', height: '16px' }}
+                      ariaLabel="Split into CGST & SGST"
                     />
                   </div>
 
@@ -303,53 +344,59 @@ export const TaxTab: React.FC<TaxTabProps> = ({ form, onChange, t }) => {
 
         {/* Tax Inclusive vs Exclusive */}
         <div
+          onClick={() => onChange({ taxInclusivePricing: !(form.taxInclusivePricing ?? false) })}
           style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: '14px',
             padding: '12px 14px',
             borderRadius: '10px',
-            background: '#F8FAFC',
-            border: '1px solid #E2E8F0',
+            background: form.taxInclusivePricing ? '#FFFDF9' : '#F8FAFC',
+            border: form.taxInclusivePricing ? '1px solid #F1DEC9' : '1px solid #E2E8F0',
+            cursor: 'pointer',
+            transition: 'all 0.15s ease',
           }}
         >
-          <div>
+          <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>Tax Inclusive Menu Pricing</div>
             <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
               When enabled, menu item prices already include GST. When disabled, GST is added on top at checkout.
             </div>
           </div>
-          <input
-            type="checkbox"
+          <ToggleSwitch
             checked={form.taxInclusivePricing ?? false}
-            onChange={(e) => onChange({ taxInclusivePricing: e.target.checked })}
-            style={{ width: '16px', height: '16px' }}
+            onToggle={(next) => onChange({ taxInclusivePricing: next })}
+            ariaLabel="Tax Inclusive Menu Pricing"
           />
         </div>
 
         {/* Round Off */}
         <div
+          onClick={() => onChange({ roundOff: !(form.roundOff ?? true) })}
           style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: '14px',
             padding: '12px 14px',
             borderRadius: '10px',
-            background: '#F8FAFC',
-            border: '1px solid #E2E8F0',
+            background: (form.roundOff ?? true) ? '#FFFDF9' : '#F8FAFC',
+            border: (form.roundOff ?? true) ? '1px solid #F1DEC9' : '1px solid #E2E8F0',
+            cursor: 'pointer',
+            transition: 'all 0.15s ease',
           }}
         >
-          <div>
+          <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>Round Off Final Bill Total</div>
             <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
               Automatically rounds the final payable amount to the nearest whole Rupee (₹).
             </div>
           </div>
-          <input
-            type="checkbox"
+          <ToggleSwitch
             checked={form.roundOff ?? true}
-            onChange={(e) => onChange({ roundOff: e.target.checked })}
-            style={{ width: '16px', height: '16px' }}
+            onToggle={(next) => onChange({ roundOff: next })}
+            ariaLabel="Round Off Final Bill Total"
           />
         </div>
 
@@ -361,26 +408,24 @@ export const TaxTab: React.FC<TaxTabProps> = ({ form, onChange, t }) => {
             alignItems: 'center',
             padding: '12px 14px',
             borderRadius: '10px',
-            background: '#F8FAFC',
-            border: '1px solid #E2E8F0',
+            background: form.serviceChargeEnabled ? '#FFFDF9' : '#F8FAFC',
+            border: form.serviceChargeEnabled ? '1px solid #F1DEC9' : '1px solid #E2E8F0',
             flexWrap: 'wrap',
             gap: '12px',
+            transition: 'all 0.15s ease',
           }}
         >
-          <div style={{ flex: 1, minWidth: '200px' }}>
+          <div
+            onClick={() => onChange({ serviceChargeEnabled: !(form.serviceChargeEnabled ?? false) })}
+            style={{ flex: 1, minWidth: '200px', cursor: 'pointer' }}
+          >
             <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>Service Charge (Dine-in Surcharge)</div>
             <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
               Optional percentage applied to dine-in orders for staff service.
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <input
-              type="checkbox"
-              checked={form.serviceChargeEnabled ?? false}
-              onChange={(e) => onChange({ serviceChargeEnabled: e.target.checked })}
-              style={{ width: '16px', height: '16px' }}
-            />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             {form.serviceChargeEnabled && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <input
@@ -389,7 +434,7 @@ export const TaxTab: React.FC<TaxTabProps> = ({ form, onChange, t }) => {
                   max="25"
                   step="0.5"
                   className="input"
-                  style={{ width: '70px', padding: '4px 8px', fontSize: '0.85rem' }}
+                  style={{ width: '74px', padding: '4px 8px', fontSize: '0.85rem' }}
                   value={form.serviceChargeRate ?? form.serviceCharge ?? 0}
                   onChange={(e) => {
                     const rate = Number(e.target.value);
@@ -399,6 +444,11 @@ export const TaxTab: React.FC<TaxTabProps> = ({ form, onChange, t }) => {
                 <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>%</span>
               </div>
             )}
+            <ToggleSwitch
+              checked={form.serviceChargeEnabled ?? false}
+              onToggle={(next) => onChange({ serviceChargeEnabled: next })}
+              ariaLabel="Service Charge (Dine-in Surcharge)"
+            />
           </div>
         </div>
       </div>

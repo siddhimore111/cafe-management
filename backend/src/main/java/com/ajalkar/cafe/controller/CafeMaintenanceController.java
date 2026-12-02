@@ -16,13 +16,13 @@ public class CafeMaintenanceController {
     private final CafeDatabaseMaintenanceService maintenanceService;
 
     @GetMapping("/db-health")
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'CAFE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'CAFE_ADMIN', 'USER')")
     public ResponseEntity<CafeDatabaseMaintenanceService.DatabaseHealthReport> getDatabaseHealth() {
         return ResponseEntity.ok(maintenanceService.performDatabaseDiagnostics());
     }
 
     @PostMapping("/db-clean")
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'CAFE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'CAFE_ADMIN', 'USER')")
     public ResponseEntity<CafeDatabaseMaintenanceService.DataCleaningResult> cleanDatabase() {
         return ResponseEntity.ok(maintenanceService.performAutomatedDataCleaning());
     }

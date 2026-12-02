@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { cafeService } from '../services/cafeService';
 import { useRealTimeSync } from '../services/realTimeSyncService';
@@ -38,6 +39,7 @@ import {
   Flame,
   ChefHat,
   Share2,
+  Maximize2,
 } from 'lucide-react';
 import { shareBillReceiptPdf } from './sharePdf';
 import { ItemCustomizationModal } from './ItemCustomizationModal';
@@ -59,7 +61,7 @@ interface CartItem {
   notes?: string;
 }
 
-export const getCurrencySymbol = (currencyStr?: string): string => {
+const getCurrencySymbol = (currencyStr?: string): string => {
   if (!currencyStr) return '₹';
   if (currencyStr.includes('$') || currencyStr.toUpperCase().includes('USD')) return '$';
   if (currencyStr.includes('€') || currencyStr.toUpperCase().includes('EUR')) return '€';
@@ -395,7 +397,7 @@ export const LivePOS: React.FC = () => {
   const effectiveBranchId = useMemo(() => {
     if (selectedBranchId != null) return Number(selectedBranchId);
     if (user?.branchId != null) return Number(user.branchId);
-    return 1;
+    return undefined;
   }, [user?.branchId, selectedBranchId]);
 
   const [menu, setMenu] = useState<CafeMenuItem[]>([]);
@@ -405,6 +407,8 @@ export const LivePOS: React.FC = () => {
   const [selectedKotForPreview, setSelectedKotForPreview] = useState<CafeKOT | null>(null);
   const [isPrintingKotHardware, setIsPrintingKotHardware] = useState<boolean>(false);
   const [settings, setSettings] = useState<CafeSettingsConfig | null>(null);
+  const configuredUpiId = (settings?.upiId || '').trim();
+  const hasConfiguredUpi = Boolean(configuredUpiId && configuredUpiId.includes('@'));
   const [backendConnected, setBackendConnected] = useState<boolean>(true);
   const [backendError, setBackendError] = useState<string | null>(null);
 
@@ -419,14 +423,12 @@ export const LivePOS: React.FC = () => {
   const [notes, setNotes] = useState<string>('');
   const [customizingItem, setCustomizingItem] = useState<CafeMenuItem | null>(null);
 
-  // Delivery / Customer Details
+  // Customer Details
   const [customerName, setCustomerName] = useState<string>('');
   const [customerPhone, setCustomerPhone] = useState<string>('');
-  const [deliveryAddress, setDeliveryAddress] = useState<string>('');
   const [customerErrors, setCustomerErrors] = useState<{
     customerName?: string;
     customerPhone?: string;
-    deliveryAddress?: string;
   }>({});
   const [settleErrors, setSettleErrors] = useState<{
     tenderedAmount?: string;
@@ -454,6 +456,7 @@ export const LivePOS: React.FC = () => {
   const [paymentNotes, setPaymentNotes] = useState<string>('');
   const [isSettling, setIsSettling] = useState<boolean>(false);
   const [autoFreeTable, setAutoFreeTable] = useState<boolean>(true);
+  const [isQrZoomed, setIsQrZoomed] = useState<boolean>(false);
 
   // Official Receipt Modal State
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState<boolean>(false);
@@ -497,13 +500,13 @@ export const LivePOS: React.FC = () => {
   }, []);
 
   // Load Single Source of Truth data from cafeService with high resilience
-  const load = async (): Promise<boolean> => {
+  const load = async (forceSettingsRefresh = false): Promise<boolean> => {
     try {
       let [m, t, o, s] = await Promise.all([
         cafeService.getMenuItems(businessId, undefined, effectiveBranchId),
         cafeService.getTables(businessId, undefined, effectiveBranchId),
         cafeService.getOrders(businessId, undefined, effectiveBranchId),
-        cafeService.getSettings(),
+        cafeService.getSettings(forceSettingsRefresh),
       ]);
 
       if (!Array.isArray(t) || t.length === 0) {
@@ -566,22 +569,25 @@ export const LivePOS: React.FC = () => {
   // Centralized Real-Time Automatic Two-Way Synchronization
   useRealTimeSync(
     [
-      'MENU_UPDATED',
-      'BRANCH_STATUS_CHANGED',
-      'BRANCH_UPDATED',
+      'TABLE_UPDATED',
+      'TABLES_SEEDED',
+      'ORDER_CREATED',
+      'ORDER_UPDATED',
       'BILL_CREATED',
       'BILL_UPDATED',
       'PAYMENT_RECORDED',
-      'ORDER_CREATED',
-      'ORDER_UPDATED',
+      'KOT_CREATED',
+      'KOT_UPDATED',
+      'MENU_UPDATED',
+      'SETTINGS_UPDATED',
+      'BRANCH_STATUS_CHANGED',
+      'BRANCH_UPDATED',
     ],
     (event) => {
       // If event applies to this branch or is global (branchId null/undefined)
       if (!event.branchId || Number(event.branchId) === Number(effectiveBranchId)) {
-        load();
-        if (event.eventType === 'MENU_UPDATED') {
-          showToast('info', 'Menu items updated in real-time from Central Admin');
-        } else if (event.eventType === 'BRANCH_STATUS_CHANGED') {
+        load(event.eventType === 'SETTINGS_UPDATED');
+        if (event.eventType === 'BRANCH_STATUS_CHANGED') {
           showToast('warning', `Branch status updated: ${event.message || 'Status modified by Admin'}`);
         }
       }
@@ -595,9 +601,7 @@ export const LivePOS: React.FC = () => {
     setIsRefreshing(true);
     try {
       const ok = await load();
-      if (ok) {
-        showToast('success', 'POS catalog & tables refreshed');
-      } else {
+      if (!ok) {
         showToast('warning', backendError || 'Loaded cached POS data (backend unreachable)');
       }
     } catch (err: any) {
@@ -613,10 +617,10 @@ export const LivePOS: React.FC = () => {
     load();
     const handleDataUpdate = () => load();
     const handleSettingsUpdate = (e: any) => {
-      if (e?.detail) {
-        setSettings(e.detail);
+      if (e?.detail && (e.detail.paymentMethodItems !== undefined || e.detail.cashEnabled !== undefined || e.detail.gstRate !== undefined)) {
+        setSettings((prev) => ({ ...(prev || {}), ...e.detail }));
       }
-      load();
+      load(true);
     };
 
     window.addEventListener('cafe_data_updated', handleDataUpdate);
@@ -654,6 +658,49 @@ export const LivePOS: React.FC = () => {
 
   const selectedTable = tables.find((t) => t.id === tableId);
 
+  // Dedicated table selection handler: whenever a table is chosen or changed,
+  // reset draft cart, and if table has an active/billing order, load it!
+  const handleSelectTable = (newTableId: number | '') => {
+    setTableId(newTableId);
+    setCart([]);
+    setLastKot(null);
+    setNotes('');
+    setCustomerName('');
+    setCustomerPhone('');
+    setIsTableDropdownOpen(false);
+
+    const targetTable = tables.find((t) => t.id === newTableId);
+    if (targetTable && (targetTable.status === 'OCCUPIED' || targetTable.status === 'BILLING')) {
+      if (targetTable.currentOrderId) {
+        setActiveOrderId(targetTable.currentOrderId);
+      }
+    } else {
+      setActiveOrderId(null);
+    }
+  };
+
+  // Track table ID changes and auto-reset cart to ensure clean slate for newly picked table
+  const prevTableIdRef = useRef<number | ''>(tableId);
+  useEffect(() => {
+    if (prevTableIdRef.current !== tableId) {
+      prevTableIdRef.current = tableId;
+      setCart([]);
+      setLastKot(null);
+      setNotes('');
+      setCustomerName('');
+      setCustomerPhone('');
+
+      const targetTable = tables.find((t) => t.id === tableId);
+      if (targetTable && (targetTable.status === 'OCCUPIED' || targetTable.status === 'BILLING')) {
+        if (targetTable.currentOrderId) {
+          setActiveOrderId(targetTable.currentOrderId);
+        }
+      } else {
+        setActiveOrderId(null);
+      }
+    }
+  }, [tableId, tables]);
+
   // Close table dropdown when clicked outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -667,13 +714,16 @@ export const LivePOS: React.FC = () => {
 
   // Tables for dropdown selector
   const availableTables = useMemo(() => {
-    return tables.filter((t) => ['AVAILABLE', 'OCCUPIED', 'BILLING'].includes(t.status));
+    return tables.filter((t) =>
+      ['AVAILABLE', 'OCCUPIED', 'BILLING', 'RESERVED'].includes((t.status || '').toUpperCase())
+    );
   }, [tables]);
 
   const branchOrders = useMemo(() => {
     return orders.filter((o) => {
+      if (effectiveBranchId == null) return true;
       const bId = (o as any).branchId != null ? Number((o as any).branchId) : 1;
-      return bId === effectiveBranchId || (effectiveBranchId === 1 && (o as any).branchId == null);
+      return bId === effectiveBranchId;
     });
   }, [orders, effectiveBranchId]);
 
@@ -682,47 +732,59 @@ export const LivePOS: React.FC = () => {
     const isOpen = (o: CafeOrder) => !['COMPLETED', 'CANCELLED', 'PAID'].includes(o.status?.toUpperCase());
 
     if (type === 'DINE_IN') {
-      // 1. Prioritize explicit activeOrderId if present and still open
+      // If no table is selected, no dine-in order can be active
+      if (!tableId && !selectedTable) {
+        return undefined;
+      }
+
+      // Normalizer for table numbers: "Table T2" / "T2" / "2"
+      const normTbl = (s?: any) => String(s || '').replace(/^(table\s*|t-?)/i, '').trim().toUpperCase();
+
+      // STRICT TABLE ISOLATION: Order MUST strictly belong to this selected table!
+      const isForCurrentTable = (o: CafeOrder) => {
+        if (!isOpen(o)) return false;
+        if (selectedTable?.currentOrderId && Number(o.id) === Number(selectedTable.currentOrderId)) return true;
+        if (
+          selectedTable?.currentOrderNumber &&
+          String(o.orderNumber || '').trim().toUpperCase() === String(selectedTable.currentOrderNumber).trim().toUpperCase()
+        ) {
+          return true;
+        }
+        if (tableId && Number(o.tableId) === Number(tableId)) return true;
+        if (selectedTable?.id && Number(o.tableId) === Number(selectedTable.id)) return true;
+        if (selectedTable?.tableNumber && o.tableNumber) {
+          const t1 = String(o.tableNumber).trim().toUpperCase();
+          const t2 = String(selectedTable.tableNumber).trim().toUpperCase();
+          if (t1 === t2) return true;
+          if (normTbl(t1) && normTbl(t1) === normTbl(t2)) return true;
+        }
+        return false;
+      };
+
+      // 1. Prioritize explicit activeOrderId ONLY if it belongs to this table!
       if (activeOrderId && activeOrderId > 0) {
-        const match = branchOrders.find((o) => o.id === activeOrderId && isOpen(o));
+        const match = branchOrders.find((o) => o.id === activeOrderId && isForCurrentTable(o))
+          || orders.find((o) => o.id === activeOrderId && isForCurrentTable(o));
         if (match) return match;
       }
 
-      // 2. Prioritize selected table's currentOrderId if table is OCCUPIED
+      // 2. Prioritize selected table's currentOrderId if table has one (e.g. OCCUPIED or BILLING)
       if (selectedTable?.currentOrderId) {
-        const match = branchOrders.find((o) => o.id === selectedTable.currentOrderId && isOpen(o));
+        const match = branchOrders.find((o) => Number(o.id) === Number(selectedTable.currentOrderId) && isOpen(o))
+          || orders.find((o) => Number(o.id) === Number(selectedTable.currentOrderId) && isOpen(o));
         if (match) return match;
       }
 
-      // 3. Match by tableId or tableNumber in branchOrders
-      if (tableId) {
-        const match = branchOrders.find(
-          (o) =>
-            (Number(o.tableId) === Number(tableId) ||
-              (selectedTable?.tableNumber && String(o.tableNumber).trim().toUpperCase() === String(selectedTable.tableNumber).trim().toUpperCase())) &&
-            isOpen(o)
-        );
+      // 2b. Match by selected table's currentOrderNumber
+      if (selectedTable?.currentOrderNumber) {
+        const match = branchOrders.find((o) => String(o.orderNumber || '').trim().toUpperCase() === String(selectedTable.currentOrderNumber).trim().toUpperCase() && isOpen(o))
+          || orders.find((o) => String(o.orderNumber || '').trim().toUpperCase() === String(selectedTable.currentOrderNumber).trim().toUpperCase() && isOpen(o));
         if (match) return match;
       }
 
-      // 4. Resilient fallback across all orders (in case branchId was null or mismatched)
-      if (activeOrderId && activeOrderId > 0) {
-        const match = orders.find((o) => o.id === activeOrderId && isOpen(o));
-        if (match) return match;
-      }
-      if (selectedTable?.currentOrderId) {
-        const match = orders.find((o) => o.id === selectedTable.currentOrderId && isOpen(o));
-        if (match) return match;
-      }
-      if (tableId) {
-        const match = orders.find(
-          (o) =>
-            (Number(o.tableId) === Number(tableId) ||
-              (selectedTable?.tableNumber && String(o.tableNumber).trim().toUpperCase() === String(selectedTable.tableNumber).trim().toUpperCase())) &&
-            isOpen(o)
-        );
-        if (match) return match;
-      }
+      // 3. Match any open order for this table
+      const match = branchOrders.find(isForCurrentTable) || orders.find(isForCurrentTable);
+      if (match) return match;
 
       return undefined;
     }
@@ -744,6 +806,54 @@ export const LivePOS: React.FC = () => {
       || orders.find((o) => !o.tableId && o.orderType === type && isOpen(o));
   }, [branchOrders, orders, activeOrderId, tableId, selectedTable, type]);
 
+  // Dynamically fetch order for OCCUPIED / BILLING table if not already in memory
+  useEffect(() => {
+    if (type === 'DINE_IN' && selectedTable && (selectedTable.status === 'OCCUPIED' || selectedTable.status === 'BILLING')) {
+      const normTbl = (s?: any) => String(s || '').replace(/^(table\s*|t-?)/i, '').trim().toUpperCase();
+      const hasOrder = orders.some((o) =>
+        (selectedTable.currentOrderId && Number(o.id) === Number(selectedTable.currentOrderId)) ||
+        (selectedTable.currentOrderNumber && String(o.orderNumber || '').trim().toUpperCase() === String(selectedTable.currentOrderNumber).trim().toUpperCase()) ||
+        (Number(o.tableId) === Number(selectedTable.id)) ||
+        (o.tableNumber && normTbl(o.tableNumber) === normTbl(selectedTable.tableNumber))
+      );
+      if (!hasOrder || !runningOrder) {
+        cafeService.getOrderByTableId(selectedTable.id, effectiveBranchId).then((ord) => {
+          if (ord && ord.items && ord.items.length > 0) {
+            setOrders((prev) => {
+              const idx = prev.findIndex((o) => o.id === ord.id);
+              if (idx >= 0) {
+                const next = [...prev];
+                next[idx] = ord;
+                return next;
+              }
+              return [ord, ...prev];
+            });
+            if (!activeOrderId && ord.id) {
+              setActiveOrderId(ord.id);
+            }
+          } else if (selectedTable.currentOrderId) {
+            cafeService.getOrderById(selectedTable.currentOrderId).then((ordById) => {
+              if (ordById && ordById.items && ordById.items.length > 0) {
+                setOrders((prev) => {
+                  const idx = prev.findIndex((o) => o.id === ordById.id);
+                  if (idx >= 0) {
+                    const next = [...prev];
+                    next[idx] = ordById;
+                    return next;
+                  }
+                  return [ordById, ...prev];
+                });
+                if (!activeOrderId && ordById.id) {
+                  setActiveOrderId(ordById.id);
+                }
+              }
+            }).catch(() => {});
+          }
+        }).catch(() => {});
+      }
+    }
+  }, [type, selectedTable?.id, selectedTable?.status, selectedTable?.currentOrderId, selectedTable?.currentOrderNumber, runningOrder]);
+
   // Sync customer details when reviewing a running order
   useEffect(() => {
     if (runningOrder) {
@@ -752,9 +862,6 @@ export const LivePOS: React.FC = () => {
       }
       if (runningOrder.customerPhone && !customerPhone) {
         setCustomerPhone(runningOrder.customerPhone);
-      }
-      if (runningOrder.deliveryAddress && !deliveryAddress) {
-        setDeliveryAddress(runningOrder.deliveryAddress);
       }
     }
   }, [runningOrder?.id]);
@@ -1012,7 +1119,6 @@ export const LivePOS: React.FC = () => {
         notes: notes.trim() || undefined,
         customerName: customerName.trim() || undefined,
         customerPhone: customerPhone.trim() || undefined,
-        deliveryAddress: deliveryAddress.trim() || undefined,
       });
 
       // Maintain order type and active order ID
@@ -1032,12 +1138,6 @@ export const LivePOS: React.FC = () => {
       if (settings?.kotSoundAlert !== false) { playAudioFeedback('kot'); }
       setCart([]);
       setNotes('');
-
-      // Auto-dispatch thermal KOT print if enabled in CafeSettings
-      const shouldAutoPrint = (settings?.printKotWhenSent ?? true) && (settings?.kotPrinter ?? true);
-      if (shouldAutoPrint) {
-        handlePrintKotThermal(res.kot);
-      }
 
       // Immediately update local orders list so UI renders instantly
       setOrders((prev) => {
@@ -1064,25 +1164,30 @@ export const LivePOS: React.FC = () => {
 
   // Available payment methods from settings
   const availablePaymentMethods = useMemo(() => {
-    // Only CASH, UPI, and CARD are permitted
+    const getSlot = (nameOrId: string, isCustom?: boolean): 'CASH' | 'UPI' | 'CARD' | null => {
+      const l = (nameOrId || '').trim().toLowerCase();
+      if (l === 'cash') return 'CASH';
+      if (l === 'upi') return 'UPI';
+      if (l === 'card') return 'CARD';
+      if (isCustom) return null;
+      if (l === 'cash in till') return 'CASH';
+      if (l === 'upi / qr' || l === 'upi / qr code') return 'UPI';
+      if (l === 'card / pos' || l === 'card (pos machine)') return 'CARD';
+      return null;
+    };
+
     const configuredItems = Array.isArray(settings?.paymentMethodItems) && settings.paymentMethodItems.length > 0
       ? settings.paymentMethodItems.filter((m) => m.enabled)
       : null;
 
     if (configuredItems && configuredItems.length > 0) {
-      const filtered = configuredItems
-        .map((m) => {
-          const t = m.name.toUpperCase();
-          if (t.includes('CASH')) return { id: 'CASH', label: m.name || 'Cash', icon: <Banknote size={17} /> };
-          if (t.includes('UPI') || t.includes('QR')) return { id: 'UPI', label: m.name || 'UPI QR', icon: <QrCode size={17} /> };
-          if (t.includes('CARD') || t.includes('POS')) return { id: 'CARD', label: m.name || 'Card / POS', icon: <CreditCard size={17} /> };
-          return null;
-        })
-        .filter((item): item is NonNullable<typeof item> => item !== null);
-
-      if (filtered.length > 0) {
-        return filtered;
-      }
+      return configuredItems.map((m) => {
+        const slot = getSlot(m.id || m.name, m.isCustom);
+        if (slot === 'CASH') return { id: 'CASH', label: m.name || 'Cash', icon: <Banknote size={17} /> };
+        if (slot === 'UPI') return { id: 'UPI', label: m.name || 'UPI QR', icon: <QrCode size={17} /> };
+        if (slot === 'CARD') return { id: 'CARD', label: m.name || 'Card / POS', icon: <CreditCard size={17} /> };
+        return { id: m.id || m.name.toUpperCase().replace(/\s+/g, '_'), label: m.name, icon: <Tag size={17} /> };
+      });
     }
 
     const tagList = Array.isArray(settings?.paymentMethods) && settings.paymentMethods.length > 0
@@ -1092,19 +1197,13 @@ export const LivePOS: React.FC = () => {
       : [];
 
     if (tagList.length > 0) {
-      const filtered = tagList
-        .map((tag) => {
-          const t = tag.toUpperCase();
-          if (t.includes('CASH')) return { id: 'CASH', label: tag, icon: <Banknote size={17} /> };
-          if (t.includes('UPI') || t.includes('QR')) return { id: 'UPI', label: tag, icon: <QrCode size={17} /> };
-          if (t.includes('CARD') || t.includes('POS')) return { id: 'CARD', label: tag, icon: <CreditCard size={17} /> };
-          return null;
-        })
-        .filter((item): item is NonNullable<typeof item> => item !== null);
-
-      if (filtered.length > 0) {
-        return filtered;
-      }
+      return tagList.map((tag) => {
+        const slot = getSlot(tag);
+        if (slot === 'CASH') return { id: 'CASH', label: tag, icon: <Banknote size={17} /> };
+        if (slot === 'UPI') return { id: 'UPI', label: tag, icon: <QrCode size={17} /> };
+        if (slot === 'CARD') return { id: 'CARD', label: tag, icon: <CreditCard size={17} /> };
+        return { id: tag.toUpperCase().replace(/\s+/g, '_'), label: tag, icon: <Tag size={17} /> };
+      });
     }
 
     const list: { id: string; label: string; icon: React.ReactNode }[] = [];
@@ -1274,27 +1373,10 @@ export const LivePOS: React.FC = () => {
       setIsSettleModalOpen(false);
       setSettleBill(null);
 
-      // Open receipt for printing / viewing
+      // Do NOT open receipt preview modal or trigger auto-print/PDF after settlement
       setSettledBill(res.bill);
       setSettledPayment(res.payment);
-      setIsReceiptModalOpen(true);
-
-      // Auto-print receipt directly to physical thermal printer if configured
-      if (settings?.printReceiptOnPayment && res.bill?.id) {
-        printBillHardware(res.bill.id, {
-          printerName: settings?.receiptPrinter,
-          paperWidth: (settings?.paperWidth as any) || (settings?.receiptPrinter?.includes('58mm') ? '58mm' : '80mm'),
-          copies: settings?.receiptCopies === '2' ? 2 : 1,
-          cutPaper: settings?.cutPaper ?? true,
-          openCashDrawer: selectedPaymentMethod === 'CASH' && (settings?.openCashDrawer ?? false),
-        })
-          .then((printRes) => {
-            if (printRes?.success) {
-              showToast('success', `Receipt auto-printed on ${printRes.printerUsed || 'thermal printer'}`);
-            }
-          })
-          .catch((err) => console.warn('Auto-print error:', err));
-      }
+      setIsReceiptModalOpen(false);
 
       // Clear active cart & refresh
       setCart([]);
@@ -1366,20 +1448,15 @@ const handleDirectHardwarePrint = async () => {
   const handlePrintKotThermal = async (kot: CafeKOT) => {
     setIsPrintingKotHardware(true);
 
-    // 1. Try Bluetooth Thermal Printer first (shows browser device pairing dialog)
-    if (bluetoothPrinterService.isSupported()) {
+    // 1. Try Bluetooth Thermal Printer first if already connected
+    if (bluetoothPrinterService.isSupported() && bluetoothPrinterService.isConnected()) {
       try {
         const printerName = await printKotViaBluetooth(kot, settings);
-        showToast('success', `KOT #${kot.kotNumber} printed successfully via Bluetooth (${printerName})!`);
+        showToast('success', `KOT #${kot.kotNumber} printed via Bluetooth (${printerName})!`);
         setIsPrintingKotHardware(false);
         return;
       } catch (btErr: any) {
-        console.warn('Bluetooth KOT print error/cancelled:', btErr);
-        if (btErr?.name === 'NotFoundError' || btErr?.message?.includes('User cancelled')) {
-          showToast('info', 'Bluetooth printer selection was cancelled.');
-          setIsPrintingKotHardware(false);
-          return;
-        }
+        console.warn('Bluetooth KOT print error:', btErr);
       }
     }
 
@@ -1399,17 +1476,12 @@ const handleDirectHardwarePrint = async () => {
       });
 
       if (res?.success) {
-        showToast('success', `KOT ${kot.kotNumber} printed to thermal printer (${res.printerUsed || 'Ready'})!`);
+        showToast('success', `KOT #${kot.kotNumber} printed to printer (${res.printerUsed || 'Ready'})!`);
         setIsPrintingKotHardware(false);
         return;
-      } else {
-        showToast('warning', res?.message || 'Thermal printer offline. Opening preview.');
-        setSelectedKotForPreview(kot);
       }
     } catch (err: any) {
       console.warn('Hardware KOT print failed:', err);
-      showToast('warning', 'Direct thermal printer offline. Opening preview.');
-      setSelectedKotForPreview(kot);
     } finally {
       setIsPrintingKotHardware(false);
     }
@@ -1493,7 +1565,6 @@ const handleDirectHardwarePrint = async () => {
                     setNotes('');
                     setCustomerName('');
                     setCustomerPhone('');
-                    setDeliveryAddress('');
                   }}
                   title="Start a new Takeaway order"
                   style={{ fontSize: 11, padding: '3px 8px' }}
@@ -1527,7 +1598,6 @@ const handleDirectHardwarePrint = async () => {
                   setNotes('');
                   setCustomerName('');
                   setCustomerPhone('');
-                  setDeliveryAddress('');
                 }}
                 style={{ fontSize: 11, padding: '3px 8px' }}
               >
@@ -2086,7 +2156,7 @@ const handleDirectHardwarePrint = async () => {
                           tabIndex={0}
                           onClick={(e) => {
                             e.stopPropagation();
-                            setTableId('');
+                            handleSelectTable('');
                           }}
                           style={{
                             display: 'inline-flex',
@@ -2131,8 +2201,7 @@ const handleDirectHardwarePrint = async () => {
                               key={t.id}
                               type="button"
                               onClick={() => {
-                                setTableId(t.id);
-                                setIsTableDropdownOpen(false);
+                                handleSelectTable(t.id);
                               }}
                               className={`livepos-table-item-btn ${isSelected ? 'selected' : ''}`}
                             >
@@ -2155,10 +2224,15 @@ const handleDirectHardwarePrint = async () => {
                                     Active Order: {t.currentOrderNumber}
                                   </span>
                                 )}
+                                {t.status === 'RESERVED' && (t.note || t.time || t.guests) && (
+                                  <span style={{ fontSize: '0.74rem', color: '#2563EB' }}>
+                                    {t.note || `Reserved${t.guests ? ` · ${t.guests} Guests` : ''}${t.time ? ` @ ${t.time}` : ''}`}
+                                  </span>
+                                )}
                               </div>
 
                               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                <span className={`livepos-table-status-badge ${t.status.toLowerCase()}`}>
+                                <span className={`livepos-table-status-badge ${(t.status || 'AVAILABLE').toLowerCase()}`}>
                                   <span className="livepos-table-status-dot" />
                                   <span>{t.status}</span>
                                 </span>
@@ -2173,6 +2247,67 @@ const handleDirectHardwarePrint = async () => {
                     </div>
                   </div>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* Reserved Table Info Banner */}
+          {type === 'DINE_IN' && selectedTable?.status === 'RESERVED' && !runningOrder && (
+            <div
+              style={{
+                padding: '10px 14px',
+                background: '#EFF6FF',
+                borderRadius: 9,
+                marginBottom: 14,
+                fontSize: 13,
+                border: '1px solid #BFDBFE',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ color: '#1E3A8A', minWidth: 0 }}>
+                <b>Table {selectedTable.tableNumber}</b> ·{' '}
+                {selectedTable.note ||
+                  `Reserved${selectedTable.guests ? ` · ${selectedTable.guests} Guests` : ''}${selectedTable.time ? ` @ ${selectedTable.time}` : ''}`}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                <span
+                  style={{
+                    fontSize: 11,
+                    background: '#DBEAFE',
+                    border: '1px solid #93C5FD',
+                    color: '#1D4ED8',
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    fontWeight: 700,
+                  }}
+                >
+                  RESERVED
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await cafeService.updateTableStatus(selectedTable.id, 'AVAILABLE', { note: '' });
+                      await load();
+                    } catch {}
+                  }}
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: '3px 9px',
+                    borderRadius: 999,
+                    border: '1px solid #BFDBFE',
+                    background: '#FFFFFF',
+                    color: '#2563EB',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Release
+                </button>
               </div>
             </div>
           )}
@@ -3421,30 +3556,122 @@ const handleDirectHardwarePrint = async () => {
                   <span>Scan Counter QR Standee</span>
                 </div>
 
-                <div
-                  style={{
-                    background: '#FFFFFF',
-                    padding: '8px',
-                    borderRadius: '8px',
-                    border: '1px solid #DEC3AA',
-                    boxShadow: '0 2px 6px rgba(51, 34, 24, 0.08)',
-                  }}
-                >
-                  <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=130x130&data=${encodeURIComponent(
-                      `upi://pay?pa=${settings?.upiId || 'cafe@okaxis'}&pn=${encodeURIComponent(settings?.restaurantName || 'Cafe')}&am=${computedSettleBill.grandTotal.toFixed(2)}&cu=INR`
-                    )}`}
-                    alt="Counter UPI QR"
-                    width={130}
-                    height={130}
-                    style={{ display: 'block' }}
-                  />
-                </div>
+                {hasConfiguredUpi ? (
+                  <>
+                    <div
+                      onClick={() => setIsQrZoomed(true)}
+                      style={{
+                        background: '#FFFFFF',
+                        padding: '8px',
+                        borderRadius: '10px',
+                        border: '1.5px solid #DEC3AA',
+                        boxShadow: '0 2px 6px rgba(51, 34, 24, 0.08)',
+                        cursor: 'pointer',
+                        position: 'relative',
+                        transition: 'transform 0.15s ease',
+                      }}
+                      title="Click QR to enlarge fullscreen"
+                    >
+                      <img
+                        src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
+                          `upi://pay?pa=${configuredUpiId}&pn=${encodeURIComponent(settings?.accountHolderName || settings?.restaurantName || 'Cafe')}&am=${computedSettleBill.grandTotal.toFixed(2)}&cu=INR`
+                        )}`}
+                        alt="Counter UPI QR"
+                        width={130}
+                        height={130}
+                        style={{ display: 'block' }}
+                      />
+                      <div
+                        style={{
+                          position: 'absolute',
+                          bottom: '4px',
+                          right: '4px',
+                          backgroundColor: 'rgba(51, 34, 24, 0.85)',
+                          color: '#FFFFFF',
+                          borderRadius: '4px',
+                          padding: '2px 4px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '2px',
+                          fontSize: '0.62rem',
+                        }}
+                      >
+                        <Maximize2 size={10} />
+                      </div>
+                    </div>
 
-                <div style={{ fontSize: '0.82rem', color: '#332218' }}>
-                  <div>Pay Amount: <strong style={{ fontSize: '1rem', color: '#C18553' }}>₹{computedSettleBill.grandTotal.toFixed(2)}</strong></div>
-                  <div style={{ color: '#64748B', fontSize: '0.74rem', marginTop: '2px' }}>UPI ID: {settings?.upiId || 'cafe@okaxis'}</div>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsQrZoomed(true)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: '#8C5B3D',
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: 0,
+                      }}
+                    >
+                      <Maximize2 size={11} />
+                      <span>Click QR to Enlarge Fullscreen</span>
+                    </button>
+
+                    <div style={{ fontSize: '0.82rem', color: '#332218' }}>
+                      <div>Pay Amount: <strong style={{ fontSize: '1rem', color: '#C18553' }}>₹{computedSettleBill.grandTotal.toFixed(2)}</strong></div>
+                      <div style={{ color: '#64748B', fontSize: '0.74rem', marginTop: '2px' }}>UPI ID: {configuredUpiId}</div>
+                      {settings?.accountHolderName && (
+                        <div style={{ color: '#64748B', fontSize: '0.72rem', marginTop: '1px' }}>Payee: {settings.accountHolderName}</div>
+                      )}
+                      {settings?.bankName && (
+                        <div style={{ color: '#64748B', fontSize: '0.72rem', marginTop: '1px' }}>Bank: {settings.bankName}</div>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div
+                    style={{
+                      padding: '16px 12px',
+                      borderRadius: '10px',
+                      background: '#FFF7ED',
+                      border: '1.5px dashed #FDBA74',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '8px',
+                      maxWidth: '280px',
+                    }}
+                  >
+                    <AlertCircle size={28} color="#EA580C" />
+                    <div style={{ fontWeight: 750, fontSize: '0.86rem', color: '#9A3412' }}>
+                      Bank Details / UPI Not Set
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: '#7C2D12', lineHeight: 1.4 }}>
+                      Customer QR payment enable करण्यासाठी Settings मध्ये जाऊन Bank Details आणि UPI ID भरा.
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/cafe/settings?tab=bank')}
+                      style={{
+                        marginTop: '4px',
+                        backgroundColor: '#EA580C',
+                        color: '#FFFFFF',
+                        border: 'none',
+                        padding: '6px 14px',
+                        borderRadius: '8px',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        boxShadow: '0 2px 4px rgba(234, 88, 12, 0.2)',
+                      }}
+                    >
+                      Configure Bank Details
+                    </button>
+                  </div>
+                )}
 
                 <div style={{ width: '100%', marginTop: '2px' }}>
                   <input
@@ -3458,20 +3685,6 @@ const handleDirectHardwarePrint = async () => {
                 </div>
               </div>
             )}
-
-            {/* Auto Free Table Option */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 2px' }}>
-              <input
-                type="checkbox"
-                id="autoFreeTableToggle"
-                checked={autoFreeTable}
-                onChange={(e) => setAutoFreeTable(e.target.checked)}
-                style={{ width: '16px', height: '16px', accentColor: '#2B1B14', cursor: 'pointer' }}
-              />
-              <label htmlFor="autoFreeTableToggle" style={{ fontSize: '0.82rem', fontWeight: 650, color: '#475569', cursor: 'pointer' }}>
-                Free table immediately on settlement (Skip cleaning step)
-              </label>
-            </div>
 
             {/* Modal Actions */}
             <div
@@ -3516,6 +3729,189 @@ const handleDirectHardwarePrint = async () => {
           </div>
         )}
       </Modal>
+
+      {/* Fullscreen Enlarged UPI QR Modal (Portaled to document.body on top of all modals) */}
+      {isQrZoomed && computedSettleBill && typeof document !== 'undefined' && createPortal(
+        <div
+          onClick={() => setIsQrZoomed(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000000,
+            backgroundColor: 'rgba(15, 23, 42, 0.88)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+            animation: 'fadeIn 0.2s ease',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              backgroundColor: '#FFFFFF',
+              borderRadius: '20px',
+              padding: '24px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.4)',
+              position: 'relative',
+              zIndex: 1000001,
+            }}
+          >
+            {/* Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: '14px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#0F172A' }}>
+                  {settings?.restaurantName || 'Cafe POS'} - UPI Pay
+                </h3>
+                <span style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                  Scan via GPay, PhonePe, Paytm, BHIM
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsQrZoomed(false)}
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '50%',
+                  border: 'none',
+                  backgroundColor: '#F1F5F9',
+                  color: '#475569',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Amount Banner */}
+            <div
+              style={{
+                width: '100%',
+                backgroundColor: '#EFF6FF',
+                border: '1.5px solid #BFDBFE',
+                borderRadius: '12px',
+                padding: '10px 16px',
+                textAlign: 'center',
+                marginBottom: '16px',
+              }}
+            >
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#1E40AF', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                Total Bill Amount
+              </div>
+              <div style={{ fontSize: '1.85rem', fontWeight: 900, color: '#1D4ED8', marginTop: '2px' }}>
+                ₹{computedSettleBill.grandTotal.toFixed(2)}
+              </div>
+            </div>
+
+            {hasConfiguredUpi ? (
+              <>
+                {/* High-Res QR Image */}
+                <div
+                  style={{
+                    padding: '14px',
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: '16px',
+                    border: '2px solid #E2E8F0',
+                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
+                    marginBottom: '16px',
+                  }}
+                >
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=340x340&data=${encodeURIComponent(
+                      `upi://pay?pa=${configuredUpiId}&pn=${encodeURIComponent(settings?.accountHolderName || settings?.restaurantName || 'Cafe')}&am=${computedSettleBill.grandTotal.toFixed(2)}&cu=INR`
+                    )}`}
+                    alt="Enlarged UPI QR"
+                    width={270}
+                    height={270}
+                    style={{ display: 'block', borderRadius: '8px' }}
+                  />
+                </div>
+
+                {/* Payee Info */}
+                <div style={{ textAlign: 'center', marginBottom: '16px', width: '100%' }}>
+                  <div style={{ fontSize: '0.88rem', color: '#475569' }}>
+                    UPI ID: <strong style={{ color: '#0F172A' }}>{configuredUpiId}</strong>
+                  </div>
+                  {settings?.accountHolderName && (
+                    <div style={{ fontSize: '0.80rem', color: '#64748B', marginTop: '3px' }}>
+                      Payee: <strong>{settings.accountHolderName}</strong>
+                    </div>
+                  )}
+                  {settings?.bankName && (
+                    <div style={{ fontSize: '0.75rem', color: '#94A3B8', marginTop: '2px' }}>
+                      Bank: {settings.bankName}
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div
+                style={{
+                  padding: '24px 16px',
+                  margin: '16px 0',
+                  borderRadius: '16px',
+                  background: '#FFF7ED',
+                  border: '2px dashed #FDBA74',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '12px',
+                  textAlign: 'center',
+                }}
+              >
+                <AlertCircle size={44} color="#EA580C" />
+                <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#9A3412' }}>
+                  Bank Details / UPI Not Configured
+                </div>
+                <div style={{ fontSize: '0.82rem', color: '#7C2D12', maxWidth: '300px', lineHeight: 1.45 }}>
+                  Customer QR payment enable करण्यासाठी कृपया Settings मध्ये जाऊन तुमचे Bank Details आणि UPI ID भरा.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsQrZoomed(false);
+                    navigate('/cafe/settings?tab=bank');
+                  }}
+                  style={{
+                    marginTop: '8px',
+                    backgroundColor: '#EA580C',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    padding: '9px 20px',
+                    borderRadius: '8px',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    boxShadow: '0 2px 6px rgba(234, 88, 12, 0.25)',
+                  }}
+                >
+                  Configure in Settings
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsQrZoomed(false)}
+              className="cafe-btn cafe-btn--primary"
+              style={{ width: '100%', padding: '12px', fontSize: '0.9rem', borderRadius: '10px' }}
+            >
+              Done / Close
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* Official Tax Invoice & Receipt Modal */}
       <Modal

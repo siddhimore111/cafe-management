@@ -16,6 +16,7 @@ import {
 import { BlurView, BlurTargetView } from 'expo-blur';
 import Svg, { Path, Defs, LinearGradient, Stop, Line, Circle, Rect, Pattern, Text as SvgText } from 'react-native-svg';
 import { useAuth } from '../context/AuthContext';
+import { getTrialInfo } from '../utils/trialUtils';
 import {
   tableService,
   orderService,
@@ -51,26 +52,26 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { GsapScreenWrapper, GsapAnimatedItem, GsapPressable } from '../components/GsapScreenWrapper';
 import { gsap } from 'gsap';
 import { useCafeLanguage } from '../utils/useCafeLanguage';
+import { parseSafeDate, getLocalDateKey, isTodaySafe, formatSafeTime } from '../utils/dateUtils';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-const getLocalDateKey = (d: Date): string => {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
 export const DashboardScreen: React.FC = () => {
-  const { businessId, user, token, selectedBranchId } = useAuth();
+  const { businessId, user, token, selectedBranchId, isOwner, isBranchUser } = useAuth();
   const navigation = useNavigation<any>();
   const { language, tr, t, tDb } = useCafeLanguage();
+  const trial = getTrialInfo(businessId || user?.businessId);
 
+  // Owner/Admin → null (see all branches). Branch staff → their branchId.
   const effectiveBranchId = useMemo(() => {
+    if (isOwner) {
+      // Owner selected a specific branch manually → respect it; otherwise null = all branches
+      return selectedBranchId != null ? Number(selectedBranchId) : null;
+    }
     if (user?.branchId != null) return Number(user.branchId);
     if (selectedBranchId != null) return Number(selectedBranchId);
-    return 1;
-  }, [user?.branchId, selectedBranchId]);
+    return null;
+  }, [isOwner, user?.branchId, selectedBranchId]);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -85,16 +86,22 @@ export const DashboardScreen: React.FC = () => {
   // Z-Report Modal
   const [zReportModalVisible, setZReportModalVisible] = useState(false);
 
-  // Table Reservation Modal State
+  // Table Reservation Modal State (Matching TablesScreen.tsx)
   const [reserveModalVisible, setReserveModalVisible] = useState(false);
-  const [reserveTableId, setReserveTableId] = useState<number | null>(null);
+  const [targetTable, setTargetTable] = useState<CafeTable | null>(null);
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
   const [guestCount, setGuestCount] = useState('2');
   const [reserveTime, setReserveTime] = useState('07:30 PM');
-  const [specialRequest, setSpecialRequest] = useState('');
-  const [reserveSubmitting, setReserveSubmitting] = useState(false);
-  const [reserveError, setReserveError] = useState<string | null>(null);
+  const [guestNameError, setGuestNameError] = useState<string | null>(null);
+  const [guestPhoneError, setGuestPhoneError] = useState<string | null>(null);
+  const [reserveTimeError, setReserveTimeError] = useState<string | null>(null);
+
+  // Time Picker Dialog State
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
+  const [selectedHour, setSelectedHour] = useState('07');
+  const [selectedMinute, setSelectedMinute] = useState('30');
+  const [selectedPeriod, setSelectedPeriod] = useState<'AM' | 'PM'>('PM');
 
   // Privacy Mode Toggle & Blur Target Ref
   const [isPrivacyMode, setIsPrivacyMode] = useState(false);
@@ -135,17 +142,16 @@ export const DashboardScreen: React.FC = () => {
   const loadData = useCallback(async () => {
     try {
       const [tData, oData, kData, bData, pData, mData, sData, dMetrics] = await Promise.all([
-        tableService.getTables(businessId, undefined, effectiveBranchId).catch(() => []),
-        orderService.getOrders(businessId, undefined, undefined, effectiveBranchId).catch(() => []),
-        kotService.getKOTs(businessId, undefined, undefined, effectiveBranchId).catch(() => []),
-        billService.getBills(businessId, undefined, effectiveBranchId).catch(() => []),
-        paymentService.getPayments(businessId, undefined, effectiveBranchId).catch(() => []),
-        menuService.getMenuItems(businessId, undefined, effectiveBranchId).catch(() => []),
+        tableService.getTables(businessId, undefined, effectiveBranchId ?? undefined, true).catch(() => []),
+        orderService.getOrders(businessId, undefined, undefined, effectiveBranchId ?? undefined, true).catch(() => []),
+        kotService.getKOTs(businessId, undefined, undefined, effectiveBranchId ?? undefined, true).catch(() => []),
+        billService.getBills(businessId, undefined, effectiveBranchId ?? undefined, true).catch(() => []),
+        paymentService.getPayments(businessId, undefined, effectiveBranchId ?? undefined).catch(() => []),
+        menuService.getMenuItems(businessId, undefined, effectiveBranchId ?? undefined, true).catch(() => []),
         settingsService.getSettings(businessId).catch(() => null),
         dashboardService.getMetrics(businessId).catch(() => null),
       ]);
-      const reconciledTables = tableService.reconcileTables(businessId, bData, oData, effectiveBranchId);
-      setTables(reconciledTables && reconciledTables.length > 0 ? reconciledTables : tData);
+      setTables(Array.isArray(tData) ? tData : []);
       setOrders(oData);
       setKots(kData);
       setBills(bData);
@@ -162,7 +168,22 @@ export const DashboardScreen: React.FC = () => {
   }, [businessId, effectiveBranchId]);
 
   useRealTimeSync(
-    ['TABLE_UPDATED', 'TABLES_SEEDED', 'ORDER_CREATED', 'ORDER_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'BRANCH_UPDATED'],
+    [
+      'TABLE_UPDATED',
+      'TABLES_SEEDED',
+      'ORDER_CREATED',
+      'ORDER_UPDATED',
+      'KOT_CREATED',
+      'KOT_UPDATED',
+      'BILL_CREATED',
+      'BILL_UPDATED',
+      'PAYMENT_RECORDED',
+      'MENU_UPDATED',
+      'SETTINGS_UPDATED',
+      'EXPENSE_CREATED',
+      'EXPENSE_DELETED',
+      'BRANCH_UPDATED',
+    ],
     () => {
       loadData();
     },
@@ -176,6 +197,14 @@ export const DashboardScreen: React.FC = () => {
   );
 
   useEffect(() => {
+    loadData();
+    const interval = setInterval(() => {
+      loadData();
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [loadData]);
+
+  useEffect(() => {
     const unsub = addSettingsChangeListener((newSettings) => {
       setSettings(newSettings);
     });
@@ -184,11 +213,9 @@ export const DashboardScreen: React.FC = () => {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    toast.info('Refreshing dashboard data...');
     try {
       clearCafeApiCache(businessId);
       await loadData();
-      toast.success('Dashboard synced with live backend data');
     } catch (err: any) {
       toast.error(err?.message || 'Failed to sync dashboard');
     } finally {
@@ -204,36 +231,41 @@ export const DashboardScreen: React.FC = () => {
   // Branch-isolated collections:
   const branchOrders = useMemo(() => {
     return orders.filter((o) => {
-      const bId = (o as any).branchId != null ? Number((o as any).branchId) : 1;
-      return bId === effectiveBranchId;
+      if (effectiveBranchId == null) return true; // owner sees all branches
+      const bId = (o as any).branchId != null ? Number((o as any).branchId) : null;
+      return bId == null || bId === effectiveBranchId;
     });
   }, [orders, effectiveBranchId]);
 
   const branchPayments = useMemo(() => {
     return payments.filter((p) => {
-      const bId = (p as any).branchId != null ? Number((p as any).branchId) : 1;
-      return bId === effectiveBranchId;
+      if (effectiveBranchId == null) return true; // owner sees all branches
+      const bId = (p as any).branchId != null ? Number((p as any).branchId) : null;
+      return bId == null || bId === effectiveBranchId;
     });
   }, [payments, effectiveBranchId]);
 
   const branchBills = useMemo(() => {
     return bills.filter((b) => {
-      const bId = (b as any).branchId != null ? Number((b as any).branchId) : 1;
-      return bId === effectiveBranchId;
+      if (effectiveBranchId == null) return true; // owner sees all branches
+      const bId = (b as any).branchId != null ? Number((b as any).branchId) : null;
+      return bId == null || bId === effectiveBranchId;
     });
   }, [bills, effectiveBranchId]);
 
   const branchKots = useMemo(() => {
     return kots.filter((k) => {
-      const bId = (k as any).branchId != null ? Number((k as any).branchId) : 1;
-      return bId === effectiveBranchId;
+      if (effectiveBranchId == null) return true; // owner sees all branches
+      const bId = (k as any).branchId != null ? Number((k as any).branchId) : null;
+      return bId == null || bId === effectiveBranchId;
     });
   }, [kots, effectiveBranchId]);
 
   const branchTables = useMemo(() => {
     const list = tables.filter((t) => {
-      const bId = (t as any).branchId != null ? Number((t as any).branchId) : 1;
-      return bId === effectiveBranchId;
+      if (effectiveBranchId == null) return true; // owner sees all branches
+      const bId = (t as any).branchId != null ? Number((t as any).branchId) : null;
+      return bId == null || bId === effectiveBranchId;
     });
 
     return list.map((t) => {
@@ -273,42 +305,153 @@ export const DashboardScreen: React.FC = () => {
     return branchTables.filter((t) => t.status === 'AVAILABLE');
   }, [branchTables]);
 
-  const handleReserveSubmit = async () => {
-    const tableId = reserveTableId || (availableTableList[0]?.id ?? branchTables[0]?.id);
-    if (!tableId) {
-      Alert.alert('No Table', 'No table available for reservation.');
+  // Quick Time Slots generator matching TablesScreen.tsx
+  const quickTimeSlots = useMemo(() => {
+    const slots: { label: string; value: string }[] = [];
+    const now = new Date();
+
+    const formatSlot = (d: Date) => {
+      let h = d.getHours();
+      let m = Math.ceil(d.getMinutes() / 15) * 15;
+      if (m >= 60) {
+        h += 1;
+        m = 0;
+      }
+      const period = h >= 12 && h < 24 ? 'PM' : 'AM';
+      let h12 = h % 12;
+      if (h12 === 0) h12 = 12;
+      return `${h12.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')} ${period}`;
+    };
+
+    const addMins = (mins: number) => {
+      const d = new Date(now.getTime() + mins * 60 * 1000);
+      return formatSlot(d);
+    };
+
+    slots.push({ label: 'Now', value: formatSlot(now) });
+    slots.push({ label: '+30m', value: addMins(30) });
+    slots.push({ label: '+1h', value: addMins(60) });
+    slots.push({ label: '+2h', value: addMins(120) });
+    slots.push({ label: '1:00 PM', value: '01:00 PM' });
+    slots.push({ label: '7:30 PM', value: '07:30 PM' });
+    slots.push({ label: '8:30 PM', value: '08:30 PM' });
+    slots.push({ label: '9:30 PM', value: '09:30 PM' });
+
+    return slots;
+  }, [reserveModalVisible]);
+
+  const syncTimePicker = useCallback((val: string) => {
+    const trimmed = (val || '').trim();
+    const match = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+    if (match) {
+      let h = parseInt(match[1], 10);
+      const m = match[2];
+      let p: 'AM' | 'PM' = 'PM';
+      if (match[3]) {
+        p = match[3].toUpperCase() as 'AM' | 'PM';
+      } else if (h >= 12) {
+        p = 'PM';
+        if (h > 12) h -= 12;
+      } else {
+        p = 'AM';
+        if (h === 0) h = 12;
+      }
+      setSelectedHour(h.toString().padStart(2, '0'));
+      const minNum = parseInt(m, 10);
+      let closestMin = '00';
+      if (minNum >= 38) closestMin = '45';
+      else if (minNum >= 23) closestMin = '30';
+      else if (minNum >= 8) closestMin = '15';
+      else closestMin = '00';
+      setSelectedMinute(closestMin);
+      setSelectedPeriod(p);
+    } else {
+      setSelectedHour('07');
+      setSelectedMinute('30');
+      setSelectedPeriod('PM');
+    }
+  }, []);
+
+  const submitReservation = async () => {
+    const activeTable = targetTable || availableTableList[0] || branchTables[0];
+    if (!activeTable) {
+      toast.warning('Please select a table to reserve.');
       return;
     }
-    const cleanName = guestName.trim();
-    if (!cleanName || cleanName.length < 2) {
-      setReserveError('Guest name must be at least 2 characters.');
+
+    const trimmedName = guestName.trim();
+    if (!trimmedName) {
+      setGuestNameError('Guest name is required');
+      toast.warning('Please enter guest name.');
       return;
     }
-    const cleanPhone = guestPhone.trim();
-    if (cleanPhone && (!/^\d{10}$/.test(cleanPhone) || !/^[6-9]\d{9}$/.test(cleanPhone))) {
-      setReserveError('Please enter a valid 10-digit mobile number.');
+    if (trimmedName.length < 2) {
+      setGuestNameError('Name must be at least 2 characters');
+      toast.warning('Guest name must be at least 2 characters.');
       return;
     }
-    const targetTable = branchTables.find((t) => t.id === tableId);
-    setReserveSubmitting(true);
-    setReserveError(null);
+    if (!/^[a-zA-Z\s]+$/.test(trimmedName)) {
+      setGuestNameError('Name can only contain letters and spaces');
+      toast.warning('Please enter a valid guest name (letters only).');
+      return;
+    }
+    setGuestNameError(null);
+
+    const cleanPhone = guestPhone.replace(/\D/g, '');
+    if (!cleanPhone) {
+      setGuestPhoneError('Contact phone number is required');
+      toast.warning('Please enter customer phone number.');
+      return;
+    }
+    if (cleanPhone.length !== 10) {
+      setGuestPhoneError('Must be a 10-digit mobile number');
+      toast.warning('Phone number must be exactly 10 digits.');
+      return;
+    }
+    if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+      setGuestPhoneError('Must start with 6, 7, 8, or 9');
+      toast.warning('Mobile number must start with 6, 7, 8, or 9.');
+      return;
+    }
+    setGuestPhoneError(null);
+
+    const guests = parseInt(guestCount, 10);
+    if (isNaN(guests) || guests < 1 || guests > 50) {
+      toast.warning('Guest count must be between 1 and 50.');
+      return;
+    }
+    const trimmedTime = reserveTime.trim();
+    if (!trimmedTime) {
+      setReserveTimeError('Reservation time is required');
+      toast.warning('Please select a reservation time.');
+      return;
+    }
+    const is24Hr = /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(trimmedTime);
+    const is12Hr = /^(0?[1-9]|1[0-2]):[0-5][0-9]\s*(AM|PM)?$/i.test(trimmedTime);
+    if (!is24Hr && !is12Hr) {
+      setReserveTimeError('Invalid time format (e.g. 07:30 PM)');
+      toast.warning('Please select a valid reservation time.');
+      return;
+    }
+    setReserveTimeError(null);
+
     try {
-      await tableService.updateTableStatus(tableId, 'RESERVED', {
-        note: `Reserved for ${cleanName}${cleanPhone ? ` (${cleanPhone})` : ''} at ${reserveTime}${specialRequest ? ` - ${specialRequest}` : ''}`,
-        guests: parseInt(guestCount, 10) || 2,
+      await tableService.updateTableStatus(activeTable.id, 'RESERVED', {
+        note: `Reserved for ${trimmedName} (${cleanPhone}) at ${reserveTime}`,
+        guests,
         time: reserveTime,
       });
-      Alert.alert('Table Reserved', `Table ${targetTable?.tableNumber || ''} reserved for ${cleanName}`);
+      toast.saved(`Table ${activeTable.tableNumber} reserved for ${trimmedName}`);
       setReserveModalVisible(false);
+      setTimePickerVisible(false);
       setGuestName('');
       setGuestPhone('');
-      setSpecialRequest('');
+      setGuestNameError(null);
+      setGuestPhoneError(null);
+      setReserveTimeError(null);
       await loadData();
     } catch (e: any) {
-      setReserveError(e?.message || 'Failed to reserve table');
-      Alert.alert('Reservation Failed', e?.message || 'Could not complete reservation');
-    } finally {
-      setReserveSubmitting(false);
+      toast.error(e?.message || 'Reservation Failed');
     }
   };
 
@@ -318,29 +461,27 @@ export const DashboardScreen: React.FC = () => {
       if (p.status !== 'SUCCESS') return false;
       const raw = p.completedAt || p.createdAt;
       if (!raw) return false;
-      const d = new Date(raw);
-      return !isNaN(d.getTime()) && getLocalDateKey(d) === todayKey;
+      return isTodaySafe(raw);
     });
-  }, [branchPayments, todayKey]);
+  }, [branchPayments]);
 
   const todaySales = useMemo(() => {
     const paymentSum = todayPayments.reduce((acc, p) => acc + (p.amount || 0), 0);
     if (paymentSum > 0) return paymentSum;
     const billSum = branchBills
-      .filter((b) => b.status === 'PAID' && (b.paidAt || b.createdAt) && getLocalDateKey(new Date(b.paidAt || b.createdAt)) === todayKey)
+      .filter((b) => b.status === 'PAID' && isTodaySafe(b.paidAt || b.createdAt))
       .reduce((acc, b) => acc + (b.grandTotal || 0), 0);
     return billSum;
-  }, [todayPayments, branchBills, todayKey]);
+  }, [todayPayments, branchBills]);
 
   // Today's Orders
   const todayOrders = useMemo(() => {
     return branchOrders.filter((o) => {
       if (o.status === 'CANCELLED') return false;
       if (!o.createdAt) return false;
-      const d = new Date(o.createdAt);
-      return !isNaN(d.getTime()) && getLocalDateKey(d) === todayKey;
+      return isTodaySafe(o.createdAt);
     });
-  }, [branchOrders, todayKey]);
+  }, [branchOrders]);
 
   const todayOrdersCount = useMemo(() => {
     return Math.max(todayOrders.length, todayPayments.length);
@@ -381,8 +522,7 @@ export const DashboardScreen: React.FC = () => {
         if (p.status !== 'SUCCESS') return false;
         const raw = p.completedAt || p.createdAt;
         if (!raw) return false;
-        const d = new Date(raw);
-        return !isNaN(d.getTime()) && getLocalDateKey(d) === key;
+        return getLocalDateKey(raw) === key;
       });
 
       let daySales = dayPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
@@ -391,8 +531,7 @@ export const DashboardScreen: React.FC = () => {
           if (b.status !== 'PAID') return false;
           const raw = b.paidAt || b.createdAt;
           if (!raw) return false;
-          const d = new Date(raw);
-          return !isNaN(d.getTime()) && getLocalDateKey(d) === key;
+          return getLocalDateKey(raw) === key;
         });
         daySales = dayBills.reduce((sum, b) => sum + (b.grandTotal || 0), 0);
       }
@@ -449,25 +588,28 @@ export const DashboardScreen: React.FC = () => {
   }, [sevenDayTrend, chartAnim]);
 
   // ---------------------------------------------------------------------------
-  // PAYMENT TENDER SPLIT (UPI, Card, Cash)
+  // PAYMENT TENDER SPLIT (Strictly Today's Settled Payments)
   // ---------------------------------------------------------------------------
   const upiTotal = useMemo(() => {
-    return branchPayments
-      .filter((p) => p.status === 'SUCCESS' && p.paymentMethod?.toUpperCase().includes('UPI'))
+    return todayPayments
+      .filter((p) => (p.paymentMethod || '').toUpperCase().includes('UPI'))
       .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [branchPayments]);
+  }, [todayPayments]);
 
   const cardTotal = useMemo(() => {
-    return branchPayments
-      .filter((p) => p.status === 'SUCCESS' && (p.paymentMethod?.toUpperCase().includes('CARD') || p.paymentMethod?.toUpperCase().includes('POS')))
+    return todayPayments
+      .filter((p) => {
+        const m = (p.paymentMethod || '').toUpperCase();
+        return m.includes('CARD') || m.includes('POS');
+      })
       .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [branchPayments]);
+  }, [todayPayments]);
 
   const cashTotal = useMemo(() => {
-    return branchPayments
-      .filter((p) => p.status === 'SUCCESS' && p.paymentMethod?.toUpperCase().includes('CASH'))
+    return todayPayments
+      .filter((p) => (p.paymentMethod || '').toUpperCase().includes('CASH'))
       .reduce((acc, p) => acc + (p.amount || 0), 0);
-  }, [branchPayments]);
+  }, [todayPayments]);
 
   const totalTender = upiTotal + cardTotal + cashTotal;
 
@@ -515,11 +657,11 @@ export const DashboardScreen: React.FC = () => {
   }, [loading, refreshing, occupancyRate, sevenDayTrend, totalTender]);
 
   // ---------------------------------------------------------------------------
-  // TOP SELLING ITEMS (Exact 1:1 with CafeDashboard.tsx)
+  // TOP SELLING ITEMS (Strictly Today's Orders)
   // ---------------------------------------------------------------------------
   const topSellingItems = useMemo(() => {
     const itemCounts: Record<string, { name: string; category: string; count: number; revenue: number }> = {};
-    const validOrders = orders.filter((o) => o.status !== 'CANCELLED');
+    const validOrders = todayOrders.filter((o) => o.status !== 'CANCELLED');
 
     validOrders.forEach((ord) => {
       ord.items?.forEach((item) => {
@@ -540,7 +682,14 @@ export const DashboardScreen: React.FC = () => {
 
     const list = Object.values(itemCounts).sort((a, b) => b.count - a.count);
     return list.slice(0, 5);
-  }, [orders, menuItems]);
+  }, [todayOrders, menuItems]);
+
+  const todayKots = useMemo(() => {
+    return branchKots.filter((k) => {
+      if (!k.createdAt) return false;
+      return isTodaySafe(k.createdAt);
+    });
+  }, [branchKots]);
 
   const maxUnitsSold = useMemo(() => {
     return Math.max(topSellingItems[0]?.count || 1, 1);
@@ -568,7 +717,18 @@ export const DashboardScreen: React.FC = () => {
           <View style={styles.headerRightActions}>
             {/* Quick Reserve Table Button */}
             <TouchableOpacity
-              onPress={() => setReserveModalVisible(true)}
+              onPress={() => {
+                const defaultTable = availableTableList[0] || branchTables[0] || null;
+                setTargetTable(defaultTable);
+                setGuestCount(String(defaultTable?.seatingCapacity || 2));
+                setGuestName('');
+                setGuestPhone('');
+                setReserveTime('07:30 PM');
+                setGuestNameError(null);
+                setGuestPhoneError(null);
+                setReserveTimeError(null);
+                setReserveModalVisible(true);
+              }}
               style={styles.headerIconBtn}
               activeOpacity={0.8}
               accessibilityLabel={tr('Reserve Table')}
@@ -622,83 +782,133 @@ export const DashboardScreen: React.FC = () => {
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
           >
           <GsapScreenWrapper duration={0.4} slideDistance={14}>
-        {/* ========================================================================= */}
-        {/* 1. OVERVIEW KPI HERO CARD (Dark Coffee Aesthetic Gradient)                   */}
-        {/* ========================================================================= */}
-        <GsapAnimatedItem index={0}>
-          <ExpoLinearGradient
-            colors={['#2D1C13', '#1A0E08']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.overviewCard, SHADOWS.card]}
+        {/* Daily Free Trial Expiry Reminder Banner - Strictly for primary account users (never branch users) */}
+        {!isBranchUser && trial.isExpiringSoon && (
+          <TouchableOpacity
+            activeOpacity={0.88}
+            onPress={() => navigation.navigate('PlanUpgrade')}
+            style={[styles.trialReminderCard, SHADOWS.card]}
           >
-            <View style={styles.overviewHeader}>
-              <View style={styles.overviewTitleRow}>
-                <View style={styles.overviewTitleDot} />
-                <Text style={styles.overviewTitle}>{tr('Business Overview')}</Text>
-              </View>
-              <View style={styles.overviewBadge}>
-                <Text style={styles.overviewBadgeText}>{tr('Today')}</Text>
-              </View>
+            <View style={styles.trialReminderIconBox}>
+              <Feather name="zap" size={18} color="#D97706" />
             </View>
-
-            <View style={styles.overviewMetricsRow}>
-              {/* Metric 1: Today's Sales */}
-              <TouchableOpacity
-                style={styles.metricColumn}
-                activeOpacity={0.75}
-                onPress={() => navigation.navigate('Payments')}
-              >
-                <Text style={styles.metricLabel} numberOfLines={1}>{tr("Today's Sales")}</Text>
-                <Text style={styles.metricValue} numberOfLines={1}>
-                  ₹{todaySales.toLocaleString('en-IN')}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
+                <Text style={styles.trialReminderTitle}>
+                  {trial.isExpired
+                    ? tr('Free Trial Expired!')
+                    : `${tr('Free Trial')}: ${trial.daysRemaining} ${tr('Days Left')}`}
                 </Text>
-                <View style={styles.metricFooter}>
-                  <Text style={styles.metricUnit} numberOfLines={1}>{todayPayments.length} {tr('paid')}</Text>
-                  <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(33, 134, 83, 0.22)' }]}>
-                    <Feather name="trending-up" size={13} color="#34D399" />
-                  </View>
+                <View style={styles.trialReminderPill}>
+                  <Text style={styles.trialReminderPillText}>{tr('Daily Reminder')}</Text>
                 </View>
-              </TouchableOpacity>
+              </View>
+              <Text style={styles.trialReminderDesc} numberOfLines={2}>
+                {language === 'Marathi'
+                  ? `तुमच्या २८ दिवसांच्या मोफत चाचणीचे फक्त ${trial.daysRemaining} दिवस शिल्लक आहेत. अखंड सेवेसाठी आजच अपग्रेड करा.`
+                  : language === 'Hindi'
+                  ? `आपकी २८ दिनों की फ्री ट्रायल में केवल ${trial.daysRemaining} दिन शेष हैं। अखंड सेवा के लिए अपग्रेड करें।`
+                  : `Your 28-day free trial will expire in ${trial.daysRemaining} days. Upgrade your plan to avoid service interruption.`}
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={18} color="#92400E" />
+          </TouchableOpacity>
+        )}
 
-              <View style={styles.metricDivider} />
-
-              {/* Metric 2: Completed Orders */}
-              <TouchableOpacity
-                style={styles.metricColumn}
-                activeOpacity={0.75}
-                onPress={() => navigation.navigate('POS')}
-              >
-                <Text style={styles.metricLabel} numberOfLines={1}>{tr('Orders')}</Text>
-                <Text style={styles.metricValue} numberOfLines={1}>
-                  {todayOrdersCount}
-                </Text>
-                <View style={styles.metricFooter}>
-                  <Text style={styles.metricUnit} numberOfLines={1}>{tr('total')}</Text>
-                  <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(193, 133, 83, 0.22)' }]}>
-                    <Feather name="shopping-bag" size={13} color="#E5A672" />
-                  </View>
+        {/* ========================================================================= */}
+        {/* 1. OVERVIEW KPI HERO CARD (Dark Coffee Aesthetic Gradient) - Hidden in Privacy */}
+        {/* ========================================================================= */}
+        {!isPrivacyMode && (
+          <GsapAnimatedItem index={0}>
+            <ExpoLinearGradient
+              colors={['#2D1C13', '#1A0E08']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.overviewCard, SHADOWS.card]}
+            >
+              <View style={styles.overviewHeader}>
+                <View style={styles.overviewTitleRow}>
+                  <View style={styles.overviewTitleDot} />
+                  <Text style={styles.overviewTitle}>{tr('Business Overview')}</Text>
                 </View>
-              </TouchableOpacity>
+                <View style={styles.overviewBadge}>
+                  <Text style={styles.overviewBadgeText}>{tr('Today')}</Text>
+                </View>
+              </View>
 
-              <View style={styles.metricDivider} />
+              <View style={styles.overviewMetricsRow}>
+                {/* Metric 1: Today's Sales */}
+                <TouchableOpacity
+                  style={styles.metricColumn}
+                  activeOpacity={0.75}
+                  onPress={() => navigation.navigate('Payments')}
+                >
+                  <Text style={styles.metricLabel} numberOfLines={1}>{tr("Today's Sales")}</Text>
+                  <Text style={styles.metricValue} numberOfLines={1}>
+                    ₹{todaySales.toLocaleString('en-IN')}
+                  </Text>
+                  <View style={styles.metricFooter}>
+                    <Text style={styles.metricUnit} numberOfLines={1}>{todayPayments.length} {tr('paid')}</Text>
+                    <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(33, 134, 83, 0.22)' }]}>
+                      <Feather name="trending-up" size={13} color="#34D399" />
+                    </View>
+                  </View>
+                </TouchableOpacity>
 
-              {/* Metric 3: Average Bill Value */}
-              <View style={styles.metricColumn}>
-                <Text style={styles.metricLabel} numberOfLines={1}>{tr('Avg. Bill')}</Text>
-                <Text style={styles.metricValue} numberOfLines={1}>
-                  ₹{averageBillValue.toLocaleString('en-IN')}
-                </Text>
-                <View style={styles.metricFooter}>
-                  <Text style={styles.metricUnit} numberOfLines={1}>{tr('/ ticket')}</Text>
-                  <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(193, 133, 83, 0.22)' }]}>
-                    <Feather name="credit-card" size={13} color="#F3C298" />
+                <View style={styles.metricDivider} />
+
+                {/* Metric 2: Completed Orders */}
+                <TouchableOpacity
+                  style={styles.metricColumn}
+                  activeOpacity={0.75}
+                  onPress={() => navigation.navigate('POS')}
+                >
+                  <Text style={styles.metricLabel} numberOfLines={1}>{tr('Orders')}</Text>
+                  <Text style={styles.metricValue} numberOfLines={1}>
+                    {todayOrdersCount}
+                  </Text>
+                  <View style={styles.metricFooter}>
+                    <Text style={styles.metricUnit} numberOfLines={1}>{tr('total')}</Text>
+                    <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(193, 133, 83, 0.22)' }]}>
+                      <Feather name="shopping-bag" size={13} color="#E5A672" />
+                    </View>
+                  </View>
+                </TouchableOpacity>
+
+                <View style={styles.metricDivider} />
+
+                {/* Metric 3: Average Bill Value */}
+                <View style={styles.metricColumn}>
+                  <Text style={styles.metricLabel} numberOfLines={1}>{tr('Avg. Bill')}</Text>
+                  <Text style={styles.metricValue} numberOfLines={1}>
+                    ₹{averageBillValue.toLocaleString('en-IN')}
+                  </Text>
+                  <View style={styles.metricFooter}>
+                    <Text style={styles.metricUnit} numberOfLines={1}>{tr('/ ticket')}</Text>
+                    <View style={[styles.metricIconCircle, { backgroundColor: 'rgba(193, 133, 83, 0.22)' }]}>
+                      <Feather name="credit-card" size={13} color="#F3C298" />
+                    </View>
                   </View>
                 </View>
               </View>
+            </ExpoLinearGradient>
+          </GsapAnimatedItem>
+        )}
+
+        {/* Privacy Mode Notice Banner */}
+        {isPrivacyMode && (
+          <View style={styles.privacyActiveBanner}>
+            <View style={styles.privacyActiveBannerLeft}>
+              <Feather name="eye-off" size={15} color="#C18553" />
+              <Text style={styles.privacyActiveBannerText}>
+                {tr('Privacy Mode Active • Revenue & financial metrics are hidden')}
+              </Text>
             </View>
-          </ExpoLinearGradient>
-        </GsapAnimatedItem>
+            <TouchableOpacity onPress={() => setIsPrivacyMode(false)} style={styles.privacyActiveBannerBtn}>
+              <Text style={styles.privacyActiveBannerBtnText}>{tr('Reveal')}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* ========================================================================= */}
         {/* 2. CURRENT TABLE OCCUPANCY HERO CARD (Before Quick Access)                 */}
@@ -829,10 +1039,12 @@ export const DashboardScreen: React.FC = () => {
         </GsapAnimatedItem>
 
         {/* ========================================================================= */}
-        {/* 3. 7-DAY SALES TREND ANALYTICS PILL BAR CHART                             */}
+        {/* 3. 7-DAY SALES TREND & PAYMENT BREAKDOWN (Hidden in Privacy Mode)          */}
         {/* ========================================================================= */}
-        <GsapAnimatedItem index={3}>
-          <View style={[styles.analyticsCard, SHADOWS.card]}>
+        {!isPrivacyMode && (
+          <>
+            <GsapAnimatedItem index={3}>
+              <View style={[styles.analyticsCard, SHADOWS.card]}>
             {(() => {
               const activeIndex = hoveredDayIndex;
               const activeDay = activeIndex !== null ? sevenDayTrend[activeIndex] : null;
@@ -1041,6 +1253,8 @@ export const DashboardScreen: React.FC = () => {
             </View>
           </View>
         </GsapAnimatedItem>
+        </>
+        )}
 
         {/* ========================================================================= */}
         {/* 4. TOP SELLING ITEMS (TOP 5)                                              */}
@@ -1085,7 +1299,9 @@ export const DashboardScreen: React.FC = () => {
                       </View>
                     </View>
                     <View style={{ alignItems: 'flex-end', minWidth: 65 }}>
-                      <Text style={styles.topItemRev}>₹{item.revenue.toLocaleString('en-IN')}</Text>
+                      <Text style={styles.topItemRev}>
+                        {isPrivacyMode ? '••••' : `₹${item.revenue.toLocaleString('en-IN')}`}
+                      </Text>
                       <Text style={styles.topItemUnits}>{item.count} {tr('units')}</Text>
                     </View>
                   </TouchableOpacity>
@@ -1097,33 +1313,6 @@ export const DashboardScreen: React.FC = () => {
         </GsapScreenWrapper>
       </ScrollView>
     </BlurTargetView>
-
-      {/* Privacy Blurry Overlay (Matches preview design 1:1) */}
-      {isPrivacyMode && (
-        <TouchableOpacity
-          activeOpacity={1}
-          style={styles.privacyOverlayContainer}
-          onPress={() => setIsPrivacyMode(false)}
-        >
-          <BlurView
-            blurTarget={blurTargetRef}
-            blurMethod="dimezisBlurView"
-            blurReductionFactor={1}
-            intensity={100}
-            tint="light"
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.privacyFrostedVeil} />
-
-          <View style={styles.privacyCenterContent}>
-            <Feather name="eye-off" size={105} color="#B0BCCD" style={styles.privacyCenterIcon} />
-            <Text style={styles.privacyCenterTitle}>PRIVACY MODE ON</Text>
-            <View style={styles.privacyPillBadge}>
-              <Text style={styles.privacyPillText}>Click anywhere here to reveal</Text>
-            </View>
-          </View>
-        </TouchableOpacity>
-      )}
     </View>
 
       {/* ========================================================================= */}
@@ -1179,7 +1368,7 @@ export const DashboardScreen: React.FC = () => {
                 <Text style={styles.zReportSecTitle}>{tr('Kitchen Performance')}</Text>
                 <View style={styles.zRow}>
                   <Text style={styles.zLabel}>{tr('Total KOTs Generated')}</Text>
-                  <Text style={styles.zVal}>{kots.length}</Text>
+                  <Text style={styles.zVal}>{todayKots.length}</Text>
                 </View>
                 <View style={styles.zRow}>
                   <Text style={styles.zLabel}>{tr('Pending in Kitchen')}</Text>
@@ -1199,179 +1388,291 @@ export const DashboardScreen: React.FC = () => {
       </Modal>
 
       {/* ========================================================================= */}
-      {/* 7. TABLE RESERVATION MODAL (Matching Web CafeDashboard.tsx)                */}
+      {/* 7. TABLE RESERVATION MODAL (Matching TablesScreen.tsx UI & Content)        */}
       {/* ========================================================================= */}
-      <Modal
-        visible={reserveModalVisible}
-        animationType="fade"
-        transparent
-        onRequestClose={() => {
-          if (!reserveSubmitting) setReserveModalVisible(false);
-        }}
-      >
+      <Modal visible={reserveModalVisible} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { maxHeight: '92%' }]}>
+          <View style={styles.modalBox}>
             <View style={styles.modalHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <View style={styles.reserveIconBadge}>
-                  <Feather name="calendar" size={17} color={COLORS.primary} />
-                </View>
-                <View>
-                  <Text style={styles.modalTitle}>{tr('Reserve Table')}</Text>
-                  <Text style={styles.modalSubtitle}>{tr('Seat guest in dining room floor')}</Text>
-                </View>
+              <View>
+                <Text style={styles.modalTitle}>Reserve Table {targetTable?.tableNumber || ''}</Text>
+                <Text style={styles.modalSubtitle}>{targetTable?.seatingCapacity || 2} seats • {targetTable?.section || 'Main Hall'}</Text>
               </View>
               <TouchableOpacity
-                onPress={() => setReserveModalVisible(false)}
-                disabled={reserveSubmitting}
+                onPress={() => {
+                  setReserveModalVisible(false);
+                  setTimePickerVisible(false);
+                  setGuestNameError(null);
+                  setGuestPhoneError(null);
+                  setReserveTimeError(null);
+                }}
               >
-                <Feather name="x" size={20} color={COLORS.textPrimary} />
+                <Feather name="x" size={22} color={COLORS.textPrimary} />
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} style={{ marginVertical: SPACING.sm }}>
-              {reserveError ? (
-                <View style={styles.formErrorBanner}>
-                  <Feather name="alert-circle" size={14} color={COLORS.error} />
-                  <Text style={styles.formErrorText}>{reserveError}</Text>
+            {/* Quick table selector if multiple tables exist */}
+            {branchTables.length > 1 && (
+              <View style={[styles.inputGroup, { marginBottom: 6 }]}>
+                <View style={styles.inputLabelRow}>
+                  <Text style={styles.inputLabel}>Select Table *</Text>
                 </View>
-              ) : null}
-
-              {/* Table Selector */}
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>{tr('Select Dining Table *')}</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
                   {branchTables.map((t) => {
-                    const isSelected = (reserveTableId ? reserveTableId === t.id : availableTableList[0]?.id === t.id);
-                    const isAvail = t.status === 'AVAILABLE';
+                    const isSelected = targetTable?.id === t.id;
                     return (
                       <TouchableOpacity
                         key={t.id}
+                        activeOpacity={0.7}
                         style={[
-                          styles.tablePickerPill,
-                          isSelected && styles.tablePickerPillActive,
-                          !isAvail && styles.tablePickerPillOccupied,
+                          styles.quickTimeChip,
+                          isSelected && styles.quickTimeChipActive,
                         ]}
-                        onPress={() => setReserveTableId(t.id)}
+                        onPress={() => {
+                          setTargetTable(t);
+                          setGuestCount(String(t.seatingCapacity || 2));
+                        }}
                       >
-                        <Text style={[styles.tablePickerText, isSelected && styles.tablePickerTextActive]}>
-                          {t.tableNumber}
-                        </Text>
-                        <Text style={[styles.tablePickerSub, isSelected && styles.tablePickerSubActive]}>
-                          {t.seatingCapacity}p • {tr(t.status)}
+                        <Text style={[styles.quickTimeChipText, isSelected && styles.quickTimeChipTextActive]}>
+                          {t.tableNumber} ({t.seatingCapacity}p)
                         </Text>
                       </TouchableOpacity>
                     );
                   })}
                 </ScrollView>
               </View>
+            )}
 
-              {/* Guest Name */}
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>{tr('Customer Name')} *</Text>
-                <TextInput
-                  style={styles.formInput}
-                  placeholder="e.g. Rahul Sharma"
-                  placeholderTextColor={COLORS.textPlaceholder}
-                  value={guestName}
-                  onChangeText={(val: string) => {
-                    setGuestName(val);
-                    setReserveError(null);
-                  }}
-                />
+            <View style={styles.inputGroup}>
+              <View style={styles.inputLabelRow}>
+                <Text style={styles.inputLabel}>Guest Name *</Text>
+                {guestNameError ? <Text style={styles.inlineErrorText}>{guestNameError}</Text> : null}
               </View>
-
-              {/* Guest Phone */}
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>{tr('Phone Number')}</Text>
-                <TextInput
-                  style={styles.formInput}
-                  placeholder="e.g. 9876543210"
-                  placeholderTextColor={COLORS.textPlaceholder}
-                  value={guestPhone}
-                  onChangeText={(val: string) => {
-                    setGuestPhone(val);
-                    setReserveError(null);
-                  }}
-                  keyboardType="phone-pad"
-                  maxLength={10}
-                />
-              </View>
-
-              {/* Guest Count */}
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>{tr('Guests')}</Text>
-                <View style={styles.capRow}>
-                  {['1', '2', '4', '6', '8', '12'].map((cnt) => (
-                    <TouchableOpacity
-                      key={cnt}
-                      style={[styles.capBtn, guestCount === cnt && styles.capBtnActive]}
-                      onPress={() => setGuestCount(cnt)}
-                    >
-                      <Text style={[styles.capBtnText, guestCount === cnt && styles.capBtnTextActive]}>
-                        {cnt}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-
-              {/* Reservation Time */}
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>{tr('Time')}</Text>
-                <View style={styles.capRow}>
-                  {['01:00 PM', '07:00 PM', '07:30 PM', '08:00 PM', '08:30 PM', '09:00 PM'].map((tm) => (
-                    <TouchableOpacity
-                      key={tm}
-                      style={[styles.capBtn, reserveTime === tm && styles.capBtnActive]}
-                      onPress={() => setReserveTime(tm)}
-                    >
-                      <Text style={[styles.capBtnText, reserveTime === tm && styles.capBtnTextActive]}>
-                        {tm}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-
-              {/* Special Request */}
-              <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>{tr('Notes')}</Text>
-                <TextInput
-                  style={[styles.formInput, { height: 60, textAlignVertical: 'top' }]}
-                  placeholder="e.g. Window seat, anniversary, high chair..."
-                  placeholderTextColor={COLORS.textPlaceholder}
-                  value={specialRequest}
-                  onChangeText={setSpecialRequest}
-                  multiline
-                />
-              </View>
-            </ScrollView>
-
-            {/* Actions */}
-            <View style={styles.modalActionsRow}>
-              <TouchableOpacity
-                style={styles.btnCancelModal}
-                onPress={() => setReserveModalVisible(false)}
-                disabled={reserveSubmitting}
-              >
-                <Text style={styles.btnCancelModalText}>{tr('Cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.btnSubmitModal, reserveSubmitting && { opacity: 0.6 }]}
-                onPress={handleReserveSubmit}
-                disabled={reserveSubmitting}
-              >
-                {reserveSubmitting ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Feather name="check" size={16} color="#FFFFFF" />
-                    <Text style={styles.btnSubmitModalText}>{tr('Confirm')}</Text>
-                  </>
-                )}
-              </TouchableOpacity>
+              <TextInput
+                style={[styles.textInput, !!guestNameError && styles.textInputError]}
+                placeholder="e.g. Rahul Sharma"
+                placeholderTextColor={COLORS.textPlaceholder}
+                value={guestName}
+                autoCapitalize="words"
+                onChangeText={(text) => {
+                  const lettersOnly = text.replace(/[^a-zA-Z\s]/g, '');
+                  setGuestName(lettersOnly);
+                  if (guestNameError) {
+                    if (lettersOnly.trim().length >= 2 && /^[a-zA-Z\s]+$/.test(lettersOnly.trim())) {
+                      setGuestNameError(null);
+                    }
+                  }
+                }}
+              />
             </View>
+
+            <View style={styles.inputGroup}>
+              <View style={styles.inputLabelRow}>
+                <Text style={styles.inputLabel}>Contact Phone *</Text>
+                {guestPhoneError ? <Text style={styles.inlineErrorText}>{guestPhoneError}</Text> : null}
+              </View>
+              <TextInput
+                style={[styles.textInput, !!guestPhoneError && styles.textInputError]}
+                placeholder="10-digit mobile number"
+                placeholderTextColor={COLORS.textPlaceholder}
+                keyboardType="phone-pad"
+                maxLength={10}
+                value={guestPhone}
+                onChangeText={(text) => {
+                  const cleaned = text.replace(/\D/g, '').slice(0, 10);
+                  setGuestPhone(cleaned);
+                  if (guestPhoneError) {
+                    if (cleaned.length === 10 && /^[6-9]\d{9}$/.test(cleaned)) {
+                      setGuestPhoneError(null);
+                    }
+                  }
+                }}
+              />
+            </View>
+
+            <View style={styles.rowInputs}>
+              <View style={[styles.inputGroup, { flex: 1 }]}>
+                <View style={styles.inputLabelRow}>
+                  <Text style={styles.inputLabel}>Guests *</Text>
+                </View>
+                <TextInput
+                  style={styles.textInput}
+                  keyboardType="numeric"
+                  maxLength={2}
+                  value={guestCount}
+                  onChangeText={(text) => setGuestCount(text.replace(/\D/g, ''))}
+                />
+              </View>
+              <View style={[styles.inputGroup, { flex: 1.4 }]}>
+                <View style={styles.inputLabelRow}>
+                  <Text style={styles.inputLabel}>Time *</Text>
+                  {reserveTimeError ? <Text style={styles.inlineErrorText}>{reserveTimeError}</Text> : null}
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    syncTimePicker(reserveTime);
+                    setTimePickerVisible(true);
+                  }}
+                  style={[
+                    styles.timeSelectorInput,
+                    !!reserveTimeError && styles.textInputError,
+                  ]}
+                >
+                  <Feather name="clock" size={15} color={COLORS.primary} style={{ marginRight: 6 }} />
+                  <Text style={[styles.timeSelectorText, !reserveTime && { color: COLORS.textPlaceholder }]}>
+                    {reserveTime || 'Select Time'}
+                  </Text>
+                  <Feather name="chevron-down" size={14} color={COLORS.textSecondary} style={{ marginLeft: 'auto' }} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Quick Time Slots */}
+            <View style={styles.quickTimeSection}>
+              <Text style={styles.quickTimeLabel}>Quick Slots:</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.quickTimeScroll}
+              >
+                {quickTimeSlots.map((slot) => {
+                  const isSelected = reserveTime === slot.value;
+                  return (
+                    <TouchableOpacity
+                      key={slot.label}
+                      activeOpacity={0.7}
+                      style={[styles.quickTimeChip, isSelected && styles.quickTimeChipActive]}
+                      onPress={() => {
+                        setReserveTime(slot.value);
+                        setReserveTimeError(null);
+                      }}
+                    >
+                      <Text style={[styles.quickTimeChipText, isSelected && styles.quickTimeChipTextActive]}>
+                        {slot.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            <TouchableOpacity style={styles.saveReserveBtn} onPress={submitReservation}>
+              <Text style={styles.saveReserveText}>Confirm Reservation</Text>
+            </TouchableOpacity>
+
+            {/* Embedded Time Picker Dialog */}
+            {timePickerVisible && (
+              <View style={styles.timePickerOverlay}>
+                <View style={styles.timePickerCard}>
+                  {/* Header */}
+                  <View style={styles.timePickerHeader}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Feather name="clock" size={18} color={COLORS.primary} />
+                      <Text style={styles.timePickerTitle}>Select Time</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => setTimePickerVisible(false)}
+                      style={styles.timePickerCloseBtn}
+                    >
+                      <Feather name="x" size={18} color={COLORS.textPrimary} />
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Big Digital Clock Display with AM/PM */}
+                  <View style={styles.clockDisplayRow}>
+                    <View style={styles.clockDigitBox}>
+                      <Text style={styles.clockDigitText}>{selectedHour}</Text>
+                      <Text style={styles.clockDigitSub}>HR</Text>
+                    </View>
+                    <Text style={styles.clockColon}>:</Text>
+                    <View style={styles.clockDigitBox}>
+                      <Text style={styles.clockDigitText}>{selectedMinute}</Text>
+                      <Text style={styles.clockDigitSub}>MIN</Text>
+                    </View>
+
+                    <View style={styles.periodToggleBox}>
+                      <TouchableOpacity
+                        style={[styles.periodBtn, selectedPeriod === 'AM' && styles.periodBtnActive]}
+                        onPress={() => setSelectedPeriod('AM')}
+                      >
+                        <Text style={[styles.periodBtnText, selectedPeriod === 'AM' && styles.periodBtnTextActive]}>
+                          AM
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.periodBtn, selectedPeriod === 'PM' && styles.periodBtnActive]}
+                        onPress={() => setSelectedPeriod('PM')}
+                      >
+                        <Text style={[styles.periodBtnText, selectedPeriod === 'PM' && styles.periodBtnTextActive]}>
+                          PM
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  {/* Hours Grid */}
+                  <Text style={styles.pickerSectionLabel}>Select Hour</Text>
+                  <View style={styles.hoursGrid}>
+                    {['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map((h) => {
+                      const isSel = selectedHour === h;
+                      return (
+                        <TouchableOpacity
+                          key={h}
+                          style={[styles.hourChip, isSel && styles.hourChipActive]}
+                          onPress={() => setSelectedHour(h)}
+                        >
+                          <Text style={[styles.hourChipText, isSel && styles.hourChipTextActive]}>
+                            {parseInt(h, 10)}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  {/* Minutes Grid */}
+                  <Text style={styles.pickerSectionLabel}>Select Minutes</Text>
+                  <View style={styles.minutesGrid}>
+                    {['00', '15', '30', '45'].map((m) => {
+                      const isSel = selectedMinute === m;
+                      return (
+                        <TouchableOpacity
+                          key={m}
+                          style={[styles.minChip, isSel && styles.minChipActive]}
+                          onPress={() => setSelectedMinute(m)}
+                        >
+                          <Text style={[styles.minChipText, isSel && styles.minChipTextActive]}>
+                            :{m}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  {/* Action Buttons */}
+                  <View style={styles.timePickerActionRow}>
+                    <TouchableOpacity
+                      style={styles.timePickerCancelBtn}
+                      onPress={() => setTimePickerVisible(false)}
+                    >
+                      <Text style={styles.timePickerCancelText}>Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.timePickerApplyBtn}
+                      onPress={() => {
+                        const formatted = `${selectedHour}:${selectedMinute} ${selectedPeriod}`;
+                        setReserveTime(formatted);
+                        setReserveTimeError(null);
+                        setTimePickerVisible(false);
+                      }}
+                    >
+                      <Feather name="check" size={16} color={COLORS.textOnPrimary} />
+                      <Text style={styles.timePickerApplyText}>Confirm Time</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+            )}
           </View>
         </View>
       </Modal>
@@ -1423,6 +1724,44 @@ const styles = StyleSheet.create({
   },
   headerIconBtnActive: {
     backgroundColor: COLORS.primary,
+  },
+  privacyActiveBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFDF9',
+    borderWidth: 1,
+    borderColor: '#F3E4D5',
+    borderLeftWidth: 4,
+    borderLeftColor: '#C18553',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    marginBottom: SPACING.sm,
+  },
+  privacyActiveBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    marginRight: 8,
+  },
+  privacyActiveBannerText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#8C5B3D',
+    flex: 1,
+  },
+  privacyActiveBannerBtn: {
+    backgroundColor: '#C18553',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: RADIUS.sm,
+  },
+  privacyActiveBannerBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   privacyOverlayContainer: {
     position: 'absolute',
@@ -1877,6 +2216,53 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: 2,
   },
+  trialReminderCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFBEB',
+    borderRadius: RADIUS.lg,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    marginBottom: SPACING.md,
+  },
+  trialReminderIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.md,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  trialReminderTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  trialReminderPill: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  trialReminderPillText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#B45309',
+    textTransform: 'uppercase',
+  },
+  trialReminderDesc: {
+    fontSize: 11,
+    color: '#78350F',
+    lineHeight: 15,
+    marginTop: 2,
+  },
   occupancyBannerCard: {
     backgroundColor: COLORS.surface, // Clean pure white like Quick Access
     borderRadius: RADIUS.xl,
@@ -2201,5 +2587,304 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  modalBox: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  inputGroup: {
+    marginBottom: SPACING.sm,
+  },
+  inputLabelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  inlineErrorText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.error,
+  },
+  inputLabel: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    marginBottom: 4,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 8,
+    fontSize: FONT_SIZES.sm,
+    color: COLORS.textPrimary,
+    backgroundColor: COLORS.canvas,
+  },
+  textInputError: {
+    borderColor: COLORS.error,
+    borderWidth: 1.5,
+    backgroundColor: '#FEF2F2',
+  },
+  rowInputs: {
+    flexDirection: 'row',
+    gap: SPACING.md,
+  },
+  saveReserveBtn: {
+    backgroundColor: COLORS.primary,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.lg,
+    alignItems: 'center',
+    marginTop: SPACING.md,
+  },
+  saveReserveText: {
+    color: COLORS.textOnPrimary,
+    fontWeight: '800',
+    fontSize: FONT_SIZES.base,
+  },
+  timeSelectorInput: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 9,
+    backgroundColor: COLORS.canvas,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  timeSelectorText: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  quickTimeSection: {
+    marginVertical: SPACING.xs,
+  },
+  quickTimeLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    marginBottom: 4,
+  },
+  quickTimeScroll: {
+    gap: 6,
+    paddingVertical: 2,
+  },
+  quickTimeChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.canvas,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  quickTimeChipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  quickTimeChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  quickTimeChipTextActive: {
+    color: COLORS.textOnPrimary,
+  },
+  timePickerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(28, 20, 16, 0.72)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SPACING.sm,
+    zIndex: 999,
+  },
+  timePickerCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.md,
+    width: '100%',
+    ...SHADOWS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  timePickerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.sm,
+  },
+  timePickerTitle: {
+    fontSize: FONT_SIZES.sm + 1,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  timePickerCloseBtn: {
+    padding: 4,
+  },
+  clockDisplayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.canvas,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.lg,
+    marginBottom: SPACING.sm,
+    gap: 8,
+  },
+  clockDigitBox: {
+    alignItems: 'center',
+    minWidth: 44,
+  },
+  clockDigitText: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: COLORS.primary,
+    letterSpacing: 1,
+  },
+  clockDigitSub: {
+    fontSize: 9,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    marginTop: -2,
+  },
+  clockColon: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: COLORS.primary,
+    marginBottom: 8,
+  },
+  periodToggleBox: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.sm,
+    padding: 2,
+    marginLeft: 6,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  periodBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm - 2,
+  },
+  periodBtnActive: {
+    backgroundColor: COLORS.primary,
+  },
+  periodBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+  },
+  periodBtnTextActive: {
+    color: COLORS.textOnPrimary,
+  },
+  pickerSectionLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    color: COLORS.textSecondary,
+    marginBottom: 6,
+    marginTop: 2,
+  },
+  hoursGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: SPACING.sm,
+    justifyContent: 'center',
+  },
+  hourChip: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.canvas,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  hourChipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  hourChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  hourChipTextActive: {
+    color: COLORS.textOnPrimary,
+  },
+  minutesGrid: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: SPACING.sm,
+  },
+  minChip: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.canvas,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  minChipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  minChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  minChipTextActive: {
+    color: COLORS.textOnPrimary,
+  },
+  timePickerActionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  timePickerCancelBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.canvas,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  timePickerCancelText: {
+    fontSize: FONT_SIZES.xs + 1,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  timePickerApplyBtn: {
+    flex: 1.5,
+    flexDirection: 'row',
+    paddingVertical: 9,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  timePickerApplyText: {
+    fontSize: FONT_SIZES.xs + 1,
+    fontWeight: '700',
+    color: COLORS.textOnPrimary,
   },
 });

@@ -49,7 +49,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
   const effectiveBranchId = useMemo(() => {
     if (selectedBranchId != null) return Number(selectedBranchId);
     if (user?.branchId != null) return Number(user.branchId);
-    return 1;
+    return undefined;
   }, [user?.branchId, selectedBranchId]);
 
   const [tables, setTables] = useState<CafeTable[]>([]);
@@ -178,10 +178,7 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
     isRefreshingRef.current = true;
     setIsRefreshing(true);
     try {
-      const ok = await loadData();
-      if (ok) {
-        showToast('success', 'Kitchen orders refreshed');
-      }
+      await loadData();
     } catch (err: any) {
       console.error('Failed to refresh kitchen orders', err);
       showToast('error', err?.message || 'Failed to refresh kitchen orders');
@@ -200,21 +197,14 @@ export const KitchenKOT: React.FC<KitchenManagementProps> = () => {
     window.addEventListener('cafe_data_updated', handleUpdate);
     window.addEventListener('cafe_settings_updated', handleUpdate);
 
-    // Live kitchen ticker polling safeguard (only when tab is visible)
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      loadData();
-    }, 15000);
-
     return () => {
       window.removeEventListener('cafe_data_updated', handleUpdate);
       window.removeEventListener('cafe_settings_updated', handleUpdate);
-      clearInterval(interval);
     };
   }, [soundOn]);
 
   useRealTimeSync(
-    ['KOT_CREATED', 'KOT_UPDATED', 'ORDER_CREATED', 'ORDER_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'TABLE_UPDATED'],
+    ['KOT_CREATED', 'KOT_UPDATED', 'ORDER_CREATED', 'ORDER_UPDATED', 'BILL_CREATED', 'BILL_UPDATED', 'TABLE_UPDATED', 'SETTINGS_UPDATED', 'BRANCH_UPDATED'],
     () => {
       loadData();
     }

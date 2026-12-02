@@ -22,6 +22,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  import { useAuth } from '../context/AuthContext';
 import { useCafeLanguage } from '../utils/useCafeLanguage';
  import { branchService } from '../services/cafeApi';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeBranch, CreateBranchRequest } from '../types';
  
 const ACCENT_COLOR = '#D97706';
@@ -82,9 +83,9 @@ export const getBranchFieldErrors = (
 
   if (isSubmitted || touched.branchName) {
     if (!data.branchName || !data.branchName.trim()) {
-      errors.branchName = 'Branch Outlet Name is required';
+      errors.branchName = 'Branch / Outlet Name is required';
     } else if (data.branchName.trim().length < 3) {
-      errors.branchName = 'Branch Outlet Name must be at least 3 characters long';
+      errors.branchName = 'Branch / Outlet Name must be at least 3 characters long';
     } else if (!/^[a-zA-Z0-9\s&'.-]+$/.test(data.branchName.trim())) {
       errors.branchName = "Can only contain letters, numbers, spaces, and (& - . ')";
     }
@@ -94,14 +95,14 @@ export const getBranchFieldErrors = (
   if (isSubmitted || touched.phone || hasPhoneInput) {
     if (!data.phone || !data.phone.trim()) {
       if (isSubmitted || touched.phone) {
-        errors.phone = 'Contact Phone (10 digits) is required';
+        errors.phone = 'Contact Phone Number (10 digits) is required';
       }
     } else {
       const cleanPhone = data.phone.trim();
       if (cleanPhone.length < 10) {
         errors.phone = `Invalid phone number: 10 digits required (${cleanPhone.length}/10 entered)`;
       } else if (!/^\d{10}$/.test(cleanPhone)) {
-        errors.phone = 'Contact Phone must contain digits only';
+        errors.phone = 'Contact Phone Number must contain digits only';
       } else if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
         errors.phone = 'Must be a valid 10-digit mobile number starting with 6, 7, 8, or 9';
       }
@@ -260,24 +261,29 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
   const editFieldErrors = getBranchFieldErrors(editForm, editTouched, isEditSubmitted);
 
   const loadBranches = useCallback(async (silent = false) => {
-     try {
+    try {
       if (!silent) setLoading(true);
-      const raw = await AsyncStorage.getItem('ajalkar_cafe_branches');
+      const tenantBranchKey = `@cafe_branches_biz_${businessId || 1}`;
+
+      // Clean up legacy un-scoped key to prevent cross-tenant data leakage
+      await AsyncStorage.removeItem('ajalkar_cafe_branches').catch(() => {});
+
       let localBranches: CafeBranch[] = [];
-      if (raw) {
-        try {
+      try {
+        const raw = await AsyncStorage.getItem(tenantBranchKey);
+        if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
             localBranches = parsed.filter((b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName));
           }
-        } catch {}
-      }
+        }
+      } catch {}
 
       let apiBranches: CafeBranch[] = [];
       try {
         const data = await branchService.getBranches(businessId || 1);
         if (data && Array.isArray(data) && data.length > 0) {
-          apiBranches = data;
+          apiBranches = data.filter((b) => b.businessId == null || b.businessId === businessId || (!b.businessId && businessId === 1));
         }
       } catch (e) {
         console.warn('API unavailable, reading local branch cache', e);
@@ -290,74 +296,48 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
           );
           return {
             ...apiB,
+            businessId: apiB.businessId || businessId,
             adminUsername: apiB.adminUsername || matched?.adminUsername || undefined,
             adminPassword: apiB.adminPassword || matched?.adminPassword || undefined,
           };
         });
 
-        const missingFromApi = localBranches.filter((lb) => {
-          return !merged.some(
-            (m) => m.id === lb.id || (lb.branchCode && m.branchCode === lb.branchCode) || (m.branchName?.trim().toLowerCase() === lb.branchName?.trim().toLowerCase())
-          );
-        });
-
-        for (const localOnly of missingFromApi) {
-          try {
-            const syncPayload: CreateBranchRequest = {
-              branchName: localOnly.branchName,
-              branchCode: localOnly.branchCode,
-              address: localOnly.address || '',
-              city: localOnly.city || 'Pune',
-              state: localOnly.state || 'Maharashtra',
-              phone: localOnly.phone || '',
-              managerName: localOnly.managerName || '',
-              adminUsername: localOnly.adminUsername,
-              adminPassword: localOnly.adminPassword,
-            };
-            const created = await branchService.createBranch(businessId || 1, syncPayload);
-            if (created) {
-              merged.push({
-                ...created,
-                adminUsername: created.adminUsername || localOnly.adminUsername,
-                adminPassword: created.adminPassword || localOnly.adminPassword,
-              });
-              continue;
-            }
-          } catch (syncErr) {
-            console.warn('Auto-sync mobile branch to backend failed:', syncErr);
-          }
-          merged.push(localOnly);
-        }
-
         setBranches(merged);
-        await AsyncStorage.setItem('ajalkar_cafe_branches', JSON.stringify(merged));
+        await AsyncStorage.setItem(tenantBranchKey, JSON.stringify(merged));
       } else {
-        const fallback = localBranches.length > 0 ? localBranches : DEFAULT_CAFE_BRANCHES;
+        const fallback = localBranches.length > 0 ? localBranches : [];
         setBranches(fallback);
-        await AsyncStorage.setItem('ajalkar_cafe_branches', JSON.stringify(fallback));
+        if (fallback.length > 0) {
+          await AsyncStorage.setItem(tenantBranchKey, JSON.stringify(fallback));
+        }
       }
-     } catch (e) {
+    } catch (e) {
       console.warn('Failed in loadBranches:', e);
-      const raw = await AsyncStorage.getItem('ajalkar_cafe_branches');
-      if (raw) {
-        try {
+      const tenantBranchKey = `@cafe_branches_biz_${businessId || 1}`;
+      try {
+        const raw = await AsyncStorage.getItem(tenantBranchKey);
+        if (raw) {
           const parsed = JSON.parse(raw);
           const clean = Array.isArray(parsed) ? parsed.filter((b: CafeBranch) => !DUMMY_BRANCH_NAMES.includes(b.branchName)) : [];
-          setBranches(clean.length > 0 ? clean : DEFAULT_CAFE_BRANCHES);
-        } catch {
-          setBranches(DEFAULT_CAFE_BRANCHES);
+          setBranches(clean);
         }
-      } else {
-        setBranches(DEFAULT_CAFE_BRANCHES);
-      }
-     } finally {
+      } catch {}
+    } finally {
       if (!silent) setLoading(false);
-     }
-   }, [businessId]);
- 
-   useEffect(() => {
+    }
+  }, [businessId]);
+
+  useEffect(() => {
     loadBranches(false);
    }, [loadBranches]);
+
+  useRealTimeSync(
+    ['BRANCH_UPDATED', 'BRANCH_STATUS_CHANGED'],
+    () => {
+      loadBranches(true);
+    },
+    [loadBranches]
+  );
  
   const handleOpenEdit = (b: CafeBranch) => {
     setEditingBranch(b);
@@ -432,7 +412,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
           : b
       );
       setBranches(updated);
-      await AsyncStorage.setItem('ajalkar_cafe_branches', JSON.stringify(updated));
+      await AsyncStorage.setItem(`@cafe_branches_biz_${businessId || 1}`, JSON.stringify(updated));
       setTimeout(() => onBranchesUpdated?.(updated), 0);
 
       setIsEditModalOpen(false);
@@ -502,7 +482,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
 
     const updated = branches.map((b) => (b.id === branchId ? { ...b, status: newStatus as any } : b));
     setBranches(updated);
-    await AsyncStorage.setItem('ajalkar_cafe_branches', JSON.stringify(updated));
+    await AsyncStorage.setItem(`@cafe_branches_biz_${businessId || 1}`, JSON.stringify(updated));
     setTimeout(() => onBranchesUpdated?.(updated), 0);
 
     setBranchToDeactivate(null);
@@ -532,7 +512,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
 
       const updated = branches.filter((b) => b.id !== branchToDelete.id);
       setBranches(updated);
-      await AsyncStorage.setItem('ajalkar_cafe_branches', JSON.stringify(updated));
+      await AsyncStorage.setItem(`@cafe_branches_biz_${businessId || 1}`, JSON.stringify(updated));
       setTimeout(() => onBranchesUpdated?.(updated), 0);
 
       setBranchToDelete(null);
@@ -608,7 +588,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
 
       const updated = [...branches, createdBranch!];
       setBranches(updated);
-      await AsyncStorage.setItem('ajalkar_cafe_branches', JSON.stringify(updated));
+      await AsyncStorage.setItem(`@cafe_branches_biz_${businessId || 1}`, JSON.stringify(updated));
       setTimeout(() => onBranchesUpdated?.(updated), 0);
 
       setIsModalOpen(false);
@@ -714,13 +694,13 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
         onPress={() => {
           Alert.alert(
             'POS Outlet Context',
-            `Active billing terminal is set to: "${branches.find((b) => b.id === (selectedBranchId || 1))?.branchName || 'Main Branch (HQ)'}"`
+            `Active billing terminal is set to: "${branches.find((b) => b.id === (selectedBranchId ?? branches?.[0]?.id ?? user?.branchId))?.branchName || branches?.[0]?.branchName || 'Main Branch (HQ)'}"`
           );
         }}
       >
         <Feather name="coffee" size={11} color={ACCENT_COLOR} />
         <Text style={styles.outletContextText}>
-          Counter: {branches.find((b) => b.id === (selectedBranchId || 1))?.branchName || 'Main Branch (HQ)'}
+          Counter: {branches.find((b) => b.id === (selectedBranchId ?? branches?.[0]?.id ?? user?.branchId))?.branchName || branches?.[0]?.branchName || 'Main Branch (HQ)'}
         </Text>
       </TouchableOpacity>
     </View>
@@ -852,7 +832,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
             <View style={styles.cardViewList}>
               {filteredBranches.map((b) => {
                 const isActive = b.status === 'ACTIVE';
-                const isSelected = (selectedBranchId || 1) === b.id;
+                const isSelected = (selectedBranchId ?? branches?.[0]?.id ?? user?.branchId) === b.id;
                 const assignedUser = b.adminUsername || `${(b.branchCode || 'branch').toLowerCase().replace(/[^a-z0-9]/g, '')}_admin`;
 
                 return (
@@ -1286,7 +1266,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
               contentContainerStyle={{ paddingBottom: 16 }}
             >
               <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>Branch Outlet Name *</Text>
+                <Text style={styles.formLabel}>Branch / Outlet Name *</Text>
                 <TextInput
                   style={styles.formInput}
                   placeholder="e.g. AJALKAR Cafe - Baner Road"
@@ -1299,7 +1279,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
 
               <View style={styles.formRow}>
                 <View style={[styles.formGroup, { flex: 1, marginRight: 8 }]}>
-                  <Text style={styles.formLabel}>Outlet Code</Text>
+                  <Text style={styles.formLabel}>Branch Code</Text>
                   <TextInput
                     style={styles.formInput}
                     placeholder="e.g. CAFE-BNR-04"
@@ -1309,7 +1289,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
                   />
                 </View>
                 <View style={[styles.formGroup, { flex: 1 }]}>
-                  <Text style={styles.formLabel}>Contact Phone *</Text>
+                  <Text style={styles.formLabel}>Contact Phone Number *</Text>
                   <TextInput
                     style={[
                       styles.formInput,
@@ -1335,10 +1315,10 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
               </View>
 
               <View style={styles.formGroup}>
-                <Text style={styles.formLabel}>Physical Address</Text>
+                <Text style={styles.formLabel}>Branch Address</Text>
                  <TextInput
                   style={styles.formInput}
-                  placeholder="Shop #, Street, Near landmark"
+                  placeholder="Shop #, Street / Area, Landmark"
                   placeholderTextColor="#94A3B8"
                   value={form.address}
                   onChangeText={(t) => setForm({ ...form, address: t })}
@@ -1512,7 +1492,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
                 contentContainerStyle={{ paddingBottom: 16 }}
               >
                 <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Branch Outlet Name *</Text>
+                  <Text style={styles.formLabel}>Branch / Outlet Name *</Text>
                   <TextInput
                     style={styles.formInput}
                     placeholder="e.g. AJALKAR Cafe - Baner Road"
@@ -1524,7 +1504,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
 
                 <View style={styles.formRow}>
                   <View style={[styles.formGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.formLabel}>Outlet Code</Text>
+                    <Text style={styles.formLabel}>Branch Code</Text>
                     <TextInput
                       style={styles.formInput}
                       placeholder="e.g. CAFE-BNR-04"
@@ -1534,7 +1514,7 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
                     />
                   </View>
                   <View style={[styles.formGroup, { flex: 1 }]}>
-                    <Text style={styles.formLabel}>Contact Phone *</Text>
+                    <Text style={styles.formLabel}>Contact Phone Number *</Text>
                     <TextInput
                       style={[
                         styles.formInput,
@@ -1560,10 +1540,10 @@ export const BranchManagementView: React.FC<BranchManagementViewProps> = ({
                 </View>
 
                 <View style={styles.formGroup}>
-                  <Text style={styles.formLabel}>Physical Address</Text>
+                  <Text style={styles.formLabel}>Branch Address</Text>
                   <TextInput
                     style={styles.formInput}
-                    placeholder="Shop #, Street, Near landmark"
+                    placeholder="Shop #, Street / Area, Landmark"
                     placeholderTextColor="#94A3B8"
                     value={editForm.address}
                     onChangeText={(t) => setEditForm({ ...editForm, address: t })}

@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { cafeService, DEFAULT_CAFE_SETTINGS } from '../services/cafeService';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeSettingsConfig, CafeTable } from '../types';
 import { cafeSettingsI18n, CafeLanguage, localizedCafeDefaults } from './cafeSettingsI18n';
 import { useCafeLanguage, setStoredCafeLanguage } from './useCafeLanguage';
 import { useToast } from '../context/ToastContext';
 import { useTenant } from '../hooks/useTenant';
 import { useAuth } from '../context/AuthContext';
-import { isOwnerUser } from '../routes/OwnerGuard';
+import { isOwnerUser, isSingleUserUser, isBranchUser } from '../routes/OwnerGuard';
 import './CafeSettings.css';
 
 // Modular Settings Subcomponents
@@ -17,8 +18,6 @@ import { PaymentsTab } from './settings/PaymentsTab';
 import { ReceiptTab } from './settings/ReceiptTab';
 import { PrinterTab } from './settings/PrinterTab';
 import { TablesTab } from './settings/TablesTab';
-import { PosTab } from './settings/PosTab';
-import { OrdersKitchenTab } from './settings/OrdersKitchenTab';
 import { LanguageTab } from './settings/LanguageTab';
 import { SecurityTab } from './settings/SecurityTab';
 import { PasswordModal } from './settings/PasswordModal';
@@ -33,7 +32,11 @@ export const CafeSettings: React.FC = () => {
   const { user, selectedBranchId } = useAuth();
   const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : (user?.branchId != null ? Number(user.branchId) : 1);
   const isOwner = isOwnerUser(user);
-  const isMainBranchAdmin = isOwner && (effectiveBranchId === 1 || !user?.branchId);
+  const isSingle = isSingleUserUser(user);
+  const isBranch = isBranchUser(user);
+  // Single users and Central Admin / Owner can upgrade plans and manage bank details.
+  // Branch accounts and outlet staff are strictly forbidden.
+  const canAccessPlansAndBank = !isBranch;
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('business');
@@ -45,6 +48,7 @@ export const CafeSettings: React.FC = () => {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showNavDropdown, setShowNavDropdown] = useState<boolean>(false);
   const navDropdownRef = useRef<HTMLDivElement>(null);
+  const lastLocalSaveAtRef = useRef<number>(0);
 
   // Modals
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
@@ -57,12 +61,12 @@ export const CafeSettings: React.FC = () => {
   const t = cafeSettingsI18n[currentLang] || cafeSettingsI18n.English;
   const categorizedTabs = useMemo(() => {
     const all = getCategorizedTabItems(t, tr);
-    if (isMainBranchAdmin) return all;
+    if (canAccessPlansAndBank) return all;
     return all.map((group) => ({
       ...group,
       items: group.items.filter((item) => item.id !== 'plans'),
     }));
-  }, [t, tr, isMainBranchAdmin]);
+  }, [t, tr, canAccessPlansAndBank]);
 
   // Click outside to close nav popup menu
   useEffect(() => {
@@ -84,34 +88,70 @@ export const CafeSettings: React.FC = () => {
   }, [categorizedTabs, activeTab]);
 
   // Load Initial Settings & Tables
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       const [fetchedSettings, fetchedTables] = await Promise.all([
-        cafeService.getSettings(),
+        cafeService.getSettings(silent),
         cafeService.getTables(businessId, undefined, effectiveBranchId),
       ]);
 
-      const initialSettings = { ...DEFAULT_CAFE_SETTINGS, ...(fetchedSettings || {}) };
+      const resolvedTables = Array.isArray(fetchedTables) ? fetchedTables : [];
+      const initialSettings = {
+        ...DEFAULT_CAFE_SETTINGS,
+        ...(fetchedSettings || {}),
+        totalTables: resolvedTables.length > 0 ? resolvedTables.length : (fetchedSettings?.totalTables ?? DEFAULT_CAFE_SETTINGS.totalTables),
+      };
       setForm(initialSettings);
       setSavedForm(initialSettings);
-      setTables(Array.isArray(fetchedTables) ? fetchedTables : []);
+      setTables(resolvedTables);
+
+      if (
+        silent &&
+        initialSettings.language &&
+        (initialSettings.language === 'English' || initialSettings.language === 'Hindi' || initialSettings.language === 'Marathi') &&
+        initialSettings.language !== currentLang
+      ) {
+        changeLanguage(initialSettings.language);
+      }
+      if (silent && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('cafe_settings_updated', { detail: initialSettings }));
+      }
     } catch (err: any) {
       console.warn('Backend load warning in CafeSettings, using cached data:', err);
-      showToast('error', 'Could not sync settings from backend, using cached state.');
+      if (!silent) {
+        showToast('error', 'Could not sync settings from backend, using cached state.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
-  }, [businessId, showToast]);
+  }, [businessId, effectiveBranchId, showToast, currentLang, changeLanguage]);
 
   useEffect(() => {
-    loadData();
+    loadData(false);
   }, [loadData]);
 
   // Is Form Dirty Check
   const isDirty = useMemo(() => {
     return JSON.stringify(form) !== JSON.stringify(savedForm);
   }, [form, savedForm]);
+
+  useRealTimeSync(
+    ['SETTINGS_UPDATED', 'TABLE_UPDATED', 'TABLES_SEEDED', 'BRANCH_UPDATED'],
+    (event) => {
+      if (event.eventType === 'SETTINGS_UPDATED') {
+        if (isDirty) return;
+        // Skip redundant echo refresh immediately after our own Save click
+        if (Date.now() - lastLocalSaveAtRef.current < 1500) return;
+      }
+      loadData(true);
+    },
+    [loadData, isDirty]
+  );
 
   // Real-time Field Validation Helper
   const validateBusinessField = (field: string, val: string) => {
@@ -165,7 +205,8 @@ export const CafeSettings: React.FC = () => {
     setForm(updatedForm);
 
     // Save and notify all Cafe sections immediately
-    cafeService.saveSettings(updatedForm).then((saved) => {
+    lastLocalSaveAtRef.current = Date.now();
+    cafeService.saveSettings(updatedForm, { language: lang }).then((saved) => {
       setSavedForm(saved);
       window.dispatchEvent(new CustomEvent('cafe_settings_updated', { detail: saved }));
     }).catch((err) => {
@@ -200,15 +241,47 @@ export const CafeSettings: React.FC = () => {
 
   // Save Settings
   const handleSave = async (overrideForm?: CafeSettingsConfig) => {
-    const payload = overrideForm || form;
+    const rawPayload = overrideForm || form;
+    const payload = {
+      ...rawPayload,
+      totalTables: tables.length > 0 ? tables.length : rawPayload.totalTables,
+    };
     if (!overrideForm && !validateForm()) {
       showToast('error', 'Please fill in required fields before saving.');
       return;
     }
 
+    // Compute minimal diff patch so Save doesn't re-upload unchanged base64 logos (~160KB+)
+    const dirtyPatch: Partial<CafeSettingsConfig> = {};
+    for (const key of Object.keys(payload) as Array<keyof CafeSettingsConfig>) {
+      if (JSON.stringify(payload[key]) !== JSON.stringify(savedForm[key])) {
+        (dirtyPatch as any)[key] = payload[key];
+      }
+    }
+    if (
+      dirtyPatch.paymentMethodItems !== undefined ||
+      dirtyPatch.paymentMethods !== undefined ||
+      dirtyPatch.onlinePaymentMethods !== undefined ||
+      dirtyPatch.cashEnabled !== undefined ||
+      dirtyPatch.upiEnabled !== undefined ||
+      dirtyPatch.cardEnabled !== undefined
+    ) {
+      dirtyPatch.paymentMethodItems = payload.paymentMethodItems;
+      dirtyPatch.paymentMethods = payload.paymentMethods;
+      dirtyPatch.onlinePaymentMethods = payload.onlinePaymentMethods;
+      dirtyPatch.cashEnabled = payload.cashEnabled;
+      dirtyPatch.upiEnabled = payload.upiEnabled;
+      dirtyPatch.cardEnabled = payload.cardEnabled;
+      dirtyPatch.walletEnabled = false;
+    }
+
+    lastLocalSaveAtRef.current = Date.now();
     setIsSaving(true);
     try {
-      const updated = await cafeService.saveSettings(payload);
+      const updated = await cafeService.saveSettings(
+        payload,
+        Object.keys(dirtyPatch).length > 0 ? dirtyPatch : undefined
+      );
       setForm(updated);
       setSavedForm(updated);
       setFieldErrors({});
@@ -217,7 +290,7 @@ export const CafeSettings: React.FC = () => {
       window.dispatchEvent(new CustomEvent('cafe_settings_updated', { detail: updated }));
       window.dispatchEvent(new CustomEvent('cafe_gst_reports_refresh'));
 
-      showToast('success', (t as any).saveSuccessToast || 'Cafe settings saved and synchronized successfully!');
+      showToast('success', (t as any).saveSuccessToast || 'Cafe settings saved successfully!');
     } catch (err: any) {
       console.error('Save settings error:', err);
       showToast('error', err?.message || 'Failed to save cafe settings.');
@@ -279,11 +352,6 @@ export const CafeSettings: React.FC = () => {
     }
   };
 
-  const handleSyncTablesCount = () => {
-    setForm((prev) => ({ ...prev, totalTables: tables.length }));
-    showToast('info', `Floor table count synced to ${tables.length}`);
-  };
-
   // Password / PIN Change Handler
   const handlePasswordSubmit = async (currentPass: string, newPass: string) => {
     try {
@@ -324,7 +392,7 @@ export const CafeSettings: React.FC = () => {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <h1 className="settings-header-title">{t.pageTitle || 'Cafe Settings & Preferences'}</h1>
-            {isDirty ? (
+            {isDirty && (
               <span
                 style={{
                   display: 'inline-flex',
@@ -341,24 +409,6 @@ export const CafeSettings: React.FC = () => {
               >
                 <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#F59E0B' }} />
                 Unsaved Changes
-              </span>
-            ) : (
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  fontSize: '0.74rem',
-                  fontWeight: 700,
-                  padding: '3px 10px',
-                  borderRadius: '999px',
-                  background: '#ECFDF5',
-                  color: '#047857',
-                  border: '1px solid #A7F3D0',
-                }}
-              >
-                <Check size={13} strokeWidth={2.5} />
-                Synced & Saved
               </span>
             )}
           </div>
@@ -437,7 +487,7 @@ export const CafeSettings: React.FC = () => {
             )}
           </div>
 
-          {isMainBranchAdmin && (
+          {canAccessPlansAndBank && (
             <button
               type="button"
               onClick={() => setActiveTab('plans')}
@@ -501,6 +551,8 @@ export const CafeSettings: React.FC = () => {
               onChange={handleFormChange}
               t={t}
               fieldErrors={fieldErrors}
+              onSave={handleSave}
+              isSaving={isSaving}
             />
           )}
 
@@ -546,29 +598,11 @@ export const CafeSettings: React.FC = () => {
               onChange={handleFormChange}
               onAddTable={handleAddTable}
               onDeleteTable={handleDeleteTable}
-              onSyncCount={handleSyncTablesCount}
               t={t}
             />
           )}
 
-          {activeTab === 'pos' && (
-            <PosTab
-              form={form}
-              onChange={handleFormChange}
-              t={t}
-            />
-          )}
-
-          {activeTab === 'orders' && (
-            <OrdersKitchenTab
-              form={form}
-              onChange={handleFormChange}
-              t={t}
-              showToast={showToast}
-            />
-          )}
-
-          {activeTab === 'plans' && isMainBranchAdmin && (
+          {activeTab === 'plans' && canAccessPlansAndBank && (
             <div style={{ padding: '4px' }}>
               <PricingPlansModule />
             </div>

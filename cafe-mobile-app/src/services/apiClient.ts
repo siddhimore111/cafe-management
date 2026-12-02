@@ -67,7 +67,7 @@ export const isTokenValid = (token: string | null | undefined): boolean => {
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 6000, // Fast 6s timeout so UI falls back promptly instead of hanging
+  timeout: 12000,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',

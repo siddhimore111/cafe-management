@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { ownerService, BranchSalesSummary } from '../services/ownerService';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { useAuth } from '../context/AuthContext';
+import { getActiveBusinessId } from '../services/cafeService';
 import {
   TrendingUp,
   MapPin,
@@ -13,28 +15,37 @@ import {
 
 export const BranchSalesModule: React.FC = () => {
   const { business } = useAuth();
-  const businessId = business?.id || 1;
+  const businessId = business?.id || getActiveBusinessId();
 
   const [sales, setSales] = useState<BranchSalesSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterPeriod, setFilterPeriod] = useState<'today' | 'week' | 'month'>('today');
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        setLoading(true);
-        const res = await ownerService.getSales(businessId);
-        if (res?.data) {
-          setSales(res.data);
-        }
-      } catch (err) {
-        console.error('Error fetching branch sales', err);
-      } finally {
-        setLoading(false);
+  const loadSales = async () => {
+    try {
+      setLoading(true);
+      const res = await ownerService.getSales(businessId);
+      if (res?.data) {
+        setSales(res.data);
       }
-    };
-    load();
+    } catch (err) {
+      console.error('Error fetching branch sales', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadSales();
   }, [businessId]);
+
+  useRealTimeSync(
+    ['BILL_CREATED', 'BILL_UPDATED', 'ORDER_CREATED', 'ORDER_UPDATED', 'PAYMENT_RECORDED', 'BRANCH_UPDATED', 'BRANCH_STATUS_CHANGED'],
+    () => {
+      loadSales();
+    },
+    [businessId]
+  );
 
   const totalRevenue = sales.reduce((acc, s) => acc + (s.totalSales || 0), 0);
   const totalOrders = sales.reduce((acc, s) => acc + (s.totalOrders || 0), 0);

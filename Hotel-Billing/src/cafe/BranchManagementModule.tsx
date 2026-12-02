@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { branchService } from '../services/branchService';
+import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeBranch, CreateBranchRequest } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { getActiveBusinessId } from '../services/cafeService';
 import {
   GitBranch,
   Plus,
@@ -19,30 +21,31 @@ import {
 } from 'lucide-react';
 import { CafePageHeader } from './components/CafePageHeader';
 
-const DELETED_BRANCHES_KEY = 'ajalkar_cafe_deleted_branch_ids';
+const getDeletedBranchIdsKey = (bizId: number) => `ajalkar_cafe_deleted_branch_ids_biz_${bizId}`;
+const getTenantBranchesKey = (bizId: number) => `ajalkar_cafe_branches_biz_${bizId}`;
 
-const getDeletedBranchIds = (): number[] => {
+const getDeletedBranchIds = (bizId: number): number[] => {
   try {
-    const raw = typeof window !== 'undefined' ? localStorage.getItem(DELETED_BRANCHES_KEY) : null;
+    const raw = typeof window !== 'undefined' ? (localStorage.getItem(getDeletedBranchIdsKey(bizId)) || localStorage.getItem('ajalkar_cafe_deleted_branch_ids')) : null;
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
   }
 };
 
-const markBranchAsDeleted = (branchId: number) => {
+const markBranchAsDeleted = (bizId: number, branchId: number) => {
   try {
-    const existing = getDeletedBranchIds();
+    const existing = getDeletedBranchIds(bizId);
     if (!existing.includes(branchId)) {
       existing.push(branchId);
-      localStorage.setItem(DELETED_BRANCHES_KEY, JSON.stringify(existing));
+      localStorage.setItem(getDeletedBranchIdsKey(bizId), JSON.stringify(existing));
     }
   } catch {}
 };
 
 export const BranchManagementModule: React.FC = () => {
   const { business } = useAuth();
-  const businessId = business?.id || 1;
+  const businessId = business?.id || getActiveBusinessId();
 
   const [branches, setBranches] = useState<CafeBranch[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,10 +73,10 @@ export const BranchManagementModule: React.FC = () => {
   const loadBranches = async () => {
     try {
       setLoading(true);
-      const deletedIds = getDeletedBranchIds();
+      const deletedIds = getDeletedBranchIds(businessId);
       const res = await branchService.getBranches(businessId);
       if (res?.data) {
-        setBranches(res.data.filter((b) => !deletedIds.includes(b.id)));
+        setBranches(res.data.filter((b) => (b.businessId === businessId || (!b.businessId && businessId === 1)) && !deletedIds.includes(b.id)));
       }
     } catch (err) {
       console.error('Failed to load branches', err);
@@ -85,6 +88,14 @@ export const BranchManagementModule: React.FC = () => {
   useEffect(() => {
     loadBranches();
   }, [businessId]);
+
+  useRealTimeSync(
+    ['BRANCH_UPDATED', 'BRANCH_STATUS_CHANGED'],
+    () => {
+      loadBranches();
+    },
+    [businessId]
+  );
 
   const handleCreateBranch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,6 +122,7 @@ export const BranchManagementModule: React.FC = () => {
           adminPassword: '',
         });
         await loadBranches();
+        window.dispatchEvent(new Event('cafe_data_updated'));
       } else {
         setErrorMsg(res.message || 'Failed to create branch');
       }
@@ -149,7 +161,7 @@ export const BranchManagementModule: React.FC = () => {
     try {
       setDeleting(true);
       setDeleteError('');
-      markBranchAsDeleted(branchToDelete.id);
+      markBranchAsDeleted(businessId, branchToDelete.id);
 
       try {
         await branchService.deleteBranch(branchToDelete.id, businessId);
@@ -160,12 +172,13 @@ export const BranchManagementModule: React.FC = () => {
       setBranches((prev) => prev.filter((b) => b.id !== branchToDelete.id));
 
       try {
-        const rawLocal = localStorage.getItem('ajalkar_cafe_branches');
-        if (rawLocal) {
-          const parsed = JSON.parse(rawLocal);
+        const tenantKey = getTenantBranchesKey(businessId);
+        const rawTenant = localStorage.getItem(tenantKey);
+        if (rawTenant) {
+          const parsed = JSON.parse(rawTenant);
           if (Array.isArray(parsed)) {
             const cleaned = parsed.filter((b: any) => b.id !== branchToDelete.id);
-            localStorage.setItem('ajalkar_cafe_branches', JSON.stringify(cleaned));
+            localStorage.setItem(tenantKey, JSON.stringify(cleaned));
           }
         }
       } catch {}
@@ -375,12 +388,12 @@ export const BranchManagementModule: React.FC = () => {
             <form onSubmit={handleCreateBranch} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#7B6252', marginBottom: '4px' }}>
-                  Branch Name *
+                  Branch / Outlet Name *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. FC Road Cafe Outlet"
+                  placeholder="e.g. AJALKAR Cafe - Baner Road"
                   value={form.branchName}
                   onChange={(e) => setForm({ ...form, branchName: e.target.value })}
                   style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #EEDFCF', fontSize: '0.88rem', outline: 'none' }}
@@ -394,7 +407,7 @@ export const BranchManagementModule: React.FC = () => {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. FCR-01"
+                    placeholder="e.g. CAFE-BNR-04"
                     value={form.branchCode}
                     onChange={(e) => setForm({ ...form, branchCode: e.target.value })}
                     style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #EEDFCF', fontSize: '0.88rem', outline: 'none' }}
@@ -416,11 +429,11 @@ export const BranchManagementModule: React.FC = () => {
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#7B6252', marginBottom: '4px' }}>
-                  Address
+                  Branch Address
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 102, Deccan Gymkhana"
+                  placeholder="Shop #, Street / Area, Landmark"
                   value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
                   style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #EEDFCF', fontSize: '0.88rem', outline: 'none' }}
@@ -430,7 +443,7 @@ export const BranchManagementModule: React.FC = () => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#7B6252', marginBottom: '4px' }}>
-                    Manager Name
+                    Branch Manager Name
                   </label>
                   <input
                     type="text"
@@ -442,7 +455,7 @@ export const BranchManagementModule: React.FC = () => {
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#7B6252', marginBottom: '4px' }}>
-                    Contact Phone
+                    Contact Phone Number *
                   </label>
                   <input
                     type="text"

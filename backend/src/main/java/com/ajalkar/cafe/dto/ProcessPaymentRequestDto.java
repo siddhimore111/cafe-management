@@ -18,6 +18,8 @@ public class ProcessPaymentRequestDto {
     @NotNull(message = "Bill ID is required")
     private String billId;
 
+    private Long orderId;
+
     @NotNull(message = "Payment amount is required")
     private BigDecimal amount;
 

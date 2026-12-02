@@ -8,6 +8,7 @@ import com.ajalkar.cafe.repository.*;
 import com.ajalkar.cafe.service.CafeOrderService;
 import com.ajalkar.cafe.service.CafeTableService;
 import com.ajalkar.cafe.service.CafeSettingService;
+import com.ajalkar.cafe.security.SecurityUtils;
 import com.ajalkar.cafe.util.CafeMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,25 @@ public class CafeOrderServiceImpl implements CafeOrderService {
     private String resolveBranchName(Long branchId) {
         if (branchId == null || branchRepository == null) return "Main Branch (HQ)";
         return branchRepository.findById(branchId).map(com.ajalkar.cafe.entity.CafeBranch::getBranchName).orElse("Branch #" + branchId);
+    }
+
+    private Long resolveAuthorizedBranchId(Long businessId, Long preferredBranchId) {
+        Long effBranch = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(preferredBranchId);
+        if (effBranch != null) {
+            com.ajalkar.cafe.security.SecurityUtils.validateBranchAccess(effBranch);
+            if (branchRepository != null && !branchRepository.findByBusinessId(businessId).isEmpty()
+                    && branchRepository.findByIdAndBusinessId(effBranch, businessId).isEmpty()) {
+                throw new org.springframework.security.access.AccessDeniedException("Access denied: Branch does not belong to your business");
+            }
+            return effBranch;
+        }
+        if (branchRepository != null) {
+            List<com.ajalkar.cafe.entity.CafeBranch> bizBranches = branchRepository.findByBusinessId(businessId);
+            if (!bizBranches.isEmpty()) {
+                return bizBranches.get(0).getId();
+            }
+        }
+        return 1L;
     }
 
     private void publishOrderEvent(CafeOrder order, String action, String message) {
@@ -125,13 +145,11 @@ public class CafeOrderServiceImpl implements CafeOrderService {
     @Transactional(readOnly = true)
     public List<CafeOrder> getAllOrders(Long businessId, Long branchId, String status, Long tableId) {
         Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(businessId);
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(branchId);
         List<CafeOrder> orders = orderRepository.findByBusinessId(bId);
-        if (branchId != null) {
+        if (effBranchId != null) {
             orders = orders.stream()
-                    .filter(o -> {
-                        Long oBranch = o.getBranchId() != null ? o.getBranchId() : 1L;
-                        return oBranch.equals(branchId);
-                    })
+                    .filter(o -> effBranchId.equals(o.getBranchId()))
                     .collect(Collectors.toList());
         }
         if (status != null && !status.equalsIgnoreCase("ALL")) {
@@ -153,10 +171,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
     public CafeOrder getOrderById(Long orderId) {
         CafeOrder order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with ID: " + orderId));
-        Long authBizId = com.ajalkar.cafe.security.SecurityUtils.getCurrentBusinessId();
-        if (authBizId != null && !authBizId.equals(order.getBusinessId())) {
-            throw new org.springframework.security.access.AccessDeniedException("Access denied: You do not have permission to access this order");
-        }
+        com.ajalkar.cafe.security.SecurityUtils.validateBusinessAndBranchAccess(order.getBusinessId(), order.getBranchId());
         if (order.getItems() != null) order.getItems().size();
         return order;
     }
@@ -171,14 +186,13 @@ public class CafeOrderServiceImpl implements CafeOrderService {
     @Transactional(readOnly = true)
     public CafeOrder getOrderByTableId(Long tableId, String tableNumber, Long branchId) {
         Long authBizId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(null);
+        Long effBranchId = com.ajalkar.cafe.security.SecurityUtils.resolveEffectiveBranchId(branchId);
         List<CafeOrder> orders = orderRepository.findByBusinessId(authBizId);
         return orders.stream()
                 .filter(o -> {
                     boolean matchTable = (tableId != null && tableId.equals(o.getTableId()))
                             || (tableNumber != null && tableNumber.equalsIgnoreCase(o.getTableNumber()));
-                    boolean matchBranch = (branchId == null)
-                            || (o.getBranchId() != null && o.getBranchId().equals(branchId))
-                            || (branchId.equals(1L) && o.getBranchId() == null);
+                    boolean matchBranch = (effBranchId == null) || effBranchId.equals(o.getBranchId());
                     boolean isActive = o.getStatus() != OrderStatus.COMPLETED
                             && o.getStatus() != OrderStatus.CANCELLED
                             && o.getStatus() != OrderStatus.PAID;
@@ -191,21 +205,21 @@ public class CafeOrderServiceImpl implements CafeOrderService {
     @Override
     @Transactional
     public CafeOrder placeOrder(CafeOrder order, Integer guests) {
+        Long bId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(order.getBusinessId());
+        order.setBusinessId(bId);
         order.setOrderNumber("ORD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         order.setStatus(OrderStatus.OPEN);
         order.setCreatedAt(LocalDateTime.now());
-        if (order.getBranchId() == null) {
-            if (order.getTableId() != null) {
-                CafeTable tbl = tableRepository.findById(order.getTableId()).orElse(null);
-                if (tbl != null && tbl.getBranchId() != null) {
+        if (order.getTableId() != null) {
+            CafeTable tbl = tableRepository.findById(order.getTableId()).orElse(null);
+            if (tbl != null) {
+                com.ajalkar.cafe.security.SecurityUtils.validateBusinessAndBranchAccess(tbl.getBusinessId(), tbl.getBranchId());
+                if (order.getBranchId() == null && tbl.getBranchId() != null) {
                     order.setBranchId(tbl.getBranchId());
-                } else {
-                    order.setBranchId(1L);
                 }
-            } else {
-                order.setBranchId(1L);
             }
         }
+        order.setBranchId(resolveAuthorizedBranchId(bId, order.getBranchId()));
         
         CafeSetting settings = settingService.getSettings(order.getBusinessId());
         if (order.getItems() != null && !order.getItems().isEmpty()) {
@@ -320,25 +334,29 @@ public class CafeOrderServiceImpl implements CafeOrderService {
             targetBizId = com.ajalkar.cafe.security.SecurityUtils.validateAndGetBusinessId(null);
         }
 
-        // 1. Resolve table if applicable
+        // 1. Resolve table if applicable (NEVER override targetBizId from unverified table!)
         CafeTable targetTable = null;
         if (request.getTableId() != null) {
             targetTable = tableRepository.findById(request.getTableId()).orElse(null);
-            if (targetTable != null && targetTable.getBusinessId() != null) {
-                targetBizId = targetTable.getBusinessId();
-            }
         } else if (request.getTableNumber() != null && !request.getTableNumber().equalsIgnoreCase("TAKEAWAY")) {
-            final Long searchBranch = request.getBranchId() != null ? request.getBranchId() : 1L;
+            final Long searchBranch = resolveAuthorizedBranchId(targetBizId, request.getBranchId());
             targetTable = tableRepository.findByBusinessId(targetBizId).stream()
                     .filter(t -> t.getTableNumber() != null && t.getTableNumber().equalsIgnoreCase(request.getTableNumber())
-                            && java.util.Objects.equals(t.getBranchId() != null ? t.getBranchId() : 1L, searchBranch))
+                            && java.util.Objects.equals(t.getBranchId(), searchBranch))
                     .findFirst()
                     .orElse(null);
         }
 
-        final Long effBranchId = request.getBranchId() != null
-                ? request.getBranchId()
-                : (targetTable != null && targetTable.getBranchId() != null ? targetTable.getBranchId() : 1L);
+        if (targetTable != null && !targetBizId.equals(targetTable.getBusinessId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Access denied: Table does not belong to authorized business");
+        }
+        final Long effBranchId = resolveAuthorizedBranchId(
+                targetBizId,
+                request.getBranchId() != null ? request.getBranchId() : (targetTable != null ? targetTable.getBranchId() : null)
+        );
+        if (targetTable != null && targetTable.getBranchId() != null) {
+            com.ajalkar.cafe.security.SecurityUtils.validateBranchAccess(targetTable.getBranchId());
+        }
 
         OrderType orderType = request.getOrderType();
         if (orderType == null) {
@@ -349,10 +367,6 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         String effectiveTableNumber = (orderType == OrderType.DINE_IN && targetTable != null)
                 ? targetTable.getTableNumber()
                 : "Takeaway";
-
-        if (targetTable != null && !targetBizId.equals(targetTable.getBusinessId())) {
-            throw new org.springframework.security.access.AccessDeniedException("Access denied: Table does not belong to authorized business");
-        }
 
         for (SendKotItemDto itemDto : request.getItems()) {
             if (itemDto.getMenuItemId() != null) {
@@ -428,11 +442,10 @@ public class CafeOrderServiceImpl implements CafeOrderService {
             if (request.getCustomerName() != null) currentOrder.setCustomerName(request.getCustomerName());
             if (request.getCustomerPhone() != null) currentOrder.setCustomerPhone(request.getCustomerPhone());
             if (request.getCustomerGstin() != null) currentOrder.setCustomerGstin(request.getCustomerGstin());
-            if (request.getDeliveryAddress() != null) currentOrder.setDeliveryAddress(request.getDeliveryAddress());
             if (request.getBranchId() != null) {
-                currentOrder.setBranchId(request.getBranchId());
+                currentOrder.setBranchId(resolveAuthorizedBranchId(targetBizId, request.getBranchId()));
             } else if (currentOrder.getBranchId() == null) {
-                currentOrder.setBranchId(1L);
+                currentOrder.setBranchId(effBranchId);
             }
 
             calc = recalculateOrderTotals(currentOrder, settings);
@@ -444,7 +457,10 @@ public class CafeOrderServiceImpl implements CafeOrderService {
             String prefix = settings.getOrderPrefix() != null ? settings.getOrderPrefix() : "ORD";
             String orderNumber = prefix + "-" + (System.currentTimeMillis() % 1000000L) + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
 
-            Long effectiveBranchId = request.getBranchId() != null ? request.getBranchId() : (targetTable != null && targetTable.getBranchId() != null ? targetTable.getBranchId() : 1L);
+            Long effectiveBranchId = resolveAuthorizedBranchId(
+                    targetBizId,
+                    request.getBranchId() != null ? request.getBranchId() : (targetTable != null ? targetTable.getBranchId() : effBranchId)
+            );
 
             currentOrder = CafeOrder.builder()
                     .businessId(targetBizId)
@@ -460,7 +476,6 @@ public class CafeOrderServiceImpl implements CafeOrderService {
                     .customerName(request.getCustomerName() != null ? request.getCustomerName() : (orderType == OrderType.DINE_IN ? "Table " + effectiveTableNumber + " Guest" : "Customer"))
                     .customerPhone(request.getCustomerPhone())
                     .customerGstin(request.getCustomerGstin())
-                    .deliveryAddress(request.getDeliveryAddress())
                     .createdAt(LocalDateTime.now())
                     .updatedAt(LocalDateTime.now())
                     .build();
@@ -499,7 +514,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         CafeKOT kot = CafeKOT.builder()
                 .id(kotId)
                 .businessId(targetBizId)
-                .branchId(currentOrder.getBranchId() != null ? currentOrder.getBranchId() : 1L)
+                .branchId(currentOrder.getBranchId() != null ? currentOrder.getBranchId() : effBranchId)
                 .kotNumber(kotNumber)
                 .orderId(currentOrder.getId())
                 .orderNumber(currentOrder.getOrderNumber())
@@ -512,7 +527,6 @@ public class CafeOrderServiceImpl implements CafeOrderService {
                 .station("Main Kitchen")
                 .customerName(currentOrder.getCustomerName())
                 .customerPhone(currentOrder.getCustomerPhone())
-                .deliveryAddress(currentOrder.getDeliveryAddress())
                 .createdAt(LocalDateTime.now())
                 .build();
 
@@ -535,12 +549,14 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         if (currentBill == null) {
             String invPrefix = settings.getInvoicePrefix() != null ? settings.getInvoicePrefix() : "INV";
             Long nextInv = settingService.getAndIncrementNextInvoice(targetBizId);
+            String billNum = invPrefix + "-" + nextInv;
+            String billPk = billRepository.existsById(billNum) ? (billNum + "-B" + targetBizId) : billNum;
 
             currentBill = CafeBill.builder()
-                    .id(invPrefix + "-" + nextInv)
+                    .id(billPk)
                     .businessId(targetBizId)
-                    .branchId(currentOrder.getBranchId() != null ? currentOrder.getBranchId() : 1L)
-                    .billNumber(invPrefix + "-" + nextInv)
+                    .branchId(currentOrder.getBranchId() != null ? currentOrder.getBranchId() : effBranchId)
+                    .billNumber(billNum)
                     .orderId(currentOrder.getId())
                     .orderNumber(currentOrder.getOrderNumber())
                     .tableId(effectiveTableId)
@@ -548,7 +564,6 @@ public class CafeOrderServiceImpl implements CafeOrderService {
                     .orderType(orderType.name())
                     .customerName(currentOrder.getCustomerName())
                     .customerPhone(currentOrder.getCustomerPhone())
-                    .deliveryAddress(currentOrder.getDeliveryAddress())
                     .subtotal(calc.getSubtotal())
                     .taxableAmount(calc.getTaxableAmount())
                     .gstRate(calc.getGstRate())
@@ -574,7 +589,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
                     .createdAt(LocalDateTime.now())
                     .build();
         } else {
-            currentBill.setBranchId(currentOrder.getBranchId() != null ? currentOrder.getBranchId() : 1L);
+            if (currentOrder.getBranchId() != null) currentBill.setBranchId(currentOrder.getBranchId());
             currentBill.setSubtotal(calc.getSubtotal());
             currentBill.setTaxableAmount(calc.getTaxableAmount());
             currentBill.setGstRate(calc.getGstRate());
@@ -594,7 +609,6 @@ public class CafeOrderServiceImpl implements CafeOrderService {
             currentBill.setGrandTotal(calc.getGrandTotal());
             currentBill.setCustomerName(currentOrder.getCustomerName());
             currentBill.setCustomerPhone(currentOrder.getCustomerPhone());
-            currentBill.setDeliveryAddress(currentOrder.getDeliveryAddress());
         }
         CafeBill savedBill = billRepository.save(currentBill);
 
@@ -678,7 +692,6 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         kot.setStation("Main Kitchen");
         kot.setCustomerName(order.getCustomerName());
         kot.setCustomerPhone(order.getCustomerPhone());
-        kot.setDeliveryAddress(order.getDeliveryAddress());
         kot.setCreatedAt(LocalDateTime.now());
 
         List<CafeKOTItem> kotItems = items.stream().map(orderItem -> {
@@ -702,12 +715,14 @@ public class CafeOrderServiceImpl implements CafeOrderService {
         if (currentBill == null) {
             String invPrefix = settings.getInvoicePrefix() != null ? settings.getInvoicePrefix() : "INV";
             Long nextInv = settingService.getAndIncrementNextInvoice(order.getBusinessId());
+            String billNum = invPrefix + "-" + nextInv;
+            String billPk = billRepository.existsById(billNum) ? (billNum + "-B" + order.getBusinessId()) : billNum;
 
             currentBill = CafeBill.builder()
-                    .id(invPrefix + "-" + nextInv)
+                    .id(billPk)
                     .businessId(order.getBusinessId())
-                    .branchId(order.getBranchId() != null ? order.getBranchId() : 1L)
-                    .billNumber(invPrefix + "-" + nextInv)
+                    .branchId(order.getBranchId() != null ? order.getBranchId() : resolveAuthorizedBranchId(order.getBusinessId(), null))
+                    .billNumber(billNum)
                     .orderId(order.getId())
                     .orderNumber(order.getOrderNumber())
                     .tableId(order.getTableId())
@@ -715,7 +730,6 @@ public class CafeOrderServiceImpl implements CafeOrderService {
                     .orderType(order.getOrderType() != null ? order.getOrderType().name() : "DINE_IN")
                     .customerName(order.getCustomerName())
                     .customerPhone(order.getCustomerPhone())
-                    .deliveryAddress(order.getDeliveryAddress())
                     .subtotal(calc.getSubtotal())
                     .taxableAmount(calc.getTaxableAmount())
                     .gstRate(calc.getGstRate())
@@ -741,7 +755,7 @@ public class CafeOrderServiceImpl implements CafeOrderService {
                     .createdAt(LocalDateTime.now())
                     .build();
         } else {
-            currentBill.setBranchId(order.getBranchId() != null ? order.getBranchId() : 1L);
+            if (order.getBranchId() != null) currentBill.setBranchId(order.getBranchId());
             currentBill.setSubtotal(calc.getSubtotal());
             currentBill.setTaxableAmount(calc.getTaxableAmount());
             currentBill.setGstRate(calc.getGstRate());
@@ -761,7 +775,6 @@ public class CafeOrderServiceImpl implements CafeOrderService {
             currentBill.setGrandTotal(calc.getGrandTotal());
             if (order.getCustomerName() != null) currentBill.setCustomerName(order.getCustomerName());
             if (order.getCustomerPhone() != null) currentBill.setCustomerPhone(order.getCustomerPhone());
-            if (order.getDeliveryAddress() != null) currentBill.setDeliveryAddress(order.getDeliveryAddress());
         }
         CafeBill savedBill = billRepository.save(currentBill);
         if (order.getBillId() == null || !order.getBillId().equals(savedBill.getId())) {

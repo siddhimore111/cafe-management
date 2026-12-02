@@ -18,8 +18,10 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -155,12 +157,33 @@ public class GlobalExceptionHandler {
                 .body(createBaseResponse(HttpStatus.SERVICE_UNAVAILABLE, "The service or database is temporarily unavailable. Please retry shortly.", request.getRequestURI()));
     }
 
+    // --- CLIENT ABORT / SSE STREAM DISCONNECT ---
+    @ExceptionHandler({AsyncRequestNotUsableException.class, IOException.class})
+    public void handleClientAbort(Exception ex, HttpServletRequest request) {
+        log.debug("Client connection closed cleanly at {}: {}", request.getRequestURI(), ex.getMessage());
+    }
+
+    // --- RESPONSE STATUS EXCEPTIONS (e.g., 429 Rate Limit) ---
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleResponseStatus(org.springframework.web.server.ResponseStatusException ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
+        if (status == null) status = HttpStatus.INTERNAL_SERVER_ERROR;
+        return ResponseEntity.status(status)
+                .body(createBaseResponse(status, ex.getReason() != null ? ex.getReason() : status.getReasonPhrase(), request.getRequestURI()));
+    }
+
     // --- 500 INTERNAL SERVER ERROR ---
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGenericException(Exception ex, HttpServletRequest request) {
-        log.error("Internal server error at {}: {}", request.getRequestURI(), ex.getMessage(), ex);
-        String msg = (ex.getMessage() != null && !ex.getMessage().isBlank()) ? ex.getMessage() : "An internal server error occurred.";
-        Map<String, Object> body = createBaseResponse(HttpStatus.INTERNAL_SERVER_ERROR, msg, request.getRequestURI());
+        String uri = request.getRequestURI();
+        String msg = ex.getMessage() != null ? ex.getMessage() : "";
+        if (uri != null && uri.contains("/api/realtime") && msg.toLowerCase().contains("aborted")) {
+            log.debug("SSE client aborted connection at {}", uri);
+            return null;
+        }
+        log.error("Internal server error at {}: {}", uri, msg, ex);
+        String safeMsg = !msg.isBlank() ? msg : "An internal server error occurred.";
+        Map<String, Object> body = createBaseResponse(HttpStatus.INTERNAL_SERVER_ERROR, safeMsg, uri);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
     }
 }

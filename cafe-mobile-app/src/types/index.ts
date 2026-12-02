@@ -26,23 +26,28 @@ export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
 export type PaymentMethod =
   | 'CASH'
   | 'UPI'
-  | 'CARD'
-  | 'WALLET'
-  | 'NET_BANKING'
-  | 'CHEQUE'
-  | 'DUE'
-  | (string & {});
+  | 'CARD';
 
 export type UserRole =
   | 'ADMIN'
   | 'OWNER'
+  | 'ADMIN_OWNER'
+  | 'SINGLE_USER'
+  | 'SUPER_ADMIN'
+  | 'ROLE_ADMIN'
+  | 'ROLE_OWNER'
+  | 'ROLE_ADMIN_OWNER'
+  | 'ROLE_SUPER_ADMIN'
   | 'MANAGER'
   | 'CAFE_ADMIN'
   | 'BRANCH_ADMIN'
+  | 'BRANCH_STAFF'
   | 'BRANCH_USER'
   | 'CASHIER'
   | 'KITCHEN'
-  | 'WAITER';
+  | 'WAITER'
+  | 'USER'
+  | (string & {});
 
 export interface CafeTable {
   id: number;
@@ -114,7 +119,6 @@ export interface CafeOrder {
   notes?: string | null;
   customerName?: string | null;
   customerPhone?: string | null;
-  deliveryAddress?: string | null;
   billId?: string | null;
   items: CafeOrderItem[];
   createdAt: string;
@@ -166,7 +170,6 @@ export interface CafeBill {
   orderType?: string | null;
   customerName?: string | null;
   customerPhone?: string | null;
-  deliveryAddress?: string | null;
   subtotal: number;
   taxableAmount?: number;
   gstRate: number;
@@ -218,23 +221,30 @@ export interface CafePaymentMethodConfig {
 export interface CafeSettingsConfig {
   businessId?: number;
   restaurantName: string;
+  ownerName?: string;
   tagline?: string;
   address?: string;
   city?: string;
   state?: string;
+  stateCode?: string;
+  pin?: string;
   pincode?: string;
   phone?: string;
   email?: string;
   website?: string;
   logo?: string;
+  dateFormat?: string;
+  timezone?: string;
   gstin?: string;
   gstNumber?: string;
   gst?: string;
   gstRegistered: boolean;
+  gstEnabled?: boolean;
   taxRate: number;
   gstRate?: number;
   cgstRate?: number;
   sgstRate?: number;
+  igstRate?: number;
   taxInclusive: boolean;
   taxInclusivePricing?: boolean;
   serviceCharge: number;
@@ -248,6 +258,10 @@ export interface CafeSettingsConfig {
   enableUPI: boolean;
   enableCard: boolean;
   enableWallet: boolean;
+  cashEnabled?: boolean;
+  upiEnabled?: boolean;
+  cardEnabled?: boolean;
+  walletEnabled?: boolean;
   enableNetBanking: boolean;
   enableDue: boolean;
   enableCheque: boolean;
@@ -267,18 +281,21 @@ export interface CafeSettingsConfig {
   currency: string;
   fssaiNumber?: string;
   upiId?: string;
+  bankName?: string;
+  accountHolderName?: string;
+  accountNumber?: string;
+  ifscCode?: string;
+  bankPhoneNumber?: string;
   registrationType?: 'REGULAR' | 'COMPOSITION';
   compositionRate?: number;
   splitGst?: boolean;
   nextInvoice?: number;
   showAddressContact?: boolean;
   showTaxBreakdown?: boolean;
-  hsnSummaryOnInvoice?: boolean;
   gstDeclaration?: string;
   defaultTableCapacity?: number;
   dineInEnabled?: boolean;
   takeawayEnabled?: boolean;
-  deliveryEnabled?: boolean;
   orderPrefix?: string;
   kitchenSoundEnabled?: boolean;
   orderDelayThresholdMins?: number;

@@ -25,6 +25,5 @@ public class SendKotRequestDto {
     private String customerName;
     private String customerPhone;
     private String customerGstin;
-    private String deliveryAddress;
     private String priority; // High, Medium, Low
 }

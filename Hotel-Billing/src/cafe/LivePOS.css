@@ -685,6 +685,12 @@
   border: 1px solid #E8CFB8;
 }
 
+.livepos-table-status-badge.reserved {
+  background: #EFF6FF;
+  color: #2563EB;
+  border: 1px solid #BFDBFE;
+}
+
 .livepos-table-status-dot {
   width: 6px;
   height: 6px;
@@ -701,6 +707,10 @@
 
 .livepos-table-status-badge.billing .livepos-table-status-dot {
   background: #C18553;
+}
+
+.livepos-table-status-badge.reserved .livepos-table-status-dot {
+  background: #2563EB;
 }
 
 .livepos-table-dropdown-popover {

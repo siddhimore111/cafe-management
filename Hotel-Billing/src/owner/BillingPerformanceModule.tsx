@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ownerService, PerformanceMetrics } from '../services/ownerService';
 import { useAuth } from '../context/AuthContext';
+import { getActiveBusinessId } from '../services/cafeService';
 import {
   BarChart3,
   CheckCircle2,
@@ -14,7 +15,7 @@ import './ownerStyles.css';
 
 export const BillingPerformanceModule: React.FC = () => {
   const { business } = useAuth();
-  const businessId = business?.id || 1;
+  const businessId = business?.id || getActiveBusinessId();
   const { tr } = useCafeLanguage();
 
   const [metrics, setMetrics] = useState<PerformanceMetrics | null>(null);

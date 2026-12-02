@@ -232,7 +232,21 @@ const getMemKey = (businessId = 1, branchId?: number | null) => {
   return branchId ? `${businessId}_${branchId}` : `${businessId}`;
 };
 
-export const clearCafeApiCache = (businessId?: number) => {
+const unwrapData = <T = any>(raw: any): T => {
+  if (
+    raw &&
+    typeof raw === 'object' &&
+    !Array.isArray(raw) &&
+    'data' in raw &&
+    raw.data !== undefined &&
+    ('success' in raw || 'message' in raw || 'status' in raw)
+  ) {
+    return raw.data as T;
+  }
+  return raw as T;
+};
+
+export const clearCafeApiMemoryCache = (businessId?: number) => {
   if (businessId != null) {
     const prefix = `${businessId}`;
     Object.keys(_cachedTables).forEach(k => { if (k === prefix || k.startsWith(prefix + '_')) delete _cachedTables[k]; });
@@ -255,6 +269,28 @@ export const clearCafeApiCache = (businessId?: number) => {
   }
 };
 
+realTimeSyncService.registerCacheInvalidator((bId) => {
+  clearCafeApiMemoryCache(bId);
+});
+
+export const clearCafeApiCache = (businessId?: number) => {
+  clearCafeApiMemoryCache(businessId);
+
+  // Also purge persistent storage keys from AsyncStorage to permanently eliminate ghost orders/tables
+  AsyncStorage.getAllKeys().then((keys) => {
+    const cafeKeys = keys.filter((k) =>
+      k.startsWith('@cafe_tables') ||
+      k.startsWith('@cafe_orders') ||
+      k.startsWith('@cafe_bills') ||
+      k.startsWith('@cafe_kots') ||
+      k.startsWith('@cafe_menu_items')
+    );
+    if (cafeKeys.length > 0) {
+      AsyncStorage.multiRemove(cafeKeys).catch(() => {});
+    }
+  }).catch(() => {});
+};
+
 export const tableService = {
   getInstantTables: (businessId = 1, branchId?: number): CafeTable[] => {
     const memKey = getMemKey(businessId, branchId);
@@ -267,11 +303,23 @@ export const tableService = {
     const memKey = getMemKey(businessId, branchId);
     const storeKey = getCacheKey('tables', businessId, branchId);
 
-    if (forceRefresh) {
-      delete _cachedTables[memKey];
+    try {
+      const res = await apiClient.get('/cafe/tables', { params: { businessId, status, branchId } });
+      const rawData = unwrapData<CafeTable[]>(res.data);
+      if (Array.isArray(rawData)) {
+        const data = rawData.map((t) => (t.status === 'CLEANING' ? { ...t, status: 'AVAILABLE' as const, currentOrderId: undefined, currentOrderNumber: undefined, note: undefined } : t));
+        if (!status || status === 'ALL') {
+          _cachedTables[memKey] = data;
+          _cachedTables[`${businessId}`] = data;
+          AsyncStorage.setItem(storeKey, JSON.stringify(data)).catch(() => {});
+        }
+        return data;
+      }
+    } catch (e) {
+      console.warn('Backend getTables failed, using cached/seeded tables:', e);
     }
-    // 1. Check memory or AsyncStorage cache
-    if (!forceRefresh && !_cachedTables[memKey]) {
+
+    if (!_cachedTables[memKey]) {
       try {
         const stored = await AsyncStorage.getItem(storeKey);
         if (stored) {
@@ -280,26 +328,11 @@ export const tableService = {
             _cachedTables[memKey] = parsed;
           }
         }
-      } catch (err) {
-        // ignore
-      }
+      } catch {}
     }
 
-    try {
-      let res = await apiClient.get('/cafe/tables', { params: { businessId, status, branchId } });
-      if (Array.isArray(res.data) && res.data.length > 0) {
-        _cachedTables[memKey] = res.data;
-        AsyncStorage.setItem(storeKey, JSON.stringify(res.data)).catch(() => {});
-        return tableService.reconcileTables(businessId, undefined, undefined, branchId);
-      }
-    } catch (e) {
-      console.warn('Backend getTables failed, using cached/seeded tables:', e);
-    }
-
-    // Attempt auto-reconciliation if fallback has occupied/billing tables
-    tableService.reconcileTables(businessId, undefined, undefined, branchId);
-
-    const fallback = _cachedTables[memKey] || _cachedTables[`${businessId}`] || DEFAULT_CAFE_TABLES;
+    const rawFallback = _cachedTables[memKey] || _cachedTables[`${businessId}`] || DEFAULT_CAFE_TABLES;
+    const fallback = rawFallback.map((t) => (t.status === 'CLEANING' ? { ...t, status: 'AVAILABLE' as const, currentOrderId: undefined, currentOrderNumber: undefined, note: undefined } : t));
     if (status && status !== 'ALL') {
       return fallback.filter((t) => t.status === status);
     }
@@ -308,103 +341,7 @@ export const tableService = {
 
   reconcileTables: (businessId = 1, bills?: CafeBill[], orders?: CafeOrder[], branchId?: number): CafeTable[] => {
     const memKey = getMemKey(businessId, branchId);
-    const storeKey = getCacheKey('tables', businessId, branchId);
-    const current = _cachedTables[memKey] || _cachedTables[`${businessId}`] || DEFAULT_CAFE_TABLES;
-    const paidOrderNumbers = new Set<string>();
-    const paidOrderIds = new Set<number>();
-
-    const bList = bills || _cachedBills[businessId] || [];
-    bList.forEach((b) => {
-      if (b.status === 'PAID') {
-        if (b.orderNumber) paidOrderNumbers.add(b.orderNumber.trim().toUpperCase());
-        if (b.orderId) paidOrderIds.add(Number(b.orderId));
-      }
-    });
-
-    const oList = orders || _cachedOrders[businessId] || [];
-    oList.forEach((o) => {
-      const isFin = o.status === 'COMPLETED' || o.status === 'PAID' || o.status === 'CANCELLED';
-      if (isFin) {
-        if (o.orderNumber) paidOrderNumbers.add(o.orderNumber.trim().toUpperCase());
-        if (o.id) paidOrderIds.add(Number(o.id));
-      }
-    });
-
-    let modified = false;
-    const reconciled = current.map((t) => {
-      const tblId = t.id ? Number(t.id) : null;
-      const tblNum = t.tableNumber ? t.tableNumber.trim().toUpperCase() : null;
-      const orderNum = t.currentOrderNumber ? t.currentOrderNumber.trim().toUpperCase() : null;
-      const orderId = t.currentOrderId ? Number(t.currentOrderId) : null;
-
-      // 1. Find if an active uncompleted order exists for this table
-      const activeOrder = oList.find(
-        (o) =>
-          (o.status === 'OPEN' || o.status === 'PREPARING' || o.status === 'READY' || o.status === 'SERVED' || o.status === 'BILL_REQUESTED') &&
-          ((tblId != null && o.tableId != null && Number(o.tableId) === tblId) ||
-           (tblNum && o.tableNumber && o.tableNumber.trim().toUpperCase() === tblNum) ||
-           (orderNum && o.orderNumber && o.orderNumber.trim().toUpperCase() === orderNum) ||
-           (orderId && o.id != null && Number(o.id) === orderId))
-      );
-
-      // 2. Find if an unsettled bill exists for this table or active order
-      const unsettledBill = bList.find(
-        (b) =>
-          b.status !== 'PAID' && b.status !== 'CANCELLED' &&
-          ((tblId != null && b.tableId != null && Number(b.tableId) === tblId) ||
-           (tblNum && b.tableNumber && b.tableNumber.trim().toUpperCase() === tblNum) ||
-           (orderNum && b.orderNumber && b.orderNumber.trim().toUpperCase() === orderNum) ||
-           (orderId && b.orderId != null && Number(b.orderId) === orderId) ||
-           (activeOrder && ((b.orderId != null && Number(b.orderId) === Number(activeOrder.id)) ||
-                            (b.orderNumber && activeOrder.orderNumber && b.orderNumber.trim().toUpperCase() === activeOrder.orderNumber.trim().toUpperCase()))))
-      );
-
-      if (activeOrder || unsettledBill) {
-        const targetStatus: 'OCCUPIED' | 'BILLING' =
-          (unsettledBill || activeOrder?.status === 'BILL_REQUESTED') ? 'BILLING' : 'OCCUPIED';
-        const targetOrderId = activeOrder?.id || (unsettledBill?.orderId ? Number(unsettledBill.orderId) : undefined);
-        const targetOrderNumber = activeOrder?.orderNumber || unsettledBill?.orderNumber || undefined;
-
-        if (t.status !== targetStatus || t.currentOrderId !== targetOrderId || t.currentOrderNumber !== targetOrderNumber) {
-          modified = true;
-          return {
-            ...t,
-            status: targetStatus,
-            currentOrderId: targetOrderId,
-            currentOrderNumber: targetOrderNumber,
-          };
-        }
-        return t;
-      }
-
-      // If no active order and no unsettled bill:
-      if (t.status === 'OCCUPIED' || t.status === 'BILLING') {
-        const isPaid =
-          (orderNum && paidOrderNumbers.has(orderNum)) ||
-          (orderId && paidOrderIds.has(orderId));
-
-        if (isPaid || (oList.length > 0 && !activeOrder)) {
-          modified = true;
-          return {
-            ...t,
-            status: 'AVAILABLE' as const,
-            currentOrderId: undefined,
-            currentOrderNumber: undefined,
-            note: undefined,
-            time: undefined,
-            guests: undefined,
-          };
-        }
-      }
-
-      return t;
-    });
-
-    if (modified) {
-      _cachedTables[memKey] = reconciled;
-      AsyncStorage.setItem(storeKey, JSON.stringify(reconciled)).catch(() => {});
-    }
-    return reconciled;
+    return _cachedTables[memKey] || _cachedTables[`${businessId}`] || DEFAULT_CAFE_TABLES;
   },
 
   updateTableStatus: async (
@@ -418,7 +355,7 @@ export const tableService = {
       if (list) {
         const idx = list.findIndex((t) => t.id === tableId);
         if (idx !== -1) {
-          list[idx] = { ...list[idx], status: status as any };
+          list[idx] = { ...list[idx], status: status as any, ...(extra || {}) };
           AsyncStorage.setItem(`@cafe_tables_${k}`, JSON.stringify(list)).catch(() => {});
         }
       }
@@ -481,6 +418,14 @@ export const tableService = {
 
     try {
       const res = await apiClient.put(`/cafe/tables/${numericId}/status`, { status: 'AVAILABLE' });
+      realTimeSyncService.dispatchLocal({
+        eventType: 'TABLE_UPDATED',
+        businessId: 1,
+        entityId: String(numericId),
+        action: 'UPDATE',
+        timestamp: Date.now(),
+        payload: { id: numericId, status: 'AVAILABLE' },
+      });
       if (res.data) {
         Object.keys(_cachedTables).forEach((bId) => {
           const list = _cachedTables[Number(bId)];
@@ -557,13 +502,23 @@ export const tableService = {
         section: finalSection,
         status: table.status || 'AVAILABLE',
       });
-      if (res.data?.id) {
-        const created = res.data;
+      const created = unwrapData<CafeTable>(res.data);
+      if (created?.id) {
+        clearCafeApiMemoryCache(bId);
         if (!_cachedTables[bId]) {
           _cachedTables[bId] = [];
         }
         _cachedTables[bId] = [..._cachedTables[bId].filter((t) => t.id !== created.id), created];
         AsyncStorage.setItem(`@cafe_tables_${bId}`, JSON.stringify(_cachedTables[bId])).catch(() => {});
+        realTimeSyncService.dispatchLocal({
+          eventType: 'TABLE_UPDATED',
+          businessId: bId,
+          branchId: created.branchId || finalBranchId,
+          entityId: String(created.id),
+          action: 'CREATE',
+          timestamp: Date.now(),
+          payload: created,
+        });
         return created;
       }
     } catch (err) {
@@ -593,6 +548,14 @@ export const tableService = {
   deleteTable: async (tableId: number): Promise<void> => {
     try {
       await apiClient.delete(`/cafe/tables/${tableId}`);
+      clearCafeApiMemoryCache();
+      realTimeSyncService.dispatchLocal({
+        eventType: 'TABLE_UPDATED',
+        businessId: 1,
+        entityId: String(tableId),
+        action: 'DELETE',
+        timestamp: Date.now(),
+      });
     } catch (err) {
       console.warn('[tableService] deleteTable backend call failed or offline, removing locally:', err);
     }
@@ -647,30 +610,16 @@ export const tableService = {
 };
 
 export const menuService = {
-  getInstantMenuItems: (businessId = 1): CafeMenuItem[] => {
-    return _cachedMenuItems[businessId] && _cachedMenuItems[businessId].length > 0
-      ? _cachedMenuItems[businessId]
-      : DEFAULT_CAFE_MENU_ITEMS;
+  getInstantMenuItems: (businessId = 1, branchId?: number): CafeMenuItem[] => {
+    const memKey = getMemKey(businessId, branchId);
+    if (_cachedMenuItems[memKey] && _cachedMenuItems[memKey].length > 0) return _cachedMenuItems[memKey];
+    if (_cachedMenuItems[`${businessId}`] && _cachedMenuItems[`${businessId}`].length > 0) return _cachedMenuItems[`${businessId}`];
+    return DEFAULT_CAFE_MENU_ITEMS;
   },
 
   getMenuItems: async (businessId = 1, category?: string, branchId?: number, forceRefresh = false): Promise<CafeMenuItem[]> => {
-    if (forceRefresh) {
-      delete _cachedMenuItems[businessId];
-    }
-    // 1. Check memory or AsyncStorage cache
-    if (!forceRefresh && !_cachedMenuItems[businessId]) {
-      try {
-        const stored = await AsyncStorage.getItem(`@cafe_menu_items_${businessId}`);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            _cachedMenuItems[businessId] = parsed;
-          }
-        }
-      } catch (err) {
-        // ignore
-      }
-    }
+    const memKey = getMemKey(businessId, branchId);
+    const storeKey = getCacheKey('menu_items', businessId, branchId);
 
     try {
       const res = await apiClient.get('/cafe/menu-items', {
@@ -680,16 +629,32 @@ export const menuService = {
           category: category && category !== 'ALL' ? category : undefined,
         },
       });
-      if (Array.isArray(res.data) && res.data.length > 0) {
-        _cachedMenuItems[businessId] = res.data;
-        AsyncStorage.setItem(`@cafe_menu_items_${businessId}`, JSON.stringify(res.data)).catch(() => {});
-        return res.data;
+      const data = unwrapData<CafeMenuItem[]>(res.data);
+      if (Array.isArray(data)) {
+        if (!category || category === 'ALL') {
+          _cachedMenuItems[memKey] = data;
+          _cachedMenuItems[`${businessId}`] = data;
+          AsyncStorage.setItem(storeKey, JSON.stringify(data)).catch(() => {});
+        }
+        return data;
       }
     } catch (e) {
       console.warn('Backend getMenuItems failed, using cached/seeded menu:', e);
     }
 
-    let fallback = _cachedMenuItems[businessId] || DEFAULT_CAFE_MENU_ITEMS;
+    if (!_cachedMenuItems[memKey]) {
+      try {
+        const stored = await AsyncStorage.getItem(storeKey);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            _cachedMenuItems[memKey] = parsed;
+          }
+        }
+      } catch {}
+    }
+
+    let fallback = _cachedMenuItems[memKey] || _cachedMenuItems[`${businessId}`] || DEFAULT_CAFE_MENU_ITEMS;
     if (branchId != null) {
       fallback = fallback.filter((m) => m.branchId == null || Number(m.branchId) === Number(branchId));
     }
@@ -700,20 +665,30 @@ export const menuService = {
   },
 
   updateAvailability: async (id: number, available: boolean): Promise<CafeMenuItem> => {
-    Object.keys(_cachedMenuItems).forEach((bId) => {
-      const list = _cachedMenuItems[Number(bId)];
+    Object.keys(_cachedMenuItems).forEach((key) => {
+      const list = _cachedMenuItems[key];
       if (list) {
         const idx = list.findIndex((m) => m.id === id);
         if (idx !== -1) {
           list[idx] = { ...list[idx], available };
-          AsyncStorage.setItem(`@cafe_menu_items_${bId}`, JSON.stringify(list)).catch(() => {});
         }
       }
     });
 
     try {
       const res = await apiClient.patch(`/cafe/menu-items/${id}/availability`, { available });
-      return res.data;
+      const data = unwrapData<CafeMenuItem>(res.data);
+      clearCafeApiMemoryCache(data?.businessId);
+      realTimeSyncService.dispatchLocal({
+        eventType: 'MENU_UPDATED',
+        businessId: data?.businessId || 1,
+        branchId: data?.branchId,
+        entityId: String(id),
+        action: 'UPDATE',
+        timestamp: Date.now(),
+        payload: data,
+      });
+      return data;
     } catch (e) {
       console.warn('Backend updateAvailability failed, returning optimistic item', e);
       return { id, available } as any;
@@ -723,16 +698,25 @@ export const menuService = {
   createMenuItem: async (data: Partial<CafeMenuItem>): Promise<CafeMenuItem> => {
     try {
       const res = await apiClient.post('/cafe/menu-items', data);
-      if (res.data?.id && res.data.businessId) {
-        const bId = res.data.businessId;
-        const currentList = _cachedMenuItems[bId] || DEFAULT_CAFE_MENU_ITEMS;
-        _cachedMenuItems[bId] = [res.data, ...currentList.filter((m) => m.id !== res.data.id)];
-        AsyncStorage.setItem(`@cafe_menu_items_${bId}`, JSON.stringify(_cachedMenuItems[bId])).catch(() => {});
+      const created = unwrapData<CafeMenuItem>(res.data);
+      if (created?.id) {
+        clearCafeApiMemoryCache(created.businessId || data.businessId);
+        realTimeSyncService.dispatchLocal({
+          eventType: 'MENU_UPDATED',
+          businessId: created.businessId || data.businessId || 1,
+          branchId: created.branchId || data.branchId,
+          entityId: String(created.id),
+          action: 'CREATE',
+          timestamp: Date.now(),
+          payload: created,
+        });
       }
-      return res.data;
+      return created;
     } catch (e) {
       console.warn('Backend createMenuItem failed, saving locally to cache:', e);
       const bId = Number(data.businessId) || 1;
+      const memKey = getMemKey(bId, data.branchId);
+      const storeKey = getCacheKey('menu_items', bId, data.branchId);
       const localId = Date.now();
       const localItem: CafeMenuItem = {
         id: localId,
@@ -749,9 +733,9 @@ export const menuService = {
         customizations: data.customizations || '[]',
         ...data,
       } as CafeMenuItem;
-      const currentList = _cachedMenuItems[bId] || DEFAULT_CAFE_MENU_ITEMS;
-      _cachedMenuItems[bId] = [localItem, ...currentList.filter((m) => m.id !== localId)];
-      AsyncStorage.setItem(`@cafe_menu_items_${bId}`, JSON.stringify(_cachedMenuItems[bId])).catch(() => {});
+      const currentList = _cachedMenuItems[memKey] || DEFAULT_CAFE_MENU_ITEMS;
+      _cachedMenuItems[memKey] = [localItem, ...currentList.filter((m) => m.id !== localId)];
+      AsyncStorage.setItem(storeKey, JSON.stringify(_cachedMenuItems[memKey])).catch(() => {});
       return localItem;
     }
   },
@@ -759,22 +743,25 @@ export const menuService = {
   updateMenuItem: async (id: number, data: Partial<CafeMenuItem>): Promise<CafeMenuItem> => {
     try {
       const res = await apiClient.put(`/cafe/menu-items/${id}`, data);
-      if (res.data?.id && res.data.businessId) {
-        const bId = res.data.businessId;
-        if (_cachedMenuItems[bId]) {
-          _cachedMenuItems[bId] = _cachedMenuItems[bId].map((m) => (m.id === id ? res.data : m));
-          AsyncStorage.setItem(`@cafe_menu_items_${bId}`, JSON.stringify(_cachedMenuItems[bId])).catch(() => {});
-        }
-      }
-      return res.data;
+      const updated = unwrapData<CafeMenuItem>(res.data);
+      clearCafeApiMemoryCache(updated?.businessId || data.businessId);
+      realTimeSyncService.dispatchLocal({
+        eventType: 'MENU_UPDATED',
+        businessId: updated?.businessId || data.businessId || 1,
+        branchId: updated?.branchId || data.branchId,
+        entityId: String(id),
+        action: 'UPDATE',
+        timestamp: Date.now(),
+        payload: updated,
+      });
+      return updated;
     } catch (e) {
       console.warn('Backend updateMenuItem failed, updating locally in cache:', e);
-      Object.keys(_cachedMenuItems).forEach((bId) => {
-        if (_cachedMenuItems[Number(bId)]) {
-          _cachedMenuItems[Number(bId)] = _cachedMenuItems[Number(bId)].map((m) =>
+      Object.keys(_cachedMenuItems).forEach((key) => {
+        if (_cachedMenuItems[key]) {
+          _cachedMenuItems[key] = _cachedMenuItems[key].map((m) =>
             m.id === id ? ({ ...m, ...data } as CafeMenuItem) : m
           );
-          AsyncStorage.setItem(`@cafe_menu_items_${bId}`, JSON.stringify(_cachedMenuItems[Number(bId)])).catch(() => {});
         }
       });
       return { id, ...data } as any;
@@ -782,15 +769,22 @@ export const menuService = {
   },
 
   deleteMenuItem: async (id: number): Promise<void> => {
-    Object.keys(_cachedMenuItems).forEach((bId) => {
-      if (_cachedMenuItems[Number(bId)]) {
-        _cachedMenuItems[Number(bId)] = _cachedMenuItems[Number(bId)].filter((m) => m.id !== id);
-        AsyncStorage.setItem(`@cafe_menu_items_${bId}`, JSON.stringify(_cachedMenuItems[Number(bId)])).catch(() => {});
+    Object.keys(_cachedMenuItems).forEach((key) => {
+      if (_cachedMenuItems[key]) {
+        _cachedMenuItems[key] = _cachedMenuItems[key].filter((m) => m.id !== id);
       }
     });
 
     try {
       await apiClient.delete(`/cafe/menu-items/${id}`);
+      clearCafeApiMemoryCache();
+      realTimeSyncService.dispatchLocal({
+        eventType: 'MENU_UPDATED',
+        businessId: 1,
+        entityId: String(id),
+        action: 'DELETE',
+        timestamp: Date.now(),
+      });
     } catch (e) {
       console.warn('Backend deleteMenuItem failed, item deleted locally in cache:', e);
     }
@@ -802,34 +796,39 @@ export const orderService = {
     const memKey = getMemKey(businessId, branchId);
     const storeKey = getCacheKey('orders', businessId, branchId);
 
-    if (forceRefresh) {
-      delete _cachedOrders[memKey];
+    try {
+      const res = await apiClient.get('/cafe/orders', { params: { businessId, status, tableId, branchId } });
+      const data = unwrapData<CafeOrder[]>(res.data);
+      if (Array.isArray(data)) {
+        if ((!status || status === 'ALL') && tableId == null) {
+          _cachedOrders[memKey] = data;
+          _cachedOrders[`${businessId}`] = data;
+          AsyncStorage.setItem(storeKey, JSON.stringify(data)).catch(() => {});
+          AsyncStorage.setItem(`@cafe_orders_${businessId}`, JSON.stringify(data)).catch(() => {});
+        }
+        return data;
+      }
+    } catch (e) {
+      console.warn('Backend getOrders failed, using cached orders:', e);
     }
 
-    // 1. Check memory or AsyncStorage cache
-    if (!forceRefresh && !_cachedOrders[memKey]) {
+    if (!_cachedOrders[memKey] || _cachedOrders[memKey].length === 0) {
       try {
         const stored = await AsyncStorage.getItem(storeKey);
         if (stored) {
           const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
+          if (Array.isArray(parsed) && parsed.length > 0) {
             _cachedOrders[memKey] = parsed;
           }
         }
-      } catch (err) {
-        // ignore
-      }
+      } catch {}
     }
 
-    try {
-      const res = await apiClient.get('/cafe/orders', { params: { businessId, status, tableId, branchId } });
-      if (Array.isArray(res.data)) {
-        _cachedOrders[memKey] = res.data;
-        AsyncStorage.setItem(storeKey, JSON.stringify(res.data)).catch(() => {});
-        return res.data;
+    if (!_cachedOrders[memKey] || _cachedOrders[memKey].length === 0) {
+      const parent = _cachedOrders[`${businessId}`];
+      if (parent && parent.length > 0) {
+        _cachedOrders[memKey] = parent;
       }
-    } catch (e) {
-      console.warn('Backend getOrders failed, using cached orders:', e);
     }
 
     const fallback = _cachedOrders[memKey] || [];
@@ -866,7 +865,7 @@ export const orderService = {
     const memKey = getMemKey(bId, payload.branchId);
     const storeKey = getCacheKey('orders', bId, payload.branchId);
     try {
-      const res = await apiClient.post('/cafe/orders', payload, { timeout: 4000 });
+      const res = await apiClient.post('/cafe/orders', payload, { timeout: 15000 });
       const newOrder = res.data;
       if (newOrder && newOrder.id) {
         clearCafeApiCache(bId);
@@ -1001,24 +1000,38 @@ export const orderService = {
     }[];
   }) => {
     try {
-      const res = await apiClient.post('/cafe/orders/send-kot', payload, { timeout: 4000 });
-      return res.data;
+      const res = await apiClient.post('/cafe/orders/send-kot', payload, { timeout: 15000 });
+      const data = unwrapData(res.data);
+      clearCafeApiMemoryCache(payload.businessId);
+      return data;
     } catch (e) {
       return { success: true, offline: true };
     }
   },
   updateStatus: async (orderId: number, status: string): Promise<CafeOrder> => {
     try {
-      const res = await apiClient.put(`/cafe/orders/${orderId}/status`, { status }, { timeout: 4000 });
-      return res.data;
+      const res = await apiClient.put(`/cafe/orders/${orderId}/status`, { status }, { timeout: 15000 });
+      const data = unwrapData<CafeOrder>(res.data);
+      clearCafeApiMemoryCache(data?.businessId);
+      realTimeSyncService.dispatchLocal({
+        eventType: 'ORDER_UPDATED',
+        businessId: data?.businessId || 1,
+        branchId: data?.branchId,
+        entityId: String(orderId),
+        action: 'UPDATE',
+        timestamp: Date.now(),
+        payload: data,
+      });
+      return data;
     } catch (e) {
       return { id: orderId, status } as any;
     }
   },
   getOrderByTable: async (tableId?: number, tableNumber?: string, branchId?: number): Promise<CafeOrder | null> => {
     try {
-      const res = await apiClient.get('/cafe/orders/by-table', { params: { tableId, tableNumber, branchId }, timeout: 3500 });
-      if (res.data) return res.data;
+      const res = await apiClient.get('/cafe/orders/by-table', { params: { tableId, tableNumber, branchId }, timeout: 12000 });
+      const data = unwrapData<CafeOrder | null>(res.data);
+      if (data) return data;
     } catch {
       // fallback
     }
@@ -1033,18 +1046,19 @@ export const orderService = {
   },
   addRound: async (orderId: number, items: any[]): Promise<CafeOrder> => {
     try {
-      const res = await apiClient.post(`/cafe/orders/${orderId}/rounds`, { items }, { timeout: 4000 });
-      clearCafeApiCache();
+      const res = await apiClient.post(`/cafe/orders/${orderId}/rounds`, { items }, { timeout: 15000 });
+      const data = unwrapData<CafeOrder>(res.data);
+      clearCafeApiCache(data?.businessId);
       realTimeSyncService.dispatchLocal({
         eventType: 'KOT_CREATED',
-        businessId: res.data?.businessId || 1,
-        branchId: res.data?.branchId,
+        businessId: data?.businessId || 1,
+        branchId: data?.branchId,
         entityId: String(orderId),
         action: 'CREATE',
         timestamp: Date.now(),
-        payload: res.data,
+        payload: data,
       });
-      return res.data;
+      return data;
     } catch (e) {
       console.warn('Backend addRound failed, appending to local order:', e);
       const allOrders = Object.values(_cachedOrders).flat();
@@ -1070,8 +1084,19 @@ export const orderService = {
   },
   cancelOrder: async (orderId: number): Promise<CafeOrder> => {
     try {
-      const res = await apiClient.put(`/cafe/orders/${orderId}/cancel`, {}, { timeout: 4000 });
-      return res.data;
+      const res = await apiClient.put(`/cafe/orders/${orderId}/cancel`, {}, { timeout: 15000 });
+      const data = unwrapData<CafeOrder>(res.data);
+      clearCafeApiCache(data?.businessId);
+      realTimeSyncService.dispatchLocal({
+        eventType: 'ORDER_UPDATED',
+        businessId: data?.businessId || 1,
+        branchId: data?.branchId,
+        entityId: String(orderId),
+        action: 'UPDATE',
+        timestamp: Date.now(),
+        payload: data,
+      });
+      return data;
     } catch (e) {
       return { id: orderId, status: 'CANCELLED' } as any;
     }
@@ -1080,30 +1105,38 @@ export const orderService = {
 
 export const kotService = {
   getKOTs: async (businessId = 1, station?: string, status?: string, branchId?: number, forceRefresh = false): Promise<CafeKOT[]> => {
-    if (forceRefresh) {
-      delete _cachedKOTs[businessId];
-    }
-    if (!forceRefresh && !_cachedKOTs[businessId]) {
-      try {
-        const stored = await AsyncStorage.getItem(`@cafe_kots_${businessId}`);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) _cachedKOTs[businessId] = parsed;
-        }
-      } catch (e) {}
-    }
+    const memKey = getMemKey(businessId, branchId);
+    const storeKey = getCacheKey('kots', businessId, branchId);
 
     try {
-      const res = await apiClient.get('/cafe/kots', { params: { businessId, station, status, branchId }, timeout: 4000 });
-      if (Array.isArray(res.data)) {
-        _cachedKOTs[businessId] = res.data;
-        AsyncStorage.setItem(`@cafe_kots_${businessId}`, JSON.stringify(res.data)).catch(() => {});
-        return res.data;
+      const res = await apiClient.get('/cafe/kots', { params: { businessId, station, status, branchId }, timeout: 12000 });
+      const data = unwrapData<CafeKOT[]>(res.data);
+      if (Array.isArray(data)) {
+        if ((!status || status === 'ALL') && (!station || station === 'ALL')) {
+          _cachedKOTs[memKey] = data;
+          _cachedKOTs[`${businessId}`] = data;
+          AsyncStorage.setItem(storeKey, JSON.stringify(data)).catch(() => {});
+        }
+        return data;
       }
     } catch (e) {
       console.warn('Backend getKOTs failed, using cached KOTs:', e);
     }
-    const fallback = _cachedKOTs[businessId] || [];
+
+    if (!_cachedKOTs[memKey]) {
+      try {
+        const stored = await AsyncStorage.getItem(storeKey);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) _cachedKOTs[memKey] = parsed;
+        }
+      } catch {}
+    }
+
+    let fallback = _cachedKOTs[memKey] || [];
+    if (station && station !== 'ALL') {
+      fallback = fallback.filter((k) => (k as any).kitchenStation === station);
+    }
     if (status && status !== 'ALL') {
       return fallback.filter((k) => k.status === status);
     }
@@ -1111,18 +1144,19 @@ export const kotService = {
   },
   updateStatus: async (kotId: string, status: string): Promise<CafeKOT> => {
     try {
-      const res = await apiClient.put(`/cafe/kots/${kotId}/status`, { status }, { timeout: 4000 });
-      clearCafeApiCache();
+      const res = await apiClient.put(`/cafe/kots/${kotId}/status`, { status }, { timeout: 15000 });
+      const data = unwrapData<CafeKOT>(res.data);
+      clearCafeApiCache(data?.businessId);
       realTimeSyncService.dispatchLocal({
         eventType: 'KOT_UPDATED',
-        businessId: res.data?.businessId || 1,
-        branchId: res.data?.branchId,
+        businessId: data?.businessId || 1,
+        branchId: data?.branchId,
         entityId: String(kotId),
         action: 'UPDATE',
         timestamp: Date.now(),
-        payload: res.data,
+        payload: data,
       });
-      return res.data;
+      return data;
     } catch (e) {
       return { id: kotId, status } as any;
     }
@@ -1132,7 +1166,7 @@ export const kotService = {
 export const dashboardService = {
   getMetrics: async (businessId = 1): Promise<any> => {
     const res = await apiClient.get('/cafe/dashboard', { params: { businessId } });
-    return res.data;
+    return unwrapData(res.data);
   },
 };
 
@@ -1141,34 +1175,60 @@ export const billService = {
     const memKey = getMemKey(businessId, branchId);
     const storeKey = getCacheKey('bills', businessId, branchId);
 
-    if (forceRefresh) {
-      delete _cachedBills[memKey];
+    try {
+      const res = await apiClient.get('/cafe/bills', { params: { businessId, status, branchId } });
+      const data = unwrapData<CafeBill[]>(res.data);
+      if (Array.isArray(data)) {
+        if (!status || status === 'ALL') {
+          _cachedBills[memKey] = data;
+          _cachedBills[`${businessId}`] = data;
+          AsyncStorage.setItem(storeKey, JSON.stringify(data)).catch(() => {});
+          AsyncStorage.setItem(`@cafe_bills_${businessId}`, JSON.stringify(data)).catch(() => {});
+          if (branchId) {
+            AsyncStorage.setItem(`@cafe_bills_${businessId}_br${branchId}`, JSON.stringify(data)).catch(() => {});
+          }
+        }
+        return data;
+      }
+    } catch (e) {
+      console.warn('Backend getBills failed, using cached bills:', e);
     }
 
-    // 1. Check memory or AsyncStorage cache
-    if (!forceRefresh && !_cachedBills[memKey]) {
+    if (!_cachedBills[memKey] || _cachedBills[memKey].length === 0) {
       try {
         const stored = await AsyncStorage.getItem(storeKey);
         if (stored) {
           const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
+          if (Array.isArray(parsed) && parsed.length > 0) {
             _cachedBills[memKey] = parsed;
           }
         }
-      } catch (err) {
-        // ignore
+      } catch {}
+    }
+
+    // Cross-key fallback: check other branch keys or main key if current is empty
+    if (!_cachedBills[memKey] || _cachedBills[memKey].length === 0) {
+      for (const k of Object.keys(_cachedBills)) {
+        if (_cachedBills[k] && _cachedBills[k].length > 0) {
+          _cachedBills[memKey] = _cachedBills[k];
+          break;
+        }
       }
     }
 
-    try {
-      let res = await apiClient.get('/cafe/bills', { params: { businessId, status, branchId } });
-      if (Array.isArray(res.data)) {
-        _cachedBills[memKey] = res.data;
-        AsyncStorage.setItem(storeKey, JSON.stringify(res.data)).catch(() => {});
-        return res.data;
+    if (!_cachedBills[memKey] || _cachedBills[memKey].length === 0) {
+      for (const altKey of [`@cafe_bills_${businessId}`, `@cafe_bills_${businessId}_br1`]) {
+        try {
+          const altStored = await AsyncStorage.getItem(altKey);
+          if (altStored) {
+            const parsed = JSON.parse(altStored);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              _cachedBills[memKey] = parsed;
+              break;
+            }
+          }
+        } catch {}
       }
-    } catch (e) {
-      console.warn('Backend getBills failed, using cached bills:', e);
     }
 
     const fallback = _cachedBills[memKey] || [];
@@ -1285,8 +1345,15 @@ export const billService = {
     throw new Error(`Bill ${billId} not found`);
   },
   payBill: async (billId: string, paymentMethod: string): Promise<CafeBill> => {
+    const normalizedMethod = (() => {
+      const m = String(paymentMethod || 'CASH').toUpperCase();
+      if (m.includes('UPI') || m.includes('QR')) return 'UPI';
+      if (m.includes('CARD') || m.includes('POS')) return 'CARD';
+      return 'CASH';
+    })();
+
     try {
-      const res = await apiClient.post(`/cafe/bills/${billId}/pay`, { paymentMethod });
+      const res = await apiClient.post(`/cafe/bills/${billId}/pay`, { paymentMethod: normalizedMethod });
       const paid = res.data;
       if (paid && paid.id) {
         const bId = paid.businessId || 1;
@@ -1315,7 +1382,7 @@ export const billService = {
       const b = _cachedBills[bKey]?.find((bill) => bill.id === billId);
       if (b) {
         b.status = 'PAID';
-        b.paymentMethod = paymentMethod;
+        b.paymentMethod = normalizedMethod;
         return b;
       }
     }
@@ -1334,7 +1401,8 @@ export const paymentService = {
   getPayments: async (businessId = 1, status?: string, branchId?: number): Promise<CafePayment[]> => {
     try {
       const res = await apiClient.get('/cafe/payments', { params: { businessId, status, branchId } });
-      return res.data;
+      const data = unwrapData<CafePayment[]>(res.data);
+      return Array.isArray(data) ? data : [];
     } catch {}
     return [];
   },
@@ -1353,10 +1421,23 @@ export const paymentService = {
     discountReason?: string;
     autoFreeTable?: boolean;
   }) => {
+    const normalizedMethod = (() => {
+      const m = String(payload.paymentMethod || 'CASH').toUpperCase();
+      if (m.includes('UPI') || m.includes('QR')) return 'UPI';
+      if (m.includes('CARD') || m.includes('POS')) return 'CARD';
+      return 'CASH';
+    })();
+
+    const cleanPayload = {
+      ...payload,
+      paymentMethod: normalizedMethod,
+    };
+
     try {
-      const res = await apiClient.post('/cafe/payments/process', payload);
-      const data = res.data;
+      const res = await apiClient.post('/cafe/payments/process', cleanPayload, { timeout: 15000 });
+      const data = unwrapData(res.data);
       const bId = payload.businessId || 1;
+      clearCafeApiMemoryCache(bId);
       if (data && data.bill) {
         const memKey = getMemKey(bId, payload.branchId);
         const storeKey = getCacheKey('bills', bId, payload.branchId);
@@ -1367,6 +1448,15 @@ export const paymentService = {
         _cachedBills[memKey] = updated;
         AsyncStorage.setItem(storeKey, JSON.stringify(updated)).catch(() => {});
       }
+      realTimeSyncService.dispatchLocal({
+        eventType: 'BILL_UPDATED',
+        businessId: bId,
+        branchId: payload.branchId,
+        entityId: String(payload.billId || data?.bill?.billNumber || payload.orderId || ''),
+        action: 'UPDATE',
+        timestamp: Date.now(),
+        payload: data?.bill || data,
+      });
       realTimeSyncService.dispatchLocal({
         eventType: 'PAYMENT_RECORDED',
         businessId: bId,
@@ -1431,67 +1521,174 @@ export const notifySettingsChanged = (s: CafeSettingsConfig) => {
 export const settingsService = {
   getSettings: async (businessId = 1): Promise<CafeSettingsConfig> => {
     let settings: CafeSettingsConfig = {} as CafeSettingsConfig;
+    let loadedFromBackend = false;
 
-    // 1. Try reading from AsyncStorage local cache first as base
+    // 1. Fetch latest from backend API FIRST (backend is single source of truth)
     try {
-      const fullStored = await AsyncStorage.getItem(`@cafe_full_settings_${businessId}`);
-      if (fullStored) {
-        settings = JSON.parse(fullStored);
-      }
-    } catch (e) {
-      console.warn('Failed to read local full settings:', e);
-    }
-
-    // 2. Fetch latest from backend API
-    try {
-      const res = await apiClient.get('/cafe/settings', { params: { businessId } });
-      if (res.data && Object.keys(res.data).length > 0) {
-        settings = { ...settings, ...res.data };
+      const res = await apiClient.get('/cafe/settings', {
+        params: { businessId, _t: Date.now() },
+        timeout: 5000,
+      });
+      const backendData = unwrapData<CafeSettingsConfig>(res.data);
+      if (backendData && typeof backendData === 'object' && Object.keys(backendData).length > 0) {
+        settings = { ...backendData };
+        loadedFromBackend = true;
       }
     } catch (e) {
       console.warn('Backend getSettings failed, using cached settings:', e);
-      if (_cachedSettings[businessId]) {
-        settings = { ..._cachedSettings[businessId], ...settings };
-      }
     }
 
-    // 3. Merge with persisted paymentMethodItems from AsyncStorage
+    // 2. Always check stored paymentMethodItems (preserves disabled & custom methods across refreshes)
+    let storedPaymentMethods: any[] | null = null;
     try {
       const stored = await AsyncStorage.getItem(`@cafe_payment_methods_${businessId}`);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const filtered = parsed.filter((m: any) => {
-            const lower = (m?.name || '').toLowerCase();
-            return lower.includes('cash') || lower.includes('upi') || lower.includes('qr') || lower.includes('card') || lower.includes('pos');
-          });
-          settings.paymentMethodItems = filtered;
-          const activeNames = filtered.filter((m: any) => m.enabled).map((m: any) => m.name);
-          settings.paymentMethods = activeNames;
-          settings.onlinePaymentMethods = activeNames;
+          storedPaymentMethods = parsed;
         }
       }
     } catch (err) {
       console.warn('Failed to load payment methods from AsyncStorage:', err);
     }
 
-    // 4. If still no paymentMethodItems but backend has string list, reconstruct items
-    if (!settings.paymentMethodItems && (settings.paymentMethods || settings.onlinePaymentMethods)) {
-      const methods = (settings.paymentMethods || settings.onlinePaymentMethods || []).filter((name: string) => {
-        const lower = (name || '').toLowerCase();
-        return lower.includes('cash') || lower.includes('upi') || lower.includes('qr') || lower.includes('card') || lower.includes('pos');
-      });
-      if (Array.isArray(methods) && methods.length > 0) {
-        settings.paymentMethodItems = methods.map((name: string) => ({
-          id: name.toLowerCase().replace(/[^a-z0-9]/g, '_'),
-          name,
-          enabled: true,
-          isCustom: !['cash in till', 'cash', 'upi', 'upi / qr code', 'card', 'card (pos machine)'].includes(name.toLowerCase()),
-        }));
+    // Fall back to cached / AsyncStorage settings when backend is unavailable
+    if (!loadedFromBackend) {
+      try {
+        const fullStored = await AsyncStorage.getItem(`@cafe_full_settings_${businessId}`);
+        if (fullStored) {
+          settings = { ...JSON.parse(fullStored), ...settings };
+        }
+      } catch (e) {
+        console.warn('Failed to read local full settings:', e);
+      }
+      if (_cachedSettings[businessId]) {
+        settings = { ..._cachedSettings[businessId], ...settings };
+      }
+      if (storedPaymentMethods) {
+        settings.paymentMethodItems = storedPaymentMethods;
+        const activeNames = storedPaymentMethods.filter((m: any) => m.enabled).map((m: any) => m.name);
+        settings.paymentMethods = activeNames;
+        settings.onlinePaymentMethods = activeNames;
       }
     }
 
-    // 5. Normalize aliases so POS screens and settings screens always see unified properties
+    // 3. Reconcile paymentMethodItems (exact non-custom slot matching avoids custom name collisions)
+    const getDefaultSlot = (n: string, isCustom?: boolean): 'cash' | 'upi' | 'card' | null => {
+      const l = (n || '').trim().toLowerCase();
+      if (l === 'cash' || l === 'upi' || l === 'card') return l;
+      if (isCustom) return null;
+      if (l === 'cash in till') return 'cash';
+      if (l === 'upi / qr' || l === 'upi / qr code') return 'upi';
+      if (l === 'card / pos' || l === 'card (pos machine)') return 'card';
+      return null;
+    };
+    const isLegacyDeprecated = (n: string, isCustom?: boolean) => {
+      if (isCustom) return false;
+      const l = (n || '').toLowerCase();
+      return l.includes('wallet') || l.includes('due');
+    };
+
+    const methodNames = settings.paymentMethods || settings.onlinePaymentMethods;
+    if (loadedFromBackend && Array.isArray(settings.paymentMethodItems) && settings.paymentMethodItems.length > 0) {
+      // Backend returned structured paymentMethodItems: use directly as single source of truth
+      const syncedItems = settings.paymentMethodItems
+        .filter((m: any) => m && m.name && !isLegacyDeprecated(m.name || m.id, m.isCustom))
+        .map((m: any) => ({ ...m, enabled: Boolean(m.enabled) }));
+      const syncedActive = syncedItems.filter((m) => m.enabled).map((m) => m.name);
+      const hasCash = settings.cashEnabled ?? syncedItems.some((m) => m.enabled && getDefaultSlot(m.id || m.name, m.isCustom) === 'cash');
+      const hasUpi = settings.upiEnabled ?? syncedItems.some((m) => m.enabled && getDefaultSlot(m.id || m.name, m.isCustom) === 'upi');
+      const hasCard = settings.cardEnabled ?? syncedItems.some((m) => m.enabled && getDefaultSlot(m.id || m.name, m.isCustom) === 'card');
+
+      settings.paymentMethodItems = syncedItems;
+      settings.paymentMethods = syncedActive;
+      settings.onlinePaymentMethods = syncedActive;
+      settings.cashEnabled = Boolean(hasCash);
+      settings.upiEnabled = Boolean(hasUpi);
+      settings.cardEnabled = Boolean(hasCard);
+      settings.enableCash = Boolean(hasCash);
+      settings.enableUPI = Boolean(hasUpi);
+      settings.enableCard = Boolean(hasCard);
+    } else if (loadedFromBackend) {
+      const hasNames = Array.isArray(methodNames);
+      const activeNamesList = hasNames ? methodNames : [];
+      const beCash = settings.cashEnabled ?? (hasNames ? activeNamesList.some((n) => getDefaultSlot(n) === 'cash') : true);
+      const beUpi = settings.upiEnabled ?? (hasNames ? activeNamesList.some((n) => getDefaultSlot(n) === 'upi') : true);
+      const beCard = settings.cardEnabled ?? (hasNames ? activeNamesList.some((n) => getDefaultSlot(n) === 'card') : true);
+
+      if (storedPaymentMethods && storedPaymentMethods.length > 0) {
+        const reconciled = storedPaymentMethods
+          .filter((m: any) => !isLegacyDeprecated(m.name, m.isCustom))
+          .map((m: any) => {
+            const slot = getDefaultSlot(m.id || m.name, m.isCustom);
+            if (slot === 'cash') return { ...m, id: 'cash', enabled: Boolean(beCash) };
+            if (slot === 'upi') return { ...m, id: 'upi', enabled: Boolean(beUpi) };
+            if (slot === 'card') return { ...m, id: 'card', enabled: Boolean(beCard) };
+            if (hasNames) {
+              return {
+                ...m,
+                enabled: activeNamesList.some((n: string) => String(n).trim().toLowerCase() === String(m.name).trim().toLowerCase()),
+              };
+            }
+            return m;
+          });
+
+        // Add any active methods enabled on Web/backend that weren't in local storage yet
+        for (const name of activeNamesList) {
+          const trimmed = String(name || '').trim();
+          const lower = trimmed.toLowerCase();
+          if (!trimmed || isLegacyDeprecated(lower, true)) continue;
+          const nameSlot = getDefaultSlot(lower);
+          const alreadyExists = reconciled.some((m: any) => {
+            const itemSlot = getDefaultSlot(m.id || m.name, m.isCustom);
+            if (nameSlot && itemSlot === nameSlot) return true;
+            return String(m.name).trim().toLowerCase() === lower;
+          });
+          if (!alreadyExists) {
+            reconciled.push({
+              id: nameSlot || `custom_${lower.replace(/[^a-z0-9]/g, '_')}`,
+              name: trimmed,
+              enabled: true,
+              isCustom: !nameSlot,
+            });
+          }
+        }
+        settings.paymentMethodItems = reconciled;
+      } else {
+        const defaults = [
+          { id: 'cash', name: 'Cash in Till', enabled: Boolean(beCash), isCustom: false },
+          { id: 'upi', name: 'UPI / QR Code', enabled: Boolean(beUpi), isCustom: false },
+          { id: 'card', name: 'Card (POS Machine)', enabled: Boolean(beCard), isCustom: false },
+        ];
+        const extras = activeNamesList
+          .filter((name: string) => !getDefaultSlot(name))
+          .map((name: string) => ({
+            id: `custom_${String(name).toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
+            name,
+            enabled: true,
+            isCustom: true,
+          }));
+        settings.paymentMethodItems = [...defaults, ...extras];
+      }
+
+      const syncedActive = (settings.paymentMethodItems || []).filter((m) => m.enabled).map((m) => m.name);
+      settings.paymentMethods = syncedActive;
+      settings.onlinePaymentMethods = syncedActive;
+      settings.cashEnabled = Boolean(beCash);
+      settings.upiEnabled = Boolean(beUpi);
+      settings.cardEnabled = Boolean(beCard);
+      settings.enableCash = Boolean(beCash);
+      settings.enableUPI = Boolean(beUpi);
+      settings.enableCard = Boolean(beCard);
+    } else if (!settings.paymentMethodItems && Array.isArray(methodNames) && methodNames.length > 0) {
+      settings.paymentMethodItems = [
+        { id: 'cash', name: 'Cash in Till', enabled: methodNames.some((n) => getDefaultSlot(n) === 'cash'), isCustom: false },
+        { id: 'upi', name: 'UPI / QR Code', enabled: methodNames.some((n) => getDefaultSlot(n) === 'upi'), isCustom: false },
+        { id: 'card', name: 'Card (POS Machine)', enabled: methodNames.some((n) => getDefaultSlot(n) === 'card'), isCustom: false },
+      ];
+    }
+
+    // 4. Normalize aliases so POS screens and settings screens always see unified properties
     const gstRateVal = Number(settings.gstRate ?? settings.taxRate ?? 5);
     settings.taxRate = gstRateVal;
     settings.gstRate = gstRateVal;
@@ -1502,76 +1699,133 @@ export const settingsService = {
     const scVal = Number(settings.serviceChargeRate ?? settings.serviceCharge ?? 0);
     settings.serviceCharge = scVal;
     settings.serviceChargeRate = scVal;
+    const gstEn = settings.gstEnabled ?? settings.gstRegistered ?? true;
+    settings.gstEnabled = gstEn;
+    settings.gstRegistered = gstEn;
+    const taxInc = settings.taxInclusivePricing ?? settings.taxInclusive ?? false;
+    settings.taxInclusivePricing = taxInc;
+    settings.taxInclusive = taxInc;
 
     _cachedSettings[businessId] = settings;
-    return settings;
-  },
-  updateSettings: async (businessId = 1, config: Partial<CafeSettingsConfig>): Promise<CafeSettingsConfig> => {
-    // 1. Persist paymentMethodItems locally first so all screens can read it immediately
-    if (config.paymentMethodItems && Array.isArray(config.paymentMethodItems)) {
-      try {
-        await AsyncStorage.setItem(
-          `@cafe_payment_methods_${businessId}`,
-          JSON.stringify(config.paymentMethodItems)
-        );
-      } catch (err) {
-        console.warn('Failed to persist payment methods to AsyncStorage:', err);
+    if (loadedFromBackend) {
+      AsyncStorage.setItem(`@cafe_full_settings_${businessId}`, JSON.stringify(settings)).catch(() => {});
+      if (Array.isArray(settings.paymentMethodItems)) {
+        AsyncStorage.setItem(`@cafe_payment_methods_${businessId}`, JSON.stringify(settings.paymentMethodItems)).catch(() => {});
       }
     }
+    return settings;
+  },
+  updateSettings: async (
+    businessId = 1,
+    config: Partial<CafeSettingsConfig>,
+    backendPatch?: Partial<CafeSettingsConfig>
+  ): Promise<CafeSettingsConfig> => {
+    const getDefaultSlot = (n: string, isCustom?: boolean): 'cash' | 'upi' | 'card' | null => {
+      const l = (n || '').trim().toLowerCase();
+      if (l === 'cash' || l === 'upi' || l === 'card') return l;
+      if (isCustom) return null;
+      if (l === 'cash in till') return 'cash';
+      if (l === 'upi / qr' || l === 'upi / qr code') return 'upi';
+      if (l === 'card / pos' || l === 'card (pos machine)') return 'card';
+      return null;
+    };
 
-    // 2. Prepare payload for Spring Boot backend
-    const rawNames = config.paymentMethodItems
+    // 1. Prepare minimal payload for Spring Boot backend (persist structured paymentMethodItems + flags, skip unchanged logo)
+    const activeNames = config.paymentMethodItems
       ? config.paymentMethodItems.filter((m) => m.enabled).map((m) => m.name)
       : config.paymentMethods || config.onlinePaymentMethods || [];
 
-    const activeNames = rawNames.filter((name: string) => {
-      const lower = (name || '').toLowerCase();
-      return lower.includes('cash') || lower.includes('upi') || lower.includes('qr') || lower.includes('card') || lower.includes('pos');
-    });
-
     const hasCash = config.paymentMethodItems
-      ? config.paymentMethodItems.some((m) => m.enabled && m.name.toLowerCase().includes('cash'))
-      : Boolean(config.enableCash);
+      ? config.paymentMethodItems.some((m) => m.enabled && getDefaultSlot(m.id || m.name, m.isCustom) === 'cash')
+      : Boolean(config.cashEnabled ?? config.enableCash);
 
     const hasUpi = config.paymentMethodItems
-      ? config.paymentMethodItems.some((m) => m.enabled && (m.name.toUpperCase().includes('UPI') || m.name.toUpperCase().includes('QR')))
-      : Boolean(config.enableUPI);
+      ? config.paymentMethodItems.some((m) => m.enabled && getDefaultSlot(m.id || m.name, m.isCustom) === 'upi')
+      : Boolean(config.upiEnabled ?? config.enableUPI);
 
     const hasCard = config.paymentMethodItems
-      ? config.paymentMethodItems.some((m) => m.enabled && (m.name.toUpperCase().includes('CARD') || m.name.toUpperCase().includes('POS')))
-      : Boolean(config.enableCard);
+      ? config.paymentMethodItems.some((m) => m.enabled && getDefaultSlot(m.id || m.name, m.isCustom) === 'card')
+      : Boolean(config.cardEnabled ?? config.enableCard);
 
-    const backendPayload: any = {
-      ...config,
-      gstRate: config.gstRate ?? config.taxRate,
-      gstNumber: config.gstNumber ?? config.gstin ?? config.gst,
-      gst: config.gst ?? config.gstin ?? config.gstNumber,
-      serviceChargeRate: config.serviceChargeRate ?? config.serviceCharge,
-      serviceCharge: config.serviceCharge ?? config.serviceChargeRate,
-      taxInclusivePricing: config.taxInclusivePricing ?? (config as any).taxInclusive,
-      cashEnabled: hasCash,
-      upiEnabled: hasUpi,
-      cardEnabled: hasCard,
-      walletEnabled: false,
-      deliveryEnabled: false,
-      paymentMethods: activeNames,
-      onlinePaymentMethods: activeNames,
-    };
-
-    let result: CafeSettingsConfig;
-    try {
-      const res = await apiClient.put('/cafe/settings', backendPayload, { params: { businessId } });
-      result = res.data && Object.keys(res.data).length > 0 ? { ...config, ...res.data } : ({ ...config } as CafeSettingsConfig);
-    } catch (err) {
-      console.warn('Backend updateSettings failed, falling back to local payload:', err);
-      result = { ...(_cachedSettings[businessId] || {}), ...config } as CafeSettingsConfig;
+    const sourcePatch: any = backendPatch && Object.keys(backendPatch).length > 0 ? { ...backendPatch } : { ...config };
+    if (!backendPatch && sourcePatch.logo && sourcePatch.logo === _cachedSettings[businessId]?.logo) {
+      delete sourcePatch.logo;
     }
 
-    // Guarantee that paymentMethodItems is preserved in result
-    if (config.paymentMethodItems) {
-      result.paymentMethodItems = config.paymentMethodItems;
-      result.paymentMethods = activeNames;
-      result.onlinePaymentMethods = activeNames;
+    const backendPayload: any = {
+      ...sourcePatch,
+      ...(sourcePatch.gstEnabled !== undefined || sourcePatch.gstRegistered !== undefined
+        ? { gstEnabled: sourcePatch.gstEnabled ?? sourcePatch.gstRegistered }
+        : {}),
+      ...(sourcePatch.gstRate !== undefined || sourcePatch.taxRate !== undefined
+        ? { gstRate: sourcePatch.gstRate ?? sourcePatch.taxRate }
+        : {}),
+      ...(sourcePatch.gstNumber !== undefined || sourcePatch.gstin !== undefined || sourcePatch.gst !== undefined
+        ? {
+            gstNumber: sourcePatch.gstNumber ?? sourcePatch.gstin ?? sourcePatch.gst,
+            gst: sourcePatch.gst ?? sourcePatch.gstin ?? sourcePatch.gstNumber,
+          }
+        : {}),
+      ...(sourcePatch.serviceChargeRate !== undefined || sourcePatch.serviceCharge !== undefined
+        ? {
+            serviceChargeRate: sourcePatch.serviceChargeRate ?? sourcePatch.serviceCharge,
+            serviceCharge: sourcePatch.serviceCharge ?? sourcePatch.serviceChargeRate,
+          }
+        : {}),
+      ...(sourcePatch.taxInclusivePricing !== undefined || (sourcePatch as any).taxInclusive !== undefined
+        ? { taxInclusivePricing: sourcePatch.taxInclusivePricing ?? (sourcePatch as any).taxInclusive }
+        : {}),
+    };
+
+    const hasPaymentChanges =
+      !backendPatch ||
+      sourcePatch.paymentMethodItems !== undefined ||
+      sourcePatch.paymentMethods !== undefined ||
+      sourcePatch.onlinePaymentMethods !== undefined ||
+      sourcePatch.cashEnabled !== undefined ||
+      sourcePatch.upiEnabled !== undefined ||
+      sourcePatch.cardEnabled !== undefined ||
+      sourcePatch.enableCash !== undefined ||
+      sourcePatch.enableUPI !== undefined ||
+      sourcePatch.enableCard !== undefined;
+
+    if (hasPaymentChanges) {
+      backendPayload.cashEnabled = hasCash;
+      backendPayload.upiEnabled = hasUpi;
+      backendPayload.cardEnabled = hasCard;
+      backendPayload.walletEnabled = false;
+      backendPayload.paymentMethods = activeNames;
+      backendPayload.onlinePaymentMethods = activeNames;
+      if (config.paymentMethodItems) {
+        backendPayload.paymentMethodItems = config.paymentMethodItems;
+      }
+    }
+
+    const res = await apiClient.put('/cafe/settings', backendPayload, {
+      params: { businessId },
+      timeout: 5000,
+    });
+    const rawData = unwrapData<CafeSettingsConfig>(res.data);
+    const result: CafeSettingsConfig =
+      rawData && Object.keys(rawData).length > 0
+        ? { ...config, ...rawData }
+        : ({ ...config } as CafeSettingsConfig);
+
+    // Guarantee paymentMethodItems & active arrays are preserved in result
+    const resolvedItems =
+      Array.isArray(result.paymentMethodItems) && result.paymentMethodItems.length > 0
+        ? result.paymentMethodItems
+        : config.paymentMethodItems;
+
+    if (resolvedItems) {
+      const resolvedActive = resolvedItems.filter((m) => m.enabled).map((m) => m.name);
+      result.paymentMethodItems = resolvedItems;
+      result.paymentMethods = resolvedActive;
+      result.onlinePaymentMethods = resolvedActive;
+      AsyncStorage.setItem(
+        `@cafe_payment_methods_${businessId}`,
+        JSON.stringify(resolvedItems)
+      ).catch((err) => console.warn('Failed to persist payment methods to AsyncStorage:', err));
     }
 
     result.businessId = businessId;
@@ -1587,16 +1841,24 @@ export const settingsService = {
     const finalSc = Number(result.serviceChargeRate ?? result.serviceCharge ?? 0);
     result.serviceCharge = finalSc;
     result.serviceChargeRate = finalSc;
+    const finalGstEn = result.gstEnabled ?? result.gstRegistered ?? true;
+    result.gstEnabled = finalGstEn;
+    result.gstRegistered = finalGstEn;
+    const finalTaxInc = result.taxInclusivePricing ?? result.taxInclusive ?? false;
+    result.taxInclusivePricing = finalTaxInc;
+    result.taxInclusive = finalTaxInc;
+    result.cashEnabled = Boolean(result.cashEnabled ?? result.enableCash ?? hasCash);
+    result.upiEnabled = Boolean(result.upiEnabled ?? result.enableUPI ?? hasUpi);
+    result.cardEnabled = Boolean(result.cardEnabled ?? result.enableCard ?? hasCard);
+    result.enableCash = result.cashEnabled;
+    result.enableUPI = result.upiEnabled;
+    result.enableCard = result.cardEnabled;
 
-    // 3. Persist the full settings object into AsyncStorage
-    try {
-      await AsyncStorage.setItem(
-        `@cafe_full_settings_${businessId}`,
-        JSON.stringify(result)
-      );
-    } catch (e) {
-      console.warn('Failed to save full settings to AsyncStorage:', e);
-    }
+    // 3. Persist the full settings object into AsyncStorage without blocking UI response
+    AsyncStorage.setItem(
+      `@cafe_full_settings_${businessId}`,
+      JSON.stringify(result)
+    ).catch((e) => console.warn('Failed to save full settings to AsyncStorage:', e));
 
     _cachedSettings[businessId] = result;
 
@@ -1663,29 +1925,39 @@ export const hardwarePrinterService = {
 
 export const branchService = {
   getBranches: async (businessId = 1): Promise<CafeBranch[]> => {
+    const tenantKey = `@cafe_branches_biz_${businessId}`;
     try {
       const res = await apiClient.get('/owner/branches', { params: { businessId } });
       const data = res.data?.data ?? res.data;
       if (Array.isArray(data)) {
-        const raw = await AsyncStorage.getItem('ajalkar_cafe_branches');
-        const localList: any[] = raw ? JSON.parse(raw) : [];
-        const merged = data.map((b: any) => {
-          const match = localList.find((l: any) => l.id === b.id);
+        // Read local tenant cache only for credentials matching this specific business
+        let localList: any[] = [];
+        try {
+          const raw = await AsyncStorage.getItem(tenantKey);
+          if (raw) localList = JSON.parse(raw);
+        } catch {}
+
+        const merged: any[] = data.map((b: any) => {
+          const match = localList.find((l: any) => l.id === b.id || (l.branchName && b.branchName && l.branchName.trim().toLowerCase() === b.branchName.trim().toLowerCase()));
           return {
             ...b,
+            businessId: b.businessId || businessId,
             adminUsername: b.adminUsername || match?.adminUsername || undefined,
             adminPassword: b.adminPassword || match?.adminPassword || undefined,
           };
         });
-        await AsyncStorage.setItem('ajalkar_cafe_branches', JSON.stringify(merged));
+
+        await AsyncStorage.setItem(tenantKey, JSON.stringify(merged));
+        // Remove legacy un-scoped key to prevent cross-tenant data leakage
+        AsyncStorage.removeItem('ajalkar_cafe_branches').catch(() => {});
         return merged;
       }
     } catch (err) {
-      console.warn('[branchService] getBranches API failed, reading cached branches:', err);
+      console.warn('[branchService] getBranches API failed, reading cached branches for biz ' + businessId, err);
     }
 
     try {
-      const raw = await AsyncStorage.getItem('ajalkar_cafe_branches');
+      const raw = await AsyncStorage.getItem(tenantKey);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -1696,7 +1968,17 @@ export const branchService = {
   },
   createBranch: async (businessId = 1, data: any): Promise<CafeBranch> => {
     const res = await apiClient.post('/owner/branches', data, { params: { businessId } });
-    return res.data?.data ?? res.data;
+    const created = res.data?.data ?? res.data;
+    if (created && created.id) {
+      const tenantKey = `@cafe_branches_biz_${businessId}`;
+      try {
+        const raw = await AsyncStorage.getItem(tenantKey);
+        const existing: any[] = raw ? JSON.parse(raw) : [];
+        const next = [...existing.filter((b: any) => b.id !== created.id), created];
+        await AsyncStorage.setItem(tenantKey, JSON.stringify(next));
+      } catch {}
+    }
+    return created;
   },
   toggleBranchStatus: async (branchId: number, status: string, businessId = 1): Promise<CafeBranch> => {
     const res = await apiClient.patch(`/owner/branches/${branchId}/status`, null, {

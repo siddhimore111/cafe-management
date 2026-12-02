@@ -21,4 +21,10 @@ public class RegisterUserRequestDto {
     private String password;
     private String phone;
     private String industryType;
+    private String businessType;
+    private String userRole;
+    private String role;
+    private String address;
+    private String city;
+    private String state;
 }

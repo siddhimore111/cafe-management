@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { getActiveBusinessId } from '../services/cafeService';
 import { branchService } from '../services/branchService';
 import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeBranch } from '../types';
@@ -49,7 +50,7 @@ interface BranchStat {
 
 export const OwnerReportsModule: React.FC = () => {
   const { business } = useAuth();
-  const businessId = business?.id || 1;
+  const businessId = business?.id || getActiveBusinessId();
   const { tr, tDb } = useCafeLanguage();
   const { showToast } = useToast();
 
@@ -161,21 +162,25 @@ export const OwnerReportsModule: React.FC = () => {
       try {
         const res = await branchService.getBranches(businessId);
         if (res?.data && res.data.length > 0) {
-          setBranches(res.data);
+          setBranches(res.data.filter((b: any) => b.businessId === businessId || (!b.businessId && businessId === 1)));
         } else {
-          const rawLocal = localStorage.getItem('ajalkar_cafe_branches');
+          const rawLocal = localStorage.getItem(`ajalkar_cafe_branches_biz_${businessId}`);
           if (rawLocal) {
             const parsed = JSON.parse(rawLocal);
-            if (Array.isArray(parsed) && parsed.length > 0) setBranches(parsed);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setBranches(parsed.filter((b: any) => b.businessId === businessId || (!b.businessId && businessId === 1)));
+            }
           }
         }
       } catch (err) {
         console.error('Failed to load branches for reports', err);
-        const rawLocal = localStorage.getItem('ajalkar_cafe_branches');
+        const rawLocal = localStorage.getItem(`ajalkar_cafe_branches_biz_${businessId}`);
         if (rawLocal) {
           try {
             const parsed = JSON.parse(rawLocal);
-            if (Array.isArray(parsed) && parsed.length > 0) setBranches(parsed);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setBranches(parsed.filter((b: any) => b.businessId === businessId || (!b.businessId && businessId === 1)));
+            }
           } catch {}
         }
       }
@@ -355,7 +360,6 @@ export const OwnerReportsModule: React.FC = () => {
     const channels = [
       { channel: 'Dine-In', share: totalOrders > 0 ? 100 : 0, orders: totalOrders, amount: totalGrossSales, color: '#6B3E26' },
       { channel: 'Takeaway', share: 0, orders: 0, amount: 0, color: '#B86F43' },
-      { channel: 'Delivery (Swiggy/Zomato)', share: 0, orders: 0, amount: 0, color: '#F3B178' },
     ];
 
     const expensesList: any[] = [];
@@ -1535,11 +1539,11 @@ export const OwnerReportsModule: React.FC = () => {
                   <div>
                     <h3 className="owner-panel-title" style={{ fontSize: '1.05rem', fontWeight: 800 }}>Order Channels Velocity Distribution</h3>
                     <p style={{ fontSize: '0.78rem', color: '#64748B', margin: '3px 0 0 0' }}>
-                      Breakdown of customer orders across Dine-In tables, Takeaway counter, and Online delivery
+                      Breakdown of customer orders across Dine-In tables and Takeaway counter
                     </p>
                   </div>
                   <span style={{ fontSize: '0.80rem', fontWeight: 700, color: '#059669', backgroundColor: '#ECFDF5', padding: '3px 10px', borderRadius: '12px' }}>
-                    3 Active Channels
+                    2 Active Channels
                   </span>
                 </div>
 

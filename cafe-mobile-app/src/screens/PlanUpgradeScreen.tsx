@@ -26,10 +26,11 @@ export type DurationOption = '1year' | '3years' | 'lifetime';
 export const PlanUpgradeScreen: React.FC = () => {
   const navigation = useNavigation();
   const { tr } = useCafeLanguage();
-  const { user, isOwner, selectedBranchId } = useAuth();
-
-  const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : user?.branchId != null ? Number(user.branchId) : 1;
-  const isMainBranchAdmin = isOwner && (effectiveBranchId === 1 || !user?.branchId);
+  const { user, isOwner, isSingleUser, isBranchUser, selectedBranchId, branches } = useAuth();
+  const hqBranchId = branches?.[0]?.id;
+  const effectiveBranchId = selectedBranchId != null ? Number(selectedBranchId) : user?.branchId != null ? Number(user.branchId) : (hqBranchId ?? 1);
+  const isMainBranchAdmin = isOwner && (selectedBranchId == null || !user?.branchId || effectiveBranchId === Number(user?.branchId) || effectiveBranchId === Number(hqBranchId) || effectiveBranchId === 1);
+  const canAccessPlans = !isBranchUser && (isSingleUser || isMainBranchAdmin);
 
   // Wizard Step: 1 = Select Plan, 2 = Pay for Your Plan, 3 = Submit Verification, 4 = Success
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
@@ -200,7 +201,7 @@ export const PlanUpgradeScreen: React.FC = () => {
     setCurrentStep(4);
   };
 
-  if (!isMainBranchAdmin) {
+  if (!canAccessPlans) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
         <View style={[styles.accountCard, SHADOWS.card, { alignItems: 'center', padding: 24, width: '100%', maxWidth: 400 }]}>

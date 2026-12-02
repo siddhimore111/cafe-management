@@ -44,8 +44,12 @@ import {
   Megaphone,
   Hash,
   User,
+  Mail,
+  Send,
 } from 'lucide-react';
+import { api } from '../services/api';
 import { cafeService } from '../services/cafeService';
+import { ownerReportService } from '../services/ownerReportService';
 import { useRealTimeSync } from '../services/realTimeSyncService';
 import { CafeOrder, CafePayment, CafeMenuItem, CafeSettingsConfig } from '../types';
 import { useToast } from '../context/ToastContext';
@@ -59,6 +63,7 @@ import './CafeReports.css';
 
 export interface CafeExpense {
   id: string; // e.g. "EXP-001"
+  numericId?: number;
   date: string; // "YYYY-MM-DD" e.g. "2026-11-02"
   category: string;
   name: string;
@@ -180,7 +185,7 @@ interface SoldItemSummary {
 }
 
 interface PaymentMethodSummary {
-  method: 'CASH' | 'UPI' | 'CARD' | 'WALLET' | 'OTHER';
+  method: 'CASH' | 'UPI' | 'CARD';
   label: string;
   amount: number;
   count: number;
@@ -400,8 +405,27 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
     return `@cafe_expenses_${businessId || 'default'}_branch_${branchId || 'ALL'}`;
   }, [businessId, branchId]);
 
-  const loadExpenses = () => {
+  const loadExpenses = async () => {
     try {
+      const bParam = (branchId && branchId !== 'ALL') ? Number(branchId) : undefined;
+      const apiExpenses = await ownerReportService.getExpenses(businessId, bParam);
+      if (Array.isArray(apiExpenses)) {
+        const mapped: CafeExpense[] = apiExpenses.map((e) => ({
+          id: e.voucherCode || `EXP-${e.id}`,
+          numericId: e.id,
+          date: e.expenseDate,
+          category: e.category,
+          name: e.title,
+          amount: Number(e.amount) || 0,
+          paymentMethod: (e.paymentMode as any) || 'Cash',
+          paidTo: e.vendor,
+          notes: e.notes,
+          createdAt: e.expenseDate,
+        }));
+        setExpenses(mapped);
+        localStorage.setItem(expenseStorageKey, JSON.stringify(mapped));
+        return;
+      }
       const stored = localStorage.getItem(expenseStorageKey);
       if (stored) {
         const parsed = JSON.parse(stored);
@@ -410,14 +434,16 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
           return;
         }
       }
-      // ONLY branch 1 / HQ / ALL gets initial demo expenses if not present; any NEW branch starts with EMPTY []
-      const isNewBranch = branchId && branchId !== 'ALL' && Number(branchId) !== 1;
-      const initial = isNewBranch ? [] : INITIAL_EXPENSES;
-      setExpenses(initial);
-      localStorage.setItem(expenseStorageKey, JSON.stringify(initial));
-    } catch (err) {
-      console.warn('Failed to load expenses from localStorage:', err);
       setExpenses([]);
+    } catch (err) {
+      console.warn('Failed to load expenses from API, using cached:', err);
+      try {
+        const stored = localStorage.getItem(expenseStorageKey);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) setExpenses(parsed);
+        }
+      } catch {}
     }
   };
 
@@ -484,7 +510,6 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
     setIsRefreshing(true);
     try {
       await loadData();
-      showToast('success', 'Reports updated with latest data');
     } catch (err: any) {
       console.error('Failed to refresh reports:', err);
       showToast('error', err?.message || 'Failed to refresh reports');
@@ -510,7 +535,7 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
 
   // Centralized Real-Time Event Sync
   useRealTimeSync(
-    ['BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'ORDER_CREATED', 'ORDER_UPDATED', 'EXPENSE_CREATED', 'EXPENSE_DELETED'],
+    ['BILL_CREATED', 'BILL_UPDATED', 'PAYMENT_RECORDED', 'ORDER_CREATED', 'ORDER_UPDATED', 'MENU_UPDATED', 'SETTINGS_UPDATED', 'EXPENSE_CREATED', 'EXPENSE_DELETED', 'BRANCH_UPDATED'],
     (event) => {
       const bParam = branchId && branchId !== 'ALL' ? Number(branchId) : undefined;
       if (!bParam || !event.branchId || Number(event.branchId) === bParam) {
@@ -1032,6 +1057,30 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
       };
       const updated = [newExp, ...expenses];
       saveExpenses(updated);
+
+      // Persist directly to backend database cafe_expenses!
+      const bParam = (branchId && branchId !== 'ALL') ? Number(branchId) : undefined;
+      ownerReportService.createExpense(
+        {
+          voucherCode: newExp.id,
+          branchId: bParam,
+          expenseDate: cleanDate,
+          category: finalCategory,
+          title: finalName,
+          vendor: formExpensePaidTo.trim() || undefined,
+          paymentMode: formExpensePaymentMethod,
+          amount: Math.round(amt),
+          notes: formExpenseNotes.trim() || formExpenseDescription.trim() || undefined,
+        },
+        businessId
+      ).then((res) => {
+        if (res?.id) {
+          newExp.numericId = res.id;
+        }
+      }).catch((e) => {
+        console.warn('Backend expense create failed, retained locally:', e);
+      });
+
       showToast('success', `Expense ${newExp.id} added successfully`);
     } else {
       const updated = expenses.map((exp) => {
@@ -1064,6 +1113,15 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
         setViewExpenseModalVisible(false);
         setSelectedExpense(null);
       }
+
+      // Persist delete directly to backend database!
+      const numId = exp.numericId || parseInt(exp.id.replace(/\D/g, ''), 10);
+      if (numId && !isNaN(numId)) {
+        ownerReportService.deleteExpense(numId, businessId).catch((err) => {
+          console.warn('Backend expense delete failed:', err);
+        });
+      }
+
       showToast('success', `Expense ${exp.id} deleted`);
     }
   };
@@ -1186,6 +1244,64 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
     handleDownloadPDF();
   };
 
+  const [backupEmailSending, setBackupEmailSending] = useState(false);
+
+  const handleTriggerDailyBackupEmail = async () => {
+    if (backupEmailSending) return;
+    setBackupEmailSending(true);
+    showToast('info', 'Compiling daily reports and dispatching backup emails with PDF & Excel attachments...');
+    try {
+      const res = await api.post('/cafe/reports/daily-backup/trigger');
+      const data = res.data;
+      const successCount = data?.successfulEmails ?? 0;
+      showToast('success', `Daily Backup & Report successfully sent to ${successCount} user(s) with PDF and Excel attachments!`);
+    } catch (err: any) {
+      showToast('error', err?.response?.data?.message || err?.message || 'Failed to dispatch backup emails.');
+    } finally {
+      setBackupEmailSending(false);
+    }
+  };
+
+  const handleDownloadDailyPdf = async () => {
+    try {
+      showToast('info', 'Generating Daily Backup PDF Report...');
+      const res = await api.get('/cafe/reports/daily-backup/preview/pdf', {
+        params: { branchId: selectedBranchId ? Number(selectedBranchId) : undefined },
+        responseType: 'blob',
+      });
+      const blob = new Blob([res.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Daily_Backup_Report_${new Date().toISOString().split('T')[0]}.pdf`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+      showToast('success', 'PDF Report downloaded successfully!');
+    } catch (err: any) {
+      showToast('error', 'Failed to generate PDF report.');
+    }
+  };
+
+  const handleDownloadDailyExcel = async () => {
+    try {
+      showToast('info', 'Generating Daily Backup Excel (.xlsx) Report...');
+      const res = await api.get('/cafe/reports/daily-backup/preview/excel', {
+        params: { branchId: selectedBranchId ? Number(selectedBranchId) : undefined },
+        responseType: 'blob',
+      });
+      const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Daily_Backup_Report_${new Date().toISOString().split('T')[0]}.xlsx`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+      showToast('success', 'Excel Report downloaded successfully!');
+    } catch (err: any) {
+      showToast('error', 'Failed to generate Excel report.');
+    }
+  };
+
   // Safe Navigation to Menu / POS
   const handleNavigateToMenu = () => {
     if (onNavigateToMenu) {
@@ -1281,33 +1397,53 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
             eyebrow="CAFE & BISTRO MANAGEMENT • REPORTS & ANALYTICS"
             title={dict.reports.title}
             badge={
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  padding: '3px 9px',
-                  borderRadius: '20px',
-                  background: '#EDF3EC',
-                  color: '#059669',
-                  border: '1px solid #D3E5D2',
-                  letterSpacing: '0.02em',
-                }}
-                className="reports-live-indicator"
-              >
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                 <span
                   style={{
-                    width: '6px',
-                    height: '6px',
-                    borderRadius: '50%',
-                    backgroundColor: '#059669',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    padding: '3px 9px',
+                    borderRadius: '20px',
+                    background: '#EDF3EC',
+                    color: '#059669',
+                    border: '1px solid #D3E5D2',
+                    letterSpacing: '0.02em',
                   }}
-                  className="reports-live-dot"
-                />
-                {dict.common.realTime || 'Real-time'}
-              </span>
+                  className="reports-live-indicator"
+                >
+                  <span
+                    style={{
+                      width: '6px',
+                      height: '6px',
+                      borderRadius: '50%',
+                      backgroundColor: '#059669',
+                    }}
+                    className="reports-live-dot"
+                  />
+                  {dict.common.realTime || 'Real-time'}
+                </span>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    padding: '3px 9px',
+                    borderRadius: '20px',
+                    background: '#EFF6FF',
+                    color: '#1D4ED8',
+                    border: '1px solid #BFDBFE',
+                  }}
+                  title="Automatic Daily Backup and Report Email triggers daily at 11:00 PM IST"
+                >
+                  <Clock size={11} color="#2563EB" />
+                  Auto Backup: 11:00 PM IST
+                </span>
+              </div>
             }
             subtitle={dict.reports.subtitle}
             actions={
@@ -1407,6 +1543,63 @@ export const CafeReports: React.FC<CafeReportsProps> = ({
                             <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>Export PDF</div>
                             <div style={{ fontSize: '0.72rem', color: 'var(--apple-text-tertiary, #78716C)' }}>
                               All Over Reports (.pdf)
+                            </div>
+                          </div>
+                        </button>
+
+                        <div style={{ height: '1px', backgroundColor: '#E2E8F0', margin: '4px 0' }} />
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowExportMenu(false);
+                            handleDownloadDailyPdf();
+                          }}
+                          className="reports-export-dropdown-item"
+                        >
+                          <FileText size={16} color="#2563EB" />
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>Daily Backup PDF</div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--apple-text-tertiary, #78716C)' }}>
+                              Sales, GST & P&L Document (.pdf)
+                            </div>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowExportMenu(false);
+                            handleDownloadDailyExcel();
+                          }}
+                          className="reports-export-dropdown-item"
+                        >
+                          <FileSpreadsheet size={16} color="#059669" />
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: '0.86rem' }}>Daily Backup Excel</div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--apple-text-tertiary, #78716C)' }}>
+                              Complete Multi-Sheet (.xlsx)
+                            </div>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowExportMenu(false);
+                            handleTriggerDailyBackupEmail();
+                          }}
+                          disabled={backupEmailSending}
+                          className="reports-export-dropdown-item"
+                          style={{ backgroundColor: '#F0FDF4' }}
+                        >
+                          <Send size={16} color="#16A34A" />
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: '0.86rem', color: '#15803D' }}>
+                              {backupEmailSending ? 'Dispatching Emails...' : 'Send Daily Backup Email Now'}
+                            </div>
+                            <div style={{ fontSize: '0.72rem', color: '#166534' }}>
+                              Email PDF & XLSX to Registered Users
                             </div>
                           </div>
                         </button>
