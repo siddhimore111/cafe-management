@@ -39,6 +39,14 @@ public class PlatformOperationsController {
                 supportService.listTickets(search, status, priority, businessId, page, size)));
     }
 
+    @PostMapping("/api/superadmin/support/tickets")
+    public ResponseEntity<ApiResponse<PlatformOperationsDto.TicketSummary>> createAdminTicket(
+            @Valid @RequestBody PlatformOperationsDto.CreateTicketRequest req
+    ) {
+        SecurityUtils.requirePlatformRoles("SUPER_ADMIN", "PLATFORM_ADMIN", "PLATFORM_SUPPORT");
+        return ResponseEntity.ok(ApiResponse.ok("Support ticket created", supportService.createAdminTicket(req)));
+    }
+
     @GetMapping("/api/superadmin/support/tickets/{id}")
     public ResponseEntity<ApiResponse<PlatformOperationsDto.TicketSummary>> getTicket(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok("Ticket fetched", supportService.getTicket(id, true)));

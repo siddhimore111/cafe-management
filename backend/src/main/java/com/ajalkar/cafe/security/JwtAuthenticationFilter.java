@@ -25,6 +25,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final com.ajalkar.cafe.repository.CafeBranchRepository branchRepository;
+    private final com.ajalkar.cafe.repository.CafeBusinessRepository businessRepository;
+    private final com.ajalkar.cafe.repository.CafeUserRepository userRepository;
     private final com.ajalkar.cafe.platform.repository.LoginSessionRepository loginSessionRepository;
 
     @Override
@@ -67,20 +69,41 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     role = "ROLE_" + role;
                 }
 
-                // If user is tied to a specific branch and not super admin/owner/platform, check if branch is still ACTIVE
-                if (branchId != null
-                        && !"PLATFORM".equalsIgnoreCase(userScope)
-                        && !"ROLE_ADMIN".equalsIgnoreCase(role)
-                        && !"ROLE_OWNER".equalsIgnoreCase(role)
-                        && !"ROLE_ADMIN_OWNER".equalsIgnoreCase(role)
-                        && !"ROLE_SUPER_ADMIN".equalsIgnoreCase(role)) {
-                    java.util.Optional<com.ajalkar.cafe.entity.CafeBranch> ob = branchRepository.findById(branchId);
-                    if (ob.isPresent() && "INACTIVE".equalsIgnoreCase(ob.get().getStatus())) {
-                        log.warn("Blocked request for deactivated branch ID {} (user: {})", branchId, username);
-                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                        response.setContentType("application/json;charset=UTF-8");
-                        response.getWriter().write("{\"status\":403,\"error\":\"BRANCH_DEACTIVATED\",\"message\":\"Branch outlet '" + ob.get().getBranchName() + "' has been deactivated by administration. Session terminated.\"}");
-                        return;
+                // Enforce active status for tenant user, business, and branch on every request
+                if (!"PLATFORM".equalsIgnoreCase(userScope) && !"ROLE_SUPER_ADMIN".equalsIgnoreCase(role)) {
+                    if (userId != null) {
+                        var ou = userRepository.findById(userId);
+                        if (ou.isPresent() && Boolean.FALSE.equals(ou.get().getActive())) {
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"status\":403,\"error\":\"ACCOUNT_DEACTIVATED\",\"message\":\"User account has been deactivated by administration. Session terminated.\"}");
+                            return;
+                        }
+                    }
+                    if (businessId != null) {
+                        var obiz = businessRepository.findById(businessId);
+                        if (obiz.isPresent() && ("INACTIVE".equalsIgnoreCase(obiz.get().getStatus())
+                                || "SUSPENDED".equalsIgnoreCase(obiz.get().getStatus())
+                                || "ARCHIVED".equalsIgnoreCase(obiz.get().getStatus()))) {
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"status\":403,\"error\":\"BUSINESS_DEACTIVATED\",\"message\":\"Business account '" + obiz.get().getBusinessName() + "' has been deactivated by administration. Session terminated.\"}");
+                            return;
+                        }
+                    }
+                    if (branchId != null
+                            && !"ROLE_ADMIN".equalsIgnoreCase(role)
+                            && !"ROLE_OWNER".equalsIgnoreCase(role)
+                            && !"ROLE_ADMIN_OWNER".equalsIgnoreCase(role)) {
+                        java.util.Optional<com.ajalkar.cafe.entity.CafeBranch> ob = branchRepository.findById(branchId);
+                        if (ob.isPresent() && ("INACTIVE".equalsIgnoreCase(ob.get().getStatus())
+                                || "SUSPENDED".equalsIgnoreCase(ob.get().getStatus()))) {
+                            log.warn("Blocked request for deactivated branch ID {} (user: {})", branchId, username);
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setContentType("application/json;charset=UTF-8");
+                            response.getWriter().write("{\"status\":403,\"error\":\"BRANCH_DEACTIVATED\",\"message\":\"Branch outlet '" + ob.get().getBranchName() + "' has been deactivated by administration. Session terminated.\"}");
+                            return;
+                        }
                     }
                 }
 

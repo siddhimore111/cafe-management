@@ -15,11 +15,15 @@ import { BusinessDetailPage } from '../pages/superadmin/businesses/BusinessDetai
 import { BranchesPage } from '../pages/superadmin/branches/BranchesPage';
 import { SubscriptionPlansPage } from '../pages/superadmin/subscriptions/SubscriptionPlansPage';
 import { SubscriptionsPage } from '../pages/superadmin/subscriptions/SubscriptionsPage';
+import { FreeTrialManagementPage } from '../pages/superadmin/subscriptions/FreeTrialManagementPage';
 import { PaymentsPage } from '../pages/superadmin/payments/PaymentsPage';
 import { UsersRolesPage } from '../pages/superadmin/users/UsersRolesPage';
 import { DashboardPage } from '../pages/superadmin/dashboard/DashboardPage';
 import { BranchSalesPage } from '../pages/superadmin/analytics/BranchSalesPage';
+import { ProfitAnalysisPage } from '../pages/superadmin/payments/ProfitAnalysisPage';
 import { ReportsAnalyticsPage } from '../pages/superadmin/analytics/ReportsAnalyticsPage';
+import { NotificationsPage } from '../pages/superadmin/operations/NotificationsPage';
+import { SystemBackupPage } from '../pages/superadmin/operations/SystemBackupPage';
 import { SupportPage } from '../pages/superadmin/operations/SupportPage';
 import { PlatformSettingsPage } from '../pages/superadmin/operations/PlatformSettingsPage';
 
@@ -107,11 +111,15 @@ export const AppRoutes: React.FC = () => {
         <Route path="branches" element={<BranchesPage />} />
         <Route path="subscriptions" element={<SubscriptionsPage />} />
         <Route path="plans" element={<SubscriptionPlansPage />} />
+        <Route path="trials" element={<FreeTrialManagementPage />} />
         <Route path="payments" element={<PaymentsPage />} />
+        <Route path="profit-analysis" element={<ProfitAnalysisPage />} />
         <Route path="users" element={<UsersRolesPage />} />
         <Route path="branch-sales" element={<BranchSalesPage />} />
         <Route path="reports" element={<ReportsAnalyticsPage />} />
         <Route path="support" element={<SupportPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="backup" element={<SystemBackupPage />} />
         <Route path="settings" element={<PlatformSettingsPage />} />
       </Route>
 
@@ -150,6 +158,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/owner/profit-analysis" element={<Navigate to="/owner/reports" replace />} />
         <Route path="/owner/reports" element={<OwnerReportsModule />} />
         <Route path="/owner/billing-performance" element={<Navigate to="/owner/reports" replace />} />
+        <Route path="/owner/plans" element={<PricingPlansModule />} />
         <Route path="/owner/settings" element={<OwnerSettingsModule />} />
       </Route>
 

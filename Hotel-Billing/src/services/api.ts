@@ -231,6 +231,11 @@ api.interceptors.response.use(
     } else if (status === 401) {
       error.userFriendlyMessage = 'Session expired or unauthorized. Please log in again.';
       if (isDeactivated && typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+        try {
+          localStorage.removeItem('ajalkar_token');
+          localStorage.removeItem('ajalkar_user');
+          localStorage.removeItem('ajalkar_business');
+        } catch {}
         window.location.href = '/login?deactivated=true';
       }
     } else if (status === 402) {
@@ -243,6 +248,11 @@ api.interceptors.response.use(
         ? 'Your account has been deactivated. Contact your administrator.'
         : msg || 'Access denied: You do not have permissions for this action.';
       if (isDeactivated && typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+        try {
+          localStorage.removeItem('ajalkar_token');
+          localStorage.removeItem('ajalkar_user');
+          localStorage.removeItem('ajalkar_business');
+        } catch {}
         window.location.href = '/login?deactivated=true';
       }
     } else if (status === 404) {

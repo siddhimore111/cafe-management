@@ -70,6 +70,13 @@ public class PlatformPaymentController {
         return ResponseEntity.ok(ApiResponse.ok("Payment detail fetched", paymentService.getPaymentDetail(id)));
     }
 
+    @PostMapping("/api/superadmin/payments/{id}/approve")
+    @Operation(summary = "Approve pending payment and activate branch subscription")
+    public ResponseEntity<ApiResponse<PlatformPaymentDto.PaymentDetail>> approve(@PathVariable Long id) {
+        SecurityUtils.requirePlatformRoles("SUPER_ADMIN", "PLATFORM_ADMIN", "PLATFORM_FINANCE");
+        return ResponseEntity.ok(ApiResponse.ok("Payment approved and subscription activated", paymentService.approvePayment(id)));
+    }
+
     @PostMapping("/api/superadmin/payments/{id}/refund")
     public ResponseEntity<ApiResponse<PlatformPaymentDto.PaymentDetail>> refund(
             @PathVariable Long id,

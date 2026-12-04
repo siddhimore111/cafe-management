@@ -50,6 +50,7 @@ public class PlatformOperationsDto {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class CreateTicketRequest {
+        private Long businessId;
         private Long branchId;
         @NotBlank(message = "Subject is required")
         private String subject;

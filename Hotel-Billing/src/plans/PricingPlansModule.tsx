@@ -14,6 +14,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { fetchServerEntitlements, ServerEntitlement } from '../utils/trialUtils';
+import { useSuperAdminLiveSync } from '../services/superAdminSync';
 
 declare global {
   interface Window {
@@ -129,6 +130,10 @@ export const PricingPlansModule: React.FC = () => {
     loadData();
   }, [selectedBranchId, user?.businessId]);
 
+  useSuperAdminLiveSync(() => {
+    void loadData();
+  }, [selectedBranchId, user?.businessId]);
+
   const handleBranchSwitch = async (nextId: number) => {
     setActiveBranchId(nextId);
     if (user?.businessId) {
@@ -183,7 +188,7 @@ export const PricingPlansModule: React.FC = () => {
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
             });
-            showToast('success', 'Payment verified! Branch subscription activated and GST invoice generated.');
+            showToast('info', 'Payment received! Waiting for Super Admin approval to activate your subscription.');
             await loadData(branchId);
           } catch (verifyErr: any) {
             showToast('error', verifyErr?.message || 'Payment verification failed.');
@@ -263,10 +268,10 @@ export const PricingPlansModule: React.FC = () => {
     }
   };
 
-  const paidPlans = plans.filter((p) => p.planType !== 'TRIAL');
+  const visiblePlans = plans;
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div style={{ padding: '18px 20px', maxWidth: '1420px', margin: '0 auto', fontFamily: 'Inter, system-ui, sans-serif' }}>
       {/* Header & Branch Selector */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '20px' }}>
         <div>
@@ -294,10 +299,12 @@ export const PricingPlansModule: React.FC = () => {
           )}
           <button
             type="button"
-            onClick={() => loadData()}
-            style={{ padding: '9px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#fff', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            title="Refresh"
+            aria-label="Refresh"
+            onClick={() => { void loadData(); showToast('success', 'Plans refreshed'); }}
+            style={{ width: '40px', height: '40px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#fff', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
           >
-            <RefreshCw size={14} /> Refresh
+            <RefreshCw size={16} />
           </button>
         </div>
       </div>
@@ -355,15 +362,18 @@ export const PricingPlansModule: React.FC = () => {
       {loading ? (
         <div style={{ padding: '40px', textAlign: 'center', color: '#64748B' }}>Loading live subscription details...</div>
       ) : tab === 'plans' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '18px' }}>
-          {paidPlans.map((plan) => (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: '14px', alignItems: 'stretch' }}>
+          {visiblePlans.map((plan) => {
+            const isTrialPlan = plan.planType === 'TRIAL' || Number(plan.finalPrice) <= 0;
+            const isCurrentPlan = entitlement?.planCode === plan.code;
+            return (
             <div
               key={plan.id}
               style={{
                 background: '#FFFFFF',
-                border: '1px solid #E2E8F0',
+                border: isCurrentPlan ? '2px solid #4F46E5' : '1px solid #E2E8F0',
                 borderRadius: '14px',
-                padding: '22px',
+                padding: '18px 16px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -371,49 +381,127 @@ export const PricingPlansModule: React.FC = () => {
               }}
             >
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '11.5px', fontWeight: 700, padding: '3px 9px', borderRadius: '999px', background: '#EEF2FF', color: '#4338CA' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '999px', background: '#EEF2FF', color: '#4338CA' }}>
                     {plan.planType.replace('_', ' ')}
                   </span>
-                  <span style={{ fontSize: '12px', color: '#64748B' }}>Up to {plan.userLimit || 25} users</span>
+                  <span style={{ fontSize: '11.5px', color: '#64748B' }}>Up to {plan.userLimit || 25} users</span>
                 </div>
-                <h3 style={{ margin: '12px 0 6px', fontSize: '18px', fontWeight: 800, color: '#0F172A' }}>{plan.name}</h3>
-                <p style={{ margin: '0 0 14px', fontSize: '13px', color: '#64748B', minHeight: '38px' }}>{plan.description}</p>
-                <div style={{ marginBottom: '12px' }}>
-                  <div style={{ fontSize: '28px', fontWeight: 800, color: '#0F172A' }}>
+                <h3 style={{ margin: '10px 0 4px', fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>{plan.name}</h3>
+                <p style={{ margin: '0 0 10px', fontSize: '12.5px', color: '#64748B', minHeight: '36px', lineHeight: 1.4 }}>{plan.description}</p>
+                <div style={{ marginBottom: '10px' }}>
+                  <div style={{ fontSize: '24px', fontWeight: 800, color: '#0F172A' }}>
                     ₹{Number(plan.finalPrice).toLocaleString('en-IN')}
                   </div>
-                  <div style={{ fontSize: '12px', color: '#64748B' }}>
+                  <div style={{ fontSize: '11.5px', color: '#64748B' }}>
                     Base ₹{Number(plan.basePrice).toLocaleString('en-IN')} + {plan.gstRate}% GST ({plan.branchEligibility})
                   </div>
                 </div>
-                <ul style={{ margin: '0 0 18px', padding: 0, listStyle: 'none', display: 'grid', gap: '6px', fontSize: '13px', color: '#334155' }}>
-                  <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle2 size={14} color="#059669" /> POS, KOT, Tables, Menu & GST Returns</li>
-                  <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle2 size={14} color="#059669" /> Automated Tax Invoice PDF</li>
-                  <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle2 size={14} color="#059669" /> {plan.durationDays ? `${plan.durationDays} days validity` : 'Lifetime validity'}</li>
+                <ul style={{ margin: '0 0 14px', padding: 0, listStyle: 'none', display: 'grid', gap: '5px', fontSize: '12.5px', color: '#334155' }}>
+                  <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle2 size={13} color="#059669" /> POS, KOT, Tables &amp; GST</li>
+                  <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle2 size={13} color="#059669" /> Tax Invoice PDF</li>
+                  <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle2 size={13} color="#059669" /> {plan.durationMonths ? `${plan.durationMonths} months` : plan.durationDays ? `${plan.durationDays} days` : 'Lifetime'} validity</li>
                 </ul>
               </div>
 
-              <button
-                type="button"
-                disabled={processingPlanId === plan.id}
-                onClick={() => handleRazorpayCheckout(plan)}
-                style={{
-                  width: '100%',
-                  padding: '11px 16px',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #4F46E5, #2563EB)',
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  fontSize: '14px',
-                  cursor: 'pointer',
-                }}
-              >
-                {processingPlanId === plan.id ? 'Creating Order...' : 'Pay & Activate via Razorpay'}
-              </button>
+              {isTrialPlan ? (
+                <div
+                  style={{
+                    width: '100%',
+                    padding: '10px',
+                    borderRadius: '10px',
+                    background: isCurrentPlan ? '#ECFDF5' : '#F1F5F9',
+                    border: isCurrentPlan ? '1px solid #A7F3D0' : '1px solid #CBD5E1',
+                    color: isCurrentPlan ? '#047857' : '#475569',
+                    fontWeight: 700,
+                    fontSize: '13px',
+                    textAlign: 'center',
+                  }}
+                >
+                  {isCurrentPlan ? '✓ Current Active Trial' : 'Included on Signup'}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={processingPlanId === plan.id}
+                  onClick={() => handleRazorpayCheckout(plan)}
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    background: 'linear-gradient(135deg, #4F46E5, #2563EB)',
+                    color: '#FFFFFF',
+                    fontWeight: 700,
+                    fontSize: '13px',
+                    cursor: processingPlanId === plan.id ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {processingPlanId === plan.id ? 'Creating Order...' : `Pay ₹${Number(plan.finalPrice).toLocaleString('en-IN')}`}
+                </button>
+              )}
             </div>
-          ))}
+            );
+          })}
+
+          {/* Custom Plan Card */}
+          <div
+            style={{
+              background: 'linear-gradient(180deg, #F8FAFF 0%, #FFFFFF 100%)',
+              border: '1.5px dashed #6366F1',
+              borderRadius: '14px',
+              padding: '18px 16px',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              boxShadow: '0 2px 8px rgba(79, 70, 229, 0.06)',
+            }}
+          >
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '999px', background: '#EDE9FE', color: '#5B21B6' }}>
+                  CUSTOM
+                </span>
+                <span style={{ fontSize: '11.5px', color: '#64748B' }}>Unlimited users</span>
+              </div>
+              <h3 style={{ margin: '10px 0 4px', fontSize: '16px', fontWeight: 800, color: '#0F172A' }}>Custom Cafe Plan</h3>
+              <p style={{ margin: '0 0 10px', fontSize: '12.5px', color: '#64748B', minHeight: '36px', lineHeight: 1.4 }}>
+                Tailored multi-branch licensing, custom user limits, API access &amp; dedicated support.
+              </p>
+              <div style={{ marginBottom: '10px' }}>
+                <div style={{ fontSize: '24px', fontWeight: 800, color: '#4F46E5' }}>Custom Quote</div>
+                <div style={{ fontSize: '11.5px', color: '#64748B' }}>Flexible billing &amp; GST invoicing</div>
+              </div>
+              <ul style={{ margin: '0 0 14px', padding: 0, listStyle: 'none', display: 'grid', gap: '5px', fontSize: '12.5px', color: '#334155' }}>
+                <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle2 size={13} color="#4F46E5" /> Custom Branches &amp; Seats</li>
+                <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle2 size={13} color="#4F46E5" /> Priority Onboarding</li>
+                <li style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><CheckCircle2 size={13} color="#4F46E5" /> Tailored SLA &amp; Modules</li>
+              </ul>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setTicketSubject('Custom Cafe Plan Request');
+                setTicketDescription('Please share custom pricing details for our Cafe branches and user requirements.');
+                setTicketPriority('HIGH');
+                setTab('support');
+              }}
+              style={{
+                width: '100%',
+                padding: '10px 12px',
+                borderRadius: '10px',
+                border: '1px solid #4F46E5',
+                background: '#EEF2FF',
+                color: '#3730A3',
+                fontWeight: 700,
+                fontSize: '13px',
+                cursor: 'pointer',
+              }}
+            >
+              Request Custom Plan
+            </button>
+          </div>
         </div>
       ) : tab === 'invoices' ? (
         <div style={{ background: '#fff', border: '1px solid #E2E8F0', borderRadius: '12px', overflowX: 'auto' }}>

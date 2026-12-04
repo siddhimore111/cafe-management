@@ -1,11 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, Plus, Search, Download, Eye, Edit2 } from 'lucide-react';
+import { Building2, Plus, Search, Download, Eye, Edit2, Layers } from 'lucide-react';
 import { superAdminApi } from '../../../services/superAdminApi';
-import { useSuperAdminLiveSync } from '../../../services/superAdminSync';
+import { notifySuperAdminSync, useSuperAdminLiveSync } from '../../../services/superAdminSync';
 import { PageResponse, PlatformApiResponse } from '../../../types/superAdmin';
 import { useToast } from '../../../context/ToastContext';
-import { SaModal, SaPagination, SaStatusBadge, saCardStyle, saInputStyle, saPrimaryBtn, saSecondaryBtn } from '../components/SuperAdminUI';
+import { SaModal, SaConfirmModal, SaPagination, SaStatusBadge, saCardStyle, saInputStyle, saPrimaryBtn, saSecondaryBtn } from '../components/SuperAdminUI';
 
 interface BusinessRow {
   id: number;
@@ -24,6 +24,13 @@ interface BusinessRow {
   branchCount: number;
   userCount: number;
   activeSubscriptionCount: number;
+  currentPlanId?: number | null;
+  currentPlanName?: string;
+  currentPlanType?: string | null;
+  subscriptionStatus?: string;
+  subscriptionExpiresAtUtc?: string | null;
+  primaryBranchId?: number | null;
+  primarySubscriptionId?: number | null;
   createdAt: string;
 }
 
@@ -34,6 +41,13 @@ interface PlanOption {
   planType: string;
   finalPrice: number;
 }
+
+const fmtDate = (iso?: string | null) => {
+  if (!iso) return 'Lifetime';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+};
 
 export const BusinessesPage: React.FC = () => {
   const navigate = useNavigate();
@@ -46,11 +60,16 @@ export const BusinessesPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [subFilter, setSubFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [plans, setPlans] = useState<PlanOption[]>([]);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editRow, setEditRow] = useState<BusinessRow | null>(null);
+  const [planModalRow, setPlanModalRow] = useState<BusinessRow | null>(null);
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => Promise<void> } | null>(null);
+  const [planBranches, setPlanBranches] = useState<any[]>([]);
+  const [applyPlanForm, setApplyPlanForm] = useState({ branchId: '', planId: '', notes: '' });
   const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState({
@@ -77,6 +96,7 @@ export const BusinessesPage: React.FC = () => {
           search: search.trim() || undefined,
           status: statusFilter !== 'ALL' ? statusFilter : undefined,
           businessType: typeFilter !== 'ALL' ? typeFilter : undefined,
+          subscriptionStatus: subFilter !== 'ALL' ? subFilter : undefined,
           page,
           size: 12,
         },
@@ -90,7 +110,7 @@ export const BusinessesPage: React.FC = () => {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [page, search, statusFilter, typeFilter, showToast]);
+  }, [page, search, statusFilter, typeFilter, subFilter, showToast]);
 
   useEffect(() => {
     fetchBusinesses();
@@ -146,15 +166,21 @@ export const BusinessesPage: React.FC = () => {
     }
   };
 
-  const handleStatusChange = async (row: BusinessRow, nextStatus: string) => {
-    if (!window.confirm(`Change status of "${row.businessName}" to ${nextStatus}?`)) return;
-    try {
-      await superAdminApi.patch(`/superadmin/businesses/${row.id}/status`, { status: nextStatus });
-      showToast('success', `Business marked as ${nextStatus}`);
-      fetchBusinesses();
-    } catch (err: any) {
-      showToast('error', err?.message || 'Status update failed');
-    }
+  const handleStatusChange = (row: BusinessRow, nextStatus: string) => {
+    setConfirmState({
+      title: 'Confirm Business Status',
+      message: `Change status of "${row.businessName}" to ${nextStatus}?`,
+      onConfirm: async () => {
+        try {
+          await superAdminApi.patch(`/superadmin/businesses/${row.id}/status`, { status: nextStatus });
+          showToast('success', `Business marked as ${nextStatus}`);
+          notifySuperAdminSync('BUSINESS_UPDATED', { businessId: row.id });
+          fetchBusinesses();
+        } catch (err: any) {
+          showToast('error', err?.message || 'Status update failed');
+        }
+      },
+    });
   };
 
   const handleExportCsv = async () => {
@@ -191,6 +217,49 @@ export const BusinessesPage: React.FC = () => {
       initialPlanId: '',
     });
     setEditRow(row);
+  };
+
+  const openApplyPlan = async (row: BusinessRow) => {
+    setPlanModalRow(row);
+    setApplyPlanForm({
+      branchId: row.primaryBranchId ? String(row.primaryBranchId) : '',
+      planId: row.currentPlanId ? String(row.currentPlanId) : (plans[0]?.id ? String(plans[0].id) : ''),
+      notes: '',
+    });
+    try {
+      const res = await superAdminApi.get<PlatformApiResponse<PageResponse<any>>>('/superadmin/branches', {
+        params: { businessId: row.id, size: 100 },
+      });
+      const brs = res.data.data.content || [];
+      setPlanBranches(brs);
+      if (!row.primaryBranchId && brs.length > 0) {
+        setApplyPlanForm((prev) => ({ ...prev, branchId: String(brs[0].id) }));
+      }
+    } catch {
+      setPlanBranches([]);
+    }
+  };
+
+  const handleApplyPlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!planModalRow || !applyPlanForm.branchId || !applyPlanForm.planId) return;
+    setSaving(true);
+    try {
+      await superAdminApi.post('/superadmin/subscriptions', {
+        businessId: planModalRow.id,
+        branchId: Number(applyPlanForm.branchId),
+        planId: Number(applyPlanForm.planId),
+        notes: applyPlanForm.notes || 'Applied directly by Super Admin',
+      });
+      showToast('success', `Plan applied to "${planModalRow.businessName}" successfully!`);
+      notifySuperAdminSync('SUBSCRIPTION_UPDATED', { businessId: planModalRow.id });
+      setPlanModalRow(null);
+      fetchBusinesses();
+    } catch (err: any) {
+      showToast('error', err?.message || 'Failed to apply plan');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -230,10 +299,18 @@ export const BusinessesPage: React.FC = () => {
           <option value="SUSPENDED">Suspended</option>
           <option value="ARCHIVED">Archived</option>
         </select>
-        <select value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(0); }} style={{ ...saInputStyle, width: '175px' }}>
+        <select value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(0); }} style={{ ...saInputStyle, width: '165px' }}>
           <option value="ALL">All Types</option>
-          <option value="MULTIPLE">Multi-Branch</option>
-          <option value="SINGLE">Single-Outlet</option>
+          <option value="SINGLE">Single</option>
+          <option value="MULTIPLE">Multiple</option>
+        </select>
+        <select value={subFilter} onChange={(e) => { setSubFilter(e.target.value); setPage(0); }} style={{ ...saInputStyle, width: '175px' }}>
+          <option value="ALL">All Plans / Trials</option>
+          <option value="TRIAL">On Trial</option>
+          <option value="ACTIVE">Paid Active</option>
+          <option value="EXPIRED">Expired</option>
+          <option value="SUSPENDED">Sub Suspended</option>
+          <option value="NONE">No Plan</option>
         </select>
       </div>
 
@@ -246,7 +323,7 @@ export const BusinessesPage: React.FC = () => {
                 <th style={{ padding: '12px 14px' }}>Business</th>
                 <th style={{ padding: '12px 14px' }}>Owner & Contact</th>
                 <th style={{ padding: '12px 14px' }}>Location</th>
-                <th style={{ padding: '12px 14px' }}>Products</th>
+                <th style={{ padding: '12px 14px' }}>Current Plan / Trial</th>
                 <th style={{ padding: '12px 14px' }}>Branches / Users</th>
                 <th style={{ padding: '12px 14px' }}>Status</th>
                 <th style={{ padding: '12px 14px' }}>Actions</th>
@@ -273,9 +350,19 @@ export const BusinessesPage: React.FC = () => {
                     {[row.city, row.state].filter(Boolean).join(', ') || '-'}
                   </td>
                   <td style={{ padding: '12px 14px' }}>
-                    <span style={{ padding: '4px 10px', borderRadius: '6px', background: '#EEF2FF', color: '#3730A3', fontSize: '13.5px', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                      {(row.products || ['CAFE']).join(', ')}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <SaStatusBadge status={row.subscriptionStatus || 'NONE'} />
+                      <span style={{ fontWeight: 700, color: '#0F172A', fontSize: '13.5px' }}>
+                        {row.currentPlanName || 'No Plan'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: '#475569', marginTop: '3px' }}>
+                      {row.subscriptionStatus && row.subscriptionStatus !== 'NONE'
+                        ? (row.currentPlanType === 'LIFETIME'
+                            ? 'Lifetime Validity'
+                            : `Expires: ${fmtDate(row.subscriptionExpiresAtUtc)}`)
+                        : 'Not assigned yet'}
+                    </div>
                   </td>
                   <td style={{ padding: '12px 14px', color: '#334155' }}>
                     <strong>{row.branchCount}</strong> branches • <strong>{row.userCount}</strong> users
@@ -283,18 +370,39 @@ export const BusinessesPage: React.FC = () => {
                   </td>
                   <td style={{ padding: '12px 14px' }}><SaStatusBadge status={row.status} /></td>
                   <td style={{ padding: '12px 14px' }}>
-                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      <button type="button" onClick={() => navigate(`/superadmin/businesses/${row.id}`)} style={{ ...saSecondaryBtn, padding: '6px 10px', fontSize: '13px' }}>
-                        <Eye size={14} /> View
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'nowrap', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        title="Manage"
+                        aria-label="Manage"
+                        onClick={() => navigate(`/superadmin/businesses/${row.id}`)}
+                        style={{ ...saPrimaryBtn, padding: '7px 9px' }}
+                      >
+                        <Eye size={15} />
                       </button>
-                      <button type="button" onClick={() => openEdit(row)} style={{ ...saSecondaryBtn, padding: '6px 10px', fontSize: '13px' }}>
-                        <Edit2 size={14} /> Edit
+                      <button
+                        type="button"
+                        title="Apply Plan"
+                        aria-label="Apply Plan"
+                        onClick={() => openApplyPlan(row)}
+                        style={{ ...saSecondaryBtn, padding: '7px 9px', borderColor: '#4F46E5', color: '#4F46E5' }}
+                      >
+                        <Layers size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        title="Edit"
+                        aria-label="Edit"
+                        onClick={() => openEdit(row)}
+                        style={{ ...saSecondaryBtn, padding: '7px 9px' }}
+                      >
+                        <Edit2 size={15} />
                       </button>
                       <select
                         aria-label="Status action"
                         value=""
                         onChange={(e) => { if (e.target.value) handleStatusChange(row, e.target.value); }}
-                        style={{ ...saInputStyle, width: '120px', padding: '5px 8px', fontSize: '13px' }}
+                        style={{ ...saInputStyle, width: '110px', minHeight: '34px', padding: '4px 8px', fontSize: '13px' }}
                       >
                         <option value="">Status...</option>
                         <option value="ACTIVE">Activate</option>
@@ -423,6 +531,77 @@ export const BusinessesPage: React.FC = () => {
           </div>
         </form>
       </SaModal>
+
+      {/* Apply / Change Plan Modal */}
+      <SaModal open={Boolean(planModalRow)} title={`Apply / Change Plan: ${planModalRow?.businessName || ''}`} onClose={() => setPlanModalRow(null)} maxWidth="520px">
+        <form onSubmit={handleApplyPlan}>
+          <div style={{ padding: '10px 12px', borderRadius: '8px', background: '#F8FAFC', border: '1px solid #E2E8F0', marginBottom: '14px', fontSize: '13.5px' }}>
+            <strong>Current Status:</strong> <SaStatusBadge status={planModalRow?.subscriptionStatus || 'NONE'} />{' '}
+            <span style={{ marginLeft: '6px', fontWeight: 600 }}>{planModalRow?.currentPlanName || 'No Plan'}</span>
+            {planModalRow?.subscriptionExpiresAtUtc && (
+              <div style={{ color: '#475569', marginTop: '4px' }}>Expires: {fmtDate(planModalRow.subscriptionExpiresAtUtc)}</div>
+            )}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px' }}>
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Target Branch *</label>
+              <select
+                required
+                value={applyPlanForm.branchId}
+                onChange={(e) => setApplyPlanForm({ ...applyPlanForm, branchId: e.target.value })}
+                style={saInputStyle}
+              >
+                <option value="">Select Branch...</option>
+                {planBranches.map((br) => (
+                  <option key={br.id} value={br.id}>
+                    {br.branchName} ({br.branchCode}) — {br.subscriptionPlanName || 'None'} [{br.subscriptionStatus || 'NONE'}]
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Select Plan to Apply *</label>
+              <select
+                required
+                value={applyPlanForm.planId}
+                onChange={(e) => setApplyPlanForm({ ...applyPlanForm, planId: e.target.value })}
+                style={saInputStyle}
+              >
+                <option value="">Select Plan...</option>
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.planType}) — ₹{p.finalPrice}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Notes (Optional)</label>
+              <input
+                placeholder="e.g. Approved by Super Admin"
+                value={applyPlanForm.notes}
+                onChange={(e) => setApplyPlanForm({ ...applyPlanForm, notes: e.target.value })}
+                style={saInputStyle}
+              />
+            </div>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+            <button type="button" onClick={() => setPlanModalRow(null)} style={saSecondaryBtn}>Cancel</button>
+            <button type="submit" disabled={saving} style={saPrimaryBtn}>{saving ? 'Applying...' : 'Apply Plan Now'}</button>
+          </div>
+        </form>
+      </SaModal>
+      <SaConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title || 'Confirm'}
+        message={confirmState?.message || ''}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          const fn = confirmState?.onConfirm;
+          setConfirmState(null);
+          if (fn) await fn();
+        }}
+      />
     </div>
   );
 };

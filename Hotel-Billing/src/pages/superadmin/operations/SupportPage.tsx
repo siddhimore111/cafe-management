@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { MessageSquare, RefreshCw, Send } from 'lucide-react';
+import { MessageSquare, Plus, RefreshCw, Send } from 'lucide-react';
 import { superAdminApi } from '../../../services/superAdminApi';
 import { useSuperAdminLiveSync } from '../../../services/superAdminSync';
 import {
@@ -26,6 +26,18 @@ export const SupportPage: React.FC = () => {
   const [selectedTicket, setSelectedTicket] = useState<any | null>(null);
   const [replyText, setReplyText] = useState('');
   const [internalNote, setInternalNote] = useState(false);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [businesses, setBusinesses] = useState<any[]>([]);
+  const [branches, setBranches] = useState<any[]>([]);
+  const [creating, setCreating] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    businessId: '',
+    branchId: '',
+    priority: 'MEDIUM',
+    subject: '',
+    description: '',
+  });
 
   const fetchTickets = async (targetPage = page, silent = false) => {
     if (!silent) setLoading(true);
@@ -81,6 +93,56 @@ export const SupportPage: React.FC = () => {
     }
   };
 
+  const openCreateModal = async () => {
+    setError('');
+    setCreateOpen(true);
+    if (businesses.length === 0) {
+      try {
+        const [bizRes, brRes] = await Promise.all([
+          superAdminApi.get('/superadmin/businesses', { params: { page: 0, size: 500 } }),
+          superAdminApi.get('/superadmin/branches', { params: { page: 0, size: 500 } }).catch(() => null),
+        ]);
+        const bizList = bizRes.data?.data?.content || [];
+        setBusinesses(bizList);
+        if (brRes) setBranches(brRes.data?.data?.content || []);
+        if (bizList.length > 0 && !createForm.businessId) {
+          setCreateForm((prev) => ({ ...prev, businessId: String(bizList[0].id) }));
+        }
+      } catch (err: any) {
+        setError(err?.response?.data?.message || 'Failed to load businesses');
+      }
+    }
+  };
+
+  const handleCreateTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!createForm.businessId || !createForm.subject.trim() || !createForm.description.trim()) return;
+    setCreating(true);
+    setError('');
+    try {
+      await superAdminApi.post('/superadmin/support/tickets', {
+        businessId: Number(createForm.businessId),
+        branchId: createForm.branchId ? Number(createForm.branchId) : null,
+        priority: createForm.priority,
+        subject: createForm.subject.trim(),
+        description: createForm.description.trim(),
+      });
+      setCreateOpen(false);
+      setCreateForm((prev) => ({
+        ...prev,
+        branchId: '',
+        priority: 'MEDIUM',
+        subject: '',
+        description: '',
+      }));
+      await fetchTickets(0);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || 'Failed to create support ticket');
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTicket || !replyText.trim()) return;
@@ -97,12 +159,67 @@ export const SupportPage: React.FC = () => {
     }
   };
 
+  const openCount = tickets.filter((t) => t.status === 'OPEN').length;
+  const inProgressCount = tickets.filter((t) => t.status === 'IN_PROGRESS').length;
+  const waitingCount = tickets.filter((t) => t.status === 'WAITING_FOR_CUSTOMER').length;
+  const resolvedCount = tickets.filter((t) => t.status === 'RESOLVED' || t.status === 'CLOSED').length;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-      <div>
-        <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0F172A' }}>
-          Support & Complaints
-        </h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0F172A' }}>
+            Support &amp; Complaints
+          </h1>
+        </div>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={() => void openCreateModal()}
+            style={saPrimaryBtn}
+          >
+            <Plus size={16} /> Create Support Ticket
+          </button>
+          <button
+            type="button"
+            title="Refresh"
+            aria-label="Refresh"
+            onClick={() => void fetchTickets(page)}
+            style={{ ...saSecondaryBtn, padding: '9px 11px' }}
+          >
+            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+          </button>
+        </div>
+      </div>
+
+      {/* 4 Interactive Status Summary Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '14px' }}>
+        {[
+          { key: 'OPEN', label: 'Open Tickets', count: openCount, color: '#DC2626' },
+          { key: 'IN_PROGRESS', label: 'In Progress', count: inProgressCount, color: '#2563EB' },
+          { key: 'WAITING_FOR_CUSTOMER', label: 'Waiting Customer', count: waitingCount, color: '#D97706' },
+          { key: 'RESOLVED', label: 'Resolved / Closed', count: resolvedCount, color: '#059669' },
+        ].map((card) => {
+          const active = statusFilter === card.key;
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={() => setStatusFilter((prev) => (prev === card.key ? '' : card.key))}
+              style={{
+                ...saCardStyle,
+                padding: '15px 18px',
+                textAlign: 'left',
+                cursor: 'pointer',
+                border: active ? `2px solid ${card.color}` : '1px solid #E2E8F0',
+                background: active ? `${card.color}0D` : '#FFFFFF',
+              }}
+            >
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>{card.label}</div>
+              <div style={{ fontSize: '24px', fontWeight: 800, color: card.color, marginTop: '4px' }}>{card.count}</div>
+            </button>
+          );
+        })}
       </div>
 
       {error && <div style={{ padding: '12px 16px', borderRadius: '8px', background: '#FEF2F2', color: '#B91C1C', fontSize: '14px' }}>{error}</div>}
@@ -125,9 +242,6 @@ export const SupportPage: React.FC = () => {
             <option value="HIGH">HIGH</option>
             <option value="CRITICAL">CRITICAL</option>
           </select>
-          <button type="button" style={saPrimaryBtn} onClick={() => fetchTickets(0)}>
-            <RefreshCw size={15} /> Refresh
-          </button>
         </div>
 
         <div style={{ overflowX: 'auto' }}>
@@ -251,6 +365,106 @@ export const SupportPage: React.FC = () => {
             </form>
           </div>
         )}
+      </SaModal>
+
+      <SaModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Create Support Ticket"
+      >
+        <form onSubmit={handleCreateTicket} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div>
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+              Business *
+            </label>
+            <select
+              required
+              style={saInputStyle}
+              value={createForm.businessId}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, businessId: e.target.value, branchId: '' }))}
+            >
+              <option value="">Select Business</option>
+              {businesses.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.businessName} ({b.businessCode || `#${b.id}`})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                Branch (Optional)
+              </label>
+              <select
+                style={saInputStyle}
+                value={createForm.branchId}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, branchId: e.target.value }))}
+              >
+                <option value="">All / Not Specific</option>
+                {branches
+                  .filter((br) => !createForm.businessId || String(br.businessId) === createForm.businessId)
+                  .map((br) => (
+                    <option key={br.id} value={br.id}>
+                      {br.branchName}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                Priority
+              </label>
+              <select
+                style={saInputStyle}
+                value={createForm.priority}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, priority: e.target.value }))}
+              >
+                <option value="LOW">LOW</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="HIGH">HIGH</option>
+                <option value="CRITICAL">CRITICAL</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+              Subject *
+            </label>
+            <input
+              required
+              style={saInputStyle}
+              placeholder="Brief summary of the issue"
+              value={createForm.subject}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, subject: e.target.value }))}
+            />
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+              Description *
+            </label>
+            <textarea
+              required
+              rows={4}
+              style={saInputStyle}
+              placeholder="Describe the issue or complaint in detail..."
+              value={createForm.description}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, description: e.target.value }))}
+            />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' }}>
+            <button type="button" onClick={() => setCreateOpen(false)} style={saSecondaryBtn}>
+              Cancel
+            </button>
+            <button type="submit" disabled={creating} style={saPrimaryBtn}>
+              <Plus size={15} /> {creating ? 'Creating...' : 'Create Ticket'}
+            </button>
+          </div>
+        </form>
       </SaModal>
     </div>
   );

@@ -31,6 +31,13 @@ public class PlatformBusinessDto {
         private long branchCount;
         private long userCount;
         private long activeSubscriptionCount;
+        private Long currentPlanId;
+        private String currentPlanName;
+        private String currentPlanType;
+        private String subscriptionStatus;
+        private LocalDateTime subscriptionExpiresAtUtc;
+        private Long primaryBranchId;
+        private Long primarySubscriptionId;
         private LocalDateTime createdAt;
         private LocalDateTime archivedAt;
     }

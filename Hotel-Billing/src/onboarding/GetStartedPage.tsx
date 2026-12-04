@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { onboardingService, OnboardingPayload } from '../services/onboardingService';
 import { cafeService } from '../services/cafeService';
+import api from '../services/api';
 import { sanitizeMobileInput, isValidMobile } from '../utils/phoneUtils';
 import { useCafeLanguage } from '../cafe/useCafeLanguage';
 import { CafeLanguageSelector } from '../cafe/components/CafeLanguageSelector';
@@ -72,6 +73,8 @@ interface PlanTier {
   name: string;
   monthlyPrice: string;
   annualPrice: string;
+  intervalLabel?: string;
+  gstLabel?: string;
   description: string;
   isPopular?: boolean;
   features: string[];
@@ -416,7 +419,61 @@ export const GetStartedPage: React.FC = () => {
 
   // Step 3: Plan Selection
   const [billingCycle, setBillingCycle] = useState<'MONTHLY' | 'ANNUAL'>('MONTHLY');
-  const [selectedPlanId, setSelectedPlanId] = useState<string>('cafe_pro');
+  const [selectedPlanId, setSelectedPlanId] = useState<string>('CAFE_TRIAL_28D');
+  const [livePlans, setLivePlans] = useState<PlanTier[] | null>(null);
+
+  useEffect(() => {
+    api.get('/plans/cafe', { headers: { Authorization: '' } })
+      .then((res) => {
+        const list = (res.data?.data || []).filter((p: any) => p.active);
+        if (list.length > 0) {
+          const mapped: PlanTier[] = list.map((p: any) => ({
+            id: p.code || String(p.id),
+            name: p.name,
+            monthlyPrice: `₹${Number(p.finalPrice || 0).toLocaleString('en-IN')}`,
+            annualPrice: `₹${Number(p.finalPrice || 0).toLocaleString('en-IN')}`,
+            intervalLabel:
+              p.planType === 'LIFETIME'
+                ? 'Lifetime'
+                : p.planType === 'TRIAL'
+                ? `${p.durationDays || 28} Days`
+                : p.durationMonths
+                ? `${p.durationMonths} Months`
+                : `${p.durationDays || 365} Days`,
+            gstLabel: `Base ₹${Number(p.basePrice || 0).toLocaleString('en-IN')} + ${p.gstRate ?? 18}% GST (${p.branchEligibility || 'PER_BRANCH'})`,
+            description: p.description || 'Complete Cafe POS, KOT, GST & Cloud Sync license.',
+            isPopular: p.planType === 'YEARLY',
+            features: [
+              `Up to ${p.userLimit || 25} Users (${p.branchEligibility || 'PER_BRANCH'})`,
+              'Live Cafe POS, KOT & Table Floor Layout',
+              'GST Billing, Tax Reports & Cloud Sync',
+              p.planType === 'LIFETIME'
+                ? 'Perpetual Lifetime Validity'
+                : `${p.durationMonths ? `${p.durationMonths} Months` : `${p.durationDays || 28} Days`} Validity`,
+            ],
+          }));
+          const customPlan: PlanTier = {
+            id: 'CAFE_CUSTOM',
+            name: 'Custom Cafe Plan',
+            monthlyPrice: 'Custom',
+            annualPrice: 'Custom',
+            intervalLabel: 'Tailored',
+            gstLabel: 'Custom branches, user seats & SLA',
+            description: 'Tailored multi-branch pricing, dedicated onboarding & custom API integrations.',
+            features: [
+              'Custom User Seats & Unlimited Outlets',
+              'Live Cafe POS, KOT & Table Floor Layout',
+              'Dedicated Account Manager & SLA',
+              'Custom Billing Cycle & Volume Discount',
+            ],
+          };
+          const allMapped = [...mapped, customPlan];
+          setLivePlans(allMapped);
+          setSelectedPlanId((prev) => (allMapped.some((m) => m.id === prev) ? prev : allMapped[0].id));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Quick Login Modal State
   const [showLoginModal, setShowLoginModal] = useState<boolean>(false);
@@ -649,12 +706,10 @@ export const GetStartedPage: React.FC = () => {
 
     try {
       const result = await onboardingService.completeOnboarding(payload);
-      setSession(result.user, result.business, result.token);
-      setIndustryContext(result.selectedIndustry);
-      localStorage.setItem('ajalkar_industry', selectedIndustryType);
+      localStorage.setItem('ajalkar_industry', 'CAFE');
       if (businessType) localStorage.setItem('ajalkar_business_type', businessType);
       if (userRole) localStorage.setItem('ajalkar_user_role', userRole);
-      setIndustryCode(selectedIndustryType);
+      setIndustryCode('CAFE');
 
       // Initialize completely fresh workspace for new user (0 previous bills, 0 orders, 0 kots, 0 payments, 0 menu items)
       cafeService.initializeNewUserWorkspace({
@@ -707,12 +762,13 @@ export const GetStartedPage: React.FC = () => {
         } catch {}
       }
 
-      showToast('success', `🎉 Business "${result.business.name}" registered and activated successfully! User ID / Username: "${result.user?.username || ownerName.trim()}".`);
-      const isMultiAdmin = (businessType === 'MULTIPLE' && userRole === 'ADMIN_OWNER') || businessType === 'MULTIPLE';
-      const targetRoute = isMultiAdmin
-        ? '/owner/dashboard'
-        : (result.dashboardRoute || `/${selectedIndustryType.toLowerCase()}/dashboard`);
-      navigate(targetRoute, { replace: true });
+      const loginIdentifier = result.user?.username || email.trim().toLowerCase() || '';
+      if (loginIdentifier) {
+        localStorage.setItem('ajalkar_remember_identifier', loginIdentifier);
+      }
+      logout();
+      showToast('success', `🎉 Business "${result.business.name}" registered! Please login with "${loginIdentifier || ownerName.trim()}".`);
+      navigate('/login?industry=cafe', { replace: true });
     } catch (err: any) {
       console.error('Onboarding registration failed:', err);
       showToast('error', err?.message || 'Unable to save business registration to the database. Please start the backend and try again.');
@@ -722,7 +778,7 @@ export const GetStartedPage: React.FC = () => {
   };
 
   const selectedBusinessOption = BUSINESS_OPTIONS.find((b) => b.id === selectedIndustryType);
-  const currentIndustryPlans = INDUSTRY_PLANS[selectedIndustryType] || [];
+  const currentIndustryPlans = livePlans && livePlans.length > 0 ? livePlans : (INDUSTRY_PLANS[selectedIndustryType] || []);
   const chosenPlanDetails = currentIndustryPlans.find((p) => p.id === selectedPlanId) || currentIndustryPlans[1] || currentIndustryPlans[0];
 
   const pwdStrength = passwordStrength(adminPassword);
@@ -782,7 +838,7 @@ export const GetStartedPage: React.FC = () => {
         fontFamily: 'var(--font-sans)',
       }}
     >
-      <div style={{ width: '100%', maxWidth: '980px', margin: '0 auto' }}>
+      <div style={{ width: '100%', maxWidth: currentStep === 2 ? '1400px' : '980px', margin: '0 auto', transition: 'max-width 0.2s ease' }}>
         {/* Top Action Bar with Full Executive Glassmorphism Styling */}
         <header
           style={{
@@ -1985,60 +2041,66 @@ export const GetStartedPage: React.FC = () => {
                 </h3>
               </div>
 
-              {/* Monthly / Annual Toggle */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  backgroundColor: '#F1F5F9',
-                  padding: '4px',
-                  borderRadius: '9999px',
-                  border: '1px solid var(--border-default, #E9E9E7)',
-                }}
-              >
-                <button
-                  onClick={() => setBillingCycle('MONTHLY')}
+              {/* Cycle Badge / Toggle */}
+              {livePlans ? (
+                <div style={{ padding: '7px 14px', borderRadius: '9999px', backgroundColor: '#EEF2FF', color: '#3730A3', fontSize: '0.82rem', fontWeight: 700, border: '1px solid #C7D2FE' }}>
+                  Official Cafe Plans • 18% GST
+                </div>
+              ) : (
+                <div
                   style={{
-                    padding: '6px 16px',
-                    borderRadius: '9999px',
-                    border: 'none',
-                    fontSize: '0.84rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    backgroundColor: billingCycle === 'MONTHLY' ? 'var(--primary, #3366CC)' : 'transparent',
-                    color: billingCycle === 'MONTHLY' ? '#FFFFFF' : '#475569',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  Monthly
-                </button>
-                <button
-                  onClick={() => setBillingCycle('ANNUAL')}
-                  style={{
-                    padding: '6px 16px',
-                    borderRadius: '9999px',
-                    border: 'none',
-                    fontSize: '0.84rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    backgroundColor: billingCycle === 'ANNUAL' ? 'var(--primary, #3366CC)' : 'transparent',
-                    color: billingCycle === 'ANNUAL' ? '#FFFFFF' : '#475569',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '4px',
-                    transition: 'all 0.15s ease',
+                    backgroundColor: '#F1F5F9',
+                    padding: '4px',
+                    borderRadius: '9999px',
+                    border: '1px solid var(--border-default, #E9E9E7)',
                   }}
                 >
-                  <span>Annual</span>
-                  <span style={{ fontSize: '0.68rem', padding: '1px 5px', borderRadius: '4px', backgroundColor: '#F59E0B', color: '#FFFFFF', fontWeight: 700 }}>
-                    20% OFF
-                  </span>
-                </button>
-              </div>
+                  <button
+                    onClick={() => setBillingCycle('MONTHLY')}
+                    style={{
+                      padding: '6px 16px',
+                      borderRadius: '9999px',
+                      border: 'none',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      backgroundColor: billingCycle === 'MONTHLY' ? 'var(--primary, #3366CC)' : 'transparent',
+                      color: billingCycle === 'MONTHLY' ? '#FFFFFF' : '#475569',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    Monthly
+                  </button>
+                  <button
+                    onClick={() => setBillingCycle('ANNUAL')}
+                    style={{
+                      padding: '6px 16px',
+                      borderRadius: '9999px',
+                      border: 'none',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      backgroundColor: billingCycle === 'ANNUAL' ? 'var(--primary, #3366CC)' : 'transparent',
+                      color: billingCycle === 'ANNUAL' ? '#FFFFFF' : '#475569',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <span>Annual</span>
+                    <span style={{ fontSize: '0.68rem', padding: '1px 5px', borderRadius: '4px', backgroundColor: '#F59E0B', color: '#FFFFFF', fontWeight: 700 }}>
+                      20% OFF
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* Plans Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
+            {/* Plans Grid - Single Row Fit */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px', alignItems: 'stretch' }}>
               {currentIndustryPlans.map((plan) => {
                 const isSelected = selectedPlanId === plan.id;
                 const price = billingCycle === 'MONTHLY' ? plan.monthlyPrice : plan.annualPrice;
@@ -2049,18 +2111,17 @@ export const GetStartedPage: React.FC = () => {
                     onClick={() => setSelectedPlanId(plan.id)}
                     style={{
                       backgroundColor: '#FFFFFF',
-                      borderRadius: '16px',
+                      borderRadius: '14px',
                       border: isSelected ? '2px solid var(--primary, #3366CC)' : '1px solid var(--border-default, #E9E9E7)',
-                      padding: '30px 24px',
+                      padding: '20px 16px',
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'space-between',
                       cursor: 'pointer',
                       position: 'relative',
                       boxShadow: isSelected
-                        ? '0 12px 28px -6px rgba(9, 0, 64, 0.22)'
+                        ? '0 10px 24px -6px rgba(9, 0, 64, 0.2)'
                         : '0 1px 3px 0 rgba(9, 0, 64, 0.05)',
-                      transform: isSelected ? 'scale(1.02)' : 'scale(1)',
                       transition: 'all 0.15s ease',
                     }}
                   >
@@ -2109,9 +2170,18 @@ export const GetStartedPage: React.FC = () => {
                         {plan.description}
                       </p>
 
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginBottom: '20px', paddingBottom: '16px', borderBottom: '1px solid #E2E8F0' }}>
-                        <span style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--text-primary, #37352F)' }}>{price}</span>
-                        <span style={{ fontSize: '0.85rem', color: '#475569' }}>/month</span>
+                      <div style={{ marginBottom: '14px', paddingBottom: '12px', borderBottom: '1px solid #E2E8F0' }}>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary, #37352F)' }}>{price}</span>
+                          <span style={{ fontSize: '0.8rem', color: '#475569', fontWeight: 600 }}>
+                            / {plan.intervalLabel || 'month'}
+                          </span>
+                        </div>
+                        {plan.gstLabel && (
+                          <div style={{ fontSize: '0.76rem', color: '#64748B', marginTop: '4px' }}>
+                            {plan.gstLabel}
+                          </div>
+                        )}
                       </div>
 
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '24px' }}>
@@ -2274,7 +2344,7 @@ export const GetStartedPage: React.FC = () => {
                     {chosenPlanDetails.name}
                   </h4>
                   <div style={{ fontSize: '0.86rem', color: '#475569' }}>
-                    <strong>Billing:</strong> {billingCycle === 'MONTHLY' ? `${chosenPlanDetails.monthlyPrice}/month (Monthly)` : `${chosenPlanDetails.annualPrice}/month (Billed Annually)`}
+                    <strong>Billing:</strong> {chosenPlanDetails.intervalLabel ? `${chosenPlanDetails.monthlyPrice} (${chosenPlanDetails.intervalLabel})` : billingCycle === 'MONTHLY' ? `${chosenPlanDetails.monthlyPrice}/month (Monthly)` : `${chosenPlanDetails.annualPrice}/month (Billed Annually)`}
                   </div>
                 </div>
 

@@ -87,6 +87,65 @@ public class PlatformProvisioningService {
         }
     }
 
+    public void ensureTrialOnLogin(CafeUser user) {
+        if (user == null || user.getBusinessId() == null) {
+            return;
+        }
+        try {
+            Long bizId = user.getBusinessId();
+            Long branchId = user.getBranchId();
+            if (branchId == null) {
+                return;
+            }
+            if (!subscriptionRepository.findByBranchIdOrderByCreatedAtDesc(branchId).isEmpty()) {
+                return;
+            }
+            Product cafeProduct = productRepository.findByCode("CAFE").orElse(null);
+            if (cafeProduct == null) {
+                return;
+            }
+            LocalDateTime nowUtc = LocalDateTime.now(ZoneOffset.UTC);
+            if (businessProductRepository.findByBusinessIdAndProductId(bizId, cafeProduct.getId()).isEmpty()) {
+                businessProductRepository.save(BusinessProduct.builder()
+                        .businessId(bizId)
+                        .productId(cafeProduct.getId())
+                        .status("ACTIVE")
+                        .activatedAt(nowUtc)
+                        .createdBy(user.getId())
+                        .updatedBy(user.getId())
+                        .build());
+            }
+            ensureBranchProduct(bizId, branchId, cafeProduct.getId(), "ACTIVE", user.getId());
+
+            boolean alreadyUsedBizTrial = subscriptionRepository.existsByBusinessIdAndProductIdAndTrialUsedTrue(
+                    bizId, cafeProduct.getId());
+            if (!alreadyUsedBizTrial) {
+                SubscriptionPlan trialPlan = planRepository.findByCode("CAFE_TRIAL_28D").orElse(null);
+                if (trialPlan != null) {
+                    int days = trialPlan.getDurationDays() != null ? trialPlan.getDurationDays() : 28;
+                    Subscription sub = subscriptionRepository.save(Subscription.builder()
+                            .businessId(bizId)
+                            .branchId(branchId)
+                            .productId(cafeProduct.getId())
+                            .planId(trialPlan.getId())
+                            .planType("TRIAL")
+                            .status("TRIAL")
+                            .startsAtUtc(nowUtc)
+                            .expiresAtUtc(nowUtc.plusDays(days))
+                            .trialUsed(true)
+                            .active(true)
+                            .notes("Auto-provisioned 28-day free trial on login")
+                            .createdBy(user.getId())
+                            .updatedBy(user.getId())
+                            .build());
+                    recordHistory(sub, "TRIAL_STARTED", trialPlan.getId(), "TRIAL", user.getId(), "Login free trial provisioned");
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("Platform provisioning notice during login for user {}: {}", user.getUsername(), ex.getMessage());
+        }
+    }
+
     public void provisionOnOwnerBranchCreate(CafeBusiness biz, CafeBranch branch, CafeUser branchAdmin, Long actorId) {
         try {
             if (branchAdmin != null) {

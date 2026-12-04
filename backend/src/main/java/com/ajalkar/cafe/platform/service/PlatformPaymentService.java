@@ -175,7 +175,23 @@ public class PlatformPaymentService {
             throw new IllegalArgumentException("Payment signature verification failed.");
         }
 
-        settleVerifiedPayment(payment, req.getRazorpayPaymentId().trim(), req.getRazorpaySignature().trim());
+        markPaymentPendingApproval(payment, req.getRazorpayPaymentId().trim(), req.getRazorpaySignature().trim());
+        return getPaymentDetail(payment.getId());
+    }
+
+    @Transactional
+    public PlatformPaymentDto.PaymentDetail approvePayment(Long paymentId) {
+        PlatformPayment payment = paymentRepository.findById(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Payment not found"));
+        if ("SUCCESS".equalsIgnoreCase(payment.getStatus())) {
+            return getPaymentDetail(payment.getId());
+        }
+        if ("FAILED".equalsIgnoreCase(payment.getStatus()) || "REFUNDED".equalsIgnoreCase(payment.getStatus())) {
+            throw new IllegalArgumentException("Cannot approve a payment with status " + payment.getStatus());
+        }
+        String gwPayId = payment.getGatewayPaymentId() != null ? payment.getGatewayPaymentId() : "MANUAL_APPROVED";
+        String gwSig = payment.getGatewaySignature() != null ? payment.getGatewaySignature() : "SUPERADMIN_APPROVED";
+        settleVerifiedPayment(payment, gwPayId, gwSig);
         return getPaymentDetail(payment.getId());
     }
 
@@ -214,8 +230,8 @@ public class PlatformPaymentService {
             if (orderId != null) {
                 paymentRepository.findByGatewayOrderId(orderId).ifPresent(payment -> {
                     if ("payment.captured".equalsIgnoreCase(eventType) && !"SUCCESS".equalsIgnoreCase(payment.getStatus())) {
-                        settleVerifiedPayment(payment, paymentId, "WEBHOOK_VERIFIED");
-                        evt.setProcessingNotes("Activated subscription for order " + orderId);
+                        markPaymentPendingApproval(payment, paymentId, "WEBHOOK_VERIFIED");
+                        evt.setProcessingNotes("Recorded payment pending Super Admin approval for order " + orderId);
                     } else if ("payment.failed".equalsIgnoreCase(eventType) && "PENDING".equalsIgnoreCase(payment.getStatus())) {
                         payment.setStatus("FAILED");
                         payment.setFailureReason(payEntity.path("error_description").asText("Payment failed at gateway"));
@@ -233,6 +249,83 @@ public class PlatformPaymentService {
         } catch (Exception ex) {
             throw new IllegalStateException("Webhook processing failed: " + ex.getMessage(), ex);
         }
+    }
+
+    private void markPaymentPendingApproval(PlatformPayment payment, String gatewayPaymentId, String signature) {
+        LocalDateTime nowUtc = LocalDateTime.now(ZoneOffset.UTC);
+        payment.setGatewayPaymentId(gatewayPaymentId);
+        payment.setGatewaySignature(signature);
+        payment.setStatus("PENDING");
+        payment.setPaidAtUtc(nowUtc);
+        payment = paymentRepository.save(payment);
+
+        SubscriptionPlan plan = planRepository.findById(payment.getPlanId())
+                .orElseThrow(() -> new ResourceNotFoundException("Plan not found"));
+
+        Optional<Subscription> existingOpt = subscriptionRepository.findFirstByBranchIdAndProductIdAndStatusInOrderByCreatedAtDesc(
+                payment.getBranchId(), payment.getProductId(), List.of("TRIAL", "ACTIVE", "PENDING", "EXPIRED"));
+        Subscription sub;
+        if (existingOpt.isPresent()) {
+            sub = existingOpt.get();
+            String oldStatus = sub.getStatus();
+            Long oldPlanId = sub.getPlanId();
+            sub.setPlanId(plan.getId());
+            sub.setPlanType(plan.getPlanType());
+            sub.setStatus("PENDING");
+            sub.setActive(false);
+            sub.setLastPaymentId(payment.getId());
+            sub.setNotes("Payment submitted (" + payment.getPaymentRef() + "). Waiting for Super Admin approval.");
+            sub = subscriptionRepository.save(sub);
+
+            historyRepository.save(SubscriptionHistory.builder()
+                    .subscriptionId(sub.getId())
+                    .businessId(sub.getBusinessId())
+                    .branchId(sub.getBranchId())
+                    .action("PAYMENT_PENDING_APPROVAL")
+                    .oldPlanId(oldPlanId)
+                    .newPlanId(plan.getId())
+                    .oldStatus(oldStatus)
+                    .newStatus("PENDING")
+                    .notes("Payment " + payment.getPaymentRef() + " waiting for Super Admin approval")
+                    .build());
+        } else {
+            sub = subscriptionRepository.save(Subscription.builder()
+                    .businessId(payment.getBusinessId())
+                    .branchId(payment.getBranchId())
+                    .productId(payment.getProductId())
+                    .planId(plan.getId())
+                    .planType(plan.getPlanType())
+                    .status("PENDING")
+                    .startsAtUtc(nowUtc)
+                    .expiresAtUtc(nowUtc)
+                    .trialUsed(false)
+                    .lastPaymentId(payment.getId())
+                    .active(false)
+                    .notes("Payment submitted (" + payment.getPaymentRef() + "). Waiting for Super Admin approval.")
+                    .build());
+
+            historyRepository.save(SubscriptionHistory.builder()
+                    .subscriptionId(sub.getId())
+                    .businessId(sub.getBusinessId())
+                    .branchId(sub.getBranchId())
+                    .action("PAYMENT_PENDING_APPROVAL")
+                    .newPlanId(plan.getId())
+                    .newStatus("PENDING")
+                    .notes("Payment " + payment.getPaymentRef() + " waiting for Super Admin approval")
+                    .build());
+        }
+
+        payment.setSubscriptionId(sub.getId());
+        paymentRepository.save(payment);
+
+        String email = businessRepository.findById(payment.getBusinessId()).map(CafeBusiness::getEmail).orElse(null);
+        notificationService.dispatch("PAYMENT_PENDING_APPROVAL", "IN_APP", null, payment.getBusinessId(), payment.getBranchId(),
+                email, "Payment Pending Super Admin Approval - " + payment.getPaymentRef(),
+                "Payment " + payment.getPaymentRef() + " of INR " + payment.getTotalAmount() + " received and awaiting Super Admin approval.",
+                Map.of("paymentRef", payment.getPaymentRef(), "amount", payment.getTotalAmount().toPlainString()));
+
+        auditLogService.record("PAYMENT", "PAYMENT_PENDING_APPROVAL", "PLATFORM_PAYMENT", String.valueOf(payment.getId()),
+                payment.getBusinessId(), payment.getBranchId(), "CAFE", "PENDING", "PENDING", "SUCCESS");
     }
 
     private void settleVerifiedPayment(PlatformPayment payment, String gatewayPaymentId, String signature) {

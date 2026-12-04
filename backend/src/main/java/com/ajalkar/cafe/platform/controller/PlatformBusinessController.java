@@ -28,10 +28,11 @@ public class PlatformBusinessController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String businessType,
+            @RequestParam(required = false) String subscriptionStatus,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "15") int size
     ) {
-        return ResponseEntity.ok(ApiResponse.ok("Businesses fetched", businessService.listBusinesses(search, status, businessType, page, size)));
+        return ResponseEntity.ok(ApiResponse.ok("Businesses fetched", businessService.listBusinesses(search, status, businessType, subscriptionStatus, page, size)));
     }
 
     @PostMapping

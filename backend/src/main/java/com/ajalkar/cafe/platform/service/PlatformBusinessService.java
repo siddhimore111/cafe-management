@@ -59,6 +59,11 @@ public class PlatformBusinessService {
 
     @Transactional(readOnly = true)
     public Page<PlatformBusinessDto.BusinessSummary> listBusinesses(String search, String status, String businessType, int page, int size) {
+        return listBusinesses(search, status, businessType, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PlatformBusinessDto.BusinessSummary> listBusinesses(String search, String status, String businessType, String subscriptionStatus, int page, int size) {
         List<CafeBusiness> all = businessRepository.findAll();
         String q = search != null ? search.trim().toLowerCase() : "";
 
@@ -76,14 +81,18 @@ public class PlatformBusinessService {
                 .sorted(Comparator.comparing(CafeBusiness::getId).reversed())
                 .toList();
 
+        List<PlatformBusinessDto.BusinessSummary> mapped = filtered.stream()
+                .map(this::toSummary)
+                .filter(s -> subscriptionStatus == null || subscriptionStatus.isBlank() || "ALL".equalsIgnoreCase(subscriptionStatus)
+                        || subscriptionStatus.equalsIgnoreCase(s.getSubscriptionStatus()))
+                .toList();
+
         int safePage = Math.max(0, page);
         int safeSize = Math.min(100, Math.max(1, size));
-        int from = Math.min(safePage * safeSize, filtered.size());
-        int to = Math.min(from + safeSize, filtered.size());
-        List<PlatformBusinessDto.BusinessSummary> content = filtered.subList(from, to).stream()
-                .map(this::toSummary)
-                .toList();
-        return new PageImpl<>(content, PageRequest.of(safePage, safeSize), filtered.size());
+        int from = Math.min(safePage * safeSize, mapped.size());
+        int to = Math.min(from + safeSize, mapped.size());
+        List<PlatformBusinessDto.BusinessSummary> content = mapped.subList(from, to);
+        return new PageImpl<>(content, PageRequest.of(safePage, safeSize), mapped.size());
     }
 
     @Transactional(readOnly = true)
@@ -573,6 +582,25 @@ public class PlatformBusinessService {
                 .map(bp -> productRepository.findById(bp.getProductId()).map(Product::getCode).orElse("CAFE"))
                 .distinct().toList();
 
+        Subscription primarySub = subs.stream()
+                .filter(s -> "ACTIVE".equalsIgnoreCase(s.getStatus()))
+                .findFirst()
+                .or(() -> subs.stream().filter(s -> "TRIAL".equalsIgnoreCase(s.getStatus())).findFirst())
+                .or(() -> subs.stream().findFirst())
+                .orElse(null);
+
+        SubscriptionPlan primaryPlan = primarySub != null && primarySub.getPlanId() != null
+                ? planRepository.findById(primarySub.getPlanId()).orElse(null)
+                : null;
+
+        Long primaryBranchId = primarySub != null && primarySub.getBranchId() != null
+                ? primarySub.getBranchId()
+                : (branches.isEmpty() ? null : branches.get(0).getId());
+
+        String planName = primaryPlan != null
+                ? primaryPlan.getName()
+                : (primarySub != null ? primarySub.getPlanType() : "No Plan");
+
         return PlatformBusinessDto.BusinessSummary.builder()
                 .id(b.getId())
                 .businessName(b.getBusinessName())
@@ -590,6 +618,13 @@ public class PlatformBusinessService {
                 .branchCount(branches.size())
                 .userCount(users.size())
                 .activeSubscriptionCount(activeSubCount)
+                .currentPlanId(primarySub != null ? primarySub.getPlanId() : null)
+                .currentPlanName(planName)
+                .currentPlanType(primarySub != null ? primarySub.getPlanType() : null)
+                .subscriptionStatus(primarySub != null ? primarySub.getStatus() : "NONE")
+                .subscriptionExpiresAtUtc(primarySub != null ? primarySub.getExpiresAtUtc() : null)
+                .primaryBranchId(primaryBranchId)
+                .primarySubscriptionId(primarySub != null ? primarySub.getId() : null)
                 .createdAt(b.getCreatedAt())
                 .archivedAt(b.getArchivedAt())
                 .build();

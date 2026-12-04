@@ -305,7 +305,13 @@ export const Sidebar: React.FC = () => {
                 <NavLink to="/cafe/settings" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}> 
                   <SettingsIcon size={18} /> 
                   <span>{t.nav?.settings || (cafeLang === 'Hindi' ? 'à¤¸à¥‡à¤Ÿà¤¿à¤‚à¤—à¥à¤¸' : cafeLang === 'Marathi' ? 'à¤¸à¥‡à¤Ÿà¤¿à¤‚à¤—à¥à¤œ' : 'Settings')}</span> 
-                </NavLink> 
+                </NavLink>
+                {canAccessPlans && (
+                  <NavLink to="/cafe/plans" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                    <Crown size={18} />
+                    <span>{tr('Subscription & Plans')}</span>
+                  </NavLink>
+                )}
               </> 
             )} 
           </nav> 
@@ -326,7 +332,7 @@ export const Sidebar: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '4px' }}> 
               <Crown size={15} color="#C18553" /> 
               <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary, #37352F)' }}>
-                Bistro POS Pro Plan
+                {getTrialInfo(user?.businessId).planName || 'Cafe Subscription Plan'}
               </span> 
             </div> 
             <p style={{ fontSize: '0.72rem', color: getTrialInfo(user?.businessId).isExpiringSoon ? '#DC2626' : 'var(--text-secondary, #787774)', fontWeight: getTrialInfo(user?.businessId).isExpiringSoon ? 700 : 400, marginBottom: '10px', marginTop: '2px' }}> 

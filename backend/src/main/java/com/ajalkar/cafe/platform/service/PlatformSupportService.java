@@ -85,10 +85,26 @@ public class PlatformSupportService {
 
     @Transactional
     public PlatformOperationsDto.TicketSummary createOwnerTicket(Long businessId, PlatformOperationsDto.CreateTicketRequest req) {
+        return createTicketInternal(businessId, req, false);
+    }
+
+    @Transactional
+    public PlatformOperationsDto.TicketSummary createAdminTicket(PlatformOperationsDto.CreateTicketRequest req) {
+        if (req.getBusinessId() == null) {
+            throw new IllegalArgumentException("Business is required");
+        }
+        return createTicketInternal(req.getBusinessId(), req, true);
+    }
+
+    private PlatformOperationsDto.TicketSummary createTicketInternal(
+            Long businessId,
+            PlatformOperationsDto.CreateTicketRequest req,
+            boolean includeInternalNotes
+    ) {
         CafeUserPrincipal actor = SecurityUtils.getCurrentUser();
         if (req.getBranchId() != null) {
             branchRepository.findByIdAndBusinessId(req.getBranchId(), businessId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Branch does not belong to your business"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Branch does not belong to the selected business"));
         }
         String num = "TKT-" + (100000 + new Random().nextInt(900000));
         SupportTicket saved = ticketRepository.save(SupportTicket.builder()
@@ -110,7 +126,7 @@ public class PlatformSupportService {
                 null, "New Support Ticket", "Ticket " + num + ": " + saved.getSubject(),
                 Map.of("ticketNumber", num, "subject", saved.getSubject()));
 
-        return toTicketSummary(saved, true, false);
+        return toTicketSummary(saved, true, includeInternalNotes);
     }
 
     @Transactional

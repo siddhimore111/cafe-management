@@ -46,15 +46,15 @@ public class CafeEmailService {
 
         JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
         if (mailSender == null) {
-            log.info("[EMAIL SERVICE] JavaMailSender is not configured in application properties. OTP logged to console above.");
-            return true;
+            log.error("[EMAIL SERVICE] JavaMailSender is not configured in application properties. Cannot send OTP email to {}", recipient);
+            throw new IllegalStateException("Email service (SMTP) is not configured on the server.");
         }
 
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
-            helper.setFrom(fromEmail.isBlank() ? "noreply@ajalkarcafe.com" : fromEmail, "AJALKAR Cafe & Restaurant");
+            helper.setFrom(fromEmail.isBlank() ? "noreply@ajalkarcafe.com" : fromEmail, "AJALKAR Cafe POS");
             helper.setTo(recipient);
             helper.setSubject("Your Password Reset OTP - " + otp);
 
@@ -81,8 +81,8 @@ public class CafeEmailService {
             log.info("[EMAIL SERVICE] Password reset email successfully dispatched to {}", recipient);
             return true;
         } catch (Exception ex) {
-            log.warn("[EMAIL SERVICE] Could not dispatch real email to {}: {}. OTP was logged to console.", recipient, ex.getMessage());
-            return true;
+            log.error("[EMAIL SERVICE] Failed to dispatch OTP email to {}: {}", recipient, ex.getMessage(), ex);
+            throw new IllegalStateException("Failed to send OTP email to " + recipient + ". Please verify SMTP credentials/network: " + ex.getMessage(), ex);
         }
     }
 

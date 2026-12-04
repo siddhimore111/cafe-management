@@ -30,12 +30,14 @@ export const SaStatusBadge: React.FC<{ status?: string | null }> = ({ status }) 
   return (
     <span
       style={{
-        display: 'inline-block',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '6px',
         padding: '4px 11px',
         borderRadius: '999px',
-        fontSize: '12.5px',
+        fontSize: '12px',
         fontWeight: 700,
-        letterSpacing: '0.02em',
+        letterSpacing: '0.025em',
         lineHeight: 1.25,
         background: c.bg,
         color: c.text,
@@ -43,6 +45,7 @@ export const SaStatusBadge: React.FC<{ status?: string | null }> = ({ status }) 
         whiteSpace: 'nowrap',
       }}
     >
+      <span style={{ width: '6px', height: '6px', borderRadius: '999px', background: c.text, flexShrink: 0 }} />
       {key.replace(/_/g, ' ')}
     </span>
   );
@@ -91,15 +94,15 @@ export const SaModal: React.FC<{
 }> = ({ open, title, onClose, maxWidth = '640px', children }) => {
   if (!open) return null;
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.58)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 100 }}>
-      <div style={{ width: '100%', maxWidth, maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: '14px', boxShadow: '0 20px 50px rgba(0,0,0,0.25)', fontSize: '15px', color: '#0F172A' }}>
-        <div style={{ padding: '18px 22px', borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.52)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 100 }}>
+      <div style={{ width: '100%', maxWidth, maxHeight: '90vh', overflowY: 'auto', background: '#fff', borderRadius: '18px', border: '1px solid #E2E8F0', boxShadow: '0 24px 56px -8px rgba(15, 23, 42, 0.28)', fontSize: '15px', color: '#0F172A' }}>
+        <div style={{ padding: '18px 24px', borderBottom: '1px solid #E2E8F0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
           <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#0F172A' }}>{title}</h3>
-          <button type="button" onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#475569', display: 'flex', alignItems: 'center', padding: '4px' }}>
-            <X size={20} />
+          <button type="button" onClick={onClose} style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', cursor: 'pointer', color: '#475569', display: 'flex', alignItems: 'center', padding: '5px' }}>
+            <X size={18} />
           </button>
         </div>
-        <div style={{ padding: '22px' }}>{children}</div>
+        <div style={{ padding: '24px' }}>{children}</div>
       </div>
     </div>
   );
@@ -108,7 +111,7 @@ export const SaModal: React.FC<{
 export const saInputStyle: React.CSSProperties = {
   width: '100%',
   padding: '10px 13px',
-  borderRadius: '8px',
+  borderRadius: '10px',
   border: '1px solid #CBD5E1',
   fontSize: '14.5px',
   lineHeight: 1.4,
@@ -116,33 +119,36 @@ export const saInputStyle: React.CSSProperties = {
   boxSizing: 'border-box',
   background: '#FFFFFF',
   color: '#0F172A',
+  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)',
 };
 
 export const saCardStyle: React.CSSProperties = {
   background: '#FFFFFF',
-  borderRadius: '12px',
-  border: '1px solid #E2E8F0',
-  boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)',
+  borderRadius: '16px',
+  border: '1px solid rgba(226, 232, 240, 0.9)',
+  boxShadow: '0 4px 16px -2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04)',
+  transition: 'box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease',
 };
 
 export const saPrimaryBtn: React.CSSProperties = {
   padding: '10px 18px',
-  borderRadius: '8px',
+  borderRadius: '10px',
   border: 'none',
   background: 'linear-gradient(135deg, #4F46E5, #2563EB)',
   color: '#FFFFFF',
-  fontSize: '14.5px',
+  fontSize: '14px',
   fontWeight: 600,
   cursor: 'pointer',
   display: 'inline-flex',
   alignItems: 'center',
   gap: '7px',
   whiteSpace: 'nowrap',
+  boxShadow: '0 2px 8px rgba(79, 70, 229, 0.25)',
 };
 
 export const saSecondaryBtn: React.CSSProperties = {
   padding: '9px 15px',
-  borderRadius: '8px',
+  borderRadius: '10px',
   border: '1px solid #CBD5E1',
   background: '#FFFFFF',
   color: '#1E293B',
@@ -153,4 +159,42 @@ export const saSecondaryBtn: React.CSSProperties = {
   alignItems: 'center',
   gap: '6px',
   whiteSpace: 'nowrap',
+  boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
+};
+
+export const SaConfirmModal: React.FC<{
+  open: boolean;
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  danger?: boolean;
+  busy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}> = ({ open, title, message, confirmLabel = 'Confirm', danger = false, busy = false, onConfirm, onCancel }) => {
+  if (!open) return null;
+  return (
+    <SaModal open={open} title={title} onClose={onCancel} maxWidth="430px">
+      <p style={{ margin: '0 0 20px', fontSize: '14.5px', lineHeight: 1.55, color: '#334155' }}>
+        {message}
+      </p>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+        <button type="button" onClick={onCancel} disabled={busy} style={saSecondaryBtn}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={busy}
+          style={{
+            ...saPrimaryBtn,
+            background: danger ? '#DC2626' : 'linear-gradient(135deg, #4F46E5, #2563EB)',
+            opacity: busy ? 0.7 : 1,
+          }}
+        >
+          {busy ? 'Processing...' : confirmLabel}
+        </button>
+      </div>
+    </SaModal>
+  );
 };

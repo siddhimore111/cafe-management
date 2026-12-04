@@ -108,8 +108,10 @@ public class CafeAuthServiceImpl implements CafeAuthService {
 
         if (user.getBusinessId() != null) {
             businessRepository.findById(user.getBusinessId()).ifPresent(biz -> {
-                if ("SUSPENDED".equalsIgnoreCase(biz.getStatus()) || "ARCHIVED".equalsIgnoreCase(biz.getStatus())) {
-                    throw new IllegalArgumentException("Business account '" + biz.getBusinessName() + "' is " + biz.getStatus().toLowerCase() + ". Please contact platform support.");
+                if ("INACTIVE".equalsIgnoreCase(biz.getStatus())
+                        || "SUSPENDED".equalsIgnoreCase(biz.getStatus())
+                        || "ARCHIVED".equalsIgnoreCase(biz.getStatus())) {
+                    throw new IllegalArgumentException("Business account '" + biz.getBusinessName() + "' is " + biz.getStatus().toLowerCase() + ". Login is not permitted.");
                 }
             });
         }
@@ -154,6 +156,10 @@ public class CafeAuthServiceImpl implements CafeAuthService {
             log.info("Migrating legacy password for user '{}' to BCrypt hash", user.getUsername());
             user.setPassword(passwordEncoder.encode(rawPassword));
             user = userRepository.save(user);
+        }
+
+        if (platformProvisioningService != null) {
+            platformProvisioningService.ensureTrialOnLogin(user);
         }
 
         return buildAuthResponse(user);

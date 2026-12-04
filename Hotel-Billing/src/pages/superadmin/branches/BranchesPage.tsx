@@ -4,7 +4,7 @@ import { superAdminApi } from '../../../services/superAdminApi';
 import { useSuperAdminLiveSync } from '../../../services/superAdminSync';
 import { PageResponse, PlatformApiResponse } from '../../../types/superAdmin';
 import { useToast } from '../../../context/ToastContext';
-import { SaModal, SaPagination, SaStatusBadge, saCardStyle, saInputStyle, saPrimaryBtn, saSecondaryBtn } from '../components/SuperAdminUI';
+import { SaModal, SaConfirmModal, SaPagination, SaStatusBadge, saCardStyle, saInputStyle, saPrimaryBtn, saSecondaryBtn } from '../components/SuperAdminUI';
 
 interface BranchRow {
   id: number;
@@ -29,18 +29,19 @@ interface BranchRow {
 export const BranchesPage: React.FC = () => {
   const { showToast } = useToast();
   const [rows, setRows] = useState<BranchRow[]>([]);
-  const [businesses, setBusinesses] = useState<{ id: number; businessName: string }[]>([]);
+  const [businesses, setBusinesses] = useState<{ id: number; businessName: string; businessType?: string }[]>([]);
   const [plans, setPlans] = useState<{ id: number; name: string; planType: string; finalPrice: number }[]>([]);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
   const [search, setSearch] = useState('');
-  const [businessFilter, setBusinessFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editRow, setEditRow] = useState<BranchRow | null>(null);
+  const [confirmState, setConfirmState] = useState<{ title: string; message: string; onConfirm: () => Promise<void> } | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState({
@@ -63,7 +64,6 @@ export const BranchesPage: React.FC = () => {
     try {
       const res = await superAdminApi.get<PlatformApiResponse<PageResponse<BranchRow>>>('/superadmin/branches', {
         params: {
-          businessId: businessFilter || undefined,
           search: search.trim() || undefined,
           status: statusFilter !== 'ALL' ? statusFilter : undefined,
           page,
@@ -78,7 +78,7 @@ export const BranchesPage: React.FC = () => {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [page, search, businessFilter, statusFilter, showToast]);
+  }, [page, search, statusFilter, showToast]);
 
   const loadLookups = useCallback(() => {
     superAdminApi.get<PlatformApiResponse<PageResponse<any>>>('/superadmin/businesses', { params: { size: 200 } })
@@ -146,15 +146,20 @@ export const BranchesPage: React.FC = () => {
     }
   };
 
-  const handleStatusChange = async (row: BranchRow, status: string) => {
-    if (!window.confirm(`Set branch "${row.branchName}" status to ${status}?`)) return;
-    try {
-      await superAdminApi.patch(`/superadmin/branches/${row.id}/status`, { status });
-      showToast('success', `Branch status updated to ${status}`);
-      loadBranches();
-    } catch (err: any) {
-      showToast('error', err?.message || 'Failed to change branch status');
-    }
+  const handleStatusChange = (row: BranchRow, status: string) => {
+    setConfirmState({
+      title: 'Confirm Branch Status',
+      message: `Set branch "${row.branchName}" status to ${status}?`,
+      onConfirm: async () => {
+        try {
+          await superAdminApi.patch(`/superadmin/branches/${row.id}/status`, { status });
+          showToast('success', `Branch status updated to ${status}`);
+          loadBranches();
+        } catch (err: any) {
+          showToast('error', err?.message || 'Failed to change branch status');
+        }
+      },
+    });
   };
 
   return (
@@ -181,9 +186,10 @@ export const BranchesPage: React.FC = () => {
             style={{ ...saInputStyle, paddingLeft: '36px' }}
           />
         </div>
-        <select value={businessFilter} onChange={(e) => { setBusinessFilter(e.target.value); setPage(0); }} style={{ ...saInputStyle, width: '215px' }}>
-          <option value="">All Businesses</option>
-          {businesses.map((b) => <option key={b.id} value={b.id}>{b.businessName}</option>)}
+        <select value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(0); }} style={{ ...saInputStyle, width: '165px' }}>
+          <option value="ALL">All Types</option>
+          <option value="SINGLE">Single</option>
+          <option value="MULTIPLE">Multiple</option>
         </select>
         <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }} style={{ ...saInputStyle, width: '165px' }}>
           <option value="ALL">All Statuses</option>
@@ -209,9 +215,14 @@ export const BranchesPage: React.FC = () => {
             <tbody>
               {loading ? (
                 <tr><td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#475569' }}>Loading branches...</td></tr>
-              ) : rows.length === 0 ? (
-                <tr><td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#475569' }}>No branches found.</td></tr>
-              ) : rows.map((r) => (
+              ) : (() => {
+                const bizTypeMap = new Map(businesses.map((b) => [b.id, (b.businessType || 'SINGLE').toUpperCase()]));
+                const visibleRows = typeFilter === 'ALL'
+                  ? rows
+                  : rows.filter((r) => (bizTypeMap.get(r.businessId) || 'SINGLE') === typeFilter);
+                return visibleRows.length === 0 ? (
+                  <tr><td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#475569' }}>No branches found.</td></tr>
+                ) : visibleRows.map((r) => (
                 <tr key={r.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                   <td style={{ padding: '12px 14px' }}>
                     <div style={{ fontWeight: 700, color: '#0F172A' }}>{r.branchName} ({r.branchCode})</div>
@@ -267,7 +278,8 @@ export const BranchesPage: React.FC = () => {
                     </div>
                   </td>
                 </tr>
-              ))}
+              ));
+              })()}
             </tbody>
           </table>
         </div>
@@ -369,6 +381,17 @@ export const BranchesPage: React.FC = () => {
           </div>
         </form>
       </SaModal>
+      <SaConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.title || 'Confirm'}
+        message={confirmState?.message || ''}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          const fn = confirmState?.onConfirm;
+          setConfirmState(null);
+          if (fn) await fn();
+        }}
+      />
     </div>
   );
 };

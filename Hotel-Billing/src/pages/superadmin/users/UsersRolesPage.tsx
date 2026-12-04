@@ -6,10 +6,11 @@ import {
   Plus,
   RefreshCw,
   Shield,
-  ShieldCheck,
   UserCheck,
   UserX,
   Edit2,
+  Users,
+  Search,
 } from 'lucide-react';
 import { superAdminApi } from '../../../services/superAdminApi';
 import { useSuperAdminLiveSync } from '../../../services/superAdminSync';
@@ -85,8 +86,9 @@ const ROLE_OPTIONS = [
 ];
 
 export const UsersRolesPage: React.FC = () => {
-  const [tab, setTab] = useState<'users' | 'roles'>('users');
+  const [tab, setTab] = useState<'platform' | 'tenants' | 'rbac'>('platform');
   const [users, setUsers] = useState<UserSummary[]>([]);
+  const [allUsersForCounts, setAllUsersForCounts] = useState<UserSummary[]>([]);
   const [roles, setRoles] = useState<RoleDto[]>([]);
   const [businesses, setBusinesses] = useState<BusinessOption[]>([]);
   const [branches, setBranches] = useState<BranchOption[]>([]);
@@ -178,19 +180,23 @@ export const UsersRolesPage: React.FC = () => {
     if (!silent) setLoading(true);
     setError('');
     try {
-      const params: any = { page: targetPage, size: 15 };
+      const params: any = { page: targetPage, size: 50 };
       if (search.trim()) params.search = search.trim();
       if (scopeFilter) params.userScope = scopeFilter;
       if (roleFilter) params.role = roleFilter;
       if (businessFilter) params.businessId = Number(businessFilter);
       if (activeFilter !== '') params.active = activeFilter === 'true';
 
-      const res = await superAdminApi.get('/superadmin/users', { params });
+      const [res, allRes] = await Promise.all([
+        superAdminApi.get('/superadmin/users', { params }),
+        superAdminApi.get('/superadmin/users', { params: { page: 0, size: 500 } }).catch(() => null),
+      ]);
       const pg = res.data?.data;
       setUsers(pg?.content || []);
       setTotalPages(pg?.totalPages ?? 1);
       setTotalElements(pg?.totalElements ?? 0);
       setPage(pg?.number ?? targetPage);
+      if (allRes) setAllUsersForCounts(allRes.data?.data?.content || []);
     } catch (err: any) {
       if (!silent) setError(err?.response?.data?.message || 'Failed to load users');
     } finally {
@@ -217,15 +223,16 @@ export const UsersRolesPage: React.FC = () => {
 
   const openCreateModal = () => {
     setEditingUser(null);
+    const isPlatformTab = tab === 'platform';
     setUserForm({
       username: '',
       fullName: '',
       email: '',
       phone: '',
       password: '',
-      role: 'BUSINESS_OWNER',
-      userScope: 'BUSINESS',
-      businessId: businesses[0]?.id ? String(businesses[0].id) : '',
+      role: isPlatformTab ? 'PLATFORM_ADMIN' : 'BUSINESS_OWNER',
+      userScope: isPlatformTab ? 'PLATFORM' : 'BUSINESS',
+      businessId: isPlatformTab ? '' : (businesses[0]?.id ? String(businesses[0].id) : ''),
       branchId: '',
       active: true,
     });
@@ -423,35 +430,97 @@ export const UsersRolesPage: React.FC = () => {
     ? branches.filter((b) => String(b.businessId) === userForm.businessId)
     : [];
 
+  const isPlatformUser = (u: UserSummary) =>
+    (u.userScope || '').toUpperCase() === 'PLATFORM' ||
+    ['SUPER_ADMIN', 'PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_FINANCE', 'PLATFORM_ANALYST'].includes((u.role || '').toUpperCase());
+
+  const platformCount = allUsersForCounts.filter(isPlatformUser).length;
+  const tenantCount = allUsersForCounts.filter((u) => !isPlatformUser(u)).length;
+
+  const displayedUsers = users.filter((u) => {
+    if (tab === 'platform') return isPlatformUser(u);
+    if (tab === 'tenants') return !isPlatformUser(u);
+    return true;
+  });
+
+  const formatLastActivity = (iso?: string | null) => {
+    if (!iso) return 'Never';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return 'Never';
+    const diffMin = Math.floor((Date.now() - d.getTime()) / 60000);
+    if (diffMin < 2) return 'Just now';
+    if (diffMin < 60) return `${diffMin}m ago`;
+    if (diffMin < 1440) return `${Math.floor(diffMin / 60)}h ago`;
+    return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  };
+
+  const getPermissionsScopeLabel = (u: UserSummary) => {
+    const role = (u.role || '').toUpperCase();
+    if (role === 'SUPER_ADMIN') return 'Full Super Admin Scope';
+    if (isPlatformUser(u)) return `Platform ${role.replace('PLATFORM_', '')} Scope`;
+    if (u.businessName && u.branchName) return `${u.businessName} • ${u.branchName}`;
+    return u.businessName || 'Tenant Scope';
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+      {/* Header matching reference */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0F172A' }}>
-            Users, Roles & Sessions
+            User &amp; Role Management
           </h1>
         </div>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button
             type="button"
-            style={tab === 'users' ? saPrimaryBtn : saSecondaryBtn}
-            onClick={() => setTab('users')}
+            title="Refresh"
+            aria-label="Refresh"
+            style={{ ...saSecondaryBtn, padding: '9px 11px' }}
+            onClick={() => { void loadLookups(); void fetchUsers(0); flashSuccess('Users & roles refreshed'); }}
           >
-            <ShieldCheck size={15} /> Users Directory
+            <RefreshCw size={16} />
           </button>
-          <button
-            type="button"
-            style={tab === 'roles' ? saPrimaryBtn : saSecondaryBtn}
-            onClick={() => setTab('roles')}
-          >
-            <Shield size={15} /> Roles & Permissions
+          <button type="button" style={saPrimaryBtn} onClick={openCreateModal}>
+            <Plus size={15} /> {tab === 'tenants' ? 'Create Tenant User' : 'Create Admin User'}
           </button>
-          {tab === 'users' && (
-            <button type="button" style={saPrimaryBtn} onClick={openCreateModal}>
-              <Plus size={15} /> Create User
-            </button>
-          )}
         </div>
+      </div>
+
+      {/* 3 Section Tabs matching reference */}
+      <div style={{ display: 'flex', gap: '20px', borderBottom: '1px solid #E2E8F0', flexWrap: 'wrap' }}>
+        {[
+          { key: 'platform' as const, label: `Platform Admins & Staff (${platformCount})`, icon: Shield },
+          { key: 'tenants' as const, label: `Business Owners & Branches (${tenantCount})`, icon: Users },
+          { key: 'rbac' as const, label: 'RBAC Permission Matrix', icon: KeyRound },
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.key;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => { setTab(t.key); setPage(0); }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '10px 4px',
+                border: 'none',
+                borderBottom: active ? '2px solid #4F46E5' : '2px solid transparent',
+                background: 'transparent',
+                color: active ? '#4F46E5' : '#64748B',
+                fontSize: '14px',
+                fontWeight: active ? 700 : 600,
+                cursor: 'pointer',
+                marginBottom: '-1px',
+              }}
+            >
+              <Icon size={16} />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {error && (
@@ -465,124 +534,166 @@ export const UsersRolesPage: React.FC = () => {
         </div>
       )}
 
-      {tab === 'users' ? (
-        <div style={saCardStyle}>
-          <div style={{ padding: '16px', borderBottom: '1px solid #E2E8F0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '10px' }}>
-            <input
-              style={saInputStyle}
-              placeholder="Search name, username, email..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <select style={saInputStyle} value={scopeFilter} onChange={(e) => setScopeFilter(e.target.value)}>
-              <option value="">All Scopes</option>
-              <option value="PLATFORM">PLATFORM</option>
-              <option value="BUSINESS">BUSINESS</option>
-              <option value="BRANCH">BRANCH</option>
-            </select>
-            <select style={saInputStyle} value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
-              <option value="">All Roles</option>
-              {ROLE_OPTIONS.map((r) => (
-                <option key={r} value={r}>{r}</option>
-              ))}
-            </select>
-            <select style={saInputStyle} value={businessFilter} onChange={(e) => setBusinessFilter(e.target.value)}>
-              <option value="">All Businesses</option>
-              {businesses.map((b) => (
-                <option key={b.id} value={String(b.id)}>{b.businessName}</option>
-              ))}
-            </select>
-            <select style={saInputStyle} value={activeFilter} onChange={(e) => setActiveFilter(e.target.value)}>
-              <option value="">Any Status</option>
-              <option value="true">Active</option>
-              <option value="false">Inactive</option>
-            </select>
-            <button type="button" style={saSecondaryBtn} onClick={() => fetchUsers(0)}>
-              <RefreshCw size={15} /> Apply Filters
-            </button>
+      {tab !== 'rbac' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {/* Full-width Search Bar + Optional Filter Dropdowns for Tenants */}
+          <div style={{ ...saCardStyle, padding: '12px 14px', display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ position: 'relative', flex: '1 1 280px' }}>
+              <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#64748B' }} />
+              <input
+                style={{ ...saInputStyle, paddingLeft: '38px' }}
+                placeholder={
+                  tab === 'platform'
+                    ? 'Search platform users by username, full name, email, or role...'
+                    : 'Search business owners & branch staff by name, username, email, or role...'
+                }
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            {tab === 'tenants' && (
+              <>
+                <select style={{ ...saInputStyle, width: '175px' }} value={businessFilter} onChange={(e) => setBusinessFilter(e.target.value)}>
+                  <option value="">All Businesses</option>
+                  {businesses.map((b) => (
+                    <option key={b.id} value={String(b.id)}>{b.businessName}</option>
+                  ))}
+                </select>
+                <select style={{ ...saInputStyle, width: '150px' }} value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+                  <option value="">All Roles</option>
+                  {ROLE_OPTIONS.filter((r) => !r.startsWith('PLATFORM_') && r !== 'SUPER_ADMIN').map((r) => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
+                </select>
+                <select style={{ ...saInputStyle, width: '130px' }} value={activeFilter} onChange={(e) => setActiveFilter(e.target.value)}>
+                  <option value="">Any Status</option>
+                  <option value="true">Active</option>
+                  <option value="false">Inactive</option>
+                </select>
+              </>
+            )}
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
-              <thead>
-                <tr style={{ background: '#F8FAFC', textAlign: 'left', color: '#475569', borderBottom: '1px solid #E2E8F0', fontSize: '13px' }}>
-                  <th style={{ padding: '12px 14px' }}>User</th>
-                  <th style={{ padding: '12px 14px' }}>Scope / Role</th>
-                  <th style={{ padding: '12px 14px' }}>Business / Branch</th>
-                  <th style={{ padding: '12px 14px' }}>Last Login</th>
-                  <th style={{ padding: '12px 14px' }}>Status</th>
-                  <th style={{ padding: '12px 14px', textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: '#475569' }}>Loading users...</td>
+          <div style={{ ...saCardStyle, overflow: 'hidden' }}>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+                <thead>
+                  <tr style={{ background: '#F8FAFC', textAlign: 'left', color: '#64748B', borderBottom: '1px solid #E2E8F0', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    <th style={{ padding: '13px 16px' }}>User Details</th>
+                    <th style={{ padding: '13px 16px' }}>Assigned Role</th>
+                    <th style={{ padding: '13px 16px' }}>Permissions Scope</th>
+                    <th style={{ padding: '13px 16px' }}>Last Activity</th>
+                    <th style={{ padding: '13px 16px' }}>Status</th>
+                    <th style={{ padding: '13px 16px', textAlign: 'right' }}>Actions</th>
                   </tr>
-                ) : users.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} style={{ padding: '28px', textAlign: 'center', color: '#475569' }}>No users match the active filters.</td>
-                  </tr>
-                ) : (
-                  users.map((u) => (
-                    <tr key={u.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                      <td style={{ padding: '12px 14px' }}>
-                        <div style={{ fontWeight: 600, color: '#0F172A' }}>{u.fullName || u.username}</div>
-                        <div style={{ fontSize: '13.5px', color: '#475569', marginTop: '2px' }}>@{u.username} {u.email ? `• ${u.email}` : ''}</div>
-                      </td>
-                      <td style={{ padding: '12px 14px' }}>
-                        <span style={{ fontWeight: 600, color: '#1E293B' }}>{u.role}</span>
-                        <div style={{ fontSize: '13.5px', color: '#475569', marginTop: '2px' }}>{u.userScope || 'BRANCH'}</div>
-                      </td>
-                      <td style={{ padding: '12px 14px', color: '#334155' }}>
-                        <div>{u.businessName || (u.userScope === 'PLATFORM' ? 'Platform Global' : '—')}</div>
-                        {u.branchName && <div style={{ fontSize: '13.5px', color: '#475569', marginTop: '2px' }}>Branch: {u.branchName}</div>}
-                      </td>
-                      <td style={{ padding: '12px 14px', color: '#475569', fontSize: '13px' }}>
-                        {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never'}
-                      </td>
-                      <td style={{ padding: '12px 14px' }}>
-                        <SaStatusBadge status={u.active ? 'ACTIVE' : 'INACTIVE'} />
-                      </td>
-                      <td style={{ padding: '12px 14px', textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                          <button type="button" title="Edit User" style={saSecondaryBtn} onClick={() => openEditModal(u)}>
-                            <Edit2 size={14} />
-                          </button>
-                          <button type="button" title="Reset Password" style={saSecondaryBtn} onClick={() => { setPwdModalUser(u); setNewPassword(''); }}>
-                            <KeyRound size={14} />
-                          </button>
-                          <button type="button" title="Sessions & Activity" style={saSecondaryBtn} onClick={() => openActivityModal(u)}>
-                            <Activity size={14} />
-                          </button>
-                          {u.businessId && (
-                            <button type="button" title="Module Permissions" style={saSecondaryBtn} onClick={() => openUserPermModal(u)}>
-                              <Lock size={14} />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            title={u.active ? 'Deactivate' : 'Activate'}
-                            style={saSecondaryBtn}
-                            onClick={() => handleToggleStatus(u)}
-                          >
-                            {u.active ? <UserX size={14} color="#B91C1C" /> : <UserCheck size={14} color="#047857" />}
-                          </button>
-                        </div>
-                      </td>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#475569' }}>Loading users...</td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : displayedUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#475569' }}>No users match the active filters.</td>
+                    </tr>
+                  ) : (
+                    displayedUsers.map((u) => {
+                      const initial = (u.fullName || u.username || 'U').trim().charAt(0).toUpperCase();
+                      return (
+                        <tr key={u.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                          <td style={{ padding: '13px 16px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                              <div
+                                style={{
+                                  width: '36px',
+                                  height: '36px',
+                                  borderRadius: '999px',
+                                  background: '#EEF2FF',
+                                  color: '#4F46E5',
+                                  fontWeight: 700,
+                                  fontSize: '14px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {initial}
+                              </div>
+                              <div>
+                                <div style={{ fontWeight: 700, color: '#0F172A' }}>{u.fullName || u.username}</div>
+                                <div style={{ fontSize: '13px', color: '#64748B', marginTop: '2px' }}>
+                                  @{u.username} {u.email ? `• ${u.email}` : ''}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td style={{ padding: '13px 16px' }}>
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                padding: '4px 11px',
+                                borderRadius: '999px',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                background: '#EEF2FF',
+                                color: '#4338CA',
+                                border: '1px solid #C7D2FE',
+                              }}
+                            >
+                              {u.role}
+                            </span>
+                          </td>
+                          <td style={{ padding: '13px 16px', color: '#334155', fontSize: '13.5px', fontWeight: 500 }}>
+                            {getPermissionsScopeLabel(u)}
+                          </td>
+                          <td style={{ padding: '13px 16px', color: '#475569', fontSize: '13.5px' }}>
+                            {formatLastActivity(u.lastLoginAt)}
+                          </td>
+                          <td style={{ padding: '13px 16px' }}>
+                            <SaStatusBadge status={u.active ? 'ACTIVE' : 'INACTIVE'} />
+                          </td>
+                          <td style={{ padding: '13px 16px', textAlign: 'right' }}>
+                            <div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                              <button type="button" title="Edit User" style={saSecondaryBtn} onClick={() => openEditModal(u)}>
+                                <Edit2 size={14} />
+                              </button>
+                              <button type="button" title="Reset Password" style={saSecondaryBtn} onClick={() => { setPwdModalUser(u); setNewPassword(''); }}>
+                                <KeyRound size={14} />
+                              </button>
+                              <button type="button" title="Sessions & Activity" style={saSecondaryBtn} onClick={() => openActivityModal(u)}>
+                                <Activity size={14} />
+                              </button>
+                              {u.businessId && (
+                                <button type="button" title="Module Permissions" style={saSecondaryBtn} onClick={() => openUserPermModal(u)}>
+                                  <Lock size={14} />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                title={u.active ? 'Deactivate' : 'Activate'}
+                                style={saSecondaryBtn}
+                                onClick={() => handleToggleStatus(u)}
+                              >
+                                {u.active ? <UserX size={14} color="#B91C1C" /> : <UserCheck size={14} color="#047857" />}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
 
-          <SaPagination
-            page={page}
-            totalPages={totalPages}
-            totalElements={totalElements}
-            onPageChange={(next) => fetchUsers(next)}
-          />
+            <SaPagination
+              page={page}
+              totalPages={totalPages}
+              totalElements={totalElements}
+              onPageChange={(next) => fetchUsers(next)}
+            />
+          </div>
         </div>
       ) : (
         <div style={{ display: 'grid', gap: '14px' }}>

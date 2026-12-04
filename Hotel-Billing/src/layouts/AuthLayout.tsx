@@ -66,7 +66,7 @@ export const AuthLayout: React.FC = () => {
 
       {/* Bottom Footer Note */}
       <div style={{ textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-muted, #9B9A97)', marginTop: '24px' }}>
-        © {new Date().getFullYear()} Ajalkar Software Group. Multi-Industry Restaurant & Lodging Suite.
+        © {new Date().getFullYear()} Ajalkar Software Group. Cafe POS &amp; Billing Suite.
       </div>
     </div>
   );

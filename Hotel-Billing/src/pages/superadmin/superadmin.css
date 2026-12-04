@@ -6,19 +6,21 @@
 .sa-shell {
   display: flex;
   min-height: 100vh;
-  background: #F1F5F9;
+  background: linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%);
   color: #0F172A;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: 15px;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14.5px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 /* Sidebar */
 .sa-sidebar {
   width: 268px;
   min-width: 268px;
-  background: #0F172A;
+  background: linear-gradient(180deg, #0F172A 0%, #171E38 100%);
   color: #E2E8F0;
   display: flex;
   flex-direction: column;
@@ -27,6 +29,7 @@
   left: 0;
   z-index: 50;
   border-right: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.08);
 }
 
 .sa-sidebar-nav {
@@ -51,26 +54,27 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 10px 12px;
-  border-radius: 9px;
+  padding: 10px 13px;
+  border-radius: 10px;
   text-decoration: none;
-  font-size: 14.5px;
+  font-size: 14px;
   line-height: 1.35;
   font-weight: 500;
   color: #CBD5E1;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
 }
 
 .sa-nav-link:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.09);
   color: #FFFFFF;
+  transform: translateX(2px);
 }
 
 .sa-nav-link.active {
   font-weight: 600;
   color: #FFFFFF;
   background: linear-gradient(90deg, #4F46E5, #2563EB);
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
 }
 
 /* Main area */
@@ -83,8 +87,10 @@
 
 .sa-header {
   height: 64px;
-  background: #FFFFFF;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
   border-bottom: 1px solid #E2E8F0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -109,6 +115,12 @@
 }
 
 /* Typography normalization inside Super Admin */
+.sa-shell h1,
+.sa-shell h2,
+.sa-shell h3 {
+  font-family: 'Outfit', 'Plus Jakarta Sans', 'Inter', sans-serif;
+}
+
 .sa-shell h1 {
   font-size: 26px !important;
   font-weight: 700 !important;
@@ -148,6 +160,7 @@
 .sa-login-shell input:not([type="checkbox"]):not([type="radio"]),
 .sa-login-shell select,
 .sa-login-shell textarea {
+  font-family: inherit;
   font-size: 14.5px !important;
   color: #0F172A;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -175,15 +188,17 @@
 }
 
 .sa-shell table th {
-  font-size: 13.5px !important;
+  font-size: 12.5px !important;
   font-weight: 700 !important;
-  color: #334155 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+  color: #475569 !important;
   padding: 13px 16px !important;
   white-space: nowrap;
 }
 
 .sa-shell table td {
-  font-size: 14.5px !important;
+  font-size: 14px !important;
   color: #1E293B;
   padding: 13px 16px !important;
   vertical-align: middle;
@@ -210,10 +225,12 @@
 
 /* Login shell */
 .sa-login-shell {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: 15px;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14.5px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 .sa-login-shell label {
